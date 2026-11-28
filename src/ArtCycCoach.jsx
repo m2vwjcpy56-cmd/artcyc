@@ -12044,9 +12044,11 @@ function GoalSection({ exercise, athleteId, sessions, readOnly }) {
       <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('goal.section')}</div>
       <div className="card-surface rounded-[22px] p-4 space-y-3">
         <div className="flex items-baseline gap-3">
-          <span className="text-[34px] leading-none font-semibold tabular-nums">
-            {progress.rate == null ? '–' : progress.rate + ' %'}
-          </span>
+          {/* Ohne Quote KEIN Platzhalter-Strich — der sah neben „Ziel 90 %" nach
+              Fehler aus. Dann führt das Ziel. */}
+          {progress.rate != null && (
+            <span className="text-[34px] leading-none font-semibold tabular-nums">{progress.rate} %</span>
+          )}
           <div className="min-w-0 flex-1">
             <div className="text-[15px] font-medium">{t('goal.ofTarget', { n: goal.target_rate })}</div>
             <div className="text-[12px] text-[#8E8E93]">{datum(goal.due_date)}</div>
