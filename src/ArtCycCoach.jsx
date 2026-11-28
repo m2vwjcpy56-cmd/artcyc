@@ -8411,7 +8411,9 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null 
             )}
           </div>
           <div className="text-xs text-slate-500 mt-0.5">
-            {formatDateShort(s.date)}{s.created ? ' · ' + new Date(s.created).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''} · {total} Versuche
+            {/* Uhrzeit in der Schreibweise des Browsers (24 h oder am/pm) statt fest
+                deutsch mit „Uhr" — so steht in beiden Apps dasselbe. */}
+            {formatDateShort(s.date)}{s.created ? ' · ' + new Date(s.created).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''} · {total} Versuche
           </div>
           {s.notes && (
             <div className="text-xs text-slate-500 italic mt-1 line-clamp-1 border-l-2 border-amber-200 pl-2">
