@@ -12033,8 +12033,12 @@ function GoalSection({ exercise, athleteId, sessions, readOnly }) {
     : progress.daysLeft < 0 ? zahl(-progress.daysLeft, 'goal.overdue')
     : zahl(progress.daysLeft, 'goal.daysLeft');
 
+  const erfolgLbl = exercise.success_label || t('log.success');
+  const mittelLbl = exercise.third_label || t('log.mid');
   const bedingungen = [
-    t(goal.counting === 'lenient' ? 'goal.countLenient' : 'goal.countStrict'),
+    goal.counting === 'lenient'
+      ? t('goal.countLenient', { erfolg: erfolgLbl, mittel: mittelLbl })
+      : t('goal.countStrict', { erfolg: erfolgLbl }),
     goal.rope === true ? t('log.withRope') : goal.rope === false ? t('log.withoutRope') : null,
     t('goal.windowShort'),
   ].filter(Boolean).join(' · ');
@@ -12133,6 +12137,10 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onS
   const [sichern, setSichern] = useState(false);
 
   const ropeWert = rope === 'with' ? true : rope === 'without' ? false : null;
+  // Die eigenen Namen der Uebung statt „streng"/„mild" — „Geklappt und Getroffen"
+  // erklaert sich von selbst.
+  const erfolgLbl = exercise.success_label || t('log.success');
+  const mittelLbl = exercise.third_label || t('log.mid');
   const jetzt = goalWindowRate(sessions, exercise.id, lenient, ropeWert).rate;
 
   const speichern = async () => {
@@ -12198,14 +12206,18 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onS
               className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px]" />
           </div>
 
-          <div>
-            <label className="text-[13px] font-medium text-slate-600">{t('goal.counting')}</label>
-            <div className="mt-1.5 flex gap-1 bg-slate-100 rounded-xl p-1">
-              <button onClick={() => setLenient(false)} className={seg(!lenient)}>{t('goal.countStrict')}</button>
-              <button onClick={() => setLenient(true)} className={seg(lenient)}>{t('goal.countLenient')}</button>
+          {/* Nur bei dreistufigen Uebungen: bei zwei Stufen gibt es keine mittlere
+              Stufe, die man mitzaehlen koennte — die Auswahl haette keine Wirkung. */}
+          {exercise.category_mode === 3 && (
+            <div>
+              <label className="text-[13px] font-medium text-slate-600">{t('goal.counting')}</label>
+              <div className="mt-1.5 flex gap-1 bg-slate-100 rounded-xl p-1">
+                <button onClick={() => setLenient(false)} className={seg(!lenient)}>{t('goal.countStrict', { erfolg: erfolgLbl })}</button>
+                <button onClick={() => setLenient(true)} className={seg(lenient)}>{t('goal.countLenient', { erfolg: erfolgLbl, mittel: mittelLbl })}</button>
+              </div>
+              <p className="text-[12px] text-slate-500 mt-1">{t('goal.countFooter', { mittel: mittelLbl })}</p>
             </div>
-            <p className="text-[12px] text-slate-500 mt-1">{t('goal.countFooter')}</p>
-          </div>
+          )}
 
           {exercise.has_rope_variant && (
             <div>
