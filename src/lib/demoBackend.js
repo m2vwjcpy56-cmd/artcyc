@@ -168,6 +168,16 @@ function seed() {
     coach_invites: [],
     exercises, sessions, programs, competitions,
     feedback_entries: [],
+    // Ein Ziel, damit die Zielkarte im Demo-Modus überhaupt etwas zeigt —
+    // ohne sie wäre nur der leere Zustand („Ziel setzen") prüfbar.
+    goals: [{
+      id: uuid(), owner_id: ME, athlete_id: A1,
+      exercise_id: 'e0000000-0000-4000-8000-000000000001',
+      stage: 'einzeln', target_rate: 90, due_date: isoDaysAgo(-64),
+      counting: 'strict', rope: null, note: null, start_rate: 70,
+      achieved_at: null, created_at: new Date(Date.now() - 56 * 86400000).toISOString(),
+      deleted_at: null,
+    }],
     user_data_snapshots: [{ user_id: ME, updated_at: now, data: {
       migrated_to_tables: true, athletes: [], programs: [], sessions: [], exercises: [], competitions: [], trainingPlans: [],
     } }],

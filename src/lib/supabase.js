@@ -322,6 +322,58 @@ export async function deleteFeedback(id) {
   return { error };
 }
 
+// =============================================================
+// ZIELE — „90 % bis Januar", je Sportler UND Übung.
+// Eigene Tabelle statt exercises.target_rate: die alte Spalte hängt an der
+// Übung, ein Trainer mit sechs Sportlern bräuchte sechs verschiedene Ziele für
+// dieselbe Übung. Lesen über can_access_athlete, Schreiben nur über
+// can_manage_athlete (siehe Migration vom 28.11.2026).
+// =============================================================
+
+export async function fetchGoals(athleteId) {
+  if (!athleteId) return [];
+  const { data, error } = await supabase
+    .from('goals').select('*')
+    .eq('athlete_id', athleteId)
+    .is('deleted_at', null)
+    .order('due_date', { ascending: true });
+  if (error) { console.warn('Ziele laden fehlgeschlagen:', error.message); return []; }
+  return data || [];
+}
+
+export async function saveGoal(goal) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: { message: 'Nicht angemeldet' } };
+  const felder = {
+    athlete_id: goal.athlete_id, exercise_id: goal.exercise_id,
+    stage: goal.stage || 'einzeln', target_rate: goal.target_rate, due_date: goal.due_date,
+    counting: goal.counting || 'strict', rope: goal.rope ?? null,
+    note: goal.note || null, start_rate: goal.start_rate ?? null,
+  };
+  if (goal.created_at) felder.created_at = goal.created_at;
+  if ('achieved_at' in goal) felder.achieved_at = goal.achieved_at;
+  if (goal.id) {
+    const { data, error } = await supabase.from('goals').update(felder).eq('id', goal.id).select().single();
+    return { data, error };
+  }
+  const { data, error } = await supabase
+    .from('goals').insert({ ...felder, owner_id: user.id }).select().single();
+  return { data, error };
+}
+
+export async function deleteGoal(id) {
+  const { error } = await supabase.from('goals').update({ deleted_at: new Date().toISOString() }).eq('id', id);
+  return { error };
+}
+
+/// Einmalig beim ersten Erreichen — danach bleibt das Ziel stehen, statt zu verschwinden.
+export async function markGoalAchieved(id) {
+  const { data, error } = await supabase
+    .from('goals').update({ achieved_at: new Date().toISOString() })
+    .eq('id', id).is('achieved_at', null).select().maybeSingle();
+  return { data, error };
+}
+
 // KI-Zusammenfassung der Feedbacks zu einer Übung. items = [{fehlerbild, handlungsanweisung}].
 // Gibt { summary } oder null bei Fehler.
 export async function summarizeFeedback(exercise, items) {

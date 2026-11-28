@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -11828,6 +11828,415 @@ function buildExerciseScreenModel(exercise, data, ropeFilter = null, period = '6
 
 
 // =============================================================
+// ZIELE — „90 % bis Januar", je Sportler UND Übung.
+//
+// Drei Festlegungen stecken in der Rechnung, alle aus dem Konzept vom
+// 27.11.2026 und wortgleich mit der nativen App (ArtCyc/Goals.swift):
+//
+// 1. Fenster: die letzten 30 Versuche, keiner älter als 90 Tage, mindestens 10.
+//    Ein reines Zeitfenster wäre nach einer Trainingspause leer; eine reine
+//    Stückzahl reichte bei selten gefahrenen Übungen ein Jahr zurück.
+// 2. Zählweise: streng (nur geklappt) ist die Vorgabe, weil die Statistik
+//    daneben genauso rechnet. Mild hängt am einzelnen Ziel, nicht global.
+// 3. Seil: hängt ebenfalls am Ziel, Vorgabe egal.
+//
+// Nie über Übungen aggregieren — ein „Gesamtfortschritt" wäre die bequemste
+// und die falscheste Zahl.
+// =============================================================
+
+const GOAL_WINDOW = {
+  maxAttempts: 30, maxAgeDays: 90, minAttempts: 10,
+  processDays: 28, forecastDays: 90, minBuckets: 3,
+};
+
+const tagBeginn = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const vorTagen = (n) => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - n); return x; };
+const montagVon = (d) => {
+  const x = tagBeginn(d); const wd = (x.getDay() + 6) % 7;
+  x.setDate(x.getDate() - wd); return x.getTime();
+};
+
+function zielSessions(sessions, exerciseId, rope) {
+  return (sessions || [])
+    .filter(s => s.exerciseId === exerciseId)
+    .filter(s => rope == null || !!s.withRope === !!rope);
+}
+
+/** Quote im Zielfenster. Gibt { total, hits, rate } — rate = null bei zu wenig Daten. */
+function goalWindowRate(sessions, exerciseId, lenient, rope) {
+  const cutoff = vorTagen(GOAL_WINDOW.maxAgeDays);
+  const liste = zielSessions(sessions, exerciseId, rope)
+    .filter(s => s.date && tagBeginn(s.date) >= cutoff)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || '').localeCompare(a.created || ''));
+  let total = 0, hits = 0;
+  for (const s of liste) {
+    for (const e of (s.entries || [])) {
+      if (total >= GOAL_WINDOW.maxAttempts) break;
+      total++;
+      if (e === 'success' || (lenient && e === 'third')) hits++;
+    }
+    if (total >= GOAL_WINDOW.maxAttempts) break;
+  }
+  return { total, hits, rate: total >= GOAL_WINDOW.minAttempts ? Math.round((hits / total) * 100) : null };
+}
+
+/**
+ * Gewichtete Gerade durch den Quotenverlauf, ausgewertet am Stichtag.
+ * Die Wochen werden NACH VERSUCHSZAHL gewichtet — eine Woche mit vier Versuchen
+ * darf nicht so schwer wiegen wie eine mit sechzig, sonst zieht ein einzelnes
+ * kurzes Training die ganze Gerade nach unten.
+ */
+function goalForecast(goal, sessions) {
+  const lenient = goal.counting === 'lenient';
+  const cutoff = vorTagen(GOAL_WINDOW.forecastDays);
+  const koerbe = new Map();
+  for (const s of zielSessions(sessions, goal.exercise_id, goal.rope)) {
+    if (!s.date || tagBeginn(s.date) < cutoff) continue;
+    const k = montagVon(s.date);
+    const b = koerbe.get(k) || { treffer: 0, total: 0 };
+    for (const e of (s.entries || [])) {
+      b.total++;
+      if (e === 'success' || (lenient && e === 'third')) b.treffer++;
+    }
+    koerbe.set(k, b);
+  }
+  const punkte = [...koerbe.entries()]
+    .filter(([, b]) => b.total > 0)
+    .map(([k, b]) => ({ x: k / 86400000, y: (b.treffer / b.total) * 100, w: b.total }))
+    .sort((a, b) => a.x - b.x);
+  if (punkte.length < GOAL_WINDOW.minBuckets) {
+    return { value: null, missing: GOAL_WINDOW.minBuckets - punkte.length };
+  }
+  const sw = punkte.reduce((a, p) => a + p.w, 0);
+  if (!sw) return { value: null, missing: 0 };
+  const mx = punkte.reduce((a, p) => a + p.w * p.x, 0) / sw;
+  const my = punkte.reduce((a, p) => a + p.w * p.y, 0) / sw;
+  const sxy = punkte.reduce((a, p) => a + p.w * (p.x - mx) * (p.y - my), 0);
+  const sxx = punkte.reduce((a, p) => a + p.w * (p.x - mx) * (p.x - mx), 0);
+  if (!sxx) return { value: null, missing: 0 };
+  const ziel = tagBeginn(goal.due_date).getTime() / 86400000;
+  const wert = my + (sxy / sxx) * (ziel - mx);
+  return { value: Math.round(Math.min(Math.max(wert, 0), 100)), missing: 0 };
+}
+
+function calcGoalProgress(goal, sessions) {
+  const lenient = goal.counting === 'lenient';
+  const w = goalWindowRate(sessions, goal.exercise_id, lenient, goal.rope);
+  const heute = tagBeginn(new Date());
+  const faellig = tagBeginn(goal.due_date);
+  const daysLeft = Math.round((faellig - heute) / 86400000);
+
+  // Plan-Linie: von der Startquote am Anlegetag geradlinig auf das Ziel am Stichtag.
+  let planned = null;
+  if (goal.start_rate != null) {
+    const von = tagBeginn(goal.created_at || goal.due_date);
+    const ganz = faellig - von;
+    if (ganz > 0) {
+      const anteil = Math.min(Math.max((heute - von) / ganz, 0), 1);
+      planned = Math.round(goal.start_rate + (goal.target_rate - goal.start_rate) * anteil);
+    } else planned = goal.target_rate;
+  }
+
+  const seit = vorTagen(GOAL_WINDOW.processDays);
+  const letzte = zielSessions(sessions, goal.exercise_id, goal.rope)
+    .filter(s => s.date && tagBeginn(s.date) >= seit);
+  const f = goalForecast(goal, sessions);
+
+  return {
+    total: w.total, hits: w.hits, rate: w.rate,
+    missing: Math.max(0, GOAL_WINDOW.minAttempts - w.total),
+    daysLeft, planned,
+    deltaToPlan: (w.rate != null && planned != null) ? w.rate - planned : null,
+    recentSessions: letzte.length,
+    recentAttempts: letzte.reduce((a, s) => a + (s.entries || []).length, 0),
+    forecast: f.value, bucketsMissing: f.missing,
+  };
+}
+
+/**
+ * Die Zielkarte über der Statistik.
+ *
+ * Drei Dinge sind Absicht: Die Soll-Marke ersetzt die Ampel (Orange bedeutet in
+ * dieser App Aktion, auf einer Zahl steht höchstens die Ampelmitte). Der Balken
+ * läuft von 0 bis 100 %, nicht von Start bis Ziel — eine Quote kann fallen, ein
+ * Weg-Balken ginge dann ins Minus. Und unten steht die Prozess-Zahl: wie viel
+ * zuletzt geübt wurde, die einzige Zahl auf der Karte, die der Sportler direkt
+ * in der Hand hat.
+ */
+function GoalSection({ exercise, athleteId, sessions, readOnly }) {
+  const { t, lang } = useI18n();
+  const [goal, setGoal] = useState(null);
+  const [laden, setLaden] = useState(true);
+  const [editor, setEditor] = useState(false);
+
+  useEffect(() => {
+    let abbruch = false;
+    if (!athleteId) { setGoal(null); setLaden(false); return; }
+    setLaden(true);
+    fetchGoals(athleteId).then(list => {
+      if (abbruch) return;
+      setGoal((list || []).find(g => g.exercise_id === exercise.id && (g.stage || 'einzeln') === 'einzeln') || null);
+      setLaden(false);
+    });
+    return () => { abbruch = true; };
+  }, [athleteId, exercise.id]);
+
+  const progress = goal ? calcGoalProgress(goal, sessions) : null;
+
+  // Erreicht wird EINMAL festgehalten — danach bleibt das Ziel stehen, statt zu
+  // verschwinden. Das ist die billigste Motivationsfunktion im ganzen Entwurf.
+  useEffect(() => {
+    if (!goal || goal.achieved_at || !progress || progress.rate == null) return;
+    if (progress.rate < goal.target_rate) return;
+    markGoalAchieved(goal.id).then(({ data: row }) => {
+      if (row) setGoal(row);
+      else setGoal(g => (g ? { ...g, achieved_at: new Date().toISOString() } : g));
+    });
+  }, [goal, progress && progress.rate]);
+
+  // Ohne Sportler gibt es kein Ziel — ein Ziel hängt immer an athlete_id.
+  if (laden || !athleteId) return null;
+
+  const datum = (iso) => {
+    try { return new Date(iso).toLocaleDateString(lang === 'de' ? 'de-DE' : undefined,
+      { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return iso; }
+  };
+  const zahl = (n, key) => t(n === 1 ? key + 'One' : key, { n });
+
+  if (!goal) {
+    if (readOnly) return null;
+    return (
+      <div className="pt-2 space-y-2">
+        <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('goal.section')}</div>
+        <IOSList>
+          <IOSListRow onClick={() => setEditor(true)}>
+            <span className="flex items-center gap-3 text-[#FF9500]"><Target size={17} /> {t('goal.set')}</span>
+          </IOSListRow>
+        </IOSList>
+        <p className="px-4 text-[12px] text-[#8E8E93]">{t('goal.emptyHint')}</p>
+        {editor && (
+          <GoalEditorModal exercise={exercise} athleteId={athleteId} sessions={sessions}
+            onClose={() => setEditor(false)} onSaved={(g) => { setGoal(g); setEditor(false); }} />
+        )}
+      </div>
+    );
+  }
+
+  const planSatz = progress.rate == null ? null
+    : progress.deltaToPlan == null ? null
+    : progress.deltaToPlan > 0 ? zahl(progress.deltaToPlan, 'goal.aheadOfPlan')
+    : progress.deltaToPlan < 0 ? zahl(-progress.deltaToPlan, 'goal.behindPlan')
+    : t('goal.onPlan');
+
+  const restText = goal.achieved_at ? t('goal.achieved')
+    : progress.daysLeft === 0 ? t('goal.dueToday')
+    : progress.daysLeft < 0 ? zahl(-progress.daysLeft, 'goal.overdue')
+    : zahl(progress.daysLeft, 'goal.daysLeft');
+
+  const bedingungen = [
+    t(goal.counting === 'lenient' ? 'goal.countLenient' : 'goal.countStrict'),
+    goal.rope === true ? t('log.withRope') : goal.rope === false ? t('log.withoutRope') : null,
+    t('goal.windowShort'),
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <div className="pt-2 space-y-2">
+      <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('goal.section')}</div>
+      <div className="card-surface rounded-[22px] p-4 space-y-3">
+        <div className="flex items-baseline gap-3">
+          <span className="text-[34px] leading-none font-semibold tabular-nums">
+            {progress.rate == null ? '–' : progress.rate + ' %'}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] font-medium">{t('goal.ofTarget', { n: goal.target_rate })}</div>
+            <div className="text-[12px] text-[#8E8E93]">{datum(goal.due_date)}</div>
+          </div>
+          <span className={'text-[12px] font-semibold tabular-nums ' +
+            (progress.daysLeft < 0 && !goal.achieved_at ? 'text-[#FF3B30]' : 'text-[#8E8E93]')}>{restText}</span>
+        </div>
+
+        {/* Balken 0…100 mit Soll-Marke (grau) und Ziel-Marke (kräftig). */}
+        <div className="relative h-[18px]">
+          <div className="absolute inset-x-0 top-1 h-[10px] rounded-full bg-slate-200/80 dark:bg-white/15" />
+          <div className="absolute left-0 top-1 h-[10px] rounded-full bg-[#3B82F6]"
+            style={{ width: Math.max(0, Math.min(100, progress.rate || 0)) + '%' }} />
+          {/* Soll-Marke: hell, wenn sie im gefüllten Teil liegt, sonst dunkel —
+              sonst verschwindet sie je nach Stand im Blau oder im Grau. */}
+          {progress.planned != null && !goal.achieved_at && (
+            <div className="absolute top-[2px] h-[14px] w-[2px] rounded"
+              style={{ left: 'calc(' + Math.min(100, Math.max(0, progress.planned)) + '% - 1px)',
+                       backgroundColor: (progress.rate || 0) >= progress.planned ? 'rgba(255,255,255,0.95)' : '#94A3B8' }} />
+          )}
+          {/* Ziel-Marke in der Textfarbe der Karte. `bg-white` wäre falsch: im
+              Dunkelmodus überschreibt index.css es zu einer durchscheinenden
+              Fläche, und die Marke verschwände. */}
+          <div className="absolute top-0 h-[18px] w-[3px] rounded"
+            style={{ left: 'calc(' + Math.min(100, Math.max(0, goal.target_rate)) + '% - 1.5px)', backgroundColor: 'currentColor' }} />
+        </div>
+
+        {goal.achieved_at ? (
+          <div className="text-[15px] font-semibold text-emerald-600">
+            ✓ {t('goal.achievedOn', { date: datum(goal.achieved_at) })}
+          </div>
+        ) : planSatz ? (
+          <div className="text-[15px] font-medium">{planSatz}</div>
+        ) : (
+          <div>
+            <div className="text-[15px] font-medium text-[#8E8E93]">{t('goal.tooFewData')}</div>
+            <div className="text-[12px] text-[#8E8E93]">{zahl(progress.missing, 'goal.tooFewDataDetail')}</div>
+          </div>
+        )}
+
+        {!goal.achieved_at && (progress.forecast != null
+          ? <div className="text-[12px] text-[#8E8E93]">{t('goal.forecast', { date: datum(goal.due_date), n: progress.forecast })}</div>
+          : progress.bucketsMissing > 0
+            ? <div className="text-[12px] text-[#8E8E93]">{zahl(progress.bucketsMissing, 'goal.forecastSilent')}</div>
+            : null)}
+
+        <div className="border-t border-slate-200/60 pt-2">
+          <div className="text-[12px] text-[#8E8E93]">
+            {t('goal.process', { n: progress.recentAttempts, s: progress.recentSessions })}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-0.5">{bedingungen}</div>
+        </div>
+
+        {!readOnly && (
+          <button onClick={() => setEditor(true)}
+            className="w-full text-left text-[15px] text-[#FF9500] font-medium pt-1 flex items-center gap-2">
+            <Target size={17} /> {t('goal.edit')}
+          </button>
+        )}
+      </div>
+      {editor && (
+        <GoalEditorModal exercise={exercise} athleteId={athleteId} sessions={sessions} existing={goal}
+          onClose={() => setEditor(false)}
+          onSaved={(g) => { setGoal(g); setEditor(false); }}
+          onDeleted={() => { setGoal(null); setEditor(false); }} />
+      )}
+    </div>
+  );
+}
+
+function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onSaved, onDeleted }) {
+  const { t } = useI18n();
+  const [target, setTarget] = useState(existing ? existing.target_rate : 90);
+  const [due, setDue] = useState(() => {
+    if (existing) return existing.due_date;
+    const d = new Date(); d.setMonth(d.getMonth() + 2);
+    return d.toISOString().slice(0, 10);
+  });
+  const [lenient, setLenient] = useState(existing ? existing.counting === 'lenient' : false);
+  const [rope, setRope] = useState(existing ? (existing.rope === true ? 'with' : existing.rope === false ? 'without' : 'any') : 'any');
+  const [note, setNote] = useState((existing && existing.note) || '');
+  const [sichern, setSichern] = useState(false);
+
+  const ropeWert = rope === 'with' ? true : rope === 'without' ? false : null;
+  const jetzt = goalWindowRate(sessions, exercise.id, lenient, ropeWert).rate;
+
+  const speichern = async () => {
+    setSichern(true);
+    const payload = {
+      id: existing ? existing.id : undefined,
+      athlete_id: athleteId, exercise_id: exercise.id, stage: 'einzeln',
+      target_rate: target, due_date: due,
+      counting: lenient ? 'lenient' : 'strict', rope: ropeWert,
+      note: note.trim() || null,
+      // Startquote ist der Nullpunkt der Plan-Linie. Ändert sich Ziel oder Frist,
+      // wird sie neu gesetzt — sonst liefe der Plan vom alten Stand aus und
+      // „vor/hinter Plan" wäre falsch. Eine Erreicht-Marke fällt dabei weg: Wer
+      // ein erreichtes Ziel bearbeitet, setzt sich ein neues.
+      start_rate: (!existing || existing.target_rate !== target || existing.due_date !== due)
+        ? jetzt : existing.start_rate,
+      created_at: (!existing || existing.target_rate !== target || existing.due_date !== due)
+        ? new Date().toISOString() : existing.created_at,
+      achieved_at: null,
+    };
+    const { data: row, error } = await saveGoal(payload);
+    setSichern(false);
+    if (error) { alert(error.message); return; }
+    onSaved(row);
+  };
+
+  const loeschen = async () => {
+    if (!existing) return;
+    if (!confirm(t('goal.deleteConfirm'))) return;
+    await deleteGoal(existing.id);
+    onDeleted && onDeleted();
+  };
+
+  const seg = (aktiv) => 'flex-1 py-2 text-[14px] rounded-xl transition ' +
+    (aktiv ? 'bg-white shadow-sm font-medium text-slate-900' : 'text-slate-500');
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto" onClick={onClose}>
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="sticky top-0 bg-white/90 backdrop-blur-xl border-b border-slate-200/60 px-5 py-3 flex items-center justify-between">
+          <button onClick={onClose} className="text-[15px] text-slate-500">{t('common.cancel')}</button>
+          <span className="text-[15px] font-semibold">{existing ? t('goal.edit') : t('goal.newTitle')}</span>
+          <button onClick={speichern} disabled={sichern} className="text-[15px] font-semibold text-[#FF9500] disabled:opacity-50">{t('common.save')}</button>
+        </div>
+
+        <div className="p-5 space-y-5">
+          <div>
+            <label className="text-[13px] font-medium text-slate-600">{t('goal.target')}</label>
+            <div className="flex items-center gap-3 mt-1.5">
+              <input type="range" min="1" max="100" step="1" value={target}
+                onChange={e => setTarget(Number(e.target.value))} className="flex-1 accent-[#FF9500]" />
+              <span className="w-16 text-right text-[17px] font-semibold tabular-nums">{target} %</span>
+            </div>
+            <p className="text-[12px] text-slate-500 mt-1">
+              {jetzt == null ? t('goal.currentUnknown') : t('goal.currentIs', { n: jetzt })}
+            </p>
+          </div>
+
+          <div>
+            <label className="text-[13px] font-medium text-slate-600">{t('goal.due')}</label>
+            <input type="date" value={due} min={new Date().toISOString().slice(0, 10)}
+              onChange={e => setDue(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px]" />
+          </div>
+
+          <div>
+            <label className="text-[13px] font-medium text-slate-600">{t('goal.counting')}</label>
+            <div className="mt-1.5 flex gap-1 bg-slate-100 rounded-xl p-1">
+              <button onClick={() => setLenient(false)} className={seg(!lenient)}>{t('goal.countStrict')}</button>
+              <button onClick={() => setLenient(true)} className={seg(lenient)}>{t('goal.countLenient')}</button>
+            </div>
+            <p className="text-[12px] text-slate-500 mt-1">{t('goal.countFooter')}</p>
+          </div>
+
+          {exercise.has_rope_variant && (
+            <div>
+              <label className="text-[13px] font-medium text-slate-600">{t('goal.rope')}</label>
+              <div className="mt-1.5 flex gap-1 bg-slate-100 rounded-xl p-1">
+                <button onClick={() => setRope('any')} className={seg(rope === 'any')}>{t('goal.ropeAny')}</button>
+                <button onClick={() => setRope('with')} className={seg(rope === 'with')}>{t('log.withRope')}</button>
+                <button onClick={() => setRope('without')} className={seg(rope === 'without')}>{t('log.withoutRope')}</button>
+              </div>
+              <p className="text-[12px] text-slate-500 mt-1">{t('goal.ropeFooter')}</p>
+            </div>
+          )}
+
+          <div>
+            <label className="text-[13px] font-medium text-slate-600">{t('goal.note')}</label>
+            <input type="text" value={note} onChange={e => setNote(e.target.value)}
+              placeholder={t('goal.notePlaceholder')}
+              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px]" />
+            <p className="text-[12px] text-slate-500 mt-1">{t('goal.windowFooter')}</p>
+          </div>
+
+          {existing && (
+            <button onClick={loeschen} className="w-full py-2.5 text-[15px] text-[#FF3B30] font-medium">
+              {t('goal.delete')}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// =============================================================
 // VORSCHAU — ExerciseDetail V2 (neues Konzept, opt-in)
 // Ruhiger, scan-effizient: eine dominante KPI (Ring), 3 gleichrangige
 // Quick-Insights, dezenter Breakdown (Gefährlich zurückhaltend), 1 Trend-
@@ -12246,6 +12655,20 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
   // Verbindliche Status-Farbsemantik (app-weit identisch zu KPI-Karten/Labels).
   const STATUS = { success: '#34C759', hit: '#FF9F0A', danger: '#FF453A' };
 
+  // Übungs-Einstellungen direkt in der Detailansicht ändern. `setData` stößt den
+  // Abgleich mit der Datenbank an (syncListToDb) — hier wird nichts extra gespeichert.
+  const setzbar = !data._isReadOnly && !!setData;
+  // Immer den Stand aus `data` lesen: die Eltern-Komponente reicht `exercise` als
+  // Kopie herein und zieht sie nach einer Änderung nicht zwingend nach.
+  const exAkt = (data.exercises || []).find(e => e.id === exercise.id) || exercise;
+  const setzeFeld = (feld, wert) => {
+    if (!setzbar) return;
+    setData({
+      ...data,
+      exercises: (data.exercises || []).map(e => e.id === exercise.id ? { ...e, [feld]: wert } : e)
+    });
+  };
+
   // Datenpräsenz je Modus — für Filter-Badges + saubere Empty-States.
   const allStats = calcExerciseTrainingStats(exercise, data.sessions || [], null);
   const hasAnyData = allStats.sessions > 0;
@@ -12282,6 +12705,11 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
             </div>
           </div>
         </header>
+
+        {/* Zielkarte über der Statistik — rechnet mit denselben Daten, aber im
+            eigenen Fenster (letzte 30 Versuche, keiner älter als 90 Tage). */}
+        <GoalSection exercise={exercise} athleteId={data._viewingAthleteId || null}
+          sessions={data.sessions || []} readOnly={!!data._isReadOnly} />
 
         {!hasAnyData ? (
           <div className="card-surface rounded-[22px] p-8 text-center text-[15px] text-slate-400">{t('exercise.noTrainingData')}</div>
@@ -12492,9 +12920,38 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
           <IOSList>
             {exercise.uci_code && <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{exercise.uci_code}</span>}>{t('exercises.number')}</IOSListRow>}
             {exercise.points != null && <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{Number(exercise.points).toFixed(1).replace('.', ',')}</span>}>{t('common.points')}</IOSListRow>}
-            <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{is3 ? '3 Kategorien' : 'Geklappt / Nicht'}</span>}>{t('exercise.statusMode')}</IOSListRow>
-            <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{exercise.has_rope_variant ? 'Ja' : 'Nein'}</span>}>{t('exercise.ropeVariant')}</IOSListRow>
-            <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{exercise.default_series ?? 10}</span>}>{t('exercise.defaultSeries')}</IOSListRow>
+            {/* Zum ANFASSEN, nicht nur zum Lesen: Seil-Variante und Kategorien
+                standen hier als tote Textzeilen und ließen sich nur über
+                „Bearbeiten" ändern — dort sucht sie niemand. Parität zu iOS. */}
+            {setzbar ? (<>
+              <IOSListRow trailing={
+                <select value={(exAkt.category_mode === 3) ? 3 : 2} onChange={e => setzeFeld('category_mode', Number(e.target.value))}
+                  className="bg-transparent text-[15px] text-[#8E8E93] text-right outline-none">
+                  <option value={2}>{t('exercise.mode2')}</option>
+                  <option value={3}>{t('exercise.mode3')}</option>
+                </select>}>{t('exercise.statusMode')}</IOSListRow>
+              {exAkt.category_mode === 3 && (
+                <IOSListRow trailing={
+                  <input type="text" value={exAkt.third_label || ''}
+                    onChange={e => setzeFeld('third_label', e.target.value)}
+                    placeholder={t('exercise.thirdDefault')}
+                    className="bg-transparent text-[15px] text-[#8E8E93] text-right outline-none w-36" />}>
+                  {t('exercise.thirdName')}</IOSListRow>
+              )}
+              <IOSListRow trailing={
+                <input type="checkbox" checked={!!exAkt.has_rope_variant}
+                  onChange={e => setzeFeld('has_rope_variant', e.target.checked)}
+                  className="w-[51px] h-[31px] accent-[#34C759]" />}>{t('exercise.ropeVariant')}</IOSListRow>
+              <IOSListRow trailing={
+                <input type="number" min="1" max="50" value={exAkt.default_series ?? 10}
+                  onChange={e => setzeFeld('default_series', Math.min(50, Math.max(1, Number(e.target.value) || 1)))}
+                  className="bg-transparent text-[15px] text-[#8E8E93] text-right outline-none w-16 tabular-nums" />}>
+                {t('exercise.defaultSeries')}</IOSListRow>
+            </>) : (<>
+              <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{is3 ? '3 Kategorien' : 'Geklappt / Nicht'}</span>}>{t('exercise.statusMode')}</IOSListRow>
+              <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{exercise.has_rope_variant ? 'Ja' : 'Nein'}</span>}>{t('exercise.ropeVariant')}</IOSListRow>
+              <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{exercise.default_series ?? 10}</span>}>{t('exercise.defaultSeries')}</IOSListRow>
+            </>)}
             <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{(data.sessions || []).filter(s => s.exerciseId === exercise.id).length}</span>}>{t('exercise.trainingSessions')}</IOSListRow>
             {exercise.active === false && <IOSListRow trailing={<span className="text-[15px] text-[#FF9500]">{t('common.archived')}</span>}>{t('common.status')}</IOSListRow>}
           </IOSList>
