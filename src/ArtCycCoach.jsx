@@ -9021,7 +9021,6 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null 
             </>);
           })()}
         </div>
-        <p className="px-1 text-[12px] leading-snug text-[#8E8E93]">{t('training.runExplainer')}</p>
 
         {/* OVERVIEW — getönte Karten; Erfolgsquote NICHT als Warnung (violet, neutral-positiv) */}
         {/* DIESELBEN VIER KACHELN WIE IM WETTKAMPF (03.11.): Bestleistung ·

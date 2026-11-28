@@ -884,7 +884,6 @@ const dict = {
     // Block 8, 06.10.2026
     'exercises.activeArchived': '{active} aktiv · {archived} archiviert',
     'exercises.countHeading': 'Übungen ({n})',
-    'training.runExplainer': 'Ein Programmdurchlauf, wie im Wettkampf mit Abzügen bewertet. Fließt getrennt in die Statistiken unter „Training" ein.',
     'training.sessionsTotal': '{n} Sessions insgesamt',
     // Block 9: Sortierung, 06.10.2026
     'sort.byTraining': 'Training',
@@ -1794,7 +1793,6 @@ const dict = {
     // Block 8, 06.10.2026
     'exercises.activeArchived': '{active} active · {archived} archived',
     'exercises.countHeading': 'Exercises ({n})',
-    'training.runExplainer': 'A full run through your program, scored with deductions like a competition. It feeds into the statistics separately under “Training”.',
     'training.sessionsTotal': '{n} sessions in total',
     // Block 9: Sortierung, 06.10.2026
     'sort.byTraining': 'Training',
@@ -2699,7 +2697,6 @@ const dict = {
     // Block 8, 06.10.2026
     'exercises.activeArchived': '{active} actifs · {archived} archivés',
     'exercises.countHeading': 'Exercices ({n})',
-    'training.runExplainer': 'Un passage complet du programme, noté avec déductions comme en compétition. Il alimente les statistiques séparément sous « Entraînement ».',
     'training.sessionsTotal': '{n} séances au total',
     // Block 9: Sortierung, 06.10.2026
     'sort.byTraining': 'Entraînement',
@@ -3604,7 +3601,6 @@ const dict = {
     // Block 8, 06.10.2026
     'exercises.activeArchived': '{active} attivi · {archived} archiviati',
     'exercises.countHeading': 'Esercizi ({n})',
-    'training.runExplainer': 'Una prova completa del programma, valutata con detrazioni come in gara. Entra separatamente nelle statistiche sotto «Allenamento».',
     'training.sessionsTotal': '{n} sessioni in totale',
     // Block 9: Sortierung, 06.10.2026
     'sort.byTraining': 'Allenamento',
@@ -4509,7 +4505,6 @@ const dict = {
     // Block 8, 06.10.2026
     'exercises.activeArchived': '{active} activos · {archived} archivados',
     'exercises.countHeading': 'Ejercicios ({n})',
-    'training.runExplainer': 'Una pasada completa del programa, puntuada con deducciones como en competición. Entra por separado en las estadísticas bajo «Entrenamiento».',
     'training.sessionsTotal': '{n} sesiones en total',
     // Block 9: Sortierung, 06.10.2026
     'sort.byTraining': 'Entrenamiento',
@@ -5427,7 +5422,6 @@ const dict = {
     'training.range.thisMonth': 'Tento měsíc',
     'training.range.thisYear': 'Letos',
     'training.recordRun': 'Zadat tréninkový program',
-    'training.runExplainer': 'Průchod programem, hodnocený srážkami jako na závodě. Do statistik vstupuje odděleně pod „Trénink“.',
     'training.runs': 'Tréninková hodnocení',
     'training.scoreRunHint': 'Ohodnoť tréninkový program jako hodnoticí list.',
     'training.searchPlaceholder': 'Hledat (cvik, poznámka, datum např. 15.5.26)',
@@ -6293,7 +6287,6 @@ const dict = {
     'training.range.thisMonth': 'Ez a hónap',
     'training.range.thisYear': 'Ez az év',
     'training.recordRun': 'Edzésprogram rögzítése',
-    'training.runExplainer': 'Egy programátfutás, versenyszerűen levonásokkal pontozva. A statisztikákba külön, az „Edzés” alatt kerül.',
     'training.runs': 'Edzésértékelések',
     'training.scoreRunHint': 'Pontozz egy edzésprogramot úgy, mint egy pontozólapot.',
     'training.searchPlaceholder': 'Keresés (gyakorlat, jegyzet, dátum pl. 2026.05.15.)',
@@ -7159,7 +7152,6 @@ const dict = {
     'training.range.thisMonth': '今月',
     'training.range.thisYear': '今年',
     'training.recordRun': '練習プログラムを記録',
-    'training.runExplainer': 'プログラムの通しを、大会と同じように減点で採点したものです。統計では「練習」として別に扱われます。',
     'training.runs': '練習の採点',
     'training.scoreRunHint': '練習プログラムを採点表のように採点します。',
     'training.searchPlaceholder': '検索（種目・メモ・日付 例: 2026/5/15）',
