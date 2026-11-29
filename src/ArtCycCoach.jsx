@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -5126,6 +5126,7 @@ export default function App() {
   // Feedback-Modal-State auf App-Level — kann aus Dashboard, Settings
   // und ggf. KI-Coach getriggert werden.
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [fbEditorOpen, setFbEditorOpen] = useState(false);
   const openFeedback = () => setFeedbackOpen(true);
 
   // Supabase-Session prüfen + Listener.
@@ -5694,8 +5695,10 @@ export default function App() {
     // Fremdzugriff läuft ausschließlich über Einstellungen → Admin (AdminAccountsView).
     return list;
   }, [dbAthletes, dbAthleteCoaches, dbTeamMembers, session?.user?.id, profile?.role]);
-  // Coaching-Feedback = Soft-Rollout (analog iOS hasCoachingFeedback): nur für Accounts,
-  // die schon Feedback zu EIGENEN Sportlern haben. Feedback-Zähler je Athlet laden.
+  // Rückmeldungen sind seit 29.11.2026 für alle sichtbar. Vorher lag alles hinter
+  // einem Soft-Rollout („nur Konten, die schon Feedback haben") — und daran hing
+  // versehentlich auch das Entwickler-Feedback: Wer noch nie eine Rückmeldung
+  // erfasst hatte, konnte aus der App heraus keinen Fehler melden.
   const [feedbackCounts, setFeedbackCounts] = useState({});
   useEffect(() => {
     if (!session?.user?.id) { setFeedbackCounts({}); return; }
@@ -5703,9 +5706,7 @@ export default function App() {
     fetchFeedbackCounts().then(c => { if (!cancelled) setFeedbackCounts(c || {}); });
     return () => { cancelled = true; };
   }, [session?.user?.id]);
-  const hasCoachingFeedback = useMemo(
-    () => availableAthletes.some(a => (feedbackCounts[a.id] || 0) > 0),
-    [availableAthletes, feedbackCounts]);
+  const hasCoachingFeedback = true;
   // Default-Auswahl: zuletzt gewählter Sportler (pro Konto in localStorage gemerkt,
   // z. B. ein Team), sonst eigener Athlet, sonst der erste verfügbare
   // (= erster managed Sportler für reine Trainer ohne eigenen Eintrag).
@@ -6100,15 +6101,19 @@ export default function App() {
 
   // View dispatcher
   let viewEl;
-  if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onOpenFeedback={hasCoachingFeedback ? openFeedback : null} onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
+  if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onOpenFeedback={openFeedback}
+    onNewRueckmeldung={() => setFbEditorOpen(true)}
+    onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} />;
   else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView data={effectiveData} setData={save} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} />;
-  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} theme={theme} setTheme={setTheme} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={hasCoachingFeedback ? openFeedback : null} />;
+  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} theme={theme} setTheme={setTheme} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView} />;
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
+  else if (view === 'rueckmeldungen') viewEl = <RueckmeldungenView athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises} onBack={() => setView('dashboard')} />;
+  else if (view === 'gruppen') viewEl = <GruppenView myUserId={session?.user?.id || null} onBack={() => setView('einstellungen')} />;
   else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView} defaultName={[profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
   else if (view === 'kuer' || view === 'video') {
     viewEl = <ComingSoon viewId={view} />;
@@ -6274,6 +6279,11 @@ export default function App() {
 
       {/* Globales Feedback-Modal — kann aus Dashboard, Settings o.\xa0a. geöffnet werden */}
       {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
+      {/* Rückmeldung schreiben — ohne Umweg über drei Bildschirme. Genau dieser
+          Weg fehlte: in 173 Zeilen entstanden nur drei wirklich in der App. */}
+      <FeedbackEditor open={fbEditorOpen} athleteId={selectedAthleteId || myAthleteId || null}
+        exercises={dbExercises} entry={null}
+        onClose={() => setFbEditorOpen(false)} onSaved={() => setFbEditorOpen(false)} />
 
       {/* Begrüßung nach Apple-Anmeldung: sagt, dass gerade ein Konto entstanden ist */}
       {showWelcome && (
@@ -7034,7 +7044,7 @@ function trainingWeekStreak(sessions) {
   return n;
 }
 
-function Dashboard({ data, setView, onOpenFeedback, onOpenExercise }) {
+function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExercise }) {
   const { t } = useI18n();
   // Saison-Filter
   const [season, setSeason] = useState('all'); // 'all' | '2026' | '2025' | '90d' | '30d'
@@ -7306,7 +7316,7 @@ function Dashboard({ data, setView, onOpenFeedback, onOpenExercise }) {
           message="Was möchtest du erfassen?"
           actions={[
             { icon: Dumbbell, label: 'Wiederholung erfassen', sublabel: 'Geklappt / nicht — fürs Training', onClick: () => setView('erfassen') },
-            ...(onOpenFeedback ? [{ icon: MessageCircle, label: 'Feedback zur Übung', sublabel: 'Fehlerbild + Handlungsanweisung', onClick: () => onOpenFeedback() }] : []),
+            ...(onNewRueckmeldung ? [{ icon: MessageCircle, label: t('dash.addFeedback'), sublabel: t('fb.problem') + ' · ' + t('fb.advice'), onClick: () => onNewRueckmeldung() }] : []),
           ]}
         />
 
@@ -7459,6 +7469,20 @@ function Dashboard({ data, setView, onOpenFeedback, onOpenExercise }) {
           </div>
         )}
 
+        {/* Die Dokumentation: alles, was dem Sportler zuletzt gesagt wurde, an
+            einer Stelle statt verstreut über die einzelnen Übungen. */}
+        <button onClick={() => setView('rueckmeldungen')}
+          className="w-full card-surface rounded-[22px] p-4 flex items-center gap-3 active:scale-[0.98] transition text-left">
+          <div className="w-11 h-11 rounded-full bg-[#FF9500]/15 flex items-center justify-center shrink-0">
+            <MessageCircle size={20} className="text-[#FF9500]" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-[15px] font-semibold">{t('fb.title')}</div>
+            <div className="text-[13px] text-slate-500 leading-snug">{t('fb.docTitle')}</div>
+          </div>
+          <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />
+        </button>
+
         {onOpenFeedback && (
           <button onClick={onOpenFeedback} className="w-full card-surface rounded-[22px] p-4 flex items-center gap-3 active:scale-[0.98] transition text-left">
             <div className="w-11 h-11 rounded-full bg-[#007AFF]/15 flex items-center justify-center shrink-0"><MessageCircle size={20} className="text-[#007AFF]" /></div>
@@ -7602,6 +7626,20 @@ function Dashboard({ data, setView, onOpenFeedback, onOpenExercise }) {
           </div>
         )}
       </section>
+
+      {/* Die Dokumentation: alles, was dem Sportler zuletzt gesagt wurde, an
+          einer Stelle statt verstreut über die einzelnen Übungen. */}
+      <button onClick={() => setView('rueckmeldungen')}
+        className="w-full card-surface rounded-2xl p-4 flex items-center gap-3 active:scale-[0.98] transition text-left">
+        <div className="w-11 h-11 rounded-full bg-[#FF9500]/15 flex items-center justify-center shrink-0">
+          <MessageCircle size={20} className="text-[#FF9500]" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-[15px] font-semibold">{t('fb.title')}</div>
+          <div className="text-[13px] text-[#8E8E93] leading-snug">{t('fb.docTitle')}</div>
+        </div>
+        <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />
+      </button>
 
       {/* Feedback-Karte — prominenter Eingang ans Ende des Dashboards.
           Geht in dasselbe Modal wie der Eintrag in den Einstellungen. */}
@@ -11107,14 +11145,22 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
         )}
       </IOSList>
 
-      {/* Sportler verwalten (früher eigener Tab) */}
-      <IOSList header={t('nav.sportler')}>
+      {/* Sportler verwalten (früher eigener Tab) + Gruppen */}
+      <IOSList header={t('nav.sportler')} footer={t('group.footer')}>
         <IOSListRow
           onClick={() => setView && setView('sportler')}
           trailing={<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />}>
           <span className="flex items-center gap-3">
             <Users size={18} className="text-[#007AFF]" />
             <span className="text-[15px] font-medium">{t('nav.sportler')}</span>
+          </span>
+        </IOSListRow>
+        <IOSListRow
+          onClick={() => setView && setView('gruppen')}
+          trailing={<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />}>
+          <span className="flex items-center gap-3">
+            <Users size={18} className="text-[#FF9500]" />
+            <span className="text-[15px] font-medium">{t('group.title')}</span>
           </span>
         </IOSListRow>
       </IOSList>
@@ -12261,17 +12307,27 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onS
 // =============================================================
 // FEEDBACK (Coaching-Feedback pro Übung) — Prototyp
 // =============================================================
+// Die Noten bleiben — aber eingeklappt. Ausgefüllt waren sie in 31 von 173
+// Zeilen. Die früheren Auswahllisten für „Wo", „Von wem" und „Art" sind weg:
+// keine ihrer zwölf Antworten kam in den echten Daten vor (dort stehen Namen
+// und Anlässe wie „Dieter Maute" und „Lehrgang Albstadt").
 const FB_RATINGS = [
-  { key: 'r_technik', label: 'Technik' },
-  { key: 'r_ausfuehrung', label: 'Ausführung' },
-  { key: 'r_fortschritt', label: 'Fortschritt' },
-  { key: 'r_programm', label: 'Programm-bereit' },
-  { key: 'r_wettkampf', label: 'Wettkampf-bereit' },
+  { key: 'r_technik', label: 'fb.rTechnik' },
+  { key: 'r_ausfuehrung', label: 'fb.rAusfuehrung' },
+  { key: 'r_fortschritt', label: 'fb.rFortschritt' },
+  { key: 'r_programm', label: 'fb.rProgramm' },
+  { key: 'r_wettkampf', label: 'fb.rWettkampf' },
 ];
-const FB_CONTEXTS = ['Heimtraining', 'Lehrgang', 'C-Kader', 'Wettkampf'];
-const FB_GIVENBY = ['Heimtrainer', 'Lehrgangsleiter', 'Sportler', 'Bundestrainer'];
-const FB_TYPES = ['verbale Korrektur', 'Video-Analyse', 'Dartfish'];
-const FB_RATING_LABEL = { 4: 'gut', 3: 'eher gut', 2: 'eher schlecht', 1: 'schlecht' };
+const FB_RATING_LABEL = { 4: 'fb.note4', 3: 'fb.note3', 2: 'fb.note2', 1: 'fb.note1' };
+const GROUP_KINDS = ['lehrgang', 'kader', 'verein', 'gruppe'];
+const groupKindKey = (k) => ({ kader: 'group.kindKader', verein: 'group.kindVerein',
+  gruppe: 'group.kindGruppe' }[k] || 'group.kindLehrgang');
+const groupRoleKey = (r) => ({ leiter: 'group.roleLeiter', trainer: 'group.roleTrainer' }[r]
+  || 'group.roleSportler');
+// Tag einer Rückmeldung: given_on, ersatzweise der Erfassungstag (Altdaten).
+const fbTag = (f) => (f.given_on || (f.created_at || '').slice(0, 10));
+const heuteIso = () => new Date().toISOString().slice(0, 10);
+const isoVorTagen = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 function fbColor(v) {
   if (v >= 4) return '#34C759';
   if (v === 3) return '#FF9F0A';
@@ -12346,125 +12402,565 @@ function RatingPicker({ value, onChange }) {
   );
 }
 
-function FeedbackEditor({ open, athleteId, exercise, entry, onClose, onSaved }) {
+// Pflicht ist ein Satz. Alles andere ist ein Antipper. Vorher hatte das
+// Formular zehn Felder — ausgefüllt wurden zwei.
+function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, onClose, onSaved }) {
   const { t } = useI18n();
   const [fehlerbild, setFehlerbild] = useState('');
   const [handlung, setHandlung] = useState('');
-  const [context, setContext] = useState('');
-  const [givenBy, setGivenBy] = useState('');
-  const [ftype, setFtype] = useState('');
+  const [datum, setDatum] = useState(heuteIso());
+  const [gruppe, setGruppe] = useState('');
+  const [fremd, setFremd] = useState(false);
+  const [geberName, setGeberName] = useState('');
   const [dartfish, setDartfish] = useState('');
-  const [helpful, setHelpful] = useState(0);
+  const [exRef, setExRef] = useState('');
   const [ratings, setRatings] = useState({});
+  const [notenOffen, setNotenOffen] = useState(false);
+  const [gruppen, setGruppen] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   useEffect(() => {
+    if (!open) return undefined;
+    let ab = false;
+    fetchGroups().then(g => { if (!ab) setGruppen(g || []); });
+    return () => { ab = true; };
+  }, [open]);
+
+  useEffect(() => {
     if (entry) {
       setFehlerbild(entry.fehlerbild || ''); setHandlung(entry.handlungsanweisung || '');
-      setContext(entry.context || ''); setGivenBy(entry.given_by || ''); setFtype(entry.feedback_type || '');
-      setDartfish(entry.dartfish_url || ''); setHelpful(entry.helpful || 0);
+      setDatum(fbTag(entry) || heuteIso());
+      setGruppe(entry.group_id || '');
+      setFremd(!!(entry.given_by && !entry.given_by_user));
+      setGeberName(entry.given_by || '');
+      setDartfish(entry.dartfish_url || '');
+      setExRef(entry.exercise_ref || '');
       setRatings(Object.fromEntries(FB_RATINGS.map(r => [r.key, entry[r.key] || 0])));
+      setNotenOffen(FB_RATINGS.some(r => (entry[r.key] || 0) > 0));
     } else {
-      setFehlerbild(''); setHandlung(''); setContext(''); setGivenBy(''); setFtype('');
-      setDartfish(''); setHelpful(0); setRatings({});
+      setFehlerbild(''); setHandlung(''); setDatum(heuteIso());
+      setGruppe(group?.id || ''); setFremd(false); setGeberName('');
+      setDartfish(''); setExRef(exercise?.id || ''); setRatings({}); setNotenOffen(false);
     }
     setErr('');
-  }, [entry, open]);
+  }, [entry, open, exercise?.id, group?.id]);
 
   if (!open) return null;
   const canSave = (fehlerbild.trim() || handlung.trim()) && !busy && !!athleteId;
+  // Übung: fest vorgegeben (Aufruf aus der Übung) oder hier wählbar.
+  const wahl = exercise || (exercises || []).find(e => e.id === exRef) || null;
 
   const save = async () => {
     if (!canSave) return;
     setBusy(true); setErr('');
+    const { data: { user } } = await supabase.auth.getUser();
     const payload = {
       athlete_id: athleteId,
-      exercise_ref: exercise?.id || null,
-      exercise_name: exercise?.name || '',
-      exercise_code: exercise?.uci_code || '',
+      exercise_ref: wahl?.id || null,
+      exercise_name: wahl?.name || '',
+      exercise_code: wahl?.uci_code || '',
       fehlerbild: fehlerbild.trim(),
       handlungsanweisung: handlung.trim(),
-      context, given_by: givenBy, feedback_type: ftype,
+      given_on: datum || heuteIso(),
+      group_id: gruppe || null,
+      given_by_user: fremd ? null : (user?.id || null),
+      given_by: fremd ? geberName.trim() : '',
       dartfish_url: dartfish.trim(),
-      helpful: helpful || null,
       ...Object.fromEntries(FB_RATINGS.map(r => [r.key, ratings[r.key] || null])),
     };
     const res = entry ? await updateFeedback(entry.id, payload) : await addFeedback(payload);
-    if (res.error) { setErr(res.error.message || 'Speichern fehlgeschlagen'); setBusy(false); return; }
+    if (res.error) { setErr(res.error.message || t('fb.saveFailed')); setBusy(false); return; }
     setBusy(false); onSaved();
   };
 
-  const selRow = (label, val, set, opts) => (
-    <div className="px-4 py-3 flex items-center gap-3">
-      <label className="text-[15px] text-[#3C3C43] w-32 shrink-0">{label}</label>
-      <select value={val} onChange={e => set(e.target.value)}
-        className="flex-1 bg-transparent text-[15px] outline-none appearance-none text-right">
-        <option value="">—</option>
-        {opts.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </div>
-  );
-
   return (
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-[#F2F2F7] rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="sticky top-0 bg-[#F2F2F7]/95 backdrop-blur-xl px-4 py-3 flex items-center justify-between z-10">
-          <button onClick={onClose} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">Abbrechen</button>
-          <h3 className="font-semibold text-[17px]">{entry ? 'Feedback bearbeiten' : 'Neues Feedback'}</h3>
+      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="sticky top-0 bg-[var(--surface,#F2F2F7)]/95 backdrop-blur-xl px-4 py-3 flex items-center justify-between z-10">
+          <button onClick={onClose} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
+          <h3 className="font-semibold text-[17px]">{entry ? t('fb.edit') : t('fb.new')}</h3>
           <button onClick={save} disabled={!canSave}
             className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
-            {busy ? '…' : 'Fertig'}
+            {busy ? '…' : t('common.save')}
           </button>
         </div>
 
         <div className="px-3 py-4 space-y-5">
-          <div className="text-[12px] text-[#8E8E93] px-4 -mb-2">{exercise?.name}</div>
+          {!exercise && (
+            <IOSList header={t('log.exercise')} footer={t('fb.noExerciseFooter')}>
+              <div className="px-4 py-3">
+                <select value={exRef} onChange={e => setExRef(e.target.value)}
+                  className="w-full bg-transparent text-[15px] outline-none">
+                  <option value="">{t('fb.noExercise')}</option>
+                  {(exercises || []).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                </select>
+              </div>
+            </IOSList>
+          )}
+          {exercise && <div className="text-[12px] text-[#8E8E93] px-4 -mb-2">{exercise.name}</div>}
 
-          <IOSList header="Fehlerbild — was stimmt nicht?">
+          <IOSList header={'✗ ' + t('fb.problem')}>
             <div className="px-4 py-3">
               <textarea value={fehlerbild} onChange={e => setFehlerbild(e.target.value)} rows={2}
-                placeholder="z. B. Schulter beim Weitermachen zu weit hinten"
+                placeholder={t('fb.problemPlaceholder')}
                 className="w-full bg-transparent text-[15px] outline-none resize-none placeholder:text-[#C7C7CC]" />
             </div>
           </IOSList>
 
-          <IOSList header="Handlungsanweisung — worauf achten?">
+          <IOSList header={'→ ' + t('fb.advice')} footer={t('fb.oneIsEnough')}>
             <div className="px-4 py-3">
               <textarea value={handlung} onChange={e => setHandlung(e.target.value)} rows={2}
-                placeholder="z. B. Po oben lassen, Schulter weiter vorne"
+                placeholder={t('fb.advicePlaceholder')}
                 className="w-full bg-transparent text-[15px] outline-none resize-none placeholder:text-[#C7C7CC]" />
             </div>
           </IOSList>
 
-          <IOSList header="Kontext">
-            {selRow('Wo', context, setContext, FB_CONTEXTS)}
-            {selRow('Von wem', givenBy, setGivenBy, FB_GIVENBY)}
-            {selRow('Art', ftype, setFtype, FB_TYPES)}
+          <IOSList footer={t('fb.videoFooter')}>
             <div className="px-4 py-3 flex items-center gap-3">
-              <label className="text-[15px] text-[#3C3C43] w-32 shrink-0">Dartfish-Link</label>
+              <label className="text-[15px] w-32 shrink-0">{t('fb.when')}</label>
+              <input type="date" value={datum} onChange={e => setDatum(e.target.value)}
+                className="flex-1 bg-transparent text-[15px] outline-none text-right" />
+            </div>
+            {gruppen.length > 0 && (
+              <div className="px-4 py-3 flex items-center gap-3">
+                <label className="text-[15px] w-32 shrink-0">{t('fb.where')}</label>
+                <select value={gruppe} onChange={e => setGruppe(e.target.value)}
+                  className="flex-1 bg-transparent text-[15px] outline-none appearance-none text-right">
+                  <option value="">{t('fb.whereNone')}</option>
+                  {gruppen.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select>
+              </div>
+            )}
+            <div className="px-4 py-3 flex items-center gap-3">
+              <label className="text-[15px] w-32 shrink-0">{t('fb.from')}</label>
+              <select value={fremd ? 'other' : 'me'} onChange={e => setFremd(e.target.value === 'other')}
+                className="flex-1 bg-transparent text-[15px] outline-none appearance-none text-right">
+                <option value="me">{t('fb.fromMe')}</option>
+                <option value="other">{t('fb.fromOther')}</option>
+              </select>
+            </div>
+            {fremd && (
+              <div className="px-4 py-3 flex items-center gap-3">
+                <label className="text-[15px] w-32 shrink-0">{t('fb.fromNamePlaceholder')}</label>
+                <input value={geberName} onChange={e => setGeberName(e.target.value)}
+                  className="flex-1 bg-transparent text-[15px] outline-none text-right placeholder:text-[#C7C7CC]" />
+              </div>
+            )}
+            <div className="px-4 py-3 flex items-center gap-3">
+              <label className="text-[15px] w-32 shrink-0">Video</label>
               <input value={dartfish} onChange={e => setDartfish(e.target.value)} inputMode="url"
-                placeholder="https://dartfi.sh/…"
+                placeholder="https://…"
                 className="flex-1 bg-transparent text-[15px] outline-none text-right placeholder:text-[#C7C7CC]" />
             </div>
           </IOSList>
 
-          <IOSList header="Bewertung (1–4)" footer="4 = gut · 3 = eher gut · 2 = eher schlecht · 1 = schlecht">
-            {FB_RATINGS.map(r => (
-              <div key={r.key} className="px-4 py-3 flex items-center justify-between gap-3">
-                <span className="text-[15px] text-[#3C3C43]">{r.label}</span>
-                <RatingPicker value={ratings[r.key] || 0} onChange={v => setRatings(s => ({ ...s, [r.key]: v }))} />
+          <IOSList footer={t('fb.assessmentFooter')}>
+            <button onClick={() => setNotenOffen(o => !o)}
+              className="w-full px-4 py-3 flex items-center justify-between text-left active:opacity-60">
+              <span className="text-[15px]">{t('fb.assessment')}</span>
+              <ChevronRight size={16} className={'text-[#C7C7CC] transition ' + (notenOffen ? 'rotate-90' : '')} />
+            </button>
+            {notenOffen && FB_RATINGS.map(r => (
+              <div key={r.key} className="px-4 py-3 flex items-center justify-between gap-3 border-t border-[#C6C6C8]/40">
+                <span className="text-[15px]">{t(r.label)}</span>
+                <RatingPicker value={ratings[r.key] || 0} onChange={v => setRatings(st => ({ ...st, [r.key]: v }))} />
               </div>
             ))}
-            <div className="px-4 py-3 flex items-center justify-between gap-3">
-              <span className="text-[15px] text-[#3C3C43]">{t('feedback.helpful')}</span>
-              <RatingPicker value={helpful} onChange={setHelpful} />
-            </div>
           </IOSList>
 
           {err && <div className="text-[13px] text-[#FF3B30] px-4">✗ {err}</div>}
         </div>
       </div>
+    </div>
+  );
+}
+
+// Eine Rückmeldung als Zeile — gleiche Darstellung in der Übung, auf dem
+// Dashboard und in der Dokumentations-Liste.
+function RueckmeldungZeile({ f, gruppen = [], namen = {}, zeigeUebung = true, zeigeDatum = true, onEdit, onDelete }) {
+  const { t } = useI18n();
+  const tag = fbTag(f);
+  const datumText = tag === heuteIso() ? t('date.today')
+    : tag === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(tag);
+  const anlass = (gruppen.find(g => g.id === f.group_id) || {}).name
+    || (f.context || '').trim() || null;
+  const geber = (f.given_by_user && namen[f.given_by_user]) || (f.given_by || '').trim() || null;
+  const meta = [zeigeDatum ? datumText : null, anlass, geber,
+    zeigeUebung && f.exercise_name ? f.exercise_name : null].filter(Boolean).join(' · ');
+  const noten = FB_RATINGS.filter(r => (f[r.key] || 0) > 0);
+  return (
+    <div className="px-4 py-3.5">
+      {f.fehlerbild && (
+        <div className="text-[14px] leading-snug">
+          <span className="text-[#FF453A] font-medium">✗ </span>{f.fehlerbild}
+        </div>
+      )}
+      {f.handlungsanweisung && (
+        <div className="text-[14px] leading-snug mt-1">
+          <span className="text-[#34C759] font-medium">→ </span>{f.handlungsanweisung}
+        </div>
+      )}
+      {meta && <div className="text-[12px] text-[#8E8E93] mt-1.5">{meta}</div>}
+      {noten.length > 0 && (
+        <div className="text-[12px] text-[#FF9500] font-medium mt-1">
+          {noten.map(r => `${t(r.label)} ${f[r.key]}/4`).join(' · ')}
+        </div>
+      )}
+      <div className="flex items-center justify-between mt-2">
+        {f.dartfish_url
+          ? <a href={f.dartfish_url} target="_blank" rel="noreferrer"
+               className="text-[12px] text-[#007AFF] font-medium active:opacity-60">{t('feedback.video')} ↗</a>
+          : <span />}
+        <div className="flex gap-1">
+          {onEdit && <button onClick={() => onEdit(f)}
+            className="p-1.5 text-[#007AFF] active:bg-[#D1D1D6]/40 rounded-full"><Edit2 size={15} /></button>}
+          {onDelete && <button onClick={() => onDelete(f.id)}
+            className="p-1.5 text-[#FF3B30] active:bg-[#D1D1D6]/40 rounded-full"><Trash2 size={15} /></button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+// =============================================================
+// DIE DOKUMENTATION — alles, was einem Sportler gesagt wurde, an einer
+// Stelle. Vorher gab es Rückmeldungen nur je Übung; wer wissen wollte, was
+// in den letzten Wochen überhaupt gesagt wurde, musste Übung für Übung
+// durchklicken.
+// =============================================================
+function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null, onBack }) {
+  const { t } = useI18n();
+  const [alle, setAlle] = useState([]);
+  const [gruppen, setGruppen] = useState([]);
+  const [namen, setNamen] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editEntry, setEditEntry] = useState(null);
+
+  const load = useCallback(async () => {
+    if (!athleteId) { setAlle([]); setLoading(false); return; }
+    setLoading(true);
+    const fb = await fetchFeedback(athleteId);
+    // Auf athlete_id gefiltert kommt es schon aus der Abfrage — zur Sicherheit
+    // trotzdem hier noch einmal: ein Leiter darf fremde Zeilen lesen.
+    setAlle((fb || []).filter(f => f.athlete_id === athleteId));
+    setLoading(false);
+  }, [athleteId]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let ab = false;
+    fetchGroups().then(g => { if (!ab) setGruppen(g || []); });
+    fetchProfiles().then(ps => {
+      if (ab) return;
+      const m = {};
+      for (const pr of (ps || [])) m[pr.id] = [pr.display_name, pr.last_name].filter(Boolean).join(' ');
+      setNamen(m);
+    });
+    return () => { ab = true; };
+  }, []);
+
+  const suche = q.trim().toLowerCase();
+  const treffer = suche
+    ? alle.filter(f => [f.fehlerbild, f.handlungsanweisung, f.exercise_name, f.context, f.given_by]
+        .some(v => (v || '').toLowerCase().includes(suche)))
+    : alle;
+  const tage = useMemo(() => {
+    const m = new Map();
+    for (const f of treffer) {
+      const k = fbTag(f);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(f);
+    }
+    return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  }, [treffer]);
+
+  const del = async (id) => {
+    if (!confirm(t('feedback.deleteConfirm'))) return;
+    await deleteFeedback(id); load();
+  };
+  const tagText = (k) => (k === heuteIso() ? t('date.today')
+    : k === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(k));
+
+  return (
+    <div className="space-y-5">
+      <header className="pt-2 px-1">
+        {onBack && (
+          <button onClick={onBack} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+          </button>
+        )}
+        <div className="flex items-end justify-between gap-3">
+          <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel || t('fb.title')}</h1>
+          {athleteId && (
+            <button onClick={() => { setEditEntry(null); setEditorOpen(true); }}
+              className="text-[15px] text-[#FF9500] font-semibold active:opacity-60 flex items-center gap-1 shrink-0">
+              <Plus size={16} /> {t('fb.new')}
+            </button>
+          )}
+        </div>
+      </header>
+
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder={t('common.search')}
+        className="w-full card-surface rounded-2xl px-4 py-2.5 text-[15px] outline-none placeholder:text-[#C7C7CC]" />
+
+      {loading ? (
+        <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('common.loadingShort')}</div>
+      ) : tage.length === 0 ? (
+        <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">
+          {suche ? t('fb.noHits') : t('fb.listEmpty')}
+        </div>
+      ) : tage.map(([k, liste]) => (
+        <IOSList key={k} header={tagText(k)}>
+          {liste.map(f => (
+            <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} zeigeDatum={false}
+              onEdit={(x) => { setEditEntry(x); setEditorOpen(true); }} onDelete={del} />
+          ))}
+        </IOSList>
+      ))}
+
+      <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={null} entry={editEntry}
+        group={group} exercises={exercises}
+        onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
+    </div>
+  );
+}
+
+// =============================================================
+// GRUPPEN — Lehrgang, Kader, Verein. Ein Code für fünfzehn Leute statt
+// fünfzehn Einzel-Einladungen. Beitritt gibt NUR die Rückmeldungen frei.
+// =============================================================
+function GruppenView({ myUserId, onBack }) {
+  const { t } = useI18n();
+  const [gruppen, setGruppen] = useState([]);
+  const [mitglieder, setMitglieder] = useState([]);
+  const [namen, setNamen] = useState({});
+  const [offen, setOffen] = useState(null);       // id der geöffneten Gruppe
+  const [zeigeSportler, setZeigeSportler] = useState(null); // {athleteId, name}
+  const [neuOffen, setNeuOffen] = useState(false);
+  const [beitrittOffen, setBeitrittOffen] = useState(false);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState('lehrgang');
+  const [code, setCode] = useState('');
+  const [fehler, setFehler] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const [g, m] = await Promise.all([fetchGroups(), fetchGroupMembers()]);
+    setGruppen(g || []); setMitglieder(m || []);
+    setNamen(await fetchAthleteNames((m || []).map(x => x.athlete_id)));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const mitgliederVon = (gid) => mitglieder.filter(m => m.group_id === gid);
+  const meine = (g) => mitgliederVon(g.id).find(m => m.user_id === myUserId) || null;
+  const leitet = (g) => g.created_by === myUserId || ['leiter', 'trainer'].includes(meine(g)?.role);
+  const verwaltet = (g) => g.created_by === myUserId || meine(g)?.role === 'leiter';
+  const mitgliedName = (m) => namen[m.athlete_id] || '—';
+
+  const anlegen = async () => {
+    setBusy(true); setFehler('');
+    const res = await createGroup({ name, kind });
+    setBusy(false);
+    if (res.error) { setFehler(res.error.message); return; }
+    setNeuOffen(false); setName(''); await load();
+  };
+  const beitreten = async () => {
+    setBusy(true); setFehler('');
+    const res = await joinGroupByCode(code);
+    setBusy(false);
+    if (res.error) { setFehler(t('group.joinFailed')); return; }
+    setBeitrittOffen(false); setCode(''); await load();
+  };
+
+  if (zeigeSportler) {
+    const g = gruppen.find(x => x.id === offen) || null;
+    return <RueckmeldungenView athleteId={zeigeSportler.athleteId} titel={zeigeSportler.name}
+      group={g} onBack={() => setZeigeSportler(null)} />;
+  }
+
+  const detail = gruppen.find(g => g.id === offen);
+  if (detail) {
+    const ms = [...mitgliederVon(detail.id)].sort((a, b) => {
+      const al = ['leiter', 'trainer'].includes(a.role), bl = ['leiter', 'trainer'].includes(b.role);
+      if (al !== bl) return al ? -1 : 1;
+      return mitgliedName(a).localeCompare(mitgliedName(b));
+    });
+    return (
+      <div className="space-y-5">
+        <header className="pt-2 px-1">
+          <button onClick={() => setOffen(null)} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('group.title')}
+          </button>
+          <h1 className="text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
+          <p className="text-[#8E8E93] text-[15px] mt-1">{t(groupKindKey(detail.kind))}</p>
+        </header>
+
+        {leitet(detail) ? (
+          <IOSList header={t('group.members')} footer={t('group.membersFooter')}>
+            {ms.length === 0 ? <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('group.noMembers')}</div> : null}
+            {ms.map(m => (
+              <div key={m.id} className="px-4 py-3 flex items-center gap-3">
+                <button disabled={!m.athlete_id}
+                  onClick={() => setZeigeSportler({ athleteId: m.athlete_id, name: mitgliedName(m) })}
+                  className="flex-1 text-left active:opacity-60 disabled:opacity-100">
+                  <div className="text-[15px]">{mitgliedName(m)}</div>
+                  <div className="text-[12px] text-[#8E8E93]">
+                    {['leiter', 'trainer'].includes(m.role) && (
+                      <span className="text-[#FF9500] font-semibold">{t(groupRoleKey(m.role))} · </span>
+                    )}
+                    {m.athlete_id ? t('group.youMember') : t('group.noAthlete')}
+                  </div>
+                </button>
+                {verwaltet(detail) && m.user_id !== myUserId && (
+                  <>
+                    <button onClick={async () => {
+                      await setGroupMemberRole(m.id, ['leiter', 'trainer'].includes(m.role) ? 'sportler' : 'trainer');
+                      await load();
+                    }} className="text-[12px] text-[#007AFF] active:opacity-60">
+                      {t(['leiter', 'trainer'].includes(m.role) ? 'group.makeAthlete' : 'group.makeTrainer')}
+                    </button>
+                    <button onClick={async () => {
+                      if (!confirm(t('group.removeTitle').replace('{name}', mitgliedName(m)) + '\n' + t('group.removeMessage'))) return;
+                      await removeGroupMember(m.id); await load();
+                    }} className="p-1.5 text-[#FF3B30] active:opacity-60"><Trash2 size={15} /></button>
+                  </>
+                )}
+              </div>
+            ))}
+          </IOSList>
+        ) : (
+          <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93] leading-snug">
+            {t('group.memberInfo')}
+          </div>
+        )}
+
+        {verwaltet(detail) && (
+          <IOSList header={t('group.code')} footer={t('group.codeFooter')}>
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-[20px] font-semibold tracking-[3px]">{detail.join_code || '—'}</span>
+              {detail.join_code && (
+                <button onClick={() => navigator.clipboard?.writeText(detail.join_code)}
+                  className="text-[13px] text-[#007AFF] active:opacity-60">{t('common.copy')}</button>
+              )}
+            </div>
+            <button onClick={async () => {
+              if (!confirm(t('group.newCodeTitle') + '\n' + t('group.newCodeMessage'))) return;
+              await regenerateGroupCode(detail.id); await load();
+            }} className="w-full px-4 py-3 text-left text-[15px] text-[#8E8E93] active:opacity-60">
+              {t('group.newCode')}
+            </button>
+          </IOSList>
+        )}
+
+        <IOSList>
+          {verwaltet(detail) ? (
+            <button onClick={async () => {
+              const n = prompt(t('group.namePlaceholder'), detail.name);
+              if (n === null) return;
+              await updateGroup(detail.id, { name: n.trim() || detail.name }); await load();
+            }} className="w-full px-4 py-3 text-left text-[15px] active:opacity-60">{t('group.rename')}</button>
+          ) : null}
+          {verwaltet(detail) ? (
+            <button onClick={async () => {
+              if (!confirm(t('group.deleteTitle') + '\n' + t('group.deleteMessage'))) return;
+              await deleteGroup(detail.id); setOffen(null); await load();
+            }} className="w-full px-4 py-3 text-left text-[15px] text-[#FF3B30] active:opacity-60">{t('group.delete')}</button>
+          ) : null}
+          {!verwaltet(detail) && meine(detail) ? (
+            <button onClick={async () => {
+              if (!confirm(t('group.leaveTitle') + '\n' + t('group.leaveMessage'))) return;
+              await removeGroupMember(meine(detail).id); setOffen(null); await load();
+            }} className="w-full px-4 py-3 text-left text-[15px] text-[#FF3B30] active:opacity-60">{t('group.leave')}</button>
+          ) : null}
+        </IOSList>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <header className="pt-2 px-1">
+        {onBack && (
+          <button onClick={onBack} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+          </button>
+        )}
+        <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('group.title')}</h1>
+      </header>
+
+      {gruppen.length === 0 ? (
+        <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('group.empty')}</div>
+      ) : (
+        <IOSList header={t('group.mine')}>
+          {gruppen.map(g => {
+            const n = mitgliederVon(g.id).length;
+            return (
+              <button key={g.id} onClick={() => setOffen(g.id)}
+                className="w-full px-4 py-3 text-left active:opacity-60 flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="text-[15px] font-medium">{g.name}</div>
+                  <div className="text-[12px] text-[#8E8E93]">
+                    {t(groupKindKey(g.kind))} · {t(n === 1 ? 'group.countOne' : 'group.count').replace('{n}', n)} · {leitet(g) ? t('group.youLead') : t('group.youMember')}
+                  </div>
+                </div>
+                <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />
+              </button>
+            );
+          })}
+        </IOSList>
+      )}
+
+      <IOSList footer={t('group.footer')}>
+        <button onClick={() => { setNeuOffen(true); setFehler(''); }}
+          className="w-full px-4 py-3 text-left text-[15px] text-[#FF9500] font-medium active:opacity-60">
+          {t('group.create')}
+        </button>
+        <button onClick={() => { setBeitrittOffen(true); setFehler(''); }}
+          className="w-full px-4 py-3 text-left text-[15px] text-[#FF9500] font-medium active:opacity-60">
+          {t('group.join')}
+        </button>
+      </IOSList>
+
+      {neuOffen && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setNeuOffen(false)}>
+          <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-4 space-y-4" onClick={e => e.stopPropagation()}>
+            <h3 className="font-semibold text-[17px]">{t('group.create')}</h3>
+            <input value={name} onChange={e => setName(e.target.value)} placeholder={t('group.namePlaceholder')}
+              className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none" />
+            <select value={kind} onChange={e => setKind(e.target.value)}
+              className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
+              {GROUP_KINDS.map(k => <option key={k} value={k}>{t(groupKindKey(k))}</option>)}
+            </select>
+            <p className="text-[12px] text-[#8E8E93] leading-snug">{t('group.createFooter')}</p>
+            {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
+            <div className="flex gap-2">
+              <button onClick={() => setNeuOffen(false)} className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px]">{t('common.cancel')}</button>
+              <button onClick={anlegen} disabled={!name.trim() || busy}
+                className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">{t('common.save')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {beitrittOffen && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setBeitrittOffen(false)}>
+          <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-4 space-y-4" onClick={e => e.stopPropagation()}>
+            <h3 className="font-semibold text-[17px]">{t('group.join')}</h3>
+            <input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="ABC123"
+              className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[20px] font-semibold tracking-[3px] outline-none" />
+            <p className="text-[12px] text-[#8E8E93] leading-snug">{t('group.joinFooter')}</p>
+            {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
+            <div className="flex gap-2">
+              <button onClick={() => setBeitrittOffen(false)} className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px]">{t('common.cancel')}</button>
+              <button onClick={beitreten} disabled={code.trim().length < 4 || busy}
+                className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">{t('group.joinAction')}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -12476,6 +12972,20 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false }) {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
   const [open, setOpen] = useState(defaultOpen);
+  // Für die Meta-Zeile: Gruppenname statt UUID, Personenname statt UUID.
+  const [gruppen, setGruppen] = useState([]);
+  const [namen, setNamen] = useState({});
+  useEffect(() => {
+    let ab = false;
+    fetchGroups().then(g => { if (!ab) setGruppen(g || []); });
+    fetchProfiles().then(ps => {
+      if (ab) return;
+      const m = {};
+      for (const pr of (ps || [])) m[pr.id] = [pr.display_name, pr.last_name].filter(Boolean).join(' ');
+      setNamen(m);
+    });
+    return () => { ab = true; };
+  }, []);
 
   const load = useCallback(async () => {
     if (!athleteId) { setEntries([]); setLoading(false); return; }
@@ -12528,12 +13038,12 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false }) {
     <div className="space-y-1.5">
       <div className="flex items-center justify-between px-1">
         <span className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium pl-3">
-          Feedback{entries.length ? ` (${entries.length})` : ''}
+          {t('fb.title')}{entries.length ? ` (${entries.length})` : ''}
         </span>
         {athleteId && (
           <button onClick={() => { setEditEntry(null); setEditorOpen(true); }}
             className="text-[13px] text-[#FF9500] font-semibold active:opacity-60 flex items-center gap-1 pr-1">
-            <Plus size={14} /> Feedback
+            <Plus size={14} /> {t('fb.new')}
           </button>
         )}
       </div>
@@ -12563,37 +13073,10 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false }) {
       ) : (
         <div className="bg-white rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
           {(open ? entries : entries.slice(0, 2)).map((f, idx) => (
-            <div key={f.id} className={'px-4 py-3.5 ' + (idx > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
-              {f.fehlerbild && (
-                <div className="text-[14px] text-black leading-snug">
-                  <span className="text-[#FF453A] font-medium">✗ </span>{f.fehlerbild}
-                </div>
-              )}
-              {f.handlungsanweisung && (
-                <div className="text-[14px] text-black leading-snug mt-1">
-                  <span className="text-[#34C759] font-medium">→ </span>{f.handlungsanweisung}
-                </div>
-              )}
-              {(() => {
-                const variant = (f.exercise_name && f.exercise_name.trim().toLowerCase() !== (exercise.name || '').trim().toLowerCase()) ? f.exercise_name.trim() : null;
-                const metaText = [variant, f.given_by, f.context, f.feedback_type].filter(Boolean).join(' · ');
-                if (!metaText && !f.dartfish_url) return null;
-                return (
-                  <div className="text-[12px] text-[#8E8E93] mt-1.5">
-                    {metaText}
-                    {f.dartfish_url && <>{metaText ? ' · ' : ''}<a href={f.dartfish_url} target="_blank" rel="noreferrer" className="text-[#007AFF] font-medium active:opacity-60">Dartfish ↗</a></>}
-                  </div>
-                );
-              })()}
-              <div className="flex items-center justify-between mt-2">
-                <span className="text-[11px] text-[#C7C7CC]">{formatDateShort(f.created_at)}</span>
-                <div className="flex gap-1">
-                  <button onClick={() => { setEditEntry(f); setEditorOpen(true); }}
-                    className="p-1.5 text-[#007AFF] active:bg-[#D1D1D6]/40 rounded-full"><Edit2 size={15} /></button>
-                  <button onClick={() => del(f.id)}
-                    className="p-1.5 text-[#FF3B30] active:bg-[#D1D1D6]/40 rounded-full"><Trash2 size={15} /></button>
-                </div>
-              </div>
+            <div key={f.id} className={idx > 0 ? 'border-t border-[#C6C6C8]/40' : ''}>
+              <RueckmeldungZeile f={f} gruppen={gruppen} namen={namen} zeigeUebung={false}
+                onEdit={(x) => { setEditEntry(x); setEditorOpen(true); }}
+                onDelete={del} />
             </div>
           ))}
         </div>
@@ -12602,7 +13085,7 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false }) {
       {athleteId && !loading && entries.length > 2 && (
         <button onClick={() => setOpen(o => !o)}
           className="w-full text-[13px] text-[#007AFF] font-medium py-1 active:opacity-60">
-          {open ? 'Weniger anzeigen' : `Alle ${entries.length} Feedbacks anzeigen`}
+          {open ? t('common.showLess') : t('fb.showAll').replace('{n}', entries.length)}
         </button>
       )}
 
@@ -12926,7 +13409,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
         )}
 
         {/* Feedback — Soft-Rollout: nur für Accounts mit bestehenden Feedback-Daten (analog iOS) */}
-        {data._hasCoachingFeedback && <FeedbackSection athleteId={data._viewingAthleteId || null} exercise={exercise} />}
+        <FeedbackSection athleteId={data._viewingAthleteId || null} exercise={exercise} />
 
         {/* 07b — Übung (Stammdaten-Infozeile, Parität zu iOS) */}
         <div className="pt-2 space-y-2">
@@ -13612,7 +14095,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   // Einheitliches Tor wie im Übungs-Detail: nur Accounts MIT eigenen Feedback-Daten
   // sehen die Feedback-Hinweise. Vorher hing die Liste am Prototyp-Schalter, das
   // Detail an den Daten — dieselbe Übung zeigte je Bildschirm etwas anderes.
-  const proto = !!data._hasCoachingFeedback;
+  const proto = true;   // Rollout-Mauer ist weg (29.11.2026)
   const viewingAthleteId = data._viewingAthleteId || null;
   const [feedbackEntries, setFeedbackEntries] = useState([]);
   useEffect(() => {

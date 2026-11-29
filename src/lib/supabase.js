@@ -297,6 +297,7 @@ export async function fetchFeedback(athleteId) {
     .select('*')
     .eq('athlete_id', athleteId)
     .is('deleted_at', null)
+    .order('given_on', { ascending: false })
     .order('created_at', { ascending: false });
   if (error) { console.warn('feedback fetch fehlgeschlagen:', error.message); return []; }
   return data || [];
@@ -320,6 +321,97 @@ export async function updateFeedback(id, fields) {
 export async function deleteFeedback(id) {
   const { error } = await supabase.from('feedback_entries').update({ deleted_at: new Date().toISOString() }).eq('id', id);
   return { error };
+}
+
+// =============================================================
+// GRUPPEN — Lehrgang, Kader, Verein: eine LISTE VON MENSCHEN.
+// Nicht das „Team" (athletes.type='team'), das selbst ein Programm fährt.
+// Beitritt gibt NUR die Rückmeldungen frei (share='feedback').
+// =============================================================
+
+const GROUP_COLS = 'id, name, kind, created_by, join_code, note, created_at';
+const GROUP_MEMBER_COLS = 'id, group_id, user_id, athlete_id, role, share, joined_at';
+
+export async function fetchGroups() {
+  const { data, error } = await supabase
+    .from('groups').select(GROUP_COLS).is('deleted_at', null)
+    .order('created_at', { ascending: false });
+  if (error) { console.warn('groups fetch fehlgeschlagen:', error.message); return []; }
+  return data || [];
+}
+
+export async function fetchGroupMembers() {
+  const { data, error } = await supabase
+    .from('group_members').select(GROUP_MEMBER_COLS).order('joined_at', { ascending: true });
+  if (error) { console.warn('group_members fetch fehlgeschlagen:', error.message); return []; }
+  return data || [];
+}
+
+// Legt die Gruppe an, trägt den Gründer als Leitung ein und erzeugt den Code.
+export async function createGroup({ name, kind = 'lehrgang' }) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: { message: 'Nicht angemeldet' } };
+  const sauber = (name || '').trim();
+  if (!sauber) return { error: { message: 'Name fehlt' } };
+  const { data: g, error } = await supabase
+    .from('groups').insert({ name: sauber, kind, created_by: user.id }).select(GROUP_COLS).single();
+  if (error) return { error };
+  const { data: me } = await supabase
+    .from('athletes').select('id').eq('auth_user_id', user.id).limit(1).maybeSingle();
+  const { error: memErr } = await supabase.from('group_members').insert({
+    group_id: g.id, user_id: user.id, athlete_id: me?.id || null,
+    role: 'leiter', share: 'feedback', added_by: user.id,
+  });
+  if (memErr) console.warn('Leitung-Zuordnung fehlgeschlagen:', memErr.message);
+  const code = await regenerateGroupCode(g.id);
+  return { data: { ...g, join_code: code.data || g.join_code } };
+}
+
+export async function updateGroup(id, fields) {
+  const { data, error } = await supabase
+    .from('groups').update(fields).eq('id', id).select(GROUP_COLS).single();
+  return { data, error };
+}
+
+// Papierkorb statt endgültig — wie überall sonst (30 Tage).
+export async function deleteGroup(id) {
+  const { error } = await supabase
+    .from('groups').update({ deleted_at: new Date().toISOString() }).eq('id', id);
+  return { error };
+}
+
+export async function regenerateGroupCode(groupId) {
+  const { data, error } = await supabase.rpc('regenerate_group_code', { gid: groupId });
+  if (error) console.warn('regenerate_group_code fehlgeschlagen:', error.message);
+  return { data, error };
+}
+
+export async function joinGroupByCode(code) {
+  const normalized = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const { data, error } = await supabase.rpc('join_group', { input_code: normalized });
+  return { data, error };
+}
+
+export async function removeGroupMember(memberId) {
+  const { error } = await supabase.from('group_members').delete().eq('id', memberId);
+  return { error };
+}
+
+export async function setGroupMemberRole(memberId, role) {
+  const { error } = await supabase.from('group_members').update({ role }).eq('id', memberId);
+  return { error };
+}
+
+// Namen der Mitglieder: RLS gibt Leitung/Trainern genau diese Zeilen frei.
+export async function fetchAthleteNames(ids) {
+  const liste = [...new Set((ids || []).filter(Boolean))];
+  if (!liste.length) return {};
+  const { data, error } = await supabase
+    .from('athletes').select('id, name, last_name').in('id', liste);
+  if (error) { console.warn('athlete names fehlgeschlagen:', error.message); return {}; }
+  const out = {};
+  for (const a of (data || [])) out[a.id] = [a.name, a.last_name].filter(Boolean).join(' ');
+  return out;
 }
 
 // =============================================================

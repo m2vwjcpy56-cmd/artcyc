@@ -18,7 +18,7 @@
 //
 // Dieses Modul hat bewusst KEINE Seiteneffekte beim Import.
 
-const DB_KEY = 'artcyc:demo-db:v1';
+const DB_KEY = 'artcyc:demo-db:v2';   // v2: Gruppen + Rückmeldungen im Startbestand
 const FLAG_KEY = 'artcyc:demo';
 
 export const DEMO_USER = { id: 'dddddddd-0000-4000-8000-000000000001', email: 'demo@artcyc.local' };
@@ -71,6 +71,9 @@ function seed() {
       claim_code_used_at: null, join_code: 'RVR42X', created_at: '2024-03-01T10:00:00Z' },
   ];
   const [A1, A2, T1] = athletes.map(a => a.id);
+  // Feste Gruppen-IDs: die Rückmeldungen unten verweisen darauf.
+  const G1 = 'a0000000-0000-4000-8000-000000000001';
+  const G2 = 'a0000000-0000-4000-8000-000000000002';
   const ex = (id, name, code, points, extra = {}) => ({
     id, owner_id: ME, name, uci_code: code, uci_disc: '1er', points, active: true, category_mode: 2,
     third_label: null, success_label: null, fail_label: null, default_series: 10, target_rate: null,
@@ -167,7 +170,43 @@ function seed() {
     ],
     coach_invites: [],
     exercises, sessions, programs, competitions,
-    feedback_entries: [],
+    // Rückmeldungen — einmal mit Übung, einmal mit Noten, einmal ohne Übung
+    // (zum ganzen Lehrgangstag). Ohne sie wäre nur der leere Zustand prüfbar.
+    feedback_entries: [
+      { id: uuid(), athlete_id: A1, exercise_ref: 'e0000000-0000-4000-8000-000000000002',
+        exercise_name: 'Lenkerstand', exercise_code: '',
+        fehlerbild: 'Auslösen nicht effektiv, Lenkerbewegung beim Vordrehen',
+        handlungsanweisung: 'Verdrehen langsam beschleunigen, weiter und mit mehr Armspannung',
+        dartfish_url: '', context: '', given_by: '', feedback_type: '',
+        given_on: isoDaysAgo(0), group_id: G1, given_by_user: ME,
+        created_by: ME, created_at: now, deleted_at: null },
+      { id: uuid(), athlete_id: A1, exercise_ref: 'e0000000-0000-4000-8000-000000000001',
+        exercise_name: 'Maute-Sprung', exercise_code: '',
+        fehlerbild: 'viel Bewegung im Oberkörper',
+        handlungsanweisung: 'Schwung aus der Drehung mitnehmen',
+        dartfish_url: 'https://dartfi.sh/beispiel', context: '', given_by: 'Dieter Maute', feedback_type: '',
+        r_technik: 3, r_ausfuehrung: 2, r_fortschritt: 3, r_programm: 2, r_wettkampf: 2,
+        given_on: isoDaysAgo(1), group_id: G1, given_by_user: null,
+        created_by: ME, created_at: new Date(Date.now() - 86400000).toISOString(), deleted_at: null },
+      { id: uuid(), athlete_id: A1, exercise_ref: null, exercise_name: '', exercise_code: '',
+        fehlerbild: 'Nach zwei Runden war es relativ monoton',
+        handlungsanweisung: 'Die einzelnen Übungen sind gut auftrainiert — jetzt am Übergang arbeiten',
+        dartfish_url: '', context: '', given_by: '', feedback_type: '',
+        given_on: isoDaysAgo(9), group_id: null, given_by_user: ME,
+        created_by: ME, created_at: new Date(Date.now() - 9 * 86400000).toISOString(), deleted_at: null },
+    ],
+    // Gruppen: eine geleitete (Lehrgang) und eine, in der ich nur Mitglied bin.
+    groups: [
+      { id: G1, name: 'Lehrgang Albstadt', kind: 'lehrgang', created_by: ME,
+        join_code: 'K7FMQ2', note: null, created_at: '2026-08-01T10:00:00Z', deleted_at: null },
+      { id: G2, name: 'C-Kader', kind: 'kader', created_by: OTHER_COACH,
+        join_code: null, note: null, created_at: '2026-02-01T10:00:00Z', deleted_at: null },
+    ],
+    group_members: [
+      { id: uuid(), group_id: G1, user_id: ME, athlete_id: A1, role: 'leiter', share: 'feedback', joined_at: now, added_by: ME },
+      { id: uuid(), group_id: G1, user_id: null, athlete_id: A2, role: 'sportler', share: 'feedback', joined_at: now, added_by: ME },
+      { id: uuid(), group_id: G2, user_id: ME, athlete_id: A1, role: 'sportler', share: 'feedback', joined_at: now, added_by: OTHER_COACH },
+    ],
     // Ein Ziel, damit die Zielkarte im Demo-Modus überhaupt etwas zeigt —
     // ohne sie wäre nur der leere Zustand („Ziel setzen") prüfbar.
     goals: [{
@@ -320,6 +359,23 @@ function rpc(name, args = {}) {
       const tm = table('team_members');
       if (me && !tm.some(m => m.team_id === t.id && m.athlete_id === me.id)) tm.push({ id: uuid(), team_id: t.id, athlete_id: me.id, role: 'member', added_by: ME, created_at: new Date().toISOString() });
       persist(); return ok({ team_id: t.id, team_name: t.name });
+    }
+    case 'regenerate_group_code': {
+      const g = table('groups').find(x => x.id === args.gid);
+      if (!g) return fail('Gruppe unbekannt');
+      g.join_code = code6(); persist(); return ok(g.join_code);
+    }
+    case 'join_group': {
+      const code = String(args.input_code || '').trim().toUpperCase();
+      const g = table('groups').find(x => x.join_code && x.join_code === code && !x.deleted_at);
+      if (!g) return fail('Code unbekannt');
+      const me = athletes.find(x => x.auth_user_id === ME);
+      const gm = table('group_members');
+      if (!gm.some(m => m.group_id === g.id && m.user_id === ME)) {
+        gm.push({ id: uuid(), group_id: g.id, user_id: ME, athlete_id: me?.id || null,
+          role: 'sportler', share: 'feedback', joined_at: new Date().toISOString(), added_by: ME });
+      }
+      persist(); return ok(g.id);
     }
     case 'redeem_athlete_code': return fail('Im Demo-Modus nicht möglich (braucht ein zweites Konto).');
     case 'move_athlete_data': {
