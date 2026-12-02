@@ -4,4 +4,5 @@ Zählbrett macht den Kassenabschluss einfach. Du zählst wie gewohnt deine Schei
 • Stückzahl eintippen oder mit + und − zählen
 • Gesamtsumme immer im Blick
 • Zählungen mit Datum und Uhrzeit speichern und später nachschauen
-• Funktioniert ohne Internet und ohne Konto. Deine Daten bleiben auf deinem iPhone.
+• Mit iCloud auf deinen Apple-Geräten abgeglichen – ohne Konto bei uns
+• Funktioniert auch ohne Internet, gespeichert wird immer zuerst auf dem Gerät

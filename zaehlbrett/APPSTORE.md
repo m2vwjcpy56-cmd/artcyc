@@ -29,6 +29,13 @@ Die Build-Nummer zählt automatisch hoch. Eine neue Version stellst du in
 
 ### Einmalig von dir (Apple lässt das nur den Kontoinhaber machen, ca. 10 Minuten)
 
+**0. iCloud für die App-ID einschalten.** Auf
+<https://developer.apple.com/account/resources/identifiers> die App-ID
+`de.neueweberei.zaehlbrett` öffnen → **iCloud** anhaken → sichern. Ohne diesen
+Haken scheitert das Signieren mit „provisioning profile doesn't include the
+com.apple.developer.ubiquity-kvstore-identifier entitlement", und das passiert
+erst im Build, nicht vorher.
+
 **1. App anlegen.** In <https://appstoreconnect.apple.com> → Apps → **+** → Neue App:
 iOS · Name **Zählbrett** · Sprache **Deutsch** · Bundle-ID **de.neueweberei.zaehlbrett** ·
 SKU `zaehlbrett`. Steht die Bundle-ID noch nicht in der Liste, legst du sie vorher unter
@@ -77,6 +84,15 @@ npm run ios:open
 - Icon und Startbildschirm hell/dunkel aus `assets/icon.svg` (`npm run icons`)
 - `PrivacyInfo.xcprivacy` (kein Tracking, keine Datenerhebung, UserDefaults-Grund CA92.1),
   `ITSAppUsesNonExemptEncryption = false`
+- **iCloud-Abgleich** über `NSUbiquitousKeyValueStore`: eigenes Plugin
+  `ios/App/App/CloudStorePlugin.swift`, Zusammenführen in `src/cloud.js`.
+  Lokal bleibt die Wahrheit – ohne iCloud-Anmeldung läuft alles rein auf dem Gerät.
+  Angemeldet wird das Plugin in `MainViewController.swift`; Capacitor findet
+  Plugins im App-Ziel **nicht** von allein, und der Fehler zeigt sich erst zur
+  Laufzeit. Im Simulator ist der Abgleich nicht prüfbar: die iCloud-Berechtigung
+  wird dort nicht angewandt, `available` meldet korrekt `false` und die App
+  bleibt lokal. Echt prüfen lässt sich das erst auf dem Gerät über TestFlight,
+  mit zwei angemeldeten Geräten.
 
 ## Hinweis zur Prüfung durch Apple
 

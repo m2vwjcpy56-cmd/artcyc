@@ -4,6 +4,9 @@ import "./style.css";
 import { Preferences } from "@capacitor/preferences";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
+import {
+  initCloud, cloudEnabled, cloudRead, cloudWrite, onCloudChange, mergeStates, sameItems,
+} from "./cloud.js";
 
 // Stückelungen in Cent
 // Farben der echten Scheine. `ink` setzt die Ziffer dunkel, wo Weiß auf dem
@@ -32,6 +35,8 @@ const COINS = [
 ];
 const DRAFT_KEY = "zaehlbrett.draft.v1";
 const HIST_KEY = "zaehlbrett.history.v1";
+// Gelöschte Einträge müssen gelöscht bleiben, sonst holt der Abgleich sie zurück.
+const TOMB_KEY = "zaehlbrett.tombstones.v1";
 
 const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
 const fmt = (cents) => eur.format(cents / 100);
@@ -57,6 +62,7 @@ function tap() {
 
 let counts = {};
 let history = [];
+let tombstones = {};
 let openId = null;
 let confirmDel = null;
 
@@ -227,10 +233,13 @@ function renderHistory() {
           smallBtn("Abbrechen", "", () => { confirmDel = null; renderHistory(); }),
           smallBtn("Wirklich löschen", "danger", () => {
             history = history.filter((x) => x.id !== h.id);
+            tombstones[h.id] = Date.now();
             save(HIST_KEY, history);
+            save(TOMB_KEY, tombstones);
             confirmDel = null; openId = null;
             renderHistory();
             toast("Gelöscht");
+            syncNow();
           })
         );
       } else {
@@ -252,7 +261,38 @@ $("btn-save").addEventListener("click", () => {
   if (isNative) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {});
   renderHistory();
   toast("Gespeichert: " + fmt(t.total));
+  syncNow();
 });
+
+// ---- iCloud-Abgleich ----
+// Lokal ist die Wahrheit: gespeichert wird immer sofort auf dem Gerät, der
+// Abgleich kommt obendrauf. Fällt iCloud aus oder ist keins angemeldet, merkt
+// man beim Zählen nichts davon.
+const localState = () => ({ items: history, tombstones });
+
+async function syncNow(announce) {
+  if (!cloudEnabled()) return;
+  const mine = localState();
+  const merged = mergeStates(mine, await cloudRead());
+  if (!sameItems(merged, mine)) {
+    const added = merged.items.length - history.length;
+    history = merged.items;
+    tombstones = merged.tombstones;
+    save(HIST_KEY, history);
+    save(TOMB_KEY, tombstones);
+    renderHistory();
+    if (announce && added > 0) {
+      toast(added === 1 ? "Eine Zählung aus iCloud ergänzt" : added + " Zählungen aus iCloud ergänzt");
+    }
+  }
+  await cloudWrite(merged);
+}
+
+function storageNote() {
+  if (cloudEnabled()) return "Auf diesem Gerät gespeichert und über iCloud abgeglichen.";
+  if (isNative) return "Gespeichert nur auf diesem Gerät. Für den Abgleich in den Einstellungen bei iCloud anmelden.";
+  return "Gespeichert nur in diesem Browser.";
+}
 
 // ---- Start ----
 $("today").textContent = new Date().toLocaleDateString("de-DE", {
@@ -262,9 +302,16 @@ $("app-version").textContent = __APP_VERSION__;
 $("storage-note").textContent = "Gespeichert nur auf diesem Gerät.";
 
 (async () => {
-  [counts, history] = await Promise.all([load(DRAFT_KEY, {}), load(HIST_KEY, [])]);
+  [counts, history, tombstones] = await Promise.all([
+    load(DRAFT_KEY, {}), load(HIST_KEY, []), load(TOMB_KEY, {}),
+  ]);
   update();
   renderHistory();
+
+  await initCloud();
+  $("storage-note").textContent = storageNote();
+  onCloudChange(() => syncNow(true));
+  await syncNow(true);
 })();
 update();
 renderHistory();
