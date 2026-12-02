@@ -1,0 +1,261 @@
+import "@fontsource-variable/inter";
+import "@fontsource-variable/space-grotesk";
+import "./style.css";
+import { Preferences } from "@capacitor/preferences";
+import { Haptics, ImpactStyle } from "@capacitor/haptics";
+import { Capacitor } from "@capacitor/core";
+
+// Stückelungen in Cent
+const NOTES = [
+  { c: 50000, label: "500", color: "#8A5BA6" },
+  { c: 20000, label: "200", color: "#B8922F" },
+  { c: 10000, label: "100", color: "#3B9462" },
+  { c: 5000,  label: "50",  color: "#DB8429" },
+  { c: 2000,  label: "20",  color: "#4573B3" },
+  { c: 1000,  label: "10",  color: "#C4524A" },
+  { c: 500,   label: "5",   color: "#828C87" },
+];
+const COINS = [
+  { c: 200, label: "2 €", cls: "bi2" },
+  { c: 100, label: "1 €", cls: "bi1" },
+  { c: 50,  label: "50",  cls: "gold" },
+  { c: 20,  label: "20",  cls: "gold" },
+  { c: 10,  label: "10",  cls: "gold s" },
+  { c: 5,   label: "5",   cls: "copper" },
+  { c: 2,   label: "2",   cls: "copper s" },
+  { c: 1,   label: "1",   cls: "copper s" },
+];
+const DRAFT_KEY = "zaehlbrett.draft.v1";
+const HIST_KEY = "zaehlbrett.history.v1";
+
+const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+const fmt = (cents) => eur.format(cents / 100);
+const denomName = (d) => (d.c >= 100 ? d.c / 100 + " €" : d.c + " ct");
+const $ = (id) => document.getElementById(id);
+const isNative = Capacitor.isNativePlatform();
+
+// ---- Speicher: auf dem iPhone über Preferences (UserDefaults), im Browser localStorage ----
+async function load(key, fallback) {
+  try {
+    const { value } = await Preferences.get({ key });
+    return value ? JSON.parse(value) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+function save(key, data) {
+  Preferences.set({ key, value: JSON.stringify(data) }).catch(() => {});
+}
+function tap() {
+  if (isNative) Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+}
+
+let counts = {};
+let history = [];
+let openId = null;
+let confirmDel = null;
+
+function totals(c) {
+  let notes = 0, coins = 0, noteCount = 0, coinCount = 0;
+  NOTES.forEach((d) => { const n = c[d.c] || 0; notes += n * d.c; noteCount += n; });
+  COINS.forEach((d) => { const n = c[d.c] || 0; coins += n * d.c; coinCount += n; });
+  return { notes, coins, noteCount, coinCount, total: notes + coins };
+}
+
+// ---- Zeilen ----
+const inputs = [];
+const rows = [];
+function buildRow(d, isNote) {
+  const row = document.createElement("div");
+  row.className = "row";
+  const badge = document.createElement("div");
+  if (isNote) { badge.className = "note"; badge.style.background = d.color; }
+  else { badge.className = "coin " + d.cls; }
+  badge.textContent = d.label;
+  badge.setAttribute("aria-hidden", "true");
+
+  const step = document.createElement("div");
+  step.className = "stepper";
+  const minus = document.createElement("button");
+  minus.type = "button"; minus.textContent = "−";
+  minus.setAttribute("aria-label", denomName(d) + " eins weniger");
+  const inp = document.createElement("input");
+  inp.id = "cnt-" + d.c; inp.inputMode = "numeric"; inp.pattern = "[0-9]*"; inp.autocomplete = "off";
+  inp.setAttribute("enterkeyhint", "next"); inp.placeholder = "0";
+  inp.setAttribute("aria-label", "Anzahl " + denomName(d));
+  const plus = document.createElement("button");
+  plus.type = "button"; plus.textContent = "+";
+  plus.setAttribute("aria-label", denomName(d) + " eins mehr");
+  step.append(minus, inp, plus);
+  const amt = document.createElement("div");
+  amt.className = "amount num";
+
+  const set = (n) => { counts[d.c] = Math.max(0, Math.min(999999, n | 0)); tap(); update(); };
+  minus.addEventListener("click", () => set((counts[d.c] || 0) - 1));
+  plus.addEventListener("click", () => set((counts[d.c] || 0) + 1));
+  inp.addEventListener("focus", () => inp.select());
+  inp.addEventListener("input", () => {
+    const v = inp.value.replace(/\D/g, "");
+    if (v !== inp.value) inp.value = v;
+    counts[d.c] = v === "" ? 0 : Math.min(999999, parseInt(v, 10));
+    update(true);
+  });
+  inp.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const next = inputs[inputs.indexOf(inp) + 1];
+    if (next) next.focus(); else inp.blur();
+  });
+  inputs.push(inp);
+  row.append(badge, step, amt);
+  rows.push({ row, inp, amt, d });
+  return row;
+}
+NOTES.forEach((d) => $("list-notes").append(buildRow(d, true)));
+COINS.forEach((d) => $("list-coins").append(buildRow(d, false)));
+
+function sumLine(el, count, cents) {
+  el.textContent = count + " Stk · ";
+  const b = document.createElement("b");
+  b.textContent = fmt(cents);
+  el.append(b);
+}
+
+function update(fromTyping) {
+  const t = totals(counts);
+  rows.forEach((r) => {
+    const n = counts[r.d.c] || 0;
+    if (!fromTyping || document.activeElement !== r.inp) r.inp.value = n ? String(n) : "";
+    r.amt.textContent = fmt(n * r.d.c);
+    r.row.classList.toggle("zero", n === 0);
+  });
+  $("total").textContent = fmt(t.total);
+  $("bar-total").textContent = fmt(t.total);
+  $("split-notes").textContent = fmt(t.notes);
+  $("split-coins").textContent = fmt(t.coins);
+  sumLine($("sum-notes"), t.noteCount, t.notes);
+  sumLine($("sum-coins"), t.coinCount, t.coins);
+  save(DRAFT_KEY, counts);
+}
+
+// ---- Neu zählen ----
+$("btn-reset-top").addEventListener("click", () => { $("confirm-reset").hidden = false; });
+$("reset-no").addEventListener("click", () => { $("confirm-reset").hidden = true; });
+$("reset-yes").addEventListener("click", () => {
+  $("confirm-reset").hidden = true;
+  counts = {};
+  update();
+  toast("Alles auf 0 gesetzt");
+});
+
+let toastTimer;
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+}
+
+// ---- Gespeicherte Zählungen ----
+function breakdown(h) {
+  const wrap = document.createElement("div");
+  wrap.className = "bd";
+  NOTES.concat(COINS).forEach((d) => {
+    const n = (h.counts || {})[d.c] || 0;
+    if (!n) return;
+    const l = document.createElement("span"); l.textContent = n + " × " + denomName(d);
+    const r = document.createElement("span"); r.className = "num"; r.textContent = fmt(n * d.c);
+    wrap.append(l, r);
+  });
+  return wrap;
+}
+
+function smallBtn(text, cls, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "btn small " + cls; b.textContent = text;
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function renderHistory() {
+  const box = $("history");
+  box.textContent = "";
+  $("hist-count").textContent = history.length ? String(history.length) : "";
+  if (!history.length) {
+    const e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = "Noch nichts gespeichert. Wenn du fertig gezählt hast, tippe unten auf „Speichern“.";
+    box.append(e);
+    return;
+  }
+  history.forEach((h) => {
+    const item = document.createElement("div");
+    item.className = "hist-item";
+    const head = document.createElement("button");
+    head.type = "button"; head.className = "hist-head";
+    head.setAttribute("aria-expanded", String(openId === h.id));
+    const d = new Date(h.at);
+    const title = document.createElement("span");
+    title.textContent =
+      d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) +
+      ", " + d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+    const sub = document.createElement("small");
+    sub.textContent = "Scheine " + fmt(h.notes) + " · Münzen " + fmt(h.coins);
+    const right = document.createElement("span");
+    right.className = "ht num"; right.textContent = fmt(h.total);
+    head.append(title, right, sub);
+    head.addEventListener("click", () => { openId = openId === h.id ? null : h.id; confirmDel = null; renderHistory(); });
+    item.append(head);
+
+    if (openId === h.id) {
+      const body = document.createElement("div");
+      body.className = "hist-body";
+      const act = document.createElement("div");
+      act.className = "actions";
+      if (confirmDel === h.id) {
+        act.append(
+          smallBtn("Abbrechen", "", () => { confirmDel = null; renderHistory(); }),
+          smallBtn("Wirklich löschen", "danger", () => {
+            history = history.filter((x) => x.id !== h.id);
+            save(HIST_KEY, history);
+            confirmDel = null; openId = null;
+            renderHistory();
+            toast("Gelöscht");
+          })
+        );
+      } else {
+        act.append(smallBtn("Löschen", "danger", () => { confirmDel = h.id; renderHistory(); }));
+      }
+      body.append(breakdown(h), act);
+      item.append(body);
+    }
+    box.append(item);
+  });
+}
+
+$("btn-save").addEventListener("click", () => {
+  const t = totals(counts);
+  if (t.total === 0) { toast("Noch nichts gezählt"); return; }
+  const at = Date.now();
+  history.unshift({ id: String(at), at, counts: { ...counts }, total: t.total, notes: t.notes, coins: t.coins });
+  save(HIST_KEY, history);
+  if (isNative) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {});
+  renderHistory();
+  toast("Gespeichert: " + fmt(t.total));
+});
+
+// ---- Start ----
+$("today").textContent = new Date().toLocaleDateString("de-DE", {
+  weekday: "long", day: "numeric", month: "long", year: "numeric",
+});
+$("app-version").textContent = __APP_VERSION__;
+$("storage-note").textContent = "Gespeichert nur auf diesem Gerät.";
+
+(async () => {
+  [counts, history] = await Promise.all([load(DRAFT_KEY, {}), load(HIST_KEY, [])]);
+  update();
+  renderHistory();
+})();
+update();
+renderHistory();

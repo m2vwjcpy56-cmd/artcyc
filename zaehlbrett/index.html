@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no">
+<title>Zählbrett</title>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="title-row"><h1>Zählbrett</h1><span class="beta">Beta</span></div>
+      <button class="btn small" id="btn-reset-top" type="button">Neu zählen</button>
+    </div>
+    <div class="date" id="today"></div>
+  </header>
+
+  <div class="confirm" id="confirm-reset" hidden>
+    <span>Alle Stückzahlen auf 0 setzen?</span>
+    <button class="btn small" type="button" id="reset-no">Abbrechen</button>
+    <button class="btn small primary" type="button" id="reset-yes">Ja, leeren</button>
+  </div>
+
+  <div class="total-card">
+    <div class="total-label">Gesamtsumme Bargeld</div>
+    <div class="total-value num" id="total">0,00 €</div>
+    <div class="split">
+      <div><span>Scheine</span><span class="num" id="split-notes">0,00 €</span></div>
+      <div><span>Münzen</span><span class="num" id="split-coins">0,00 €</span></div>
+    </div>
+  </div>
+
+  <section>
+    <div class="sec-head"><h2>Scheine</h2><span class="sec-sum num" id="sum-notes"></span></div>
+    <div class="list" id="list-notes"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Münzen</h2><span class="sec-sum num" id="sum-coins"></span></div>
+    <div class="list" id="list-coins"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Gespeicherte Zählungen</h2><span class="sec-sum" id="hist-count"></span></div>
+    <div class="list" id="history"></div>
+    <div class="foot-note" id="storage-note"></div>
+  </section>
+
+  <div class="version num">Zählbrett · Version <span id="app-version"></span></div>
+</div>
+
+<div class="bar">
+  <div class="bar-in">
+    <div class="bar-total"><small>Gesamt</small><b class="num" id="bar-total">0,00 €</b></div>
+    <button class="btn primary" type="button" id="btn-save">Speichern</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
