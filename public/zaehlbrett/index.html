@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zählbrett – Hilfe und Kontakt</title>
+<meta name="description" content="Zählbrett: Bargeld zählen für den Kassenabschluss. Hilfe, Kontakt und Datenschutz.">
+<link rel="icon" href="/zaehlbrett/icon.png">
+<style>
+:root{--bg:#EDF0EC;--surface:#fff;--fg:#16201B;--muted:#5E6B64;--line:rgba(22,32,27,.1);--accent:#0E6A55;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1412;--surface:#18201C;--fg:#E9EFEB;--muted:#94A39B;--line:rgba(233,239,235,.1);--accent:#3FBF98}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:32px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.head{display:flex;align-items:center;gap:14px}
+.head img{width:64px;height:64px;border-radius:15px}
+h1{font-size:28px;margin:0;letter-spacing:-.01em;line-height:1.2}
+.sub{color:var(--muted);margin:2px 0 0;font-size:15px}
+.card{background:var(--surface);border-radius:14px;padding:18px 20px}
+h2{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px}p:last-child{margin-bottom:0}
+ul{margin:0;padding-left:20px}
+a{color:var(--accent)}
+footer{color:var(--muted);font-size:13px;display:flex;gap:16px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <img src="/zaehlbrett/icon.png" alt="">
+    <div><h1>Zählbrett</h1><p class="sub">Bargeld zählen, Kasse abschließen</p></div>
+  </div>
+
+  <div class="card">
+    <h2>Was ist Zählbrett?</h2>
+    <p>Zählbrett ist eine iPhone-App für den Kassenabschluss. Du zählst deine Scheine und Münzen wie gewohnt und tippst nur die Stückzahl ein. Die App rechnet aus, wie viel Geld in jeder Stückelung steckt, und zeigt die Gesamtsumme, getrennt nach Scheinen und Münzen. Zählungen kannst du mit Datum und Uhrzeit speichern.</p>
+  </div>
+
+  <div class="card">
+    <h2>Häufige Fragen</h2>
+    <p><b>Wo werden meine Zählungen gespeichert?</b><br>Nur auf deinem iPhone. Es gibt kein Konto und keine Cloud, die App funktioniert auch ohne Internet.</p>
+    <p><b>Wie fange ich eine neue Zählung an?</b><br>Tippe oben auf „Neu zählen“ und bestätige. Alle Stückzahlen stehen dann wieder auf 0. Gespeicherte Zählungen bleiben erhalten.</p>
+    <p><b>Wie lösche ich eine gespeicherte Zählung?</b><br>Tippe in der Liste „Gespeicherte Zählungen“ auf den Eintrag, dann auf „Löschen“ und „Wirklich löschen“.</p>
+    <p><b>Was passiert, wenn ich die App lösche?</b><br>Dann sind auch alle gespeicherten Zählungen weg, weil sie nur auf dem Gerät liegen.</p>
+  </div>
+
+  <div class="card">
+    <h2>Kontakt und Support</h2>
+    <p>Fragen, Fehler oder Wünsche? Schreib an <a href="mailto:info@artcyc.app">info@artcyc.app</a>.</p>
+  </div>
+
+  <footer>
+    <a href="/zaehlbrett/datenschutz">Datenschutz</a>
+    <a href="/impressum">Impressum</a>
+  </footer>
+</main>
+</body>
+</html>

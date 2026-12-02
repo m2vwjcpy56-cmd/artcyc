@@ -73,13 +73,21 @@ Diese Angaben verlangt Apple. Die Texte kannst du so übernehmen:
 
 **App-Datenschutz:** „Keine Daten erfasst“ auswählen.
 
-**Datenschutz-URL (Pflicht):** Apple verlangt eine Webseite mit einer Datenschutzerklärung.
-Ein kurzer Text reicht, z. B. auf neue-weberei.de oder artcyc.app:
-> Zählbrett speichert alle Eingaben ausschließlich lokal auf deinem Gerät. Es werden keine
-> Daten an uns oder Dritte übertragen, es gibt kein Tracking und keine Analyse.
+**Datenschutz-URL (Pflicht):** `https://artcyc.app/zaehlbrett/datenschutz`
 
-**Screenshots:** mindestens 3 Bilder in 6,9″ (iPhone 16 Pro Max, 1320 × 2868 px).
-Am einfachsten im Xcode-Simulator „iPhone 16 Pro Max“ mit ⌘S aufnehmen.
+**Support-URL (Pflicht):** `https://artcyc.app/zaehlbrett`
+
+Beide Seiten liegen im ArtCyc-Repo unter `public/zaehlbrett/` und sind online, sobald der
+Branch in `main` gemergt und auf Vercel deployt ist.
+
+**Screenshots:** fertig in `appstore/screenshots/`, Größe 1320 × 2868 px (6,9″, iPhone 16 Pro Max).
+In App Store Connect bei „iPhone 6,9″-Display“ in dieser Reihenfolge hochladen:
+1. `01-zaehlen.png`: Stückzahl eintippen, Summe steht
+2. `02-muenzen.png`: Jede Münze zählt, bis zum Cent
+3. `03-gespeichert.png`: Kassenabschluss gespeichert
+4. `04-offline.png`: Ohne Konto, ohne Internet (Dunkelmodus)
+
+Kleinere iPhone-Größen braucht Apple nicht, es skaliert die 6,9″-Bilder selbst.
 
 ## Hinweis zur Prüfung durch Apple
 
