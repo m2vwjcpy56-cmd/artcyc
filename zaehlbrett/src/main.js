@@ -6,14 +6,19 @@ import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
 
 // Stückelungen in Cent
+// Farben der echten Scheine. `ink` setzt die Ziffer dunkel, wo Weiß auf dem
+// hellen Grund zu schwach stünde (Gold, Orange, Grau liegen bei 2,9:1 – nötig
+// sind 4,5:1). 100 € und 10 € sind dafür einen Hauch dunkler als das Original,
+// dann trägt Weiß wieder. Wie auf dem echten Geldschein, wo die Wertzahl auch
+// in einem dunklen Ton der Scheinfarbe gedruckt ist.
 const NOTES = [
   { c: 50000, label: "500", color: "#8A5BA6" },
-  { c: 20000, label: "200", color: "#B8922F" },
-  { c: 10000, label: "100", color: "#3B9462" },
-  { c: 5000,  label: "50",  color: "#DB8429" },
+  { c: 20000, label: "200", color: "#B8922F", ink: "#3A2D0B" },
+  { c: 10000, label: "100", color: "#348457" },
+  { c: 5000,  label: "50",  color: "#DB8429", ink: "#492907" },
   { c: 2000,  label: "20",  color: "#4573B3" },
-  { c: 1000,  label: "10",  color: "#C4524A" },
-  { c: 500,   label: "5",   color: "#828C87" },
+  { c: 1000,  label: "10",  color: "#C35048" },
+  { c: 500,   label: "5",   color: "#828C87", ink: "#1F2221" },
 ];
 const COINS = [
   { c: 200, label: "2 €", cls: "bi2" },
@@ -69,7 +74,11 @@ function buildRow(d, isNote) {
   const row = document.createElement("div");
   row.className = "row";
   const badge = document.createElement("div");
-  if (isNote) { badge.className = "note"; badge.style.background = d.color; }
+  if (isNote) {
+    badge.className = d.ink ? "note ink" : "note";
+    badge.style.background = d.color;
+    if (d.ink) badge.style.color = d.ink;
+  }
   else { badge.className = "coin " + d.cls; }
   badge.textContent = d.label;
   badge.setAttribute("aria-hidden", "true");
