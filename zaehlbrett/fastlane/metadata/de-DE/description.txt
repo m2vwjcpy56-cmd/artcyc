@@ -1,0 +1,8 @@
+Zählbrett macht den Kassenabschluss einfach. Du zählst wie gewohnt deine Scheine und Münzen und tippst nur die Stückzahl ein. Zählbrett rechnet sofort aus, wie viel Geld in jeder Stückelung steckt, und zeigt die Gesamtsumme, getrennt nach Scheinen und Münzen.
+
+• Alle Euro-Scheine von 5 bis 500 € und alle Münzen von 1 Cent bis 2 €
+• Stückzahl eintippen oder mit + und − zählen
+• Gesamtsumme immer im Blick
+• Zählungen mit Datum und Uhrzeit speichern und später nachschauen
+• Mit iCloud auf deinen Apple-Geräten abgeglichen – ohne Konto bei uns
+• Funktioniert auch ohne Internet, gespeichert wird immer zuerst auf dem Gerät

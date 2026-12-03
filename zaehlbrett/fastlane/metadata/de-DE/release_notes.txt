@@ -1,0 +1,1 @@
+Erste Version: Scheine und Münzen zählen, Gesamtsumme sehen, Zählungen speichern.

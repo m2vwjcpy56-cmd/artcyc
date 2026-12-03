@@ -66,7 +66,8 @@ export default defineConfig({
         // version.json MUSS immer frisch aus dem Netz kommen — sie ist der
         // Frische-Check, mit dem die App einen alten Cache überhaupt erkennt.
         globIgnores: ['version.json'],
-        navigateFallbackDenylist: [/^\/api/],
+        // /zaehlbrett/*: statische Seiten der Zählbrett-App (Support + Datenschutz)
+        navigateFallbackDenylist: [/^\/api/, /^\/zaehlbrett/],
         // SW soll sich SOFORT aktivieren wenn neue Version da ist —
         // ohne dass der User die App schließen + wieder öffnen muss.
         skipWaiting: true,

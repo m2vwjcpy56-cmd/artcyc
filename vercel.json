@@ -8,6 +8,18 @@
   ],
   "rewrites": [
     {
+      "source": "/zaehlbrett",
+      "destination": "/zaehlbrett/index.html"
+    },
+    {
+      "source": "/zaehlbrett/",
+      "destination": "/zaehlbrett/index.html"
+    },
+    {
+      "source": "/zaehlbrett/datenschutz",
+      "destination": "/zaehlbrett/datenschutz.html"
+    },
+    {
       "source": "/ski",
       "destination": "/ski.html"
     },

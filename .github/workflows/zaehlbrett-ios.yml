@@ -1,0 +1,134 @@
+name: Zählbrett iOS → TestFlight / App Store
+
+# Baut die iPhone-App „Zählbrett" (Ordner zaehlbrett/) auf einem Mac in der Cloud,
+# signiert sie automatisch und lädt sie zu App Store Connect hoch (TestFlight).
+# Optional werden auch Texte, Screenshots und Altersfreigabe hochgeladen.
+#
+# Einmalig nötig (Repo → Settings → Secrets and variables → Actions):
+#   APPSTORE_API_KEY_ID      Schlüssel-ID des App-Store-Connect-API-Schlüssels
+#   APPSTORE_API_ISSUER_ID   Issuer-ID (steht über der Schlüsselliste)
+#   APPSTORE_API_KEY_P8      kompletter Inhalt der .p8-Datei
+#   APPLE_TEAM_ID            Team-ID aus developer.apple.com → Membership
+# Siehe zaehlbrett/APPSTORE.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      metadata:
+        description: "Texte + Screenshots auch hochladen"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "zaehlbrett/**"
+      - ".github/workflows/zaehlbrett-ios.yml"
+
+concurrency:
+  group: zaehlbrett-ios
+  cancel-in-progress: false
+
+jobs:
+  build-upload:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: zaehlbrett
+    env:
+      KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+      ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Secrets prüfen
+        run: |
+          missing=""
+          [ -z "$KEY_ID" ] && missing="$missing APPSTORE_API_KEY_ID"
+          [ -z "$ISSUER_ID" ] && missing="$missing APPSTORE_API_ISSUER_ID"
+          [ -z "${{ secrets.APPSTORE_API_KEY_P8 }}" ] && missing="$missing APPSTORE_API_KEY_P8"
+          [ -z "$TEAM_ID" ] && missing="$missing APPLE_TEAM_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Es fehlen GitHub-Secrets:$missing (siehe zaehlbrett/APPSTORE.md)"
+            exit 1
+          fi
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Web-App bauen + ins iOS-Projekt kopieren
+        run: |
+          npm ci
+          npm run ios:sync
+
+      - name: API-Schlüssel ablegen
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "${{ secrets.APPSTORE_API_KEY_P8 }}" > "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+          node -e '
+            const fs=require("fs");
+            fs.writeFileSync(process.env.RUNNER_TEMP+"/keys/api_key.json", JSON.stringify({
+              key_id: process.env.KEY_ID, issuer_id: process.env.ISSUER_ID,
+              key: fs.readFileSync(process.env.RUNNER_TEMP+"/keys/AuthKey_"+process.env.KEY_ID+".p8","utf8"),
+              in_house: false }));'
+
+      - name: Archiv bauen (signiert über App-Store-Connect-API)
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          BUILD=$(( ${{ github.run_number }} + 1 ))
+          echo "Version $VERSION, Build $BUILD"
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Zaehlbrett.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD"
+
+      - name: Zu App Store Connect hochladen (TestFlight)
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Zaehlbrett.xcarchive" \
+            -exportOptionsPlist ios/App/ci/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID"
+          echo "::notice::Build hochgeladen. Apple verarbeitet ihn ca. 10–30 Minuten, dann erscheint er in TestFlight."
+
+      - name: Texte, Screenshots, Altersfreigabe hochladen
+        if: github.event_name == 'push' || inputs.metadata
+        continue-on-error: true
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          fastlane deliver \
+            --api_key_path "$RUNNER_TEMP/keys/api_key.json" \
+            --app_identifier de.neueweberei.zaehlbrett \
+            --app_version "$VERSION" \
+            --metadata_path fastlane/metadata \
+            --screenshots_path fastlane/screenshots \
+            --app_rating_config_path fastlane/rating.json \
+            --skip_binary_upload true \
+            --overwrite_screenshots true \
+            --submit_for_review false \
+            --automatic_release false \
+            --force true \
+            --precheck_include_in_app_purchases false
+
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
