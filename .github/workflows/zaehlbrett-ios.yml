@@ -123,7 +123,7 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>com.apple.developer.ubiquity-kvstore-identifier</key>
-            <string>$TEAM_ID.de.neueweberei.zaehlbrett</string>
+            <string>$TEAM_ID.com.artcyc.zaehlbrett</string>
           </dict>
           </plist>
           EOF
@@ -153,7 +153,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Set :signingStyle manual" "$RUNNER_TEMP/ExportOptions.plist"
           /usr/libexec/PlistBuddy -c "Add :signingCertificate string Apple Distribution" "$RUNNER_TEMP/ExportOptions.plist"
           /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$RUNNER_TEMP/ExportOptions.plist"
-          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:de.neueweberei.zaehlbrett string Zaehlbrett App Store CI" "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:com.artcyc.zaehlbrett string Zaehlbrett App Store CI" "$RUNNER_TEMP/ExportOptions.plist"
           plutil -p "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Zaehlbrett.xcarchive" \
@@ -202,7 +202,7 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           fastlane deliver \
             --api_key_path "$RUNNER_TEMP/keys/api_key.json" \
-            --app_identifier de.neueweberei.zaehlbrett \
+            --app_identifier com.artcyc.zaehlbrett \
             --app_version "$VERSION" \
             --metadata_path fastlane/metadata \
             --screenshots_path fastlane/screenshots \
