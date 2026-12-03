@@ -191,9 +191,13 @@ jobs:
             --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"
           echo "::notice::Build hochgeladen. Apple verarbeitet ihn ca. 10–30 Minuten, dann erscheint er in TestFlight."
 
+      # Kein continue-on-error: der Schritt stand sonst auf grün, obwohl
+      # fastlane am zu langen Untertitel abgebrochen war – Screenshots und
+      # Datenschutz-URL fehlten, ohne dass es jemand gemerkt hätte. Der Build
+      # ist zu diesem Zeitpunkt längst hochgeladen, ein Fehler hier kostet also
+      # nichts außer einem erneuten Lauf.
       - name: Texte, Screenshots, Altersfreigabe hochladen
         if: github.event_name == 'push' || inputs.metadata
-        continue-on-error: true
         run: |
           VERSION=$(node -p "require('./package.json').version")
           fastlane deliver \
