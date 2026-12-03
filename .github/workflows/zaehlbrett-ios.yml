@@ -78,7 +78,11 @@ jobs:
               key: fs.readFileSync(process.env.RUNNER_TEMP+"/keys/AuthKey_"+process.env.KEY_ID+".p8","utf8"),
               in_house: false }));'
 
-      - name: Archiv bauen (signiert über App-Store-Connect-API)
+      # Unsigniert archivieren. Automatisches Signieren verlangt beim Archivieren
+      # ein ENTWICKLUNGS-Profil, und das kann Apple ohne ein registriertes Gerät
+      # im Team nicht erzeugen ("Your team has no devices"). Die Verteilsignatur
+      # setzt der Export-Schritt, der kommt ohne Geräte aus.
+      - name: Archiv bauen (unsigniert)
         run: |
           VERSION=$(node -p "require('./package.json').version")
           BUILD=$(( ${{ github.run_number }} + 1 ))
@@ -89,17 +93,13 @@ jobs:
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/Zaehlbrett.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
-            -authenticationKeyID "$KEY_ID" \
-            -authenticationKeyIssuerID "$ISSUER_ID" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD"
 
-      - name: Zu App Store Connect hochladen (TestFlight)
+      - name: Verteilsigniert exportieren
         run: |
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Zaehlbrett.xcarchive" \
@@ -109,6 +109,33 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
             -authenticationKeyID "$KEY_ID" \
             -authenticationKeyIssuerID "$ISSUER_ID"
+          ls -la "$RUNNER_TEMP/export"
+
+      # Aus einem unsigniert gebauten Archiv kann der Export Berechtigungen
+      # verlieren. Ohne diese Prüfung bliebe der iCloud-Abgleich still tot.
+      - name: iCloud-Berechtigung im fertigen Build prüfen
+        run: |
+          IPA=$(ls "$RUNNER_TEMP/export/"*.ipa | head -1)
+          rm -rf "$RUNNER_TEMP/ipa"; mkdir -p "$RUNNER_TEMP/ipa"
+          unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
+          APP=$(ls -d "$RUNNER_TEMP/ipa/Payload/"*.app | head -1)
+          echo "▸ $APP"
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/ent.plist" 2>/dev/null || true
+          cat "$RUNNER_TEMP/ent.plist"
+          if ! grep -q "ubiquity-kvstore-identifier" "$RUNNER_TEMP/ent.plist"; then
+            echo "::error::Die iCloud-Berechtigung fehlt im fertigen Build – der Abgleich wäre tot. Build NICHT hochgeladen."
+            exit 1
+          fi
+          codesign --verify --strict "$APP"
+          echo "▸ iCloud-Berechtigung vorhanden, Signatur gültig"
+
+      - name: Zu App Store Connect hochladen (TestFlight)
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" ~/.appstoreconnect/private_keys/
+          IPA=$(ls "$RUNNER_TEMP/export/"*.ipa | head -1)
+          xcrun altool --upload-app -f "$IPA" -t ios \
+            --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"
           echo "::notice::Build hochgeladen. Apple verarbeitet ihn ca. 10–30 Minuten, dann erscheint er in TestFlight."
 
       - name: Texte, Screenshots, Altersfreigabe hochladen
