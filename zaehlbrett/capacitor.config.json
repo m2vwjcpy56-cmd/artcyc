@@ -1,5 +1,5 @@
 {
-  "appId": "com.artcyc.zaehlbrett",
+  "appId": "zaehlbrett.app",
   "appName": "Zählbrett",
   "webDir": "dist",
   "ios": {

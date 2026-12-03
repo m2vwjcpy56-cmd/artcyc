@@ -6,7 +6,7 @@ ArtCyc Coach** (eigener Ordner, eigene Bundle-ID, eigenes Xcode-Projekt).
 | | |
 |---|---|
 | App-Name | **Zählbrett** |
-| Bundle-ID | `com.artcyc.zaehlbrett` |
+| Bundle-ID | `zaehlbrett.app` |
 | Version | **0.1.0** (Beta) |
 | Geräte | nur iPhone, nur Hochformat, ab iOS 15 |
 | Daten | nur lokal auf dem Gerät, kein Login, kein Internet nötig |
@@ -31,13 +31,13 @@ Die Build-Nummer zählt automatisch hoch. Eine neue Version stellst du in
 
 **0. iCloud für die App-ID einschalten.** Auf
 <https://developer.apple.com/account/resources/identifiers> die App-ID
-`com.artcyc.zaehlbrett` öffnen → **iCloud** anhaken → sichern. Ohne diesen
+`zaehlbrett.app` öffnen → **iCloud** anhaken → sichern. Ohne diesen
 Haken scheitert das Signieren mit „provisioning profile doesn't include the
 com.apple.developer.ubiquity-kvstore-identifier entitlement", und das passiert
 erst im Build, nicht vorher.
 
 **1. App anlegen.** In <https://appstoreconnect.apple.com> → Apps → **+** → Neue App:
-iOS · Name **Zählbrett** · Sprache **Deutsch** · Bundle-ID **com.artcyc.zaehlbrett** ·
+iOS · Name **Zählbrett** · Sprache **Deutsch** · Bundle-ID **zaehlbrett.app** ·
 SKU `zaehlbrett`. Steht die Bundle-ID noch nicht in der Liste, legst du sie vorher unter
 <https://developer.apple.com/account/resources/identifiers> mit **+** → App IDs → App an.
 Ist der Name vergeben: „Zählbrett – Kasse zählen“ nehmen und in `fastlane/metadata/de-DE/name.txt` eintragen.
