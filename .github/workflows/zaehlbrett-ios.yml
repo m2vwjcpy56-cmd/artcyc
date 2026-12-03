@@ -115,18 +115,57 @@ jobs:
             -authenticationKeyIssuerID "$ISSUER_ID"
           ls -la "$RUNNER_TEMP/export"
 
-      # Aus einem unsigniert gebauten Archiv kann der Export Berechtigungen
-      # verlieren. Ohne diese Prüfung bliebe der iCloud-Abgleich still tot.
-      - name: iCloud-Berechtigung im fertigen Build prüfen
+      # Der Export eines unsigniert gebauten Archivs setzt nur die Berechtigungen,
+      # die er aus dem Profil ableitet – die App-eigenen fallen weg. Hier kommt
+      # ubiquity-kvstore-identifier wieder rein, sonst wäre der iCloud-Abgleich tot.
+      - name: Mit den App-Berechtigungen nachsignieren
         run: |
           IPA=$(ls "$RUNNER_TEMP/export/"*.ipa | head -1)
           rm -rf "$RUNNER_TEMP/ipa"; mkdir -p "$RUNNER_TEMP/ipa"
           unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
           APP=$(ls -d "$RUNNER_TEMP/ipa/Payload/"*.app | head -1)
           echo "▸ $APP"
-          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/ent.plist" 2>/dev/null || true
-          cat "$RUNNER_TEMP/ent.plist"
-          if ! grep -q "ubiquity-kvstore-identifier" "$RUNNER_TEMP/ent.plist"; then
+
+          BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          cat > "$RUNNER_TEMP/ent.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>application-identifier</key>
+            <string>$TEAM_ID.$BID</string>
+            <key>com.apple.developer.team-identifier</key>
+            <string>$TEAM_ID</string>
+            <key>com.apple.developer.ubiquity-kvstore-identifier</key>
+            <string>$TEAM_ID.$BID</string>
+            <key>beta-reports-active</key>
+            <true/>
+            <key>get-task-allow</key>
+            <false/>
+          </dict>
+          </plist>
+          EOF
+          plutil -lint "$RUNNER_TEMP/ent.plist"
+
+          IDENT=$(security find-identity -v -p codesigning | awk '/Apple Distribution/{print $2; exit}')
+          if [ -z "$IDENT" ]; then
+            security find-identity -v -p codesigning
+            echo "::error::Keine Verteil-Identität auf dem Läufer gefunden."
+            exit 1
+          fi
+          echo "▸ Identität $IDENT"
+          codesign --force --sign "$IDENT" \
+            --entitlements "$RUNNER_TEMP/ent.plist" \
+            --generate-entitlement-der "$APP"
+
+          rm -f "$RUNNER_TEMP/Zaehlbrett.ipa"
+          cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/Zaehlbrett.ipa" Payload
+
+      - name: iCloud-Berechtigung im fertigen Build prüfen
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP/ipa/Payload/"*.app | head -1)
+          codesign -d --entitlements :- "$APP" 2>/dev/null | tee "$RUNNER_TEMP/haben.plist"
+          if ! grep -q "ubiquity-kvstore-identifier" "$RUNNER_TEMP/haben.plist"; then
             echo "::error::Die iCloud-Berechtigung fehlt im fertigen Build – der Abgleich wäre tot. Build NICHT hochgeladen."
             exit 1
           fi
@@ -137,8 +176,7 @@ jobs:
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
           cp "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" ~/.appstoreconnect/private_keys/
-          IPA=$(ls "$RUNNER_TEMP/export/"*.ipa | head -1)
-          xcrun altool --upload-app -f "$IPA" -t ios \
+          xcrun altool --upload-app -f "$RUNNER_TEMP/Zaehlbrett.ipa" -t ios \
             --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"
           echo "::notice::Build hochgeladen. Apple verarbeitet ihn ca. 10–30 Minuten, dann erscheint er in TestFlight."
 
