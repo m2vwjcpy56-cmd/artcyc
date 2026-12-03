@@ -101,9 +101,13 @@ jobs:
 
       - name: Verteilsigniert exportieren
         run: |
+          # Ein unsigniert gebautes Archiv trägt keine Team-Kennung
+          # ("No Team Found in Archive"), also hier mitgeben.
+          cp ios/App/ci/ExportOptions.plist "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :teamID string $TEAM_ID" "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Zaehlbrett.xcarchive" \
-            -exportOptionsPlist ios/App/ci/ExportOptions.plist \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
