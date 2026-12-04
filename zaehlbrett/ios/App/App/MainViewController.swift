@@ -10,5 +10,8 @@ import Capacitor
 class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(CloudStorePlugin())
+        // Kein Scroll-Balken am Rand – die Liste ist kurz, er stört nur.
+        webView?.scrollView.showsVerticalScrollIndicator = false
+        webView?.scrollView.showsHorizontalScrollIndicator = false
     }
 }
