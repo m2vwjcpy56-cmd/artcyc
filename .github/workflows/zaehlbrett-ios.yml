@@ -36,7 +36,7 @@ concurrency:
 jobs:
   build-upload:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 80
     defaults:
       run:
         working-directory: zaehlbrett
@@ -192,6 +192,14 @@ jobs:
           xcrun altool --upload-app -f "$IPA" -t ios \
             --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"
           echo "::notice::Build hochgeladen. Apple verarbeitet ihn ca. 10–30 Minuten, dann erscheint er in TestFlight."
+
+      # Wartet auf Apples Verarbeitung, legt die interne Gruppe "Intern" an und
+      # trägt nur den Kontoinhaber (dich) als Tester ein.
+      - name: TestFlight einrichten (Gruppe + Tester)
+        run: |
+          BUILD=$(( ${{ github.run_number }} + 1 ))
+          KEY_PATH="$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
+            node scripts/testflight-setup.mjs zaehlbrett.app "$BUILD"
 
       # Kein continue-on-error: der Schritt stand sonst auf grün, obwohl
       # fastlane am zu langen Untertitel abgebrochen war – Screenshots und
