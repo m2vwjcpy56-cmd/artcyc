@@ -12,6 +12,8 @@ name: Zählbrett iOS → TestFlight / App Store
 #   IOS_DIST_P12_BASE64      Verteilzertifikat + privater Schlüssel als .p12, base64
 #   IOS_DIST_P12_PASSWORD    Passwort dieses .p12
 #   IOS_PROFILE_BASE64       Bereitstellungsprofil "Zaehlbrett App Store CI", base64
+#   APPSTORE_REVIEW_FIRST_NAME / _LAST_NAME / _PHONE / _EMAIL
+#                            Kontakt fürs App-Prüfteam (nur für Texte + Screenshots)
 # Siehe zaehlbrett/APPSTORE.md.
 
 on:
@@ -198,8 +200,34 @@ jobs:
       # nichts außer einem erneuten Lauf.
       - name: Texte, Screenshots, Altersfreigabe hochladen
         if: github.event_name == 'push' || inputs.metadata
+        env:
+          REVIEW_FIRST_NAME: ${{ secrets.APPSTORE_REVIEW_FIRST_NAME }}
+          REVIEW_LAST_NAME: ${{ secrets.APPSTORE_REVIEW_LAST_NAME }}
+          REVIEW_PHONE: ${{ secrets.APPSTORE_REVIEW_PHONE }}
+          REVIEW_EMAIL: ${{ secrets.APPSTORE_REVIEW_EMAIL }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
+
+          # Kontakt fürs Prüfteam. Ohne ihn bricht fastlane bei der allerersten
+          # Version mit "No data" ab (review_attachment_file), BEVOR die
+          # Screenshots hochgehen. Kommt aus Secrets, weil das Repo öffentlich ist.
+          missing=""
+          [ -z "$REVIEW_FIRST_NAME" ] && missing="$missing APPSTORE_REVIEW_FIRST_NAME"
+          [ -z "$REVIEW_LAST_NAME" ] && missing="$missing APPSTORE_REVIEW_LAST_NAME"
+          [ -z "$REVIEW_PHONE" ] && missing="$missing APPSTORE_REVIEW_PHONE"
+          [ -z "$REVIEW_EMAIL" ] && missing="$missing APPSTORE_REVIEW_EMAIL"
+          if [ -n "$missing" ]; then
+            echo "::error::Für Texte + Screenshots fehlen GitHub-Secrets:$missing (siehe zaehlbrett/APPSTORE.md). Der Build selbst ist trotzdem hochgeladen."
+            exit 1
+          fi
+          RI=fastlane/metadata/review_information
+          mkdir -p "$RI"
+          printf '%s' "$REVIEW_FIRST_NAME" > "$RI/first_name.txt"
+          printf '%s' "$REVIEW_LAST_NAME"  > "$RI/last_name.txt"
+          printf '%s' "$REVIEW_PHONE"      > "$RI/phone_number.txt"
+          printf '%s' "$REVIEW_EMAIL"      > "$RI/email_address.txt"
+          printf '%s' "Kein Login nötig. Die App speichert nur lokal auf dem Gerät (optional iCloud-Abgleich)." > "$RI/notes.txt"
+
           fastlane deliver \
             --api_key_path "$RUNNER_TEMP/keys/api_key.json" \
             --app_identifier zaehlbrett.app \

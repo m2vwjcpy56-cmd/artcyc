@@ -61,6 +61,8 @@ function tap() {
 }
 
 let counts = {};
+// Erst nach dem Laden speichern, sonst überschreibt der leere Startzustand den Entwurf.
+let loaded = false;
 let history = [];
 let tombstones = {};
 let openId = null;
@@ -150,7 +152,7 @@ function update(fromTyping) {
   $("split-coins").textContent = fmt(t.coins);
   sumLine($("sum-notes"), t.noteCount, t.notes);
   sumLine($("sum-coins"), t.coinCount, t.coins);
-  save(DRAFT_KEY, counts);
+  if (loaded) save(DRAFT_KEY, counts);
 }
 
 // ---- Neu zählen ----
@@ -305,6 +307,7 @@ $("storage-note").textContent = "Gespeichert nur auf diesem Gerät.";
   [counts, history, tombstones] = await Promise.all([
     load(DRAFT_KEY, {}), load(HIST_KEY, []), load(TOMB_KEY, {}),
   ]);
+  loaded = true;
   update();
   renderHistory();
 
