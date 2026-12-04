@@ -9,19 +9,20 @@ import {
 } from "./cloud.js";
 
 // Stückelungen in Cent
-// Farben der echten Scheine. `ink` setzt die Ziffer dunkel, wo Weiß auf dem
-// hellen Grund zu schwach stünde (Gold, Orange, Grau liegen bei 2,9:1 – nötig
-// sind 4,5:1). 100 € und 10 € sind dafür einen Hauch dunkler als das Original,
-// dann trägt Weiß wieder. Wie auf dem echten Geldschein, wo die Wertzahl auch
-// in einem dunklen Ton der Scheinfarbe gedruckt ist.
+// Farben der echten Scheine (Europa-Serie, beim 500er die erste Serie).
+// `hi`/`lo` sind der hellere Mittelgrund und der dunklere Rand des Scheins –
+// daraus wird ein leichter Verlauf wie auf dem Papier. `ink` setzt die Ziffer
+// dunkel, wo Weiß auf dem hellen Grund zu schwach stünde (unter 4,5:1). Wie auf
+// dem echten Geldschein, wo die Wertzahl auch in einem dunklen Ton der
+// Scheinfarbe gedruckt ist.
 const NOTES = [
-  { c: 50000, label: "500", color: "#8A5BA6" },
-  { c: 20000, label: "200", color: "#B8922F", ink: "#3A2D0B" },
-  { c: 10000, label: "100", color: "#348457" },
-  { c: 5000,  label: "50",  color: "#DB8429", ink: "#492907" },
-  { c: 2000,  label: "20",  color: "#4573B3" },
-  { c: 1000,  label: "10",  color: "#C35048" },
-  { c: 500,   label: "5",   color: "#828C87", ink: "#1F2221" },
+  { c: 50000, label: "500", color: "#8C5AA5", hi: "#B28ACA", lo: "#62407A" },
+  { c: 20000, label: "200", color: "#D4A73A", hi: "#EDCF7A", lo: "#A67E22", ink: "#3A2D0B" },
+  { c: 10000, label: "100", color: "#57A04C", hi: "#8CC77B", lo: "#3B7A35", ink: "#11300E" },
+  { c: 5000,  label: "50",  color: "#E5852B", hi: "#F4B064", lo: "#B8611A", ink: "#4A2808" },
+  { c: 2000,  label: "20",  color: "#3E77BF", hi: "#7FA9DC", lo: "#2A5590" },
+  { c: 1000,  label: "10",  color: "#C84C4A", hi: "#E8857B", lo: "#9E3533" },
+  { c: 500,   label: "5",   color: "#8D9A93", hi: "#B6C0B9", lo: "#67736C", ink: "#1C211E" },
 ];
 const COINS = [
   { c: 200, label: "2 €", cls: "bi2" },
@@ -61,6 +62,8 @@ function tap() {
 }
 
 let counts = {};
+// Erst nach dem Laden speichern, sonst überschreibt der leere Startzustand den Entwurf.
+let loaded = false;
 let history = [];
 let tombstones = {};
 let openId = null;
@@ -82,7 +85,7 @@ function buildRow(d, isNote) {
   const badge = document.createElement("div");
   if (isNote) {
     badge.className = d.ink ? "note ink" : "note";
-    badge.style.background = d.color;
+    badge.style.background = `linear-gradient(115deg, ${d.hi} 0%, ${d.color} 45%, ${d.lo} 100%)`;
     if (d.ink) badge.style.color = d.ink;
   }
   else { badge.className = "coin " + d.cls; }
@@ -150,7 +153,7 @@ function update(fromTyping) {
   $("split-coins").textContent = fmt(t.coins);
   sumLine($("sum-notes"), t.noteCount, t.notes);
   sumLine($("sum-coins"), t.coinCount, t.coins);
-  save(DRAFT_KEY, counts);
+  if (loaded) save(DRAFT_KEY, counts);
 }
 
 // ---- Neu zählen ----
@@ -305,6 +308,7 @@ $("storage-note").textContent = "Gespeichert nur auf diesem Gerät.";
   [counts, history, tombstones] = await Promise.all([
     load(DRAFT_KEY, {}), load(HIST_KEY, []), load(TOMB_KEY, {}),
   ]);
+  loaded = true;
   update();
   renderHistory();
 

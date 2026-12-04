@@ -19,7 +19,7 @@ Du brauchst **keinen Mac**. Der Workflow `.github/workflows/zaehlbrett-ios.yml` 
 App auf einem Mac in der Cloud, signiert sie und lädt sie zu App Store Connect hoch:
 - den **Build** für TestFlight,
 - die **Texte** aus `fastlane/metadata/de-DE/` (Name, Untertitel, Beschreibung, Keywords, URLs),
-- die **Screenshots** aus `fastlane/screenshots/de-DE/` (1320 × 2868 px, 6,9″),
+- die **Screenshots** aus `fastlane/screenshots/de-DE/` (iPhone 1320 × 2868 px, 6,9″; iPad `ipad-*` 2048 × 2732 px, 13″ – neu erzeugen mit `npm run screenshots`),
 - die **Altersfreigabe** aus `fastlane/rating.json` (4+, keine kritischen Inhalte).
 
 Er läuft bei jeder Änderung in `zaehlbrett/` auf `main` und manuell über
@@ -41,6 +41,8 @@ iOS · Name **Zählbrett** · Sprache **Deutsch** · Bundle-ID **zaehlbrett.app*
 SKU `zaehlbrett`. Steht die Bundle-ID noch nicht in der Liste, legst du sie vorher unter
 <https://developer.apple.com/account/resources/identifiers> mit **+** → App IDs → App an.
 Ist der Name vergeben: „Zählbrett – Kasse zählen“ nehmen und in `fastlane/metadata/de-DE/name.txt` eintragen.
+Gibt es noch den alten Eintrag mit `de.neueweberei.zaehlbrett`, blockiert der den Namen:
+den alten Eintrag vorher umbenennen (App-Informationen → Name, z. B. „Zählbrett alt“) oder entfernen.
 
 **2. API-Schlüssel erzeugen.** App Store Connect → **Benutzer und Zugriff** → **Integrationen**
 → **App Store Connect API** → Teamschlüssel **+** → Name „GitHub“, Zugriff **Admin**
@@ -57,6 +59,16 @@ Die **Team-ID** steht auf <https://developer.apple.com/account> → Mitgliedscha
 | `APPSTORE_API_ISSUER_ID` | Issuer-ID |
 | `APPSTORE_API_KEY_P8` | kompletter Text der .p8-Datei, inklusive `-----BEGIN PRIVATE KEY-----` |
 | `APPLE_TEAM_ID` | Team-ID (10 Zeichen) |
+
+Für Texte und Screenshots zusätzlich der Kontakt fürs Apple-Prüfteam (Apple zeigt ihn nicht öffentlich;
+als Secret, weil dieses Repo öffentlich ist):
+
+| Name | Inhalt |
+|---|---|
+| `APPSTORE_REVIEW_FIRST_NAME` | Vorname |
+| `APPSTORE_REVIEW_LAST_NAME` | Nachname |
+| `APPSTORE_REVIEW_PHONE` | Telefon mit Ländervorwahl, z. B. `+49 170 1234567` |
+| `APPSTORE_REVIEW_EMAIL` | E-Mail-Adresse |
 
 **4. Starten.** GitHub → Actions → „Zählbrett iOS → TestFlight / App Store“ → **Run workflow**.
 Nach ca. 15 Minuten ist der Build hochgeladen, nach weiteren 10–30 Minuten in **TestFlight**.
