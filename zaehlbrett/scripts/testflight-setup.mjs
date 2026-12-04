@@ -105,7 +105,12 @@ for (const u of users) {
     // Tester gibt es schon: nur der Gruppe hinzufügen.
     const t = await api("GET", `/betaTesters?filter[email]=${encodeURIComponent(email)}&limit=1`);
     if (t.data[0]) {
-      await api("POST", `/betaGroups/${group.id}/relationships/betaTesters`, { data: [{ type: "betaTesters", id: t.data[0].id }] });
+      try {
+        await api("POST", `/betaGroups/${group.id}/relationships/betaTesters`, { data: [{ type: "betaTesters", id: t.data[0].id }] });
+      } catch (e2) {
+        // 409 = steht schon in der Gruppe (ab dem zweiten Build der Normalfall).
+        if (e2.status !== 409) throw e2;
+      }
     }
     already++;
   }
