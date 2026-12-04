@@ -128,3 +128,13 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; }
 header { padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
 button { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+
+/* iPad, iPhone quer und das aufgeklappte iPhone Duo: Scheine und Münzen
+   nebeneinander, alles andere über die volle Breite. */
+@media (min-width: 760px) {
+  .wrap { max-width: 1040px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px 28px; }
+  .wrap > * { grid-column: 1 / -1; min-width: 0; }
+  .wrap > .sec-notes { grid-column: 1; }
+  .wrap > .sec-coins { grid-column: 2; }
+  .bar-in { max-width: 1040px; }
+}
