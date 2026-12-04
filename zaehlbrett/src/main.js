@@ -263,7 +263,12 @@ $("btn-save").addEventListener("click", () => {
   save(HIST_KEY, history);
   if (isNative) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {});
   renderHistory();
-  toast("Gespeichert: " + fmt(t.total));
+  // Danach beginnt die nächste Zählung bei 0 – die gespeicherte steht unten im Verlauf.
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  counts = {};
+  update();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  toast("Gespeichert: " + fmt(t.total) + " · neue Zählung");
   syncNow();
 });
 
