@@ -51,7 +51,6 @@ header { padding-top: 18px; display: flex; flex-direction: column; gap: 4px; }
 h1 { font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
 .date { color: var(--muted); font-size: 13px; }
 .title-row { display: flex; align-items: center; gap: 8px; }
-.beta { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 999px; padding: 2px 8px; }
 .version { text-align: center; font-size: 12px; color: var(--muted); padding: 8px 0 4px; }
 .total-card { background: var(--surface); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .total-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
