@@ -165,8 +165,10 @@ function update(fromTyping) {
   $("split-coins").textContent = fmt(t.coins);
   sumLine($("sum-notes"), t.noteCount, t.notes);
   sumLine($("sum-coins"), t.coinCount, t.coins);
-  $("float-line").hidden = !settings.float;
-  if (settings.float) {
+  // Erst wenn gezählt wird: vorher stünde da „Einnahmen −150,00 €“.
+  const showFloat = !!settings.float && t.total > 0;
+  $("float-line").hidden = !showFloat;
+  if (showFloat) {
     $("float-amt").textContent = fmt(settings.float);
     $("takings").textContent = fmt(t.total - settings.float);
   }
@@ -174,22 +176,41 @@ function update(fromTyping) {
 }
 
 // ---- Neu zählen ----
-$("btn-reset-top").addEventListener("click", () => { $("confirm-reset").hidden = false; });
-$("reset-no").addEventListener("click", () => { $("confirm-reset").hidden = true; });
-$("reset-yes").addEventListener("click", () => {
-  $("confirm-reset").hidden = true;
+// Ohne Rückfrage: sofort leeren, aber ein paar Sekunden lang „Rückgängig“ anbieten.
+$("btn-reset-top").addEventListener("click", () => {
+  if (totals(counts).total === 0) { toast("Steht schon alles auf 0"); return; }
+  const before = { ...counts };
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   counts = {};
   update();
-  toast("Alles auf 0 gesetzt");
+  tap(ImpactStyle.Medium);
+  toast("Alles auf 0 gesetzt", "Rückgängig", () => {
+    counts = before;
+    update();
+    toast("Zählung zurückgeholt");
+  });
 });
 
 let toastTimer;
-function toast(msg) {
+/// Kurzer Hinweis unten. Mit `actionLabel` bekommt er einen Knopf (z. B.
+/// „Rückgängig“) und bleibt etwas länger stehen, damit man ihn erwischt.
+function toast(msg, actionLabel, onAction) {
   const el = $("toast");
-  el.textContent = msg;
+  el.textContent = "";
+  const text = document.createElement("span");
+  text.textContent = msg;
+  el.append(text);
+  if (actionLabel) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = actionLabel;
+    b.addEventListener("click", () => { el.hidden = true; clearTimeout(toastTimer); onAction(); });
+    el.append(b);
+  }
+  el.classList.toggle("has-action", !!actionLabel);
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+  toastTimer = setTimeout(() => { el.hidden = true; }, actionLabel ? 6000 : 2200);
 }
 
 // ---- Gespeicherte Zählungen ----
