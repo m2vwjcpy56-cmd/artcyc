@@ -8,6 +8,7 @@ import {
   initCloud, cloudEnabled, cloudAvailable, setCloudWanted,
   cloudRead, cloudWrite, onCloudChange, mergeStates, sameItems,
 } from "./cloud.js";
+import { buildCsv, buildText, buildPdf, csvFileName, shareFile, shareText } from "./export.js";
 
 // Eigenes kleines Plugin (MainViewController.swift): stellt das ganze Fenster
 // auf Hell/Dunkel, damit auch Statusleiste und Tastatur mitziehen.
@@ -203,11 +204,12 @@ function breakdown(h) {
     wrap.append(l, r);
   });
   if (h.float) {
-    const l1 = document.createElement("span"); l1.className = "bd-sep"; l1.textContent = "Abzgl. Wechselgeld";
-    const r1 = document.createElement("span"); r1.className = "num bd-sep"; r1.textContent = "− " + fmt(h.float);
+    const sep = document.createElement("i"); sep.className = "bd-line";
+    const l1 = document.createElement("span"); l1.textContent = "Abzgl. Wechselgeld";
+    const r1 = document.createElement("span"); r1.className = "num"; r1.textContent = "− " + fmt(h.float);
     const l2 = document.createElement("span"); l2.textContent = "Einnahmen";
     const r2 = document.createElement("span"); r2.className = "num"; r2.textContent = fmt(h.total - h.float);
-    wrap.append(l1, r1, l2, r2);
+    wrap.append(sep, l1, r1, l2, r2);
   }
   return wrap;
 }
@@ -269,7 +271,11 @@ function renderHistory() {
           })
         );
       } else {
-        act.append(smallBtn("Löschen", "danger", () => { confirmDel = h.id; renderHistory(); }));
+        act.append(
+          smallBtn("Teilen", "", () => shareEntryText(h)),
+          smallBtn("PDF", "", (e) => shareEntryPdf(h, e.currentTarget)),
+          smallBtn("Löschen", "danger push-right", () => { confirmDel = h.id; renderHistory(); })
+        );
       }
       body.append(breakdown(h), act);
       item.append(body);
@@ -295,6 +301,40 @@ $("btn-save").addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
   toast("Gespeichert: " + fmt(t.total) + " · neue Zählung");
   syncNow();
+});
+
+// ---- Export ----
+async function shareEntryText(h) {
+  try {
+    const res = await shareText("Kassenzählung", buildText(h, NOTES, COINS));
+    if (res === "copied") toast("Aufstellung kopiert");
+  } catch (e) {
+    toast("Teilen hat nicht geklappt");
+  }
+}
+
+async function shareEntryPdf(h, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { base64, fileName } = await buildPdf(h, NOTES, COINS, __APP_VERSION__);
+    await shareFile({ fileName, base64, mime: "application/pdf", title: "Kassenbericht" });
+  } catch (e) {
+    toast("PDF hat nicht geklappt");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+$("btn-export").addEventListener("click", async () => {
+  if (!history.length) { toast("Es ist nichts gespeichert"); return; }
+  try {
+    await shareFile({
+      fileName: csvFileName(), text: buildCsv(history, NOTES, COINS),
+      mime: "text/csv", title: "Zählbrett – alle Zählungen",
+    });
+  } catch (e) {
+    toast("Export hat nicht geklappt");
+  }
 });
 
 // ---- iCloud-Abgleich ----

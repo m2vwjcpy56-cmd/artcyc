@@ -5,6 +5,7 @@ Zählbrett macht den Kassenabschluss einfach. Du zählst wie gewohnt deine Schei
 • Gesamtsumme immer im Blick
 • Wechselgeld eintragen – Zählbrett zeigt die Einnahmen extra an
 • Zählungen mit Datum und Uhrzeit speichern und später nachschauen
+• Als PDF-Kassenbericht, als Text oder als Tabelle für Numbers und Excel weitergeben
 • Mit iCloud auf deinen Apple-Geräten abgeglichen – ohne Konto bei uns
 • Funktioniert auch ohne Internet, gespeichert wird immer zuerst auf dem Gerät
 • Hell, Dunkel oder automatisch – wie es dir gefällt

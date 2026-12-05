@@ -1,1 +1,1 @@
-Erste Version: Scheine und Münzen zählen, Gesamtsumme sehen, Wechselgeld abziehen, Zählungen speichern. In den Einstellungen: iCloud-Abgleich, Vibration und Hell/Dunkel.
+Erste Version: Scheine und Münzen zählen, Gesamtsumme sehen, Wechselgeld abziehen, Zählungen speichern und als PDF, Text oder Tabelle weitergeben. In den Einstellungen: iCloud-Abgleich, Vibration und Hell/Dunkel.

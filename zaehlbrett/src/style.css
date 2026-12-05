@@ -233,5 +233,8 @@ div.set-row:active { background: none; }
 .segmented button { border: 0; border-radius: 8px; padding: 8px 6px; background: none; color: var(--fg); font: 600 14px var(--font-body); cursor: pointer; }
 .segmented button[aria-checked="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); color: var(--accent); }
 .segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.bd .bd-sep { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+.bd .bd-line { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 3px 0; }
 .sheet:focus { outline: none; }
+.actions .push-right { margin-left: auto; }
+.set-row .share-ic { color: var(--accent); flex-shrink: 0; }
+.set-list + .foot-note + .set-list { margin-top: 6px; }
