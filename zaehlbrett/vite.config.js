@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
 import pkg from "./package.json" with { type: "json" };
 
-// Versionsanzeige in der App: "<version> Beta", solange Version < 1.0.0
-const label = pkg.version + (pkg.version.startsWith("0.") ? " Beta" : "");
+// Versionsanzeige in den Einstellungen der App.
+const label = pkg.version;
 
 export default defineConfig({
   base: "./",
