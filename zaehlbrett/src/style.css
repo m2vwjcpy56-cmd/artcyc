@@ -214,8 +214,6 @@ body.sheet-open { overflow: hidden; }
 .set-row:active { background: var(--sunken); }
 div.set-row:active { background: none; }
 .set-danger { color: var(--minus); justify-content: center; font-weight: 600; }
-.confirm-in { padding: 12px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
-.btn.danger-fill { background: var(--minus); color: #fff; }
 .money-in { font-weight: 600; }
 
 /* Schalter im iOS-Stil */

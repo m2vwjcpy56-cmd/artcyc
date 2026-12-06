@@ -11,6 +11,7 @@ class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(CloudStorePlugin())
         bridge?.registerPluginInstance(AppearancePlugin())
+        bridge?.registerPluginInstance(ConfirmPlugin())
         // Kein Scroll-Balken am Rand – die Liste ist kurz, er stört nur.
         webView?.scrollView.showsVerticalScrollIndicator = false
         webView?.scrollView.showsHorizontalScrollIndicator = false
@@ -40,6 +41,52 @@ public class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { [weak self] in
             self?.bridge?.viewController?.view.window?.overrideUserInterfaceStyle = style
             call.resolve()
+        }
+    }
+}
+
+/// Rückfrage im iOS-Stil („Neu zählen?“, „Alle löschen?“).
+///
+/// Ein Aktionsblatt, das an dem Knopf hängt, auf den man getippt hat: ab iOS 26
+/// als Sprechblase direkt am Knopf, auf älteren iPhones als Blatt von unten,
+/// auf dem iPad als Sprechblase. Die Web-Seite schickt die Lage des Knopfs mit
+/// (x, y, w, h in CSS-Pixeln = Punkte der WebView).
+@objc(ConfirmPlugin)
+public class ConfirmPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ConfirmPlugin"
+    public let jsName = "Confirm"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "ask", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func ask(_ call: CAPPluginCall) {
+        let title = call.getString("title")
+        let message = call.getString("message")
+        let confirm = call.getString("confirm") ?? "OK"
+        let rect = CGRect(
+            x: call.getDouble("x") ?? 0, y: call.getDouble("y") ?? 0,
+            width: call.getDouble("w") ?? 0, height: call.getDouble("h") ?? 0
+        )
+        DispatchQueue.main.async { [weak self] in
+            guard let vc = self?.bridge?.viewController, let webView = self?.bridge?.webView else {
+                call.resolve(["confirmed": false])
+                return
+            }
+            let sheet = UIAlertController(title: title, message: message, preferredStyle: .actionSheet)
+            sheet.addAction(UIAlertAction(title: confirm, style: .destructive) { _ in
+                call.resolve(["confirmed": true])
+            })
+            // Auch Tippen daneben landet hier (Sprechblase schließt mit „Abbrechen“).
+            sheet.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in
+                call.resolve(["confirmed": false])
+            })
+            if let pop = sheet.popoverPresentationController {
+                pop.sourceView = webView
+                pop.sourceRect = rect.isEmpty
+                    ? CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0)
+                    : rect
+            }
+            vc.present(sheet, animated: true)
         }
     }
 }

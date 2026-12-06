@@ -13,6 +13,7 @@ import { buildCsv, buildText, buildPdf, csvFileName, shareFile, shareText } from
 // Eigenes kleines Plugin (MainViewController.swift): stellt das ganze Fenster
 // auf Hell/Dunkel, damit auch Statusleiste und Tastatur mitziehen.
 const Appearance = registerPlugin("Appearance");
+const Confirm = registerPlugin("Confirm");
 
 // Stückelungen in Cent
 // Farben der echten Scheine (Europa-Serie, beim 500er die erste Serie).
@@ -176,11 +177,33 @@ function update(fromTyping) {
 }
 
 // ---- Neu zählen ----
-// Ohne Rückfrage: sofort leeren, aber ein paar Sekunden lang „Rückgängig“ anbieten.
-$("btn-reset-top").addEventListener("click", () => {
+/// Rückfrage im iOS-Stil: natives Aktionsblatt, das am angetippten Knopf hängt
+/// (MainViewController.swift). Im Browser reicht das einfache confirm().
+async function confirmSheet(anchor, title, message, confirmLabel) {
+  if (!isNative) return window.confirm(title + "\n\n" + message);
+  const r = anchor.getBoundingClientRect();
+  try {
+    const { confirmed } = await Confirm.ask({
+      title, message, confirm: confirmLabel, x: r.left, y: r.top, w: r.width, h: r.height,
+    });
+    return !!confirmed;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Rückfrage über das Aktionsblatt; danach noch ein paar Sekunden „Rückgängig“.
+$("btn-reset-top").addEventListener("click", async () => {
   if (totals(counts).total === 0) { toast("Steht schon alles auf 0"); return; }
-  const before = { ...counts };
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const ok = await confirmSheet(
+    $("btn-reset-top"),
+    "Neu zählen?",
+    "Alle Stückzahlen werden auf 0 gesetzt. Gespeicherte Zählungen bleiben erhalten.",
+    "Zählung leeren"
+  );
+  if (!ok) return;
+  const before = { ...counts };
   counts = {};
   update();
   tap(ImpactStyle.Medium);
@@ -423,8 +446,6 @@ function renderSettings() {
   $("set-theme").querySelectorAll("button").forEach((b) => {
     b.setAttribute("aria-checked", String(b.dataset.v === settings.theme));
   });
-  $("confirm-wipe").hidden = true;
-  $("btn-wipe").hidden = false;
 }
 
 function openSettings() {
@@ -477,18 +498,17 @@ $("set-theme").addEventListener("click", (e) => {
   renderSettings();
 });
 
-$("btn-wipe").addEventListener("click", () => {
+$("btn-wipe").addEventListener("click", async () => {
   if (!history.length) { toast("Es ist nichts gespeichert"); return; }
   const n = history.length;
-  $("wipe-text").textContent =
-    (n === 1 ? "Die gespeicherte Zählung" : "Alle " + n + " gespeicherten Zählungen") + " löschen?" +
-    (cloudEnabled() ? " Das gilt auch für deine anderen Geräte mit iCloud." : "") +
-    " Das lässt sich nicht rückgängig machen.";
-  $("btn-wipe").hidden = true;
-  $("confirm-wipe").hidden = false;
-});
-$("wipe-no").addEventListener("click", () => { $("confirm-wipe").hidden = true; $("btn-wipe").hidden = false; });
-$("wipe-yes").addEventListener("click", () => {
+  const ok = await confirmSheet(
+    $("btn-wipe"),
+    n === 1 ? "Gespeicherte Zählung löschen?" : "Alle " + n + " Zählungen löschen?",
+    (cloudEnabled() ? "Das gilt auch für deine anderen Geräte mit iCloud. " : "") +
+      "Das lässt sich nicht rückgängig machen.",
+    n === 1 ? "Zählung löschen" : "Alle löschen"
+  );
+  if (!ok) return;
   const now = Date.now();
   history.forEach((h) => { tombstones[h.id] = now; });
   history = [];
@@ -496,8 +516,6 @@ $("wipe-yes").addEventListener("click", () => {
   save(HIST_KEY, history);
   save(TOMB_KEY, tombstones);
   renderHistory();
-  $("confirm-wipe").hidden = true;
-  $("btn-wipe").hidden = false;
   toast("Alle Zählungen gelöscht");
   syncNow();
 });
