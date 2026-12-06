@@ -194,7 +194,7 @@ async function confirmSheet(anchor, title, message, confirmLabel) {
 
 // Rückfrage über das Aktionsblatt; danach noch ein paar Sekunden „Rückgängig“.
 $("btn-reset-top").addEventListener("click", async () => {
-  if (totals(counts).total === 0) { toast("Steht schon alles auf 0"); return; }
+  if (totals(counts).total === 0) { toast("Es ist noch nichts gezählt"); return; }
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   const ok = await confirmSheet(
     $("btn-reset-top"),
@@ -210,7 +210,7 @@ $("btn-reset-top").addEventListener("click", async () => {
   toast("Alles auf 0 gesetzt", "Rückgängig", () => {
     counts = before;
     update();
-    toast("Zählung zurückgeholt");
+    toast("Zählung wiederhergestellt");
   });
 });
 
@@ -310,7 +310,7 @@ function renderHistory() {
             save(TOMB_KEY, tombstones);
             confirmDel = null; openId = null;
             renderHistory();
-            toast("Gelöscht");
+            toast("Zählung gelöscht");
             syncNow();
           })
         );
@@ -330,7 +330,7 @@ function renderHistory() {
 
 $("btn-save").addEventListener("click", () => {
   const t = totals(counts);
-  if (t.total === 0) { toast("Noch nichts gezählt"); return; }
+  if (t.total === 0) { toast("Es ist noch nichts gezählt"); return; }
   const at = Date.now();
   const entry = { id: String(at), at, counts: { ...counts }, total: t.total, notes: t.notes, coins: t.coins };
   if (settings.float) entry.float = settings.float;
@@ -343,7 +343,7 @@ $("btn-save").addEventListener("click", () => {
   counts = {};
   update();
   window.scrollTo({ top: 0, behavior: "smooth" });
-  toast("Gespeichert: " + fmt(t.total) + " · neue Zählung");
+  toast(fmt(t.total) + " gespeichert");
   syncNow();
 });
 
@@ -399,7 +399,7 @@ async function syncNow(announce) {
     save(TOMB_KEY, tombstones);
     renderHistory();
     if (announce && added > 0) {
-      toast(added === 1 ? "Eine Zählung aus iCloud ergänzt" : added + " Zählungen aus iCloud ergänzt");
+      toast(added === 1 ? "Eine Zählung aus iCloud übernommen" : added + " Zählungen aus iCloud übernommen");
     }
   }
   await cloudWrite(merged);
