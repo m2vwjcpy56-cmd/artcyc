@@ -4,20 +4,71 @@
       "source": "/av",
       "destination": "https://cpxsfctijcsezkspjlxy.supabase.co/auth/v1/verify",
       "statusCode": 307
+    },
+    {
+      "source": "/zaehlbrett",
+      "has": [
+        {
+          "type": "host",
+          "value": "artcyc.app"
+        }
+      ],
+      "destination": "https://zaehlbrett.artcyc.app/",
+      "permanent": true
+    },
+    {
+      "source": "/zaehlbrett/",
+      "has": [
+        {
+          "type": "host",
+          "value": "artcyc.app"
+        }
+      ],
+      "destination": "https://zaehlbrett.artcyc.app/",
+      "permanent": true
+    },
+    {
+      "source": "/zaehlbrett/datenschutz",
+      "has": [
+        {
+          "type": "host",
+          "value": "artcyc.app"
+        }
+      ],
+      "destination": "https://zaehlbrett.artcyc.app/datenschutz",
+      "permanent": true
     }
   ],
   "rewrites": [
     {
-      "source": "/zaehlbrett",
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "zaehlbrett.artcyc.app"
+        }
+      ],
       "destination": "/zaehlbrett/index.html"
     },
     {
-      "source": "/zaehlbrett/",
-      "destination": "/zaehlbrett/index.html"
-    },
-    {
-      "source": "/zaehlbrett/datenschutz",
+      "source": "/datenschutz",
+      "has": [
+        {
+          "type": "host",
+          "value": "zaehlbrett.artcyc.app"
+        }
+      ],
       "destination": "/zaehlbrett/datenschutz.html"
+    },
+    {
+      "source": "/((?!zaehlbrett/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "zaehlbrett.artcyc.app"
+        }
+      ],
+      "destination": "/zaehlbrett/index.html"
     },
     {
       "source": "/ski",
