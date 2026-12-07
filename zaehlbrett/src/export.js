@@ -40,6 +40,22 @@ export function buildCsv(history, notes, coins) {
   return "﻿" + [head, ...rows].map((r) => r.join(";")).join("\r\n") + "\r\n";
 }
 
+// ---- Link ----
+// Der Link öffnet die Zählung auf der Webseite. Die Zahlen stehen nur hinter
+// dem „#“: Diesen Teil schickt der Browser nie an den Server, die Zählung
+// landet also nirgends bei uns. Die Seite liest ihn aus und zeigt sie an.
+export const SITE_URL = "https://artcyc.app/zaehlbrett";
+export function viewUrl(h) {
+  const c = h.counts || {};
+  const parts = Object.keys(c)
+    .filter((k) => c[k] > 0)
+    .sort((a, b) => b - a)
+    .map((k) => `${k}x${c[k]}`);
+  let hash = `t=${Math.round(h.at / 1000)}&z=${parts.join(".")}`;
+  if (h.float) hash += `&w=${h.float}`;
+  return `${SITE_URL}/z#${hash}`;
+}
+
 // ---- Text ----
 export function buildText(h, notes, coins) {
   const d = new Date(h.at);
@@ -58,7 +74,7 @@ export function buildText(h, notes, coins) {
   if (h.float) {
     lines.push(`Abzgl. Wechselgeld: ${fmt(h.float)}`, `Einnahmen: ${fmt(h.total - h.float)}`);
   }
-  lines.push("", "Gezählt mit Zählbrett");
+  lines.push("", "Online ansehen: " + viewUrl(h), "", "Gezählt mit Zählbrett – " + SITE_URL);
   return lines.join("\n");
 }
 
@@ -147,6 +163,10 @@ export async function buildPdf(h, notes, coins, version) {
   // Fuß
   doc.setFontSize(8);
   doc.text(`Erstellt mit Zählbrett ${version} am ${dateDE(new Date())}`, L, 287);
+  doc.setTextColor(...green);
+  // Rechtsbündig von Hand: mit align setzt jsPDF die Klickfläche daneben.
+  const site = SITE_URL.replace("https://", "");
+  doc.textWithLink(site, R - doc.getTextWidth(site), 287, { url: SITE_URL });
 
   return { base64: doc.output("datauristring").split(",")[1], fileName: `Kassenbericht-${stamp(d)}.pdf` };
 }
