@@ -6,6 +6,11 @@
 // in Google Chrome (headless) und setzt Überschrift, Geräterahmen und
 // Statusleiste darum. iPhone 6,9″ (1320 × 2868) und iPad 13″ (2048 × 2732).
 // Braucht nur ein installiertes Google Chrome, kein Xcode.
+//
+//   npm run screenshots web
+//
+// macht dieselben Bilder ohne Überschrift als freigestellte iPhones (WebP)
+// für die Webseite unter public/zaehlbrett/img/.
 
 import { createServer } from "vite";
 import puppeteer from "puppeteer-core";
@@ -86,12 +91,11 @@ function geometry(d) {
   return { screenW, scale, visibleH, appH: visibleH - d.status };
 }
 
-async function shootApp(browser, url, d, shot) {
-  const g = geometry(d);
+async function shootApp(browser, url, d, shot, appH = geometry(d).appH) {
   const page = await browser.newPage();
-  await page.setViewport({ width: d.cssW, height: g.appH, deviceScaleFactor: 3 });
+  await page.setViewport({ width: d.cssW, height: appH, deviceScaleFactor: 3 });
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: shot.dark ? "dark" : "light" }]);
-  await page.evaluateOnNewDocument((now, draft, hist) => {
+  await page.evaluateOnNewDocument((now, draft, hist, settings) => {
     const Real = Date;
     globalThis.Date = class extends Real {
       constructor(...a) { super(...(a.length ? a : [now])); }
@@ -100,10 +104,13 @@ async function shootApp(browser, url, d, shot) {
     localStorage.clear();
     localStorage.setItem("CapacitorStorage.zaehlbrett.draft.v1", JSON.stringify(draft));
     localStorage.setItem("CapacitorStorage.zaehlbrett.history.v1", JSON.stringify(hist));
-  }, NOW, MAIN, HISTORY);
+    if (settings) localStorage.setItem("CapacitorStorage.zaehlbrett.settings.v1", JSON.stringify(settings));
+  }, NOW, MAIN, HISTORY, shot.settings || null);
   await page.goto(url, { waitUntil: "networkidle0" });
   await page.evaluate(() => document.fonts.ready);
   if (shot.open) await page.click(".hist-head");
+  if (shot.click) { await page.click(shot.click); await new Promise((r) => setTimeout(r, 400)); }
+
   await page.evaluate((sel) => {
     document.getElementById("storage-note").textContent = "Gespeichert nur auf diesem Gerät.";
     if (sel === "top") return window.scrollTo(0, 0);
@@ -159,6 +166,32 @@ function compose(d, shot, img) {
   </body></html>`;
 }
 
+// ---- Webseite: ganzes iPhone, freigestellt ----
+const WEB = { cssW: 390, appH: 844 - 47, status: 47, statusFont: 16, bezel: 13, radius: 62, island: true };
+const WEB_SHOTS = [
+  { file: "zaehlen", scroll: "top" },
+  { file: "muenzen", scroll: "#list-coins" },
+  { file: "gespeichert", scroll: ".hist-item", open: true },
+  { file: "dunkel", scroll: "top", dark: true },
+  { file: "wechselgeld", scroll: "top", settings: { float: 15000, cloud: true, haptics: true, theme: "auto" } },
+];
+function composeWeb(shot, img) {
+  const d = WEB, bg = shot.dark ? "#000" : "#EDEFEC";
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+    @font-face { font-family: I; src: url(${INTER}); font-weight: 100 900; }
+    html, body { margin: 0; background: transparent; }
+    .frame { width: ${d.cssW + 2 * d.bezel}px; padding: ${d.bezel}px; box-sizing: border-box; background: #0B0D0C;
+      border-radius: ${d.radius}px; box-shadow: inset 0 0 0 2px #2A2E2C; }
+    .screen { border-radius: ${d.radius - d.bezel}px; overflow: hidden; background: ${bg}; position: relative; }
+    .sb { height: ${d.status}px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 30px; font: 600 ${d.statusFont}px I; box-sizing: border-box; background: ${bg}; }
+    .island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; transform: translateX(-50%); background: #000; border-radius: 999px; }
+    img { display: block; width: ${d.cssW}px; }
+  </style></head><body>
+    <div class="frame"><div class="screen">${statusBar(d, shot.dark)}<img src="${img}"><div class="island"></div></div></div>
+  </body></html>`;
+}
+
 const server = await createServer({ root, logLevel: "error", server: { port: 0 } });
 await server.listen();
 const url = server.resolvedUrls.local[0];
@@ -166,6 +199,21 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: true 
 mkdirSync(outDir, { recursive: true });
 try {
   const only = process.argv[2];
+  if (only === "web") {
+    const webDir = path.resolve(root, "../public/zaehlbrett/img");
+    mkdirSync(webDir, { recursive: true });
+    for (const shot of WEB_SHOTS) {
+      const img = await shootApp(browser, url, WEB, shot, WEB.appH);
+      const page = await browser.newPage();
+      await page.setViewport({ width: WEB.cssW + 2 * WEB.bezel, height: WEB.appH + WEB.status + 2 * WEB.bezel, deviceScaleFactor: 2 });
+      await page.setContent(composeWeb(shot, img), { waitUntil: "load" });
+      await page.evaluate(() => document.fonts.ready);
+      const file = path.join(webDir, shot.file + ".webp");
+      await page.screenshot({ path: file, type: "webp", quality: 86, omitBackground: true });
+      await page.close();
+      console.log("✓", path.relative(root, file));
+    }
+  }
   for (const [name, d] of Object.entries(DEVICES)) {
     if (only && only !== name) continue;
     for (const shot of SHOTS[name]) {

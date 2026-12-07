@@ -80,7 +80,6 @@ let loaded = false;
 let history = [];
 let tombstones = {};
 let openId = null;
-let confirmDel = null;
 
 function totals(c) {
   let notes = 0, coins = 0, noteCount = 0, coinCount = 0;
@@ -217,7 +216,13 @@ $("btn-reset-top").addEventListener("click", async () => {
 let toastTimer;
 /// Kurzer Hinweis unten. Mit `actionLabel` bekommt er einen Knopf (z. B.
 /// „Rückgängig“) und bleibt etwas länger stehen, damit man ihn erwischt.
-function toast(msg, actionLabel, onAction) {
+let toastClose = null;
+/// `onClose` läuft, wenn der Hinweis verschwindet, ohne dass der Knopf
+/// getippt wurde: nach Ablauf der Zeit oder weil ein neuer Hinweis kommt.
+function toast(msg, actionLabel, onAction, onClose) {
+  const prevClose = toastClose;
+  toastClose = onClose || null;
+  if (prevClose) prevClose();
   const el = $("toast");
   el.textContent = "";
   const text = document.createElement("span");
@@ -227,13 +232,23 @@ function toast(msg, actionLabel, onAction) {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = actionLabel;
-    b.addEventListener("click", () => { el.hidden = true; clearTimeout(toastTimer); onAction(); });
+    b.addEventListener("click", () => {
+      el.hidden = true;
+      clearTimeout(toastTimer);
+      toastClose = null;
+      onAction();
+    });
     el.append(b);
   }
   el.classList.toggle("has-action", !!actionLabel);
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, actionLabel ? 6000 : 2200);
+  toastTimer = setTimeout(() => {
+    el.hidden = true;
+    const close = toastClose;
+    toastClose = null;
+    if (close) close();
+  }, actionLabel ? 7000 : 2200);
 }
 
 // ---- Gespeicherte Zählungen ----
@@ -292,7 +307,7 @@ function renderHistory() {
     const right = document.createElement("span");
     right.className = "ht num"; right.textContent = fmt(h.total);
     head.append(title, right, sub);
-    head.addEventListener("click", () => { openId = openId === h.id ? null : h.id; confirmDel = null; renderHistory(); });
+    head.addEventListener("click", () => { openId = openId === h.id ? null : h.id; renderHistory(); });
     item.append(head);
 
     if (openId === h.id) {
@@ -300,27 +315,11 @@ function renderHistory() {
       body.className = "hist-body";
       const act = document.createElement("div");
       act.className = "actions";
-      if (confirmDel === h.id) {
-        act.append(
-          smallBtn("Abbrechen", "", () => { confirmDel = null; renderHistory(); }),
-          smallBtn("Wirklich löschen", "danger", () => {
-            history = history.filter((x) => x.id !== h.id);
-            tombstones[h.id] = Date.now();
-            save(HIST_KEY, history);
-            save(TOMB_KEY, tombstones);
-            confirmDel = null; openId = null;
-            renderHistory();
-            toast("Zählung gelöscht");
-            syncNow();
-          })
-        );
-      } else {
-        act.append(
-          smallBtn("Teilen", "", () => shareEntryText(h)),
-          smallBtn("PDF", "", (e) => shareEntryPdf(h, e.currentTarget)),
-          smallBtn("Löschen", "danger push-right", () => { confirmDel = h.id; renderHistory(); })
-        );
-      }
+      act.append(
+        smallBtn("Teilen", "", () => shareEntryText(h)),
+        smallBtn("PDF", "", (e) => shareEntryPdf(h, e.currentTarget)),
+        smallBtn("Löschen", "danger push-right", (e) => askDeleteOne(h, e.currentTarget))
+      );
       body.append(breakdown(h), act);
       item.append(body);
     }
@@ -329,6 +328,7 @@ function renderHistory() {
 }
 
 $("btn-save").addEventListener("click", () => {
+  commitDelete();
   const t = totals(counts);
   if (t.total === 0) { toast("Es ist noch nichts gezählt"); return; }
   const at = Date.now();
@@ -346,6 +346,63 @@ $("btn-save").addEventListener("click", () => {
   toast(fmt(t.total) + " gespeichert");
   syncNow();
 });
+
+// ---- Löschen ----
+// Erst eine Rückfrage am Knopf, dann noch ein paar Sekunden „Rückgängig“.
+// Endgültig gelöscht (und an iCloud gemeldet) wird erst, wenn der Hinweis
+// verschwindet oder die App in den Hintergrund geht. Eine an iCloud gemeldete
+// Löschung lässt sich nicht mehr zurückholen, deshalb diese Gnadenfrist.
+let pendingDel = null;
+const whenText = (h) => {
+  const d = new Date(h.at);
+  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) +
+    ", " + d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+};
+const cloudNote = () => (cloudEnabled() ? " Das gilt auch für deine anderen Geräte mit iCloud." : "");
+
+function deleteEntries(ids, msg) {
+  commitDelete();
+  const removed = history.filter((h) => ids.has(h.id));
+  if (!removed.length) return;
+  history = history.filter((h) => !ids.has(h.id));
+  pendingDel = { removed };
+  openId = null;
+  renderHistory();
+  renderSettings();
+  tap(ImpactStyle.Medium);
+  toast(msg, "Rückgängig", () => {
+    const back = pendingDel ? pendingDel.removed : [];
+    pendingDel = null;
+    history = history.concat(back).sort((a, b) => b.at - a.at);
+    renderHistory();
+    renderSettings();
+    toast(back.length === 1 ? "Zählung wiederhergestellt" : "Zählungen wiederhergestellt");
+    syncNow();
+  }, commitDelete);
+}
+
+function commitDelete() {
+  if (!pendingDel) return;
+  const now = Date.now();
+  pendingDel.removed.forEach((h) => { tombstones[h.id] = now; });
+  pendingDel = null;
+  save(HIST_KEY, history);
+  save(TOMB_KEY, tombstones);
+  syncNow();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") commitDelete();
+});
+
+async function askDeleteOne(h, btn) {
+  const ok = await confirmSheet(
+    btn,
+    "Zählung löschen?",
+    "Die Zählung vom " + whenText(h) + " über " + fmt(h.total) + " wird gelöscht." + cloudNote(),
+    "Zählung löschen"
+  );
+  if (ok) deleteEntries(new Set([h.id]), "Zählung gelöscht");
+}
 
 // ---- Export ----
 async function shareEntryText(h) {
@@ -389,6 +446,9 @@ const localState = () => ({ items: history, tombstones });
 
 async function syncNow(announce) {
   if (!cloudEnabled()) return;
+  // Während „Rückgängig“ noch geht, nicht abgleichen: iCloud würde die
+  // ausgeblendeten Zählungen sonst sofort wieder hereinholen.
+  if (pendingDel) return;
   const mine = localState();
   const merged = mergeStates(mine, await cloudRead());
   if (!sameItems(merged, mine)) {
@@ -501,23 +561,18 @@ $("set-theme").addEventListener("click", (e) => {
 $("btn-wipe").addEventListener("click", async () => {
   if (!history.length) { toast("Es ist nichts gespeichert"); return; }
   const n = history.length;
+  const sum = history.reduce((acc, h) => acc + h.total, 0);
   const ok = await confirmSheet(
     $("btn-wipe"),
-    n === 1 ? "Gespeicherte Zählung löschen?" : "Alle " + n + " Zählungen löschen?",
-    (cloudEnabled() ? "Das gilt auch für deine anderen Geräte mit iCloud. " : "") +
-      "Das lässt sich nicht rückgängig machen.",
-    n === 1 ? "Zählung löschen" : "Alle löschen"
+    n === 1 ? "Die gespeicherte Zählung löschen?" : "Alle " + n + " gespeicherten Zählungen löschen?",
+    (n === 1
+      ? "Die Zählung vom " + whenText(history[0]) + " über " + fmt(sum) + " wird gelöscht."
+      : "Alle Zählungen mit zusammen " + fmt(sum) + " werden gelöscht.") +
+      cloudNote() + " Wenn du sie noch brauchst, sichere sie vorher mit „Alle Zählungen exportieren“.",
+    n === 1 ? "Zählung löschen" : "Alle " + n + " löschen"
   );
   if (!ok) return;
-  const now = Date.now();
-  history.forEach((h) => { tombstones[h.id] = now; });
-  history = [];
-  openId = null; confirmDel = null;
-  save(HIST_KEY, history);
-  save(TOMB_KEY, tombstones);
-  renderHistory();
-  toast("Alle Zählungen gelöscht");
-  syncNow();
+  deleteEntries(new Set(history.map((h) => h.id)), n === 1 ? "Zählung gelöscht" : "Alle Zählungen gelöscht");
 });
 
 // ---- Start ----

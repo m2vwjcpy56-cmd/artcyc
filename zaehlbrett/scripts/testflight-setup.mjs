@@ -46,7 +46,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const apps = await api("GET", `/apps?filter[bundleId]=${encodeURIComponent(bundleId)}`);
 const app = apps.data[0];
 if (!app) throw new Error(`Keine App mit Bundle-ID ${bundleId} in App Store Connect`);
-console.log(`▸ App gefunden: ${app.attributes.name}`);
+console.log(`▸ App gefunden: ${app.attributes.name} (App-Store-Nummer ${app.id})`);
 
 // 1. Auf den Build warten (Apple braucht meist 5–30 Minuten).
 let build;

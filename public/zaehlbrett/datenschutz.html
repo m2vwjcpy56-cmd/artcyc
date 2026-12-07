@@ -5,31 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Zählbrett – Datenschutzerklärung</title>
 <link rel="icon" href="/zaehlbrett/icon.png">
-<style>
-:root{--bg:#EDF0EC;--surface:#fff;--fg:#16201B;--muted:#5E6B64;--line:rgba(22,32,27,.1);--accent:#0E6A55;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#0F1412;--surface:#18201C;--fg:#E9EFEB;--muted:#94A39B;--line:rgba(233,239,235,.1);--accent:#3FBF98}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:32px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
-main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
-.head{display:flex;align-items:center;gap:14px}
-.head img{width:64px;height:64px;border-radius:15px}
-h1{font-size:28px;margin:0;letter-spacing:-.01em;line-height:1.2}
-.sub{color:var(--muted);margin:2px 0 0;font-size:15px}
-.card{background:var(--surface);border-radius:14px;padding:18px 20px}
-h2{font-size:17px;margin:0 0 6px}
-p{margin:0 0 10px}p:last-child{margin-bottom:0}
-ul{margin:0;padding-left:20px}
-a{color:var(--accent)}
-footer{color:var(--muted);font-size:13px;display:flex;gap:16px;flex-wrap:wrap}
-</style>
+<meta name="theme-color" content="#17806A">
+<link rel="stylesheet" href="/zaehlbrett/site.css">
 </head>
 <body>
-<main>
-  <div class="head">
-    <img src="/zaehlbrett/icon.png" alt="">
-    <div><h1>Datenschutzerklärung</h1><p class="sub">für die iPhone-App Zählbrett · Stand: Dezember 2026</p></div>
+<header class="hero doc-hero">
+  <div class="wrap">
+    <nav class="nav">
+      <a class="brand" href="/zaehlbrett"><img src="/zaehlbrett/icon.png" alt="">Zählbrett</a>
+      <div class="nav-links"><a href="/zaehlbrett#fragen">Hilfe</a></div>
+    </nav>
+    <div class="hero-grid">
+      <div>
+        <p class="eyebrow">Für die App Zählbrett · Stand: Dezember 2026</p>
+        <h1>Datenschutz&shy;erklärung</h1>
+      </div>
+    </div>
   </div>
-
+</header>
+<main class="wrap">
+<div class="doc">
   <div class="card">
     <h2>1. Verantwortlicher</h2>
     <p>Ruben Geyer, Borsigstr. 26, 73249 Wernau<br>E-Mail: <a href="mailto:info@artcyc.app">info@artcyc.app</a><br>Weitere Angaben im <a href="/impressum">Impressum</a>.</p>
@@ -53,7 +48,7 @@ footer{color:var(--muted);font-size:13px;display:flex;gap:16px;flex-wrap:wrap}
   <div class="card">
     <h2>4. Kein Konto, kein Tracking, keine Werbung</h2>
     <p>Die App braucht keine Anmeldung und keine Internetverbindung. Sie enthält keine Analyse- oder Tracking-Werkzeuge, keine Werbung und keine Funktionen sozialer Netzwerke.</p>
-    <p><b>Teilen und Export.</b> Eine Zählung verlässt dein Gerät nur, wenn du sie selbst über das Teilen-Menü weitergibst, zum Beispiel als Text, PDF oder Tabelle per Mail oder Nachricht. Der geteilte Text enthält einen Link zur Ansicht auf artcyc.app. Die Zahlen stehen dabei im Link hinter dem Zeichen „#“. Diesen Teil schickt der Browser beim Öffnen nicht an unseren Server, die Zählung wird also weder an uns übertragen noch bei uns gespeichert. Wer den Link hat, kann die Zählung sehen. Gib ihn deshalb nur an Personen weiter, die sie sehen sollen.</p>
+    <p><b>Teilen und Export.</b> Eine Zählung verlässt dein Gerät nur, wenn du sie selbst über das Teilen-Menü weitergibst, zum Beispiel als Text, PDF oder Tabelle per Mail oder Nachricht. Wohin sie geht, entscheidest du selbst. Wir bekommen davon nichts mit.</p>
   </div>
 
   <div class="card">
@@ -71,10 +66,16 @@ footer{color:var(--muted);font-size:13px;display:flex;gap:16px;flex-wrap:wrap}
     <p>Da wir keine personenbezogenen Daten über dich speichern, können wir dazu auch keine Auskunft geben. Bei Fragen zum Datenschutz erreichst du uns unter <a href="mailto:info@artcyc.app">info@artcyc.app</a>. Du hast außerdem das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren.</p>
   </div>
 
-  <footer>
-    <a href="/zaehlbrett">Zählbrett – Hilfe und Kontakt</a>
-    <a href="/impressum">Impressum</a>
-  </footer>
+</div>
 </main>
+<footer class="foot">
+  <div class="wrap">
+    <span>Zählbrett · ein Projekt von artcyc.app</span>
+    <nav>
+      <a href="/zaehlbrett">Zählbrett</a>
+      <a href="/impressum">Impressum</a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>

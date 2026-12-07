@@ -16,10 +16,6 @@
       "destination": "/zaehlbrett/index.html"
     },
     {
-      "source": "/zaehlbrett/z",
-      "destination": "/zaehlbrett/zaehlung.html"
-    },
-    {
       "source": "/zaehlbrett/datenschutz",
       "destination": "/zaehlbrett/datenschutz.html"
     },
