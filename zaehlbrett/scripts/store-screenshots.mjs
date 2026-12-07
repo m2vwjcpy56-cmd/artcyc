@@ -67,7 +67,7 @@ const DEVICES = {
 
 const SHOTS = {
   iphone: [
-    { file: "01-zaehlen", t: "Stückzahl eintippen.<br>Summe steht.", s: "Zählbrett rechnet jede Stückelung und die<br>Gesamtsumme sofort aus.", scroll: "top" },
+    { file: "01-zaehlen", t: "Stückzahl eintippen.<br>Summe ablesen.", s: "Zählbrett rechnet jede Stückelung und die<br>Gesamtsumme sofort aus.", scroll: "top" },
     { file: "02-muenzen", t: "Jede Münze zählt.<br>Bis zum Cent.", s: "Alle Euro-Münzen von 2 € bis 1 ct, mit + und<br>– oder per Zahlentastatur.", scroll: "#list-coins" },
     { file: "03-gespeichert", t: "Kassenabschluss<br>gespeichert.", s: "Jede Zählung mit Datum, Uhrzeit und<br>Aufstellung zum Nachschauen.", scroll: ".hist-item", open: true },
     { file: "04-offline", t: "Ohne Konto.<br>Ohne Internet.", s: "Deine Zählungen bleiben nur auf deinem<br>iPhone. Auch im Dunkelmodus.", scroll: "top", dark: true },
