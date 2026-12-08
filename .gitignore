@@ -13,3 +13,4 @@ public/test-*.pdf
 uploads/
 .claude/
 supabase/.temp/
+zaehlbrett/fastlane/metadata/review_information/

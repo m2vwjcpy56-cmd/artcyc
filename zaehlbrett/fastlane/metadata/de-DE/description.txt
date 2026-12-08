@@ -3,6 +3,9 @@ Zählbrett macht den Kassenabschluss einfach. Du zählst wie gewohnt deine Schei
 • Alle Euro-Scheine von 5 bis 500 € und alle Münzen von 1 Cent bis 2 €
 • Stückzahl eintippen oder mit + und − zählen
 • Gesamtsumme immer im Blick
+• Wechselgeld eintragen – Zählbrett zeigt die Einnahmen extra an
 • Zählungen mit Datum und Uhrzeit speichern und später nachschauen
+• Als PDF-Kassenbericht, als Text oder als Tabelle für Numbers und Excel weitergeben
 • Mit iCloud auf deinen Apple-Geräten abgeglichen – ohne Konto bei uns
 • Funktioniert auch ohne Internet, gespeichert wird immer zuerst auf dem Gerät
+• Hell, Dunkel oder automatisch – wie es dir gefällt

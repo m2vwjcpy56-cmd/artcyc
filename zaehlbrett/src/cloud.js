@@ -6,11 +6,25 @@ export const CLOUD_KEY = "zaehlbrett.history.v1";
 const TOMBSTONE_DAYS = 90;
 const isNative = Capacitor.isNativePlatform();
 
+let available = false;
+let wanted = true;
 let enabled = false;
 
 /// Ob überhaupt abgeglichen wird. Im Browser nie, auf dem iPhone nur mit
 /// angemeldeter iCloud – ohne sie läuft die App einfach rein lokal weiter.
+/// Dazu kann man den Abgleich in den Einstellungen ausschalten.
 export function cloudEnabled() {
+  return enabled;
+}
+
+/// Ob iCloud auf dem Gerät überhaupt bereitsteht (angemeldet, App läuft nativ).
+export function cloudAvailable() {
+  return available;
+}
+
+export function setCloudWanted(on) {
+  wanted = !!on;
+  enabled = available && wanted;
   return enabled;
 }
 
@@ -18,10 +32,11 @@ export async function initCloud() {
   if (!isNative) return false;
   try {
     const res = await CloudStore.available();
-    enabled = !!(res && res.available);
+    available = !!(res && res.available);
   } catch {
-    enabled = false;
+    available = false;
   }
+  enabled = available && wanted;
   return enabled;
 }
 
