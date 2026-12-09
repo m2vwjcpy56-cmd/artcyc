@@ -10,8 +10,8 @@ ArtCyc Coach** (eigener Ordner, eigene Bundle-ID, eigenes Xcode-Projekt).
 | Version | **0.1.0** (Beta) |
 | Geräte | nur iPhone, nur Hochformat, ab iOS 15 |
 | Daten | nur lokal auf dem Gerät, kein Login, kein Internet nötig |
-| Datenschutz-URL | https://zaehlbrett.artcyc.app/datenschutz |
-| Support-URL | https://zaehlbrett.artcyc.app |
+| Datenschutz-URL | https://artcyc.app/zaehlbrett/datenschutz |
+| Support-URL | https://artcyc.app/zaehlbrett |
 
 ## So kommt die App in den Store: automatisch per GitHub
 
