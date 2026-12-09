@@ -18,7 +18,7 @@
 //
 // Dieses Modul hat bewusst KEINE Seiteneffekte beim Import.
 
-const DB_KEY = 'artcyc:demo-db:v2';   // v2: Gruppen + Rückmeldungen im Startbestand
+const DB_KEY = 'artcyc:demo-db:v3';   // v3: category_order an den Übungen
 const FLAG_KEY = 'artcyc:demo';
 
 export const DEMO_USER = { id: 'dddddddd-0000-4000-8000-000000000001', email: 'demo@artcyc.local' };
@@ -76,7 +76,8 @@ function seed() {
   const G2 = 'a0000000-0000-4000-8000-000000000002';
   const ex = (id, name, code, points, extra = {}) => ({
     id, owner_id: ME, name, uci_code: code, uci_disc: '1er', points, active: true, category_mode: 2,
-    third_label: null, success_label: null, fail_label: null, default_series: 10, target_rate: null,
+    third_label: null, success_label: null, fail_label: null, category_order: null,
+    default_series: 10, target_rate: null,
     has_rope_variant: false, created_at: '2024-01-02T10:00:00Z', deleted_at: null, ...extra,
   });
   const exercises = [

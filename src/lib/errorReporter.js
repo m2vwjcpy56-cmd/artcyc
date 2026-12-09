@@ -39,16 +39,34 @@ let sentInSession = 0;
 let lastSentAt = 0;
 
 // Transiente Fehler, die KEINEN echten Bug darstellen und ignoriert
-// werden sollen. Aktuell:
+// werden sollen.
 //
-//   • „Lock was stolen by another request" — Web-Locks-API-Race zwischen
-//     mehreren Tabs/PWA-Kontexten, die gleichzeitig den Supabase-Auth-
-//     Token refreshen. Tritt naturgemäß bei PWA-Update oder beim Öffnen
-//     in einem zweiten Tab auf, hat keine UX-Konsequenz.
+// WEB-LOCKS-FAMILIE (Supabase-Auth): Mehrere Tabs/PWA-Kontexte greifen
+// gleichzeitig auf denselben Auth-Token zu. `@supabase/auth-js` sichert das
+// über `navigator.locks` ab und erholt sich selbst davon (Lock stehlen,
+// erneut versuchen) — nur landet das Ergebnis als abgelehntes Promise, das
+// niemand abwartet, und damit in unserem Bericht. Für den Nutzer passiert
+// nichts Sichtbares.
+//
+// ⚠️ Die Bibliothek hat den Wortlaut im Lauf der Zeit MEHRFACH geändert, und
+// jede Fassung braucht ein eigenes Muster. Belegt in `error_reports` — in
+// sechs Monaten genau drei Stück, jedes mit anderem Text:
+//
+//   21.05.2026  „Lock was stolen by another request"
+//   27.05.2026  „Lock \"lock:sb-…-auth-token\" was released because another
+//                request stole it"            ← vom alten Muster NICHT erfasst
+//   30.11.2026  „The lock request is aborted"  ← Firefox-Wortlaut für den
+//                abgebrochenen Lock-Request, ebenfalls nicht erfasst
+//
+// Deshalb hier bewusst drei Muster statt eines. Neue Wortlaute bitte
+// ergänzen, statt pauschal auf /lock/ zu filtern: ein echter Fehler mit
+// „lock" im Text soll weiterhin ankommen.
 //
 // Pattern werden case-insensitive geprüft.
 const TRANSIENT_PATTERNS = [
   /lock was stolen by another request/i,
+  /was released because another request stole it/i,
+  /the lock request is aborted/i,
 ];
 
 function isTransient(message) {

@@ -4,6 +4,12 @@
       "source": "/av",
       "destination": "https://cpxsfctijcsezkspjlxy.supabase.co/auth/v1/verify",
       "statusCode": 307
+    },
+    {
+      "source": "/:pfad*",
+      "has": [{ "type": "host", "value": "artcyc.vercel.app" }],
+      "destination": "https://artcyc.app/:pfad*",
+      "statusCode": 307
     }
   ],
   "rewrites": [

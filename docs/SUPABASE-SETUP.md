@@ -49,9 +49,11 @@ Sidebar: **Authentication** → **Policies** *(oben in der Page-Navigation)*:
 
 Sidebar: **Authentication** → **URL Configuration**:
 
-- **Site URL** = `https://artcyc.vercel.app`
+- **Site URL** = `https://artcyc.app`  *(die eigene Domain — NICHT die vercel.app-Adresse)*
 - **Redirect URLs** (eine pro Zeile, „Add URL" klicken):
-  - `https://artcyc.vercel.app/**`
+  - `https://artcyc.app/**`
+  - `https://artcyc.vercel.app/**`  *(Altlast: bleibt drin, damit alte Lesezeichen
+    sich noch anmelden können, bis die Umleitung in `vercel.json` gegriffen hat)*
   - `http://localhost:5173/**`  *(für lokale Entwicklung)*
 - Save
 

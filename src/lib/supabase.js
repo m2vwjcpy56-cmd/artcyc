@@ -303,6 +303,27 @@ export async function fetchFeedback(athleteId) {
   return data || [];
 }
 
+// Alle Rückmeldungen MEHRERER Sportler auf einmal — für die Gruppen-Übersicht
+// des Lehrgangsleiters. Mitglied für Mitglied wären das bei einem Kader fünfzehn
+// Abfragen für eine einzige Liste.
+//
+// Was zurückkommt, entscheidet weiterhin RLS (`group_feedback_access`); die
+// Liste muss trotzdem client-seitig auf die Mitglieder DIESER Gruppe gefiltert
+// werden, wer mehrere Gruppen leitet, bekommt sonst Zeilen aus allen.
+export async function fetchFeedbackForAthletes(ids) {
+  const liste = [...new Set((ids || []).filter(Boolean))];
+  if (!liste.length) return [];
+  const { data, error } = await supabase
+    .from('feedback_entries')
+    .select('*')
+    .in('athlete_id', liste)
+    .is('deleted_at', null)
+    .order('given_on', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (error) { console.warn('gruppen-feedback fetch fehlgeschlagen:', error.message); return []; }
+  return data || [];
+}
+
 export async function addFeedback(entry) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
@@ -771,7 +792,7 @@ export async function deleteProgram(id) {
 export async function fetchExercises() {
   const { data, error } = await supabase
     .from('exercises')
-    .select('id, owner_id, name, uci_code, uci_disc, points, active, category_mode, third_label, success_label, fail_label, default_series, target_rate, has_rope_variant, created_at')
+    .select('id, owner_id, name, uci_code, uci_disc, points, active, category_mode, third_label, success_label, fail_label, default_series, target_rate, has_rope_variant, created_at, category_order')
     .is('deleted_at', null)
     .order('created_at', { ascending: true });
   if (error) { console.warn('Exercises fetch:', error.message); return null; }
