@@ -9,7 +9,7 @@ import {
   Mail, KeyRound, UserCog, MessageCircle, Send, Loader2,
   Globe, Paperclip, Image as ImageIcon,
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
-  SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown
+  SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
@@ -6484,7 +6484,18 @@ function NoticeBanner({ notices, onDismiss }) {
 
 // iOS Inset Grouped List (zusammenhängende weiße Karte mit Innen-Dividern)
 function IOSList({ children, header, footer }) {
-  const items = Array.isArray(children) ? children.filter(Boolean) : [children];
+  // Fragmente auspacken. Unterkomponenten wie Papierkorb oder Backup liefern
+  // mehrere Zeilen als <>…</>; ohne das Auspacken zählte das als EINE Zeile und
+  // die Trennlinien dazwischen fehlten.
+  const items = [];
+  const sammle = (knoten) => {
+    for (const k of (Array.isArray(knoten) ? knoten : [knoten])) {
+      if (!k) continue;
+      if (k.type === Fragment) sammle(k.props.children);
+      else items.push(k);
+    }
+  };
+  sammle(children);
   return (
     <div className="space-y-1.5">
       {header && (
@@ -6521,6 +6532,36 @@ function IOSListRow({ onClick, children, trailing, className = '' }) {
       className={'w-full text-left px-4 py-3.5 flex items-center gap-3 active:bg-[#D1D1D6]/40 transition ' + (onClick ? 'cursor-pointer ' : '') + className}>
       <div className="flex-1 min-w-0">{children}</div>
       {trailing !== undefined ? trailing : <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />}
+    </div>
+  );
+}
+
+// Auswahl-Zeile nach dem Muster der nativen App: links der Name, rechts die
+// aktuelle Wahl. Aufgeklappt wird über ein unsichtbares <select>, das über der
+// ganzen Zeile liegt — auf dem iPhone ist das genau das Rad, das die native
+// App zeigt, auf dem Mac das gewohnte Aufklappmenü.
+//
+// Vorher standen Sprache und Reglement-Sprache als vierzehn ausgebreitete
+// Zeilen in den Einstellungen. Das war der größte Posten beim Scrollen.
+function IOSPickerRow({ label, icon, value, onChange, options }) {
+  const aktuell = options.find(o => o.value === value);
+  return (
+    <div className="relative w-full px-4 py-3.5 flex items-center gap-3 active:bg-[#D1D1D6]/40 transition">
+      {icon}
+      <span className="text-[15px] flex-1 min-w-0 truncate">{label}</span>
+      <span className="text-[15px] text-[#8E8E93] flex items-center gap-1 shrink-0 max-w-[55%]">
+        <span className="truncate">{aktuell ? aktuell.label : '—'}</span>
+        <ChevronsUpDown size={15} className="text-[#C7C7CC] shrink-0" />
+      </span>
+      <select
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        aria-label={label}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer appearance-none">
+        {options.map(o => (
+          <option key={o.value} value={o.value}>{o.label}</option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -10893,7 +10934,7 @@ function ChangePasswordRow() {
 // Papierkorb — „zuletzt gelöscht". Zeigt soft-gelöschte Einträge (30 Tage) und
 // erlaubt Wiederherstellen bzw. endgültiges Löschen. Nach dem Wiederherstellen
 // wird neu geladen, damit der Eintrag überall wieder auftaucht.
-function TrashSettings() {
+function TrashSettings({ bare = false }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -10938,10 +10979,8 @@ function TrashSettings() {
     setItems((items || []).filter(x => !(x.table === it.table && x.id === it.id)));
   };
 
-  return (
-    <IOSList
-      header="Papierkorb"
-      footer={`Gelöschte Einträge bleiben ${TRASH_RETENTION_DAYS} Tage wiederherstellbar und werden danach endgültig entfernt.`}>
+  const zeilen = (
+    <>
       <IOSListRow
         onClick={toggle}
         trailing={<ChevronRight size={18} strokeWidth={2.4} className={'text-[#C7C7CC] transition-transform ' + (open ? 'rotate-90' : '')} />}>
@@ -10987,6 +11026,17 @@ function TrashSettings() {
           );
         }))
       )}
+    </>
+  );
+
+  // `bare`: nur die Zeilen, zum Einhängen in die gemeinsame Daten-Sektion.
+  // Ohne das Prop bleibt die eigene Sektion — den Aufruf gibt es anderswo noch.
+  if (bare) return zeilen;
+  return (
+    <IOSList
+      header="Papierkorb"
+      footer={t('trash.footer')}>
+      {zeilen}
     </IOSList>
   );
 }
@@ -11007,6 +11057,8 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
   // Kontolöschung: 0 = zu, 1 = Fenster offen. Siehe unten, warum es kein confirm() mehr ist.
   const [deleteAccountStep, setDeleteAccountStep] = useState(0);
   const [deleteAccountBusy, setDeleteAccountBusy] = useState(false);
+  // Technische Diagnose-Ausgabe: standardmäßig zu.
+  const [showDiagnose, setShowDiagnose] = useState(false);
 
   // Phase 9d-2: Migration Blob → Tabellen
   const [migrateBusy, setMigrateBusy] = useState(false);
@@ -11154,93 +11206,49 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
         <AdminAccountsView open={showAdminAccounts} onClose={() => setShowAdminAccounts(false)} />
       )}
 
-      {/* Feedback — nur für Accounts mit bestehenden Feedback-Daten (Coaching-Feedback
-          ist in Überarbeitung; onOpenFeedback ist sonst null → komplett ausgeblendet). */}
-      {onOpenFeedback && (
-      <IOSList header={t('feedback.section')} footer={t('feedback.footer')}>
-        <IOSListRow
-          onClick={onOpenFeedback}
-          trailing={<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />}>
-          <span className="flex items-center gap-3">
-            <span className="w-9 h-9 rounded-full bg-[#007AFF]/12 flex items-center justify-center shrink-0">
-              <MessageCircle size={18} className="text-[#007AFF]" />
-            </span>
-            <span className="flex flex-col min-w-0">
-              <span className="text-[15px] font-medium text-[#007AFF]">{t('feedback.title')}</span>
-              <span className="text-[12px] text-[#8E8E93]">{t('feedback.subtitle')}</span>
-            </span>
-          </span>
-        </IOSListRow>
-      </IOSList>
-      )}
-
       {/* Hier stand bis 10.12.2026 die Auswahl Automatisch/Hell/Dunkel. Die App
           hat nur noch eine Fläche; eine Einstellung ohne Wirkung ist schlimmer
           als keine. */}
 
-      {/* Sprache */}
-      <IOSList header={t('settings.language')} footer={t('settings.languageFooter')}>
-        <IOSListRow
-          onClick={() => setLangPref('auto')}
-          trailing={langPref === 'auto' ? <Check size={20} strokeWidth={2.8} className="text-[#FF9500]" /> : <span className="w-5" />}>
-          <span className="flex items-center gap-3">
-            <Globe size={18} className="text-[#8E8E93]" />
-            <span className="text-[15px]">{t('settings.languageAuto')}</span>
-          </span>
-        </IOSListRow>
-        {LANGUAGES.map(l => (
-          <IOSListRow
-            key={l.code}
-            onClick={() => setLangPref(l.code)}
-            trailing={langPref === l.code ? <Check size={20} strokeWidth={2.8} className="text-[#FF9500]" /> : <span className="w-5" />}>
-            <span className="flex items-center gap-3">
-              <span className="text-[18px] leading-none">{l.flag}</span>
-              <span className="text-[15px]">{l.native}</span>
-              {l.native !== l.label && <span className="text-[13px] text-[#8E8E93]">· {l.label}</span>}
-            </span>
-          </IOSListRow>
-        ))}
+      {/* Sprache — beide Wahlen in EINER Sektion, wie in der nativen App.
+          Bis 10.12.2026 standen hier zwei Sektionen mit vierzehn ausgebreiteten
+          Zeilen; wer die App auf Deutsch benutzt, hat dreizehn davon nie
+          gebraucht und musste trotzdem daran vorbeiscrollen. */}
+      <IOSList header={t('settings.section.language')} footer={t('settings.rulesLanguageFooter')}>
+        <IOSPickerRow
+          label={t('settings.language')}
+          icon={<Globe size={18} className="text-[#8E8E93] shrink-0" />}
+          value={langPref}
+          onChange={setLangPref}
+          options={[
+            { value: 'auto', label: t('settings.languageAuto') },
+            ...LANGUAGES.map(l => ({
+              value: l.code,
+              // Nur der Eigenname, wie in der nativen App. Der Zusatz kam bisher
+              // aus LANGUAGES.label — und der ist fest deutsch: auf spanischer
+              // Oberfläche stand dort „Español · Spanisch".
+              label: l.flag + ' ' + l.native,
+            })),
+          ]} />
+        {setRulesLangPref && (
+          <IOSPickerRow
+            label={t('settings.rulesLanguage')}
+            icon={<FileText size={18} className="text-[#8E8E93] shrink-0" />}
+            value={rulesLangPref}
+            onChange={setRulesLangPref}
+            options={[
+              { value: 'auto', label: t('settings.rulesLanguageAuto') },
+              ...LANGUAGES.filter(l => SUPPORTED_RULES_LANGS.includes(l.code))
+                .map(l => ({ value: l.code, label: l.flag + ' ' + l.native })),
+            ]} />
+        )}
       </IOSList>
 
-      {/* Reglement-Sprache — separate Wahl für UCI-Übungs-Namen */}
-      {setRulesLangPref && (
-        <IOSList header={t('settings.rulesLanguage')} footer={t('settings.rulesLanguageFooter')}>
-          <IOSListRow
-            onClick={() => setRulesLangPref('auto')}
-            trailing={rulesLangPref === 'auto' ? <Check size={20} strokeWidth={2.8} className="text-[#FF9500]" /> : <span className="w-5" />}>
-            <span className="flex items-center gap-3">
-              <FileText size={18} className="text-[#8E8E93]" />
-              <span className="text-[15px]">{t('settings.rulesLanguageAuto')}</span>
-            </span>
-          </IOSListRow>
-          {LANGUAGES.filter(l => SUPPORTED_RULES_LANGS.includes(l.code)).map(l => (
-            <IOSListRow
-              key={l.code}
-              onClick={() => setRulesLangPref(l.code)}
-              trailing={rulesLangPref === l.code ? <Check size={20} strokeWidth={2.8} className="text-[#FF9500]" /> : <span className="w-5" />}>
-              <span className="flex items-center gap-3">
-                <span className="text-[18px] leading-none">{l.flag}</span>
-                <span className="text-[15px]">{l.native}</span>
-              </span>
-            </IOSListRow>
-          ))}
-        </IOSList>
-      )}
-
-      {/* Meine Trainer (Multi-Coach) — pro eigenen Sportler-Eintrag eine Sektion */}
-      {session && myAthletes.map((a, idx) => {
-        const profileMap = new Map((dbProfiles || []).map(p => [p.id, p]));
-        return (
-          <MyCoachesSection
-            key={a.id}
-            athlete={a}
-            profilesById={profileMap}
-            onRefresh={refreshAthletes}
-            anchorId={idx === 0 ? 'settings-coaches' : undefined} />
-        );
-      })}
-
-      {/* Cloud-Migration */}
+      {/* Cloud-Migration — nur solange sie noch aussteht (oder direkt danach,
+          damit die Erfolgsmeldung nicht sofort wieder verschwindet). Für alle
+          anderen stand hier dauerhaft „Migration abgeschlossen · aktiv": eine
+          Zeile ohne Handlung, die dasselbe sagt wie „Cloud-Sync" oben im Profil. */}
+      {(!alreadyMigrated || migrateResult) && (
       <IOSList
         header={t('settings.cloudData')}
         footer={alreadyMigrated
@@ -11275,59 +11283,82 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
           </div>
         )}
       </IOSList>
+      )}
 
-      {/* Sportler verwalten (früher eigener Tab) + Gruppen */}
-      <IOSList header={t('nav.sportler')} footer={t('group.footer')}>
-        <IOSListRow
-          onClick={() => setView && setView('sportler')}
-          trailing={<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />}>
+      {/* Daten — Export, Import, Backup und Papierkorb in EINER Sektion, in der
+          Reihenfolge der nativen App. Vorher waren das vier Sektionen mit vier
+          Überschriften und vier Fußnoten, obwohl alle dasselbe tun: Daten rein
+          und raus. */}
+      <IOSList
+        header={t('settings.section.data')}
+        footer={t('trash.footer')}>
+        <IOSListRow onClick={() => setView && setView('export')}>
           <span className="flex items-center gap-3">
-            <Users size={18} className="text-[#007AFF]" />
-            <span className="text-[15px] font-medium">{t('nav.sportler')}</span>
+            <Download size={18} className="text-[#FF9500] shrink-0" />
+            <span className="text-[15px]">{t('export.openButton')}</span>
           </span>
         </IOSListRow>
-        <IOSListRow
-          onClick={() => setView && setView('gruppen')}
-          trailing={<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />}>
+        <IOSListRow onClick={() => setView && setView('mauteimport')}>
           <span className="flex items-center gap-3">
-            <Users size={18} className="text-[#FF9500]" />
-            <span className="text-[15px] font-medium">{t('group.title')}</span>
-          </span>
-        </IOSListRow>
-      </IOSList>
-
-      {/* Import — Gegenstück zum Export (Parität zur nativen App) */}
-      <IOSList header="Import"
-        footer="Eine ausgefüllte Wettkampfstatistik von Dieter Maute einlesen — Wettkämpfe und Trainings mit allen Abzügen.">
-        <IOSListRow
-          onClick={() => setView && setView('mauteimport')}
-          trailing={<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />}>
-          <span className="flex items-center gap-3">
-            <Upload size={17} className="text-[#FF9500] shrink-0" />
+            <FileSpreadsheet size={18} className="text-[#FF9500] shrink-0" />
             <span className="text-[15px]">{t('settings.importStats')}</span>
           </span>
         </IOSListRow>
+        <BackupSettings data={data} setData={setData} />
+        <TrashSettings bare />
       </IOSList>
 
-      {/* Export */}
-      <IOSList header={t('export.title')} footer={t('export.footer')}>
-        <IOSListRow
-          onClick={() => setView && setView('export')}
-          trailing={<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />}>
+      {/* Profile und Trainer — eine Sektion, wie in der nativen App */}
+      <IOSList header={t('settings.section.team')} footer={t('group.footer')}>
+        <IOSListRow onClick={() => setView && setView('sportler')}>
           <span className="flex items-center gap-3">
-            <Download size={18} className="text-[#FF9500]" />
-            <span className="text-[15px] font-medium">{t('export.openButton')}</span>
+            <Users size={18} className="text-[#007AFF] shrink-0" />
+            <span className="text-[15px]">{t('nav.sportler')}</span>
+          </span>
+        </IOSListRow>
+        <IOSListRow onClick={() => setView && setView('gruppen')}>
+          <span className="flex items-center gap-3">
+            <Users size={18} className="text-[#FF9500] shrink-0" />
+            <span className="text-[15px]">{t('group.title')}</span>
           </span>
         </IOSListRow>
       </IOSList>
 
-      <BackupSettings data={data} setData={setData} />
+      {/* Meine Trainer (Multi-Coach) — pro eigenen Sportler-Eintrag eine Sektion.
+          Steht direkt unter „Profile und Trainer", wo man sie sucht; vorher lag
+          sie zwischen Sprache und Cloud-Daten. */}
+      {session && myAthletes.map((a, idx) => {
+        const profileMap = new Map((dbProfiles || []).map(p => [p.id, p]));
+        return (
+          <MyCoachesSection
+            key={a.id}
+            athlete={a}
+            profilesById={profileMap}
+            onRefresh={refreshAthletes}
+            anchorId={idx === 0 ? 'settings-coaches' : undefined} />
+        );
+      })}
 
-      {/* Papierkorb — zuletzt gelöschte Einträge (30 Tage) wiederherstellen */}
-      <TrashSettings />
+      {/* Feedback — nur für Accounts mit bestehenden Feedback-Daten (Coaching-Feedback
+          ist in Überarbeitung; onOpenFeedback ist sonst null → komplett ausgeblendet).
+          Steht wie in der nativen App weit unten: man schreibt Feedback, wenn
+          einem etwas aufgefallen ist, nicht als Erstes beim Aufschlagen. */}
+      {onOpenFeedback && (
+      <IOSList header={t('feedback.section')} footer={t('feedback.footer')}>
+        <IOSListRow onClick={onOpenFeedback}>
+          <span className="flex items-center gap-3">
+            <MessageCircle size={18} className="text-[#007AFF] shrink-0" />
+            <span className="flex flex-col min-w-0">
+              <span className="text-[15px] text-[#007AFF]">{t('feedback.title')}</span>
+              <span className="text-[12px] text-[#8E8E93]">{t('feedback.subtitle')}</span>
+            </span>
+          </span>
+        </IOSListRow>
+      </IOSList>
+      )}
 
       {/* App-Cache + Diagnose */}
-      <IOSList header="Diagnose" footer={'Falls Sportler-Daten nicht angezeigt werden, hilft meistens „Cache leeren + neu laden". Die Diagnose-Info zeigt, welche Verknüpfungen die App lokal kennt.'}>
+      <IOSList header={t('settings.diagnoseTitle')} footer={t('settings.diagnoseFooter')}>
         <IOSListRow
           onClick={async () => {
             if (!confirm('App-Cache leeren und neu laden?\n\nDeine Daten bleiben — nur der lokale Cache (Service Worker + Browser) wird zurückgesetzt.')) return;
@@ -11362,18 +11393,31 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
             <span className="text-[15px] font-medium">{t('settings.deriveNames')}</span>
           </span>
         </IOSListRow>
-        <div className="px-4 py-3 text-[11px] font-mono text-[#8E8E93] leading-relaxed space-y-0.5 break-all">
-          <div>User-ID: {session?.user?.id || '—'}</div>
-          <div>E-Mail: {session?.user?.email || '—'}</div>
-          <div>Rolle: {profile?.role || '—'}</div>
-          <div>Athletes (sichtbar): {(dbAthletes || []).length}</div>
-          <div>Athlete-Coach-Links: {(dbAthleteCoaches || []).length}</div>
-          <div>Eigener Athlet: {(dbAthletes || []).find(a => a.auth_user_id === session?.user?.id)?.name || '— (kein eigener Eintrag)'}</div>
-          <div>Als Coach von: {(dbAthleteCoaches || []).filter(ac => ac.coach_id === session?.user?.id).map(ac => {
-            const a = (dbAthletes || []).find(x => x.id === ac.athlete_id);
-            return a?.name || ac.athlete_id.slice(0,8);
-          }).join(', ') || '—'}</div>
-        </div>
+        {/* Die sieben Zeilen Technik standen bis 10.12.2026 dauerhaft offen —
+            am Ende jeder Einstellungsseite, für jeden. Gebraucht werden sie
+            genau dann, wenn jemand nach ihnen fragt. */}
+        <IOSListRow
+          onClick={() => setShowDiagnose(v => !v)}
+          trailing={<ChevronRight size={18} strokeWidth={2.4} className={'text-[#C7C7CC] transition-transform ' + (showDiagnose ? 'rotate-90' : '')} />}>
+          <span className="flex items-center gap-3">
+            <Info size={18} className="text-[#8E8E93] shrink-0" />
+            <span className="text-[15px]">{t('settings.diagnoseInfo')}</span>
+          </span>
+        </IOSListRow>
+        {showDiagnose && (
+          <div className="px-4 py-3 text-[11px] font-mono text-[#8E8E93] leading-relaxed space-y-0.5 break-all">
+            <div>User-ID: {session?.user?.id || '—'}</div>
+            <div>E-Mail: {session?.user?.email || '—'}</div>
+            <div>Rolle: {profile?.role || '—'}</div>
+            <div>Athletes (sichtbar): {(dbAthletes || []).length}</div>
+            <div>Athlete-Coach-Links: {(dbAthleteCoaches || []).length}</div>
+            <div>Eigener Athlet: {(dbAthletes || []).find(a => a.auth_user_id === session?.user?.id)?.name || '— (kein eigener Eintrag)'}</div>
+            <div>Als Coach von: {(dbAthleteCoaches || []).filter(ac => ac.coach_id === session?.user?.id).map(ac => {
+              const a = (dbAthletes || []).find(x => x.id === ac.athlete_id);
+              return a?.name || ac.athlete_id.slice(0,8);
+            }).join(', ') || '—'}</div>
+          </div>
+        )}
       </IOSList>
 
       {/* Reset */}
@@ -11793,25 +11837,31 @@ function BackupSettings({ data, setData }) {
     }
   };
 
+  // Zwei Listenzeilen statt eines eigenen Kastens mit zwei Knöpfen: so steht das
+  // Backup dort, wo auch Export, Import und Papierkorb stehen, und der Screen
+  // hat eine Überschrift weniger.
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-5 space-y-3">
-      <h2 className="font-semibold flex items-center gap-2"><Archive size={16} /> {t('settings.appBackup')}</h2>
-      <p className="text-sm text-slate-500">
-        Komplettes Backup aller Daten (Übungen, Sessions, Wettkämpfe, Sportler, Programme, UCI-DB) als JSON.
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        <button onClick={exportAll}
-          className="bg-white border border-slate-300 hover:bg-slate-50 px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-1.5 justify-center">
-          <Download size={14} /> {t('settings.saveBackup')}
-        </button>
-        <label className="bg-white border border-slate-300 hover:bg-slate-50 px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-1.5 justify-center cursor-pointer">
-          <FileText size={14} /> {t('settings.loadBackup')}
-          <input type="file" accept="application/json"
-            onChange={e => importAll(e.target.files && e.target.files[0])}
-            className="hidden" />
-        </label>
-      </div>
-    </div>
+    <>
+      <IOSListRow onClick={exportAll}>
+        <span className="flex items-center gap-3">
+          <Archive size={18} className="text-[#FF9500] shrink-0" />
+          <span className="flex flex-col min-w-0">
+            <span className="text-[15px]">{t('settings.saveBackup')}</span>
+            <span className="text-[12px] text-[#8E8E93]">{t('settings.appBackup')} · JSON</span>
+          </span>
+        </span>
+      </IOSListRow>
+      <label className="w-full px-4 py-3.5 flex items-center gap-3 cursor-pointer active:bg-[#D1D1D6]/40 transition">
+        <span className="flex items-center gap-3 flex-1 min-w-0">
+          <Upload size={18} className="text-[#FF9500] shrink-0" />
+          <span className="text-[15px]">{t('settings.loadBackup')}</span>
+        </span>
+        <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />
+        <input type="file" accept="application/json"
+          onChange={e => importAll(e.target.files && e.target.files[0])}
+          className="hidden" />
+      </label>
+    </>
   );
 }
 
