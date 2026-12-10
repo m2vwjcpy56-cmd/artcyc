@@ -186,14 +186,30 @@ begin
     raise exception 'Kein Sportlerprofil gewaehlt';
   end if;
 
-  insert into group_members (group_id, user_id, athlete_id, role, share, added_by)
-  values (r.group_id, auth.uid(), chosen_athlete, r.role, 'feedback', r.invited_by)
-  on conflict (group_id, user_id) where user_id is not null
-  do update set athlete_id = coalesce(excluded.athlete_id, group_members.athlete_id);
-
+  -- ZUERST die Einladung abhaken, DANN das Mitglied schreiben. Der Schutz-
+  -- Trigger `group_members_guard` laesst eine Rollenaenderung nur durch, wenn er
+  -- die soeben angenommene Einladung schon sieht — und das geht nur in dieser
+  -- Reihenfolge. (Andersherum scheiterte die Annahme mit „Nur die eigene
+  -- Freigabe darf geaendert werden", beim Durchspielen aufgefallen.)
   update group_invites
      set accepted_at = now(), accepted_by = auth.uid()
    where id = r.id;
+
+  insert into group_members (group_id, user_id, athlete_id, role, share, added_by)
+  values (r.group_id, auth.uid(), chosen_athlete, r.role, 'feedback', r.invited_by)
+  on conflict (group_id, user_id) where user_id is not null
+  do update set
+    athlete_id = coalesce(excluded.athlete_id, group_members.athlete_id),
+    -- Hochstufen ja, herunterstufen nie. Wer schon Mitglied ist und eine
+    -- Trainer-Einladung annimmt, blieb sonst stiller Sportler, obwohl die
+    -- Seite „du bist jetzt dabei" sagte (beim Durchspielen aufgefallen).
+    -- Umgekehrt darf eine Sportler-Einladung aus einer Leitung kein
+    -- einfaches Mitglied machen.
+    role = case
+             when group_members.role = 'leiter'  then 'leiter'
+             when excluded.role      = 'trainer' then 'trainer'
+             else group_members.role
+           end;
 
   return r.group_id;
 end $$;
@@ -245,4 +261,40 @@ begin
   do update set athlete_id = coalesce(excluded.athlete_id, group_members.athlete_id);
 
   return gid;
+end $$;
+
+
+-- ---------------------------------------------------------------------------
+-- Der Schutz-Trigger bleibt wie er ist — mit einer engen Ausnahme.
+--
+-- `group_members_guard` verbietet jedem, der die Gruppe nicht leitet, die
+-- eigene Rolle zu aendern. Das ist richtig und bleibt. Nur: Wer eine
+-- Trainer-Einladung annimmt und schon Mitglied war, lief genau dagegen und
+-- blieb stiller Sportler, obwohl die Seite „du bist jetzt dabei" sagte.
+--
+-- Die Ausnahme ist an eine Tatsache geknuepft, die niemand selbst herstellen
+-- kann: eine Einladung MIT GENAU DIESER ROLLE, die DIESE PERSON gerade
+-- angenommen hat. Einladungen legt nur die Leitung an (`create_group_invites`
+-- prueft `manages_group`), und das Zeitfenster ist die laufende Annahme.
+-- ---------------------------------------------------------------------------
+create or replace function public.group_members_guard()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+begin
+  if not manages_group(new.group_id) then
+    if new.role       is distinct from old.role
+    or new.group_id   is distinct from old.group_id
+    or new.athlete_id is distinct from old.athlete_id
+    or new.user_id    is distinct from old.user_id then
+      if not exists (
+        select 1 from group_invites i
+         where i.group_id    = new.group_id
+           and i.accepted_by = auth.uid()
+           and i.role        = new.role
+           and i.accepted_at > now() - interval '10 seconds'
+      ) then
+        raise exception 'Nur die eigene Freigabe darf geändert werden';
+      end if;
+    end if;
+  end if;
+  return new;
 end $$;

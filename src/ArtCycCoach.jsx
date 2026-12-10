@@ -6680,6 +6680,15 @@ function EinladungAnnehmen({ token, session, onFertig, onAbbruch }) {
     return () => { abgebrochen = true; };
   }, [token]);
 
+  // Ein Endzustand bleibt einer: den Token wegwerfen, sobald feststeht, dass
+  // nichts mehr anzunehmen ist. Sonst steht die Seite bei JEDEM Aufruf wieder
+  // da — der Token liegt im sessionStorage, damit er eine Anmeldung übersteht,
+  // und blieb dort auch danach liegen (beim Durchspielen aufgefallen).
+  useEffect(() => {
+    const erledigt = ['unbekannt', 'abgelaufen', 'zurueckgezogen', 'angenommen', 'geloescht'];
+    if (info && erledigt.includes(info.status)) clearInviteToken();
+  }, [info]);
+
   const annehmen = async () => {
     setBusy(true); setFehler('');
     let athleteId = null;
