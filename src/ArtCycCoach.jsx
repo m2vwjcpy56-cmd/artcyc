@@ -12541,9 +12541,9 @@ const FB_RATINGS = [
   { key: 'r_wettkampf', label: 'fb.rWettkampf' },
 ];
 const FB_RATING_LABEL = { 4: 'fb.note4', 3: 'fb.note3', 2: 'fb.note2', 1: 'fb.note1' };
-const GROUP_KINDS = ['lehrgang', 'kader', 'verein', 'gruppe'];
-const groupKindKey = (k) => ({ kader: 'group.kindKader', verein: 'group.kindVerein',
-  gruppe: 'group.kindGruppe' }[k] || 'group.kindLehrgang');
+// GROUP_KINDS und groupKindKey standen hier bis 10.12.2026. Die Gruppen-Art
+// wird nicht mehr angezeigt oder gewaehlt; die Schluessel group.kindLehrgang
+// und Geschwister bleiben in i18n.jsx stehen, falls sie wiederkommt.
 const groupRoleKey = (r) => ({ leiter: 'group.roleLeiter', trainer: 'group.roleTrainer' }[r]
   || 'group.roleSportler');
 // Tag einer Rückmeldung: given_on, ersatzweise der Erfassungstag (Altdaten).
@@ -13005,7 +13005,6 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
   const [neuOffen, setNeuOffen] = useState(false);
   const [beitrittOffen, setBeitrittOffen] = useState(false);
   const [name, setName] = useState('');
-  const [kind, setKind] = useState('lehrgang');
   const [code, setCode] = useState('');
   const [fehler, setFehler] = useState('');
   const [busy, setBusy] = useState(false);
@@ -13066,7 +13065,7 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
 
   const anlegen = async () => {
     setBusy(true); setFehler('');
-    const res = await createGroup({ name, kind });
+    const res = await createGroup({ name });
     setBusy(false);
     if (res.error) { setFehler(res.error.message); return; }
     setNeuOffen(false); setName(''); await load();
@@ -13150,7 +13149,11 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
             <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('group.title')}
           </button>
           <h1 className="text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
-          <p className="text-[#8E8E93] text-[15px] mt-1">{t(groupKindKey(detail.kind))}</p>
+          {/* Hier stand bis 10.12.2026 die Gruppen-Art („Lehrgang"). Die Zahl
+              der Mitglieder sagt mehr über die Gruppe als ihre Sorte. */}
+          <p className="text-[#8E8E93] text-[15px] mt-1">
+            {t(ms.length === 1 ? 'group.countOne' : 'group.count').replace('{n}', ms.length)}
+          </p>
         </header>
 
         {leitet(detail) && (() => {
@@ -13304,7 +13307,7 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
                 <div className="flex-1 min-w-0">
                   <div className="text-[15px] font-medium">{g.name}</div>
                   <div className="text-[12px] text-[#8E8E93]">
-                    {t(groupKindKey(g.kind))} · {t(n === 1 ? 'group.countOne' : 'group.count').replace('{n}', n)} · {leitet(g) ? t('group.youLead') : t('group.youMember')}
+                    {t(n === 1 ? 'group.countOne' : 'group.count').replace('{n}', n)} · {leitet(g) ? t('group.youLead') : t('group.youMember')}
                   </div>
                 </div>
                 <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />
@@ -13331,10 +13334,11 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
             <h3 className="font-semibold text-[17px]">{t('group.create')}</h3>
             <input value={name} onChange={e => setName(e.target.value)} placeholder={t('group.namePlaceholder')}
               className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none" />
-            <select value={kind} onChange={e => setKind(e.target.value)}
-              className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
-              {GROUP_KINDS.map(k => <option key={k} value={k}>{t(groupKindKey(k))}</option>)}
-            </select>
+            {/* Hier stand bis 10.12.2026 die Wahl Lehrgang/Kader/Verein/Gruppe.
+                Sie hat nichts gesteuert — Rechte und Ansicht sind für alle vier
+                gleich — und Lehrgang und Kader meinen in der Praxis dasselbe.
+                Die Spalte `groups.kind` bleibt (Default „lehrgang"), falls die
+                Unterscheidung je etwas entscheidet. */}
             <p className="text-[12px] text-[#8E8E93] leading-snug">{t('group.createFooter')}</p>
             {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
             <div className="flex gap-2">
