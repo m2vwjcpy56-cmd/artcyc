@@ -127,8 +127,10 @@ const REGLEMENT_SAMPLE = [
   { c: '1217b', n: 'Dornstandsteiger rw.', p: '6,0' },
 ];
 
-// Aufnahmen aus der aktuellen Version (Hellmodus, Simulator). Wenn sich die App
+// Aufnahmen aus der aktuellen Version (Simulator, Build 264). Wenn sich die App
 // sichtbar ändert, hier mit erneuern — alte Bilder versprechen sonst Falsches.
+// Seit 10.12.2026 gibt es nur noch eine Fläche: die Bilder sind dunkel, und ein
+// helles Vorschaubild wäre ein Versprechen, das die App nicht mehr einlöst.
 const PREVIEWS = [
   { img: 'dashboard', label: 'Dashboard' },
   { img: 'training', label: 'Training' },
