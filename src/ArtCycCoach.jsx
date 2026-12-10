@@ -7,7 +7,7 @@ import {
   Settings as SettingsIcon, LogOut, Shield, User, RotateCcw,
   TrendingUp, TrendingDown, Minus, Calendar, Target, Activity, FileSpreadsheet,
   Mail, KeyRound, UserCog, MessageCircle, Send, Loader2,
-  Sun, Moon, SunMoon, Globe, Paperclip, Image as ImageIcon,
+  Globe, Paperclip, Image as ImageIcon,
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown
 } from 'lucide-react';
@@ -5044,7 +5044,6 @@ function Brand({ size = 'md' }) {
 // =============================================================
 // HAUPT-APP
 // =============================================================
-const THEME_KEY = 'artcyc:theme'; // 'system' | 'light' | 'dark'
 
 // =============================================================
 // Pull-to-Refresh — globaler Hook + Indikator
@@ -5198,34 +5197,17 @@ export default function App() {
     await dismissNotice(id);
   }, []);
 
-  // Theme: 'system' folgt prefers-color-scheme, 'light'/'dark' überschreiben
-  const [theme, setTheme] = useState(() => {
-    try {
-      const v = localStorage.getItem(THEME_KEY);
-      return v === 'light' || v === 'dark' ? v : 'system';
-    } catch { return 'system'; }
-  });
+  // Die App hat seit 10.12.2026 nur noch eine Fläche — Rubens Entscheidung,
+  // nachdem der Hellmodus in vier Anläufen nicht gepasst hat. Deshalb kein
+  // Umschalter und kein prefers-color-scheme mehr, sondern ein fester Wert.
+  //
+  // `index.html` setzt data-theme bereits am <html>, damit beim ersten Paint
+  // nichts hell aufblitzt. Hier steht es trotzdem noch einmal: Die Landingpage
+  // spiegelt data-theme auf das System und darf das auch weiter tun — wer von
+  // dort in die App wechselt, käme sonst mit ihrem Wert hier an.
   useEffect(() => {
-    try { localStorage.setItem(THEME_KEY, theme); } catch {}
-    const applyTheme = () => {
-      const effective = theme === 'system'
-        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-        : theme;
-      document.documentElement.setAttribute('data-theme', effective);
-    };
-    applyTheme();
-    if (theme === 'system' && window.matchMedia) {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)');
-      const handler = () => applyTheme();
-      // Safari: addListener, modern: addEventListener
-      if (mq.addEventListener) mq.addEventListener('change', handler);
-      else if (mq.addListener) mq.addListener(handler);
-      return () => {
-        if (mq.removeEventListener) mq.removeEventListener('change', handler);
-        else if (mq.removeListener) mq.removeListener(handler);
-      };
-    }
-  }, [theme]);
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }, []);
 
   // Globale Feedback-Bridge für KI-Coach attachen (einmalig)
   useEffect(() => { attachGlobalFeedbackBridge(); }, []);
@@ -6219,7 +6201,7 @@ export default function App() {
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView data={effectiveData} setData={save} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} />;
-  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} theme={theme} setTheme={setTheme} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
+  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView} />;
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
   else if (view === 'rueckmeldungen') viewEl = <RueckmeldungenView athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises} onBack={() => setView('dashboard')} />;
@@ -11009,7 +10991,7 @@ function TrashSettings() {
   );
 }
 
-function SettingsView({ data, setData, onResetAll, profile, session, onLogout, cloudStatus, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, theme, setTheme, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
+function SettingsView({ data, setData, onResetAll, profile, session, onLogout, cloudStatus, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
   const { t } = useI18n();
   const roleLabel = profile?.role === 'admin' ? t('role.admin') : profile?.role === 'coach' ? t('role.coach') : t('role.athlete');
   const syncLabel = cloudStatus === 'syncing' ? t('settings.cloudSyncing') : cloudStatus === 'error' ? t('settings.cloudSyncError') : t('settings.cloudSynced');
@@ -11042,11 +11024,6 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
     }
     setMigrateBusy(false);
   };
-  const themeOptions = [
-    { id: 'system', label: t('settings.appearanceAuto'),  Icon: SunMoon },
-    { id: 'light',  label: t('settings.appearanceLight'), Icon: Sun },
-    { id: 'dark',   label: t('settings.appearanceDark'),  Icon: Moon },
-  ];
 
   // Owner-Only Admin-Bereich (sichtbar nur für Ruben)
   const isOwner = isAppOwner(session);
@@ -11197,23 +11174,9 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
       </IOSList>
       )}
 
-      {/* Erscheinungsbild */}
-      <IOSList header={t('settings.appearance')} footer={t('settings.appearanceFooter')}>
-        {themeOptions.map(opt => {
-          const selected = theme === opt.id;
-          return (
-            <IOSListRow
-              key={opt.id}
-              onClick={() => setTheme(opt.id)}
-              trailing={selected ? <Check size={20} strokeWidth={2.8} className="text-[#FF9500]" /> : <span className="w-5" />}>
-              <span className="flex items-center gap-3">
-                <opt.Icon size={18} className="text-[#8E8E93]" />
-                <span className="text-[15px]">{opt.label}</span>
-              </span>
-            </IOSListRow>
-          );
-        })}
-      </IOSList>
+      {/* Hier stand bis 10.12.2026 die Auswahl Automatisch/Hell/Dunkel. Die App
+          hat nur noch eine Fläche; eine Einstellung ohne Wirkung ist schlimmer
+          als keine. */}
 
       {/* Sprache */}
       <IOSList header={t('settings.language')} footer={t('settings.languageFooter')}>

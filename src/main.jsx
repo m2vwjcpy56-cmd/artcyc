@@ -150,6 +150,24 @@ const _skiPath = /^\/ski(\.html)?(\/|$)/.test(_p);
 const _isApp = _appPath || _authCb;
 const Root = _isApp ? App : (_skiPath ? Ski : Landing);
 
+// Die App hat seit 10.12.2026 nur noch eine Fläche — dunkel, unabhängig vom
+// System. Das muss VOR dem ersten Render stehen: Setzt es erst ein Effekt in
+// ArtCycCoach, blitzt auf einem Gerät im Hellmodus kurz der helle Grund auf,
+// den index.css für `html:not([data-theme="dark"])` zeichnet. Hier ist der
+// richtige Ort, weil `_isApp` schon entschieden ist — die Landingpage und die
+// Ski-Seite behalten ihr eigenes Verhalten.
+if (_isApp) {
+  document.documentElement.setAttribute('data-theme', 'dark');
+  // Die Browserleiste auf Android mitziehen. Ohne das steht eine helle Leiste
+  // über dunklem Inhalt, weil index.html zwei `theme-color` nach
+  // prefers-color-scheme ausliefert. Das Manifest trägt für die installierte
+  // PWA bereits #0F172A.
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
+    m.removeAttribute('media');
+    m.setAttribute('content', '#0B0F17');
+  }
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>

@@ -426,7 +426,7 @@ const dict = {
 
     // Einstellungen
     'settings.title': 'Einstellungen',
-    'settings.subtitle': 'Account, Erscheinungsbild, Daten',
+    'settings.subtitle': 'Account, Sprache, Daten',
     'settings.account': 'Profil',
     'settings.loggedInAs': 'Angemeldet als',
     'settings.email': 'E-Mail',
@@ -446,11 +446,8 @@ const dict = {
     'pw.changed': 'Passwort geändert.',
     'pw.failed': 'Änderung fehlgeschlagen.',
     'pw.save': 'Passwort speichern',
-    'settings.appearance': 'Darstellung',
-    'settings.appearanceAuto': 'Automatisch (System)',
-    'settings.appearanceLight': 'Hell',
-    'settings.appearanceDark': 'Dunkel',
-    'settings.appearanceFooter': '„Automatisch" folgt der System-Einstellung deines Geräts und wechselt bei Sonnenuntergang automatisch.',
+    
+    
     'settings.language': 'Sprache',
     'settings.languageFooter': 'Die App-Sprache. Bei „Automatisch" wird die Sprache deines Geräts verwendet.',
     'settings.languageAuto': 'Automatisch (Gerät)',
@@ -1487,7 +1484,7 @@ const dict = {
     'pdfImport.finalScorePdf': 'Final score (per PDF)',
 
     'settings.title': 'Settings',
-    'settings.subtitle': 'Account, appearance, data',
+    'settings.subtitle': 'Account, language, data',
     'settings.account': 'Profile',
     'settings.loggedInAs': 'Logged in as',
     'settings.email': 'Email',
@@ -1507,11 +1504,8 @@ const dict = {
     'pw.changed': 'Password changed.',
     'pw.failed': 'Change failed.',
     'pw.save': 'Save password',
-    'settings.appearance': 'Appearance',
-    'settings.appearanceAuto': 'Automatic (System)',
-    'settings.appearanceLight': 'Light',
-    'settings.appearanceDark': 'Dark',
-    'settings.appearanceFooter': '"Automatic" follows your device setting and switches at sunset automatically.',
+    
+    
     'settings.language': 'Language',
     'settings.languageFooter': 'The app language. "Automatic" uses your device language.',
     'settings.languageAuto': 'Automatic (Device)',
@@ -2478,7 +2472,7 @@ const dict = {
     'pdfImport.importLabel': 'Importer',
 
     'settings.title': 'Réglages',
-    'settings.subtitle': 'Compte, apparence, données',
+    'settings.subtitle': 'Compte, langue, données',
     'settings.account': 'Profil',
     'settings.loggedInAs': 'Connecté comme',
     'settings.email': 'E-mail',
@@ -2496,11 +2490,8 @@ const dict = {
     'pw.changed': 'Mot de passe modifié.',
     'pw.failed': 'Échec de la modification.',
     'pw.save': 'Enregistrer le mot de passe',
-    'settings.appearance': 'Apparence',
-    'settings.appearanceAuto': 'Automatique (système)',
-    'settings.appearanceLight': 'Clair',
-    'settings.appearanceDark': 'Sombre',
-    'settings.appearanceFooter': '« Automatique » suit le réglage de ton appareil et passe en sombre au coucher du soleil.',
+    
+    
     'settings.language': 'Langue',
     'settings.languageFooter': 'La langue de l\'app. « Automatique » utilise la langue de ton appareil.',
     'settings.languageAuto': 'Automatique (appareil)',
@@ -3530,7 +3521,7 @@ const dict = {
     'pdfImport.importLabel': 'Importa',
 
     'settings.title': 'Impostazioni',
-    'settings.subtitle': 'Account, aspetto, dati',
+    'settings.subtitle': 'Account, lingua, dati',
     'settings.account': 'Profilo',
     'settings.loggedInAs': 'Accesso come',
     'settings.email': 'E-mail',
@@ -3548,11 +3539,8 @@ const dict = {
     'pw.changed': 'Password modificata.',
     'pw.failed': 'Modifica non riuscita.',
     'pw.save': 'Salva password',
-    'settings.appearance': 'Aspetto',
-    'settings.appearanceAuto': 'Automatico (sistema)',
-    'settings.appearanceLight': 'Chiaro',
-    'settings.appearanceDark': 'Scuro',
-    'settings.appearanceFooter': '"Automatico" segue l\'impostazione del tuo dispositivo e passa al tramonto.',
+    
+    
     'settings.language': 'Lingua',
     'settings.languageFooter': 'La lingua dell\'app. "Automatico" usa la lingua del dispositivo.',
     'settings.languageAuto': 'Automatico (dispositivo)',
@@ -4582,7 +4570,7 @@ const dict = {
     'pdfImport.importLabel': 'Importar',
 
     'settings.title': 'Ajustes',
-    'settings.subtitle': 'Cuenta, apariencia, datos',
+    'settings.subtitle': 'Cuenta, idioma, datos',
     'settings.account': 'Perfil',
     'settings.loggedInAs': 'Conectado como',
     'settings.email': 'Correo electrónico',
@@ -4600,11 +4588,8 @@ const dict = {
     'pw.changed': 'Contraseña cambiada.',
     'pw.failed': 'Error al cambiar.',
     'pw.save': 'Guardar contraseña',
-    'settings.appearance': 'Apariencia',
-    'settings.appearanceAuto': 'Automático (sistema)',
-    'settings.appearanceLight': 'Claro',
-    'settings.appearanceDark': 'Oscuro',
-    'settings.appearanceFooter': '«Automático» sigue el ajuste del dispositivo y pasa a oscuro al anochecer.',
+    
+    
     'settings.language': 'Idioma',
     'settings.languageFooter': 'El idioma de la app. «Automático» usa el idioma del dispositivo.',
     'settings.languageAuto': 'Automático (dispositivo)',
@@ -6137,11 +6122,8 @@ const dict = {
     'settings.accountDeleted': 'Tvůj účet byl smazán.',
     'settings.addOnce': 'Doplň prosím jednorázově svůj',
     'settings.appBackup': 'Záloha aplikace',
-    'settings.appearance': 'Vzhled',
-    'settings.appearanceAuto': 'Automaticky (systém)',
-    'settings.appearanceDark': 'Tmavý',
-    'settings.appearanceFooter': '„Automaticky“ se řídí nastavením tvého zařízení a přepíná se při západu slunce.',
-    'settings.appearanceLight': 'Světlý',
+    
+    
     'settings.changePassword': 'Změnit heslo',
     'settings.clearCache': 'Vyprázdnit mezipaměť a načíst znovu',
     'settings.clearCacheConfirm': 'Vyprázdnit mezipaměť aplikace a načíst znovu?\n\nTvá data zůstanou — obnoví se jen místní mezipaměť (service worker + prohlížeč).',
@@ -6193,7 +6175,7 @@ const dict = {
     'settings.rulesLanguageFooter': 'V jakém jazyce se zobrazují názvy cviků UCI. Pokud ve zvoleném jazyce (zatím) překlad není, použije se automaticky anglická verze. Při „Automaticky“ se převezme jazyk aplikace.',
     'settings.saveBackup': 'Uložit zálohu',
     'settings.signOut': 'Odhlásit se',
-    'settings.subtitle': 'Účet, vzhled, data',
+    'settings.subtitle': 'Účet, jazyk, data',
     'settings.title': 'Nastavení',
     'settings.trainerAccess': 'Přístup trenéra',
     'settings.trainerAccessEmptyAthlete': 'Momentálně nemá k tvým datům přístup žádný trenér. Přístup udělíš takto: záložka Sportovci → „Pozvat trenéra“.',
@@ -7150,11 +7132,8 @@ const dict = {
     'settings.accountDeleted': 'A fiókodat töröltük.',
     'settings.addOnce': 'Kérjük, add meg egyszer a',
     'settings.appBackup': 'Alkalmazás-biztonsági mentés',
-    'settings.appearance': 'Megjelenés',
-    'settings.appearanceAuto': 'Automatikus (rendszer)',
-    'settings.appearanceDark': 'Sötét',
-    'settings.appearanceFooter': 'Az „Automatikus” a készüléked beállítását követi, és napnyugtakor magától vált.',
-    'settings.appearanceLight': 'Világos',
+    
+    
     'settings.changePassword': 'Jelszó módosítása',
     'settings.clearCache': 'Gyorsítótár ürítése és újratöltés',
     'settings.clearCacheConfirm': 'Üríted a gyorsítótárat és újratöltöd?\n\nAz adataid megmaradnak — csak a helyi gyorsítótár (service worker + böngésző) áll vissza.',
@@ -7206,7 +7185,7 @@ const dict = {
     'settings.rulesLanguageFooter': 'Milyen nyelven jelenjenek meg az UCI-gyakorlatnevek. Ha a választott nyelven (még) nincs fordítás, az alkalmazás automatikusan az angol változatot használja. Az „Automatikus” az alkalmazás nyelvét veszi át.',
     'settings.saveBackup': 'Mentés készítése',
     'settings.signOut': 'Kijelentkezés',
-    'settings.subtitle': 'Fiók, megjelenés, adatok',
+    'settings.subtitle': 'Fiók, nyelv, adatok',
     'settings.title': 'Beállítások',
     'settings.trainerAccess': 'Edzői hozzáférés',
     'settings.trainerAccessEmptyAthlete': 'Jelenleg egyetlen edzőnek sincs hozzáférése az adataidhoz. Hozzáférés adása: Sportolók fül → „Edző meghívása”.',
@@ -8163,11 +8142,8 @@ const dict = {
     'settings.accountDeleted': 'アカウントを削除しました。',
     'settings.addOnce': '一度だけご記入ください:',
     'settings.appBackup': 'アプリのバックアップ',
-    'settings.appearance': '外観',
-    'settings.appearanceAuto': '自動（システム）',
-    'settings.appearanceDark': 'ダーク',
-    'settings.appearanceFooter': '「自動」は端末の設定に従い、日没に合わせて自動で切り替わります。',
-    'settings.appearanceLight': 'ライト',
+    
+    
     'settings.changePassword': 'パスワードを変更',
     'settings.clearCache': 'キャッシュを消して再読み込み',
     'settings.clearCacheConfirm': 'アプリのキャッシュを消して再読み込みしますか？\n\nデータは残ります — 端末側のキャッシュ（Service Workerとブラウザ）だけが初期化されます。',
@@ -8219,7 +8195,7 @@ const dict = {
     'settings.rulesLanguageFooter': 'UCIの種目名を表示する言語です。選んだ言語の訳がまだない場合は、自動的に英語版が使われます。「自動」ではアプリの言語を引き継ぎます。',
     'settings.saveBackup': 'バックアップを保存',
     'settings.signOut': 'ログアウト',
-    'settings.subtitle': 'アカウント・外観・データ',
+    'settings.subtitle': 'アカウント・言語・データ',
     'settings.title': '設定',
     'settings.trainerAccess': 'コーチのアクセス',
     'settings.trainerAccessEmptyAthlete': 'いまはどのコーチもあなたのデータにアクセスできません。権限を渡すには: 選手タブ →「コーチを招待」。',

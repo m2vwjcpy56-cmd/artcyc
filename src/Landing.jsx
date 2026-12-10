@@ -562,18 +562,17 @@ export default function Landing() {
   const path = (typeof window !== 'undefined' ? window.location.pathname : '/').replace(/\/+$/, '') || '/';
   const Page = PAGES[path] || Home;
 
-  // Dark Mode: der App-Bereich setzt html[data-theme] selbst — die Landingpage
-  // nicht. Deshalb hier spiegeln: folgt dem System (prefers-color-scheme) bzw.
-  // einer im App gesetzten Theme-Präferenz (localStorage 'artcyc:theme').
+  // Dark Mode: Die Landingpage folgt weiter dem System — sie ist das
+  // Schaufenster, nicht die App. (Die App selbst steht seit 10.12.2026 fest auf
+  // dunkel, siehe main.jsx; den früheren Umschalter samt `artcyc:theme` im
+  // localStorage gibt es nicht mehr. Ein noch gespeicherter Alt-Wert wird hier
+  // bewusst nicht mehr gelesen: Er wäre eine Einstellung, die der Nutzer
+  // nirgends mehr ändern kann.)
   // Die vorhandenen Dark-Regeln in index.css greifen dann automatisch.
   useEffect(() => {
-    const KEY = 'artcyc:theme'; // identisch zu THEME_KEY in ArtCycCoach.jsx
     const apply = () => {
-      let pref = 'system';
-      try { const v = localStorage.getItem(KEY); if (v === 'light' || v === 'dark') pref = v; } catch { /* ignore */ }
-      const dark = pref === 'dark'
-        || (pref === 'system' && typeof window.matchMedia === 'function'
-            && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const dark = typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     };
     apply();
