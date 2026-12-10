@@ -44,6 +44,31 @@ export const MAGIC_TOKEN_HASH = (() => {
   } catch { return null; }
 })();
 
+// Token einer Gruppen-Einladung (?einladung=…). Beim Modulladen gelesen, weil
+// der Link auch bei NICHT angemeldeten Leuten ankommt: die Anmeldung läuft
+// dazwischen, und danach muss der Token noch da sein. Deshalb wandert er beim
+// Lesen zusätzlich in den sessionStorage — ein Anmelde-Umweg über die Mail
+// (Bestätigungslink) bringt den Browser sonst ohne ihn zurück.
+export const INVITE_TOKEN = (() => {
+  try {
+    if (typeof window === 'undefined') return null;
+    const aus = new URLSearchParams(window.location.search || '').get('einladung');
+    if (aus) { try { sessionStorage.setItem('artcyc:einladung', aus); } catch { /* egal */ } return aus; }
+    try { return sessionStorage.getItem('artcyc:einladung'); } catch { return null; }
+  } catch { return null; }
+})();
+
+export function clearInviteToken() {
+  try { sessionStorage.removeItem('artcyc:einladung'); } catch { /* egal */ }
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.has('einladung')) {
+      u.searchParams.delete('einladung');
+      window.history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
+    }
+  } catch { /* egal */ }
+}
+
 // Demo-Modus NUR in der lokalen Entwicklung (`npm run dev`, /web?demo): ein Speicher im
 // Browser statt der echten Datenbank, damit sich alles ohne Login testen lässt.
 // `import.meta.env.DEV` ist im Produktions-Build fest `false` — der Zweig und das
@@ -407,9 +432,111 @@ export async function regenerateGroupCode(groupId) {
   return { data, error };
 }
 
-export async function joinGroupByCode(code) {
+// `chosenAthlete`: unter welchem eigenen Sportlerprofil man in der Gruppe
+// erscheint. Bis 10.12.2026 hat die Datenbank das selbst geraten („limit 1"),
+// und wer keins hatte, wurde stilles Mitglied ohne Profil — und bekam nie eine
+// Rückmeldung. Die App fragt jetzt vorher.
+export async function joinGroupByCode(code, chosenAthlete = null) {
   const normalized = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const { data, error } = await supabase.rpc('join_group', { input_code: normalized });
+  const { data, error } = await supabase.rpc('join_group', {
+    input_code: normalized, chosen_athlete: chosenAthlete,
+  });
+  return { data, error };
+}
+
+// =============================================================
+// GRUPPEN-EINLADUNGEN — gezielt per E-Mail, mit eigenem Token.
+// Der Beitritts-Code bleibt daneben bestehen: er ist für den Raum, in dem
+// fünfzehn Leute sitzen. Die Einladung ist für die, die nicht da sind.
+// =============================================================
+
+/// Legt Einladungen an UND verschickt die Mails. Beides in der Edge-Function,
+/// weil der Resend-Schlüssel nicht in den Browser gehört.
+export async function sendGroupInvites(groupId, emails, role = 'sportler') {
+  const { data, error } = await supabase.functions.invoke('send-group-invite', {
+    body: { groupId, emails, role },
+  });
+  if (error) {
+    // Die Function antwortet bei fehlenden Rechten mit 403 und einem Grund im
+    // Rumpf; ohne das Auslesen stünde dort nur „Edge Function returned a
+    // non-2xx status code".
+    let grund = error.message;
+    try { grund = (await error.context?.json())?.error || grund; } catch { /* egal */ }
+    return { error: { message: grund } };
+  }
+  return { data };
+}
+
+/// Offene und erledigte Einladungen einer Gruppe — nur die Leitung sieht sie.
+export async function fetchGroupInvites(groupId) {
+  const { data, error } = await supabase
+    .from('group_invites')
+    .select('id, email, role, created_at, expires_at, accepted_at, revoked_at')
+    .eq('group_id', groupId)
+    .order('created_at', { ascending: false });
+  if (error) { console.warn('group_invites fetch:', error.message); return []; }
+  return data || [];
+}
+
+/// Zurückziehen statt löschen: die Zeile bleibt als Spur, der Token wird tot.
+export async function revokeGroupInvite(id) {
+  const { error } = await supabase
+    .from('group_invites').update({ revoked_at: new Date().toISOString() }).eq('id', id);
+  return { error };
+}
+
+/// Was auf der Annahme-Seite stehen darf — auch ohne Anmeldung abrufbar, weil
+/// die Seite schon etwas zeigen soll, bevor man sich anmeldet. Der Token ist
+/// die Berechtigung, nicht die Adresse.
+export async function groupInviteInfo(token) {
+  const { data, error } = await supabase.rpc('group_invite_info', { tok: token });
+  if (error) return { error };
+  const r = Array.isArray(data) ? data[0] : data;
+  if (!r) return { data: { status: 'unbekannt' } };
+  return {
+    data: {
+      group: r.out_group, email: r.out_email, role: r.out_role,
+      inviter: r.out_inviter, status: r.out_status,
+    },
+  };
+}
+
+export async function acceptGroupInvite(token, chosenAthlete = null) {
+  const { data, error } = await supabase.rpc('accept_group_invite', {
+    tok: token, chosen_athlete: chosenAthlete,
+  });
+  return { data, error };
+}
+
+/// Die eigenen Sportlerprofile — das, was beim Beitritt zur Wahl steht.
+/// Fremde Sportler eines Trainers gehören NICHT dazu: in der Gruppe erscheint
+/// man selbst, nicht jemand, den man betreut.
+export async function fetchMyAthleteProfiles() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+  const { data, error } = await supabase
+    .from('athletes').select('id, name, last_name, created_at')
+    .eq('auth_user_id', user.id)
+    .order('created_at', { ascending: true });
+  if (error) { console.warn('eigene Profile:', error.message); return []; }
+  return data || [];
+}
+
+/// Legt ein eigenes Sportlerprofil an und verknüpft es mit dem Konto.
+/// Gebraucht beim Annehmen einer Einladung durch jemanden, der sich als
+/// Trainer registriert hat: `handle_new_user` legt dort keins an.
+export async function createMyAthleteProfile(firstName, lastName = '') {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: { message: 'Nicht angemeldet' } };
+  const vorname = (firstName || '').trim();
+  if (!vorname) return { error: { message: 'Name fehlt' } };
+  const { data, error } = await supabase
+    .from('athletes')
+    .insert({
+      name: vorname, last_name: (lastName || '').trim(),
+      type: 'athlete', auth_user_id: user.id, created_by_coach_id: user.id,
+    })
+    .select('id, name, last_name').single();
   return { data, error };
 }
 

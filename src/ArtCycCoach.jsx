@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -5155,6 +5155,19 @@ export default function App() {
   const [recoveryLinkError, setRecoveryLinkError] = useState(null); // abgelaufener/ungültiger Reset-Link
   const [chatOpen, setChatOpen] = useState(false);
 
+  // Einladungs-Link aus der Mail (?einladung=…). Der Token wird beim Modul-Load
+  // gelesen und in den sessionStorage gelegt, damit er eine Anmeldung übersteht.
+  const [inviteToken, setInviteToken] = useState(INVITE_TOKEN);
+  // Worum es geht — schon VOR der Anmeldung, damit der Login-Screen nicht nur
+  // ein Login-Screen ist, auf dem man sich fragt, warum man hier gelandet ist.
+  const [inviteInfo, setInviteInfo] = useState(null);
+  useEffect(() => {
+    if (!inviteToken) { setInviteInfo(null); return; }
+    let weg = false;
+    groupInviteInfo(inviteToken).then(({ data }) => { if (!weg && data) setInviteInfo(data); });
+    return () => { weg = true; };
+  }, [inviteToken]);
+
   // Systemweit: bei jedem Seitenwechsel (Tab/Unterseite) nach ganz oben scrollen,
   // damit eine neu geöffnete Seite nicht die Scroll-Position der vorigen erbt
   // (z. B. Einstellungen → Export öffnete sonst mittendrin).
@@ -6152,8 +6165,18 @@ export default function App() {
     try { window.history.replaceState({}, document.title, window.location.pathname); } catch { /* egal */ }
   }} />;
 
+  // Einladungs-Link aus der Mail. Angemeldet → direkt die Annahme-Seite. Nicht
+  // angemeldet → erst der AuthScreen, aber MIT dem Hinweis worum es geht; der
+  // Token überlebt die Anmeldung im sessionStorage, danach greift dieser Zweig.
+  if (inviteToken && session) {
+    return <EinladungAnnehmen
+      token={inviteToken} session={session}
+      onFertig={() => { clearInviteToken(); setInviteToken(null); setView('gruppen'); }}
+      onAbbruch={() => { clearInviteToken(); setInviteToken(null); }} />;
+  }
+
   // Nicht eingeloggt → AuthScreen
-  if (!session) return <AuthScreen linkError={recoveryLinkError} onClearLinkError={() => setRecoveryLinkError(null)} />;
+  if (!session) return <AuthScreen linkError={recoveryLinkError} onClearLinkError={() => setRecoveryLinkError(null)} einladung={inviteInfo} />;
 
   if (!data) {
     return <SetupScreen onStart={() => save({
@@ -6609,7 +6632,206 @@ function AuthWheel() {
   );
 }
 
-function AuthScreen({ linkError = null, onClearLinkError } = {}) {
+// =============================================================
+// EINLADUNG ANNEHMEN — die Seite hinter dem Link aus der Mail.
+//
+// Sie muss zwei Fälle tragen, die sonst keine Seite der App hat:
+//
+// 1. Die eingeladene Adresse ist NICHT die, mit der man angemeldet ist. Das ist
+//    der Normalfall, nicht der Ausnahmefall: eingeladen wird an die Adresse, die
+//    die Leitung kennt (Verein), angemeldet ist man mit der privaten. Der Token
+//    ist die Berechtigung, nicht die Adresse — die Seite sagt das offen, statt
+//    jemanden auszusperren.
+// 2. Unter WELCHEM Sportlerprofil man in der Gruppe erscheint. Vorher hat die
+//    Datenbank geraten; wer keins hatte, wurde stilles Mitglied ohne Profil und
+//    konnte nie eine Rückmeldung bekommen.
+// =============================================================
+function EinladungAnnehmen({ token, session, onFertig, onAbbruch }) {
+  const { t } = useI18n();
+  const [info, setInfo] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [gewaehlt, setGewaehlt] = useState('');   // Athleten-ID oder '__neu'
+  const [vorname, setVorname] = useState('');
+  const [nachname, setNachname] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState('');
+  const [fertig, setFertig] = useState(false);
+
+  useEffect(() => {
+    let abgebrochen = false;
+    (async () => {
+      const { data, error } = await groupInviteInfo(token);
+      if (abgebrochen) return;
+      if (error) { setFehler(error.message); setInfo({ status: 'unbekannt' }); return; }
+      setInfo(data);
+
+      const eigene = await fetchMyAthleteProfiles();
+      if (abgebrochen) return;
+      setProfile(eigene);
+      setGewaehlt(eigene.length ? eigene[0].id : '__neu');
+
+      // Namensvorschlag aus dem Konto — wer neu dazukommt, soll nicht tippen,
+      // was die App schon weiß.
+      const p = await getCurrentProfile();
+      if (abgebrochen) return;
+      setVorname(p?.display_name || '');
+      setNachname(p?.last_name || '');
+    })();
+    return () => { abgebrochen = true; };
+  }, [token]);
+
+  const annehmen = async () => {
+    setBusy(true); setFehler('');
+    let athleteId = null;
+    if (info?.role !== 'trainer') {
+      if (gewaehlt === '__neu') {
+        const { data, error } = await createMyAthleteProfile(vorname, nachname);
+        if (error) { setFehler(error.message); setBusy(false); return; }
+        athleteId = data.id;
+      } else {
+        athleteId = gewaehlt;
+      }
+    }
+    const { error } = await acceptGroupInvite(token, athleteId);
+    setBusy(false);
+    if (error) { setFehler(error.message); return; }
+    setFertig(true);
+  };
+
+  const Rahmen = ({ children }) => (
+    <div className="min-h-dvh flex items-center justify-center p-4">
+      <div className="card-surface rounded-3xl w-full max-w-sm p-6 space-y-4">{children}</div>
+    </div>
+  );
+
+  if (!info) {
+    return <Rahmen><div className="flex items-center gap-2 text-[15px] text-[#8E8E93]">
+      <Loader2 size={18} className="animate-spin" /> {t('common.loading')}
+    </div></Rahmen>;
+  }
+
+  if (fertig) {
+    return (
+      <Rahmen>
+        <div className="w-12 h-12 rounded-full bg-[#34C759]/15 flex items-center justify-center">
+          <Check size={26} className="text-[#34C759]" strokeWidth={2.6} />
+        </div>
+        <h1 className="text-[22px] font-bold leading-tight">
+          {t('invite.accepted').replace('{group}', info.group || '')}
+        </h1>
+        <button onClick={onFertig}
+          className="w-full py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px]">
+          {t('invite.toGroup')}
+        </button>
+      </Rahmen>
+    );
+  }
+
+  const problem = {
+    unbekannt: 'invite.unknown', abgelaufen: 'invite.expired',
+    zurueckgezogen: 'invite.revoked', angenommen: 'invite.already',
+    geloescht: 'invite.groupGone',
+  }[info.status];
+
+  if (problem) {
+    return (
+      <Rahmen>
+        <div className="w-12 h-12 rounded-full bg-[#FF9500]/15 flex items-center justify-center">
+          <AlertTriangle size={24} className="text-[#FF9500]" />
+        </div>
+        <h1 className="text-[20px] font-bold leading-tight">{t(problem)}</h1>
+        <p className="text-[14px] text-[#8E8E93] leading-snug">{t('invite.problemHint')}</p>
+        <button onClick={onAbbruch}
+          className="w-full py-3 rounded-xl bg-[#78788014] font-medium text-[15px]">
+          {t('invite.toApp')}
+        </button>
+      </Rahmen>
+    );
+  }
+
+  const alsWas = t(info.role === 'trainer' ? 'invite.asCoach' : 'invite.asAthlete');
+  const andereAdresse = session?.user?.email && info.email
+    && session.user.email.toLowerCase() !== info.email.toLowerCase();
+
+  return (
+    <Rahmen>
+      <div>
+        <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">{t('invite.title')}</div>
+        <h1 className="text-[26px] font-bold leading-tight mt-1">{info.group}</h1>
+      </div>
+
+      <p className="text-[15px] text-[#8E8E93] leading-snug">
+        {(info.inviter
+          ? t('invite.intro').replace('{inviter}', info.inviter)
+          : t('invite.introNoName')
+        ).replace('{group}', info.group || '').replace('{role}', alsWas)}
+      </p>
+
+      {/* Die Adressen gehen auseinander — das ist erlaubt, und genau deshalb
+          muss es dastehen. Wer es nicht liest, nimmt sonst mit dem falschen
+          Konto an und wundert sich später. */}
+      {andereAdresse && (
+        <div className="rounded-xl bg-[#78788014] px-3 py-2.5 text-[13px] text-[#8E8E93] leading-snug">
+          {t('invite.otherEmail')
+            .replace('{email}', info.email)
+            .replace('{current}', session.user.email)}
+        </div>
+      )}
+
+      {info.role === 'trainer' ? (
+        <p className="text-[13px] text-[#8E8E93] leading-snug">{t('invite.coachNoProfile')}</p>
+      ) : (
+        <div className="space-y-2">
+          <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">
+            {t('invite.chooseProfile')}
+          </div>
+          {profile === null ? (
+            <Loader2 size={16} className="animate-spin text-[#8E8E93]" />
+          ) : (
+            <>
+              <select value={gewaehlt} onChange={e => setGewaehlt(e.target.value)}
+                className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
+                {profile.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {[p.name, p.last_name].filter(Boolean).join(' ')}
+                  </option>
+                ))}
+                <option value="__neu">{t('invite.newProfile')}</option>
+              </select>
+              {gewaehlt === '__neu' && (
+                <div className="flex gap-2">
+                  <input value={vorname} onChange={e => setVorname(e.target.value)}
+                    placeholder={t('athletes.editorFirstName')}
+                    className="flex-1 min-w-0 bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none" />
+                  <input value={nachname} onChange={e => setNachname(e.target.value)}
+                    placeholder={t('athletes.editorLastName')}
+                    className="flex-1 min-w-0 bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none" />
+                </div>
+              )}
+              <p className="text-[12px] text-[#8E8E93] leading-snug">{t('invite.chooseProfileHint')}</p>
+            </>
+          )}
+        </div>
+      )}
+
+      {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
+
+      <div className="flex gap-2">
+        <button onClick={onAbbruch} disabled={busy}
+          className="flex-1 py-3 rounded-xl bg-[#78788014] font-medium text-[15px] disabled:opacity-40">
+          {t('invite.later')}
+        </button>
+        <button onClick={annehmen}
+          disabled={busy || (info.role !== 'trainer' && gewaehlt === '__neu' && !vorname.trim())}
+          className="flex-1 py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
+          {busy ? '…' : t('invite.accept')}
+        </button>
+      </div>
+    </Rahmen>
+  );
+}
+
+function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {}) {
   const { t, langPref, setLangPref } = useI18n();
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [email, setEmail] = useState('');
@@ -6832,6 +7054,18 @@ function AuthScreen({ linkError = null, onClearLinkError } = {}) {
           <h1 className="text-[30px] font-bold tracking-[-0.02em] leading-none">ArtCyc Coach</h1>
           <p className="text-[#8E8E93] text-[14px] mt-2">{t('auth.appTagline')}</p>
         </div>
+
+        {/* Wer über einen Einladungs-Link kommt, hat die App noch nie gesehen.
+            Ohne diesen Kasten stünde er vor einem Anmelde-Fenster und wüsste
+            nicht, warum. Die Einladung wartet, bis er durch ist. */}
+        {einladung?.group && einladung.status === 'offen' && (
+          <div className="rounded-2xl bg-[#FF9500]/10 border border-[#FF9500]/25 p-3 mb-5 text-[13px] leading-snug">
+            <div className="font-semibold text-[#FF9500]">
+              {t('invite.bannerTitle').replace('{group}', einladung.group)}
+            </div>
+            <div className="text-[#8E8E93] mt-0.5">{t('invite.signInFirst')}</div>
+          </div>
+        )}
 
         {/* Mode-Tabs — iOS Segmented Control */}
         <div className="bg-[#E5E5EA] dark:bg-white/10 rounded-2xl p-1 flex gap-1 mb-6">
@@ -13016,6 +13250,17 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
   const [feedQ, setFeedQ] = useState('');
   const [editEntry, setEditEntry] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  // Einladungen per E-Mail — das Gegenstück zum Code: gezielt an eine Adresse,
+  // einmal einlösbar, mit Rolle schon vorab.
+  const [einladungen, setEinladungen] = useState([]);
+  const [einladenOffen, setEinladenOffen] = useState(false);
+  const [adressen, setAdressen] = useState('');
+  const [einladeRolle, setEinladeRolle] = useState('sportler');
+  const [einladeInfo, setEinladeInfo] = useState('');
+  // Eigene Sportlerprofile — beim Beitritt per Code steht zur Wahl, unter
+  // welchem man in der Gruppe erscheint.
+  const [meineProfile, setMeineProfile] = useState([]);
+  const [profilWahl, setProfilWahl] = useState('');
 
   const load = useCallback(async () => {
     const [g, m] = await Promise.all([fetchGroups(), fetchGroupMembers()]);
@@ -13023,6 +13268,13 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
     setNamen(await fetchAthleteNames((m || []).map(x => x.athlete_id)));
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    fetchMyAthleteProfiles().then(p => {
+      setMeineProfile(p);
+      setProfilWahl(p.length ? p[0].id : '');
+    });
+  }, []);
 
   // Namen der Konten — für „von wem" in der Zeile. `namen` oben sind
   // Sportler-Namen, die passen dafür nicht (anderer Schlüssel).
@@ -13072,10 +13324,39 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
   };
   const beitreten = async () => {
     setBusy(true); setFehler('');
-    const res = await joinGroupByCode(code);
+    // Das Profil geht ausdrücklich mit. Vorher hat die Datenbank geraten — und
+    // wer keins hatte, wurde stilles Mitglied ohne Profil.
+    const res = await joinGroupByCode(code, profilWahl || null);
     setBusy(false);
     if (res.error) { setFehler(t('group.joinFailed')); return; }
     setBeitrittOffen(false); setCode(''); await load();
+  };
+
+  const ladeEinladungen = useCallback(async (gid) => {
+    setEinladungen(gid ? await fetchGroupInvites(gid) : []);
+  }, []);
+  useEffect(() => {
+    const g = gruppen.find(x => x.id === offen);
+    if (!g || !(g.created_by === myUserId
+      || mitglieder.some(m => m.group_id === g.id && m.user_id === myUserId && m.role === 'leiter'))) {
+      setEinladungen([]); return;
+    }
+    ladeEinladungen(offen);
+  }, [offen, gruppen, mitglieder, myUserId, ladeEinladungen]);
+
+  const einladen = async () => {
+    const liste = adressen.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+    if (!liste.length) return;
+    setBusy(true); setFehler(''); setEinladeInfo('');
+    const { data, error } = await sendGroupInvites(offen, liste, einladeRolle);
+    setBusy(false);
+    if (error) { setFehler(error.message); return; }
+    const n = data?.sent ?? 0;
+    const schief = data?.failed?.length ?? 0;
+    setEinladeInfo(t('group.inviteSent').replace('{n}', n)
+      + (schief ? ' · ' + t('group.inviteFailed').replace('{n}', schief) : ''));
+    setAdressen('');
+    await ladeEinladungen(offen);
   };
 
   if (zeigeSportler) {
@@ -13241,6 +13522,50 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
           </div>
         )}
 
+        {/* Einladen per E-Mail. Steht ÜBER dem Code, weil es der gezieltere Weg
+            ist: der Code ist für den Raum, in dem alle sitzen. */}
+        {verwaltet(detail) && (
+          <IOSList header={t('group.inviteSection')} footer={t('group.inviteFooter')}>
+            <IOSListRow onClick={() => { setEinladenOffen(true); setFehler(''); setEinladeInfo(''); }}>
+              <span className="flex items-center gap-3">
+                <Mail size={18} className="text-[#FF9500] shrink-0" />
+                <span className="text-[15px] text-[#FF9500] font-medium">{t('group.invite')}</span>
+              </span>
+            </IOSListRow>
+            {einladungen.filter(e => !e.accepted_at && !e.revoked_at).map(e => {
+              const abgelaufen = new Date(e.expires_at) < new Date();
+              return (
+                <div key={e.id} className="px-4 py-3 flex items-center gap-2">
+                  <span className="flex-1 min-w-0">
+                    <span className="text-[15px] block truncate">{e.email}</span>
+                    <span className="text-[12px] text-[#8E8E93]">
+                      {t(e.role === 'trainer' ? 'group.roleTrainer' : 'group.roleSportler')}
+                      {' · '}
+                      {abgelaufen
+                        ? t('group.inviteExpired')
+                        : t('group.inviteWaiting')}
+                    </span>
+                  </span>
+                  <button onClick={async () => {
+                    await sendGroupInvites(detail.id, [e.email], e.role);
+                    setEinladeInfo(t('group.inviteSent').replace('{n}', 1));
+                    await ladeEinladungen(detail.id);
+                  }} className="text-[13px] text-[#007AFF] px-2 py-1 active:opacity-60 shrink-0">
+                    {t('group.inviteResend')}
+                  </button>
+                  <button onClick={async () => {
+                    if (!confirm(t('group.inviteRevokeConfirm').replace('{email}', e.email))) return;
+                    await revokeGroupInvite(e.id); await ladeEinladungen(detail.id);
+                  }} className="p-1.5 text-[#FF3B30] active:opacity-60 shrink-0"><X size={15} /></button>
+                </div>
+              );
+            })}
+            {einladeInfo && (
+              <div className="px-4 py-2.5 text-[13px] text-[#34C759]">✓ {einladeInfo}</div>
+            )}
+          </IOSList>
+        )}
+
         {verwaltet(detail) && (
           <IOSList header={t('group.code')} footer={t('group.codeFooter')}>
             <div className="px-4 py-3 flex items-center justify-between gap-3">
@@ -13280,6 +13605,43 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
             }} className="w-full px-4 py-3 text-left text-[15px] text-[#FF3B30] active:opacity-60">{t('group.leave')}</button>
           ) : null}
         </IOSList>
+
+        {/* Einladen: ein Feld für beliebig viele Adressen. Getrennt wird an
+            Komma, Semikolon oder Zeilenumbruch — man soll eine Liste aus einer
+            Mail hineinwerfen können, ohne sie vorher aufzuräumen. */}
+        {einladenOffen && (
+          <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
+               onClick={() => setEinladenOffen(false)}>
+            <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-4 space-y-4"
+                 onClick={e => e.stopPropagation()}>
+              <h3 className="font-semibold text-[17px]">{t('group.invite')}</h3>
+              <textarea value={adressen} onChange={e => setAdressen(e.target.value)}
+                rows={3} placeholder={'max@verein.de\nlena@example.org'}
+                className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none resize-none" />
+              <p className="text-[12px] text-[#8E8E93] leading-snug">{t('group.inviteEmailsHint')}</p>
+              <div>
+                <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium mb-1.5">
+                  {t('group.inviteRole')}
+                </div>
+                <select value={einladeRolle} onChange={e => setEinladeRolle(e.target.value)}
+                  className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
+                  <option value="sportler">{t('group.roleSportler')}</option>
+                  <option value="trainer">{t('group.roleTrainer')}</option>
+                </select>
+              </div>
+              {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
+              {einladeInfo && <p className="text-[13px] text-[#34C759]">✓ {einladeInfo}</p>}
+              <div className="flex gap-2">
+                <button onClick={() => setEinladenOffen(false)}
+                  className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px]">{t('common.cancel')}</button>
+                <button onClick={einladen} disabled={!adressen.trim() || busy}
+                  className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
+                  {busy ? '…' : t('group.inviteSend')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -13356,6 +13718,25 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
             <h3 className="font-semibold text-[17px]">{t('group.join')}</h3>
             <input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="ABC123"
               className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[20px] font-semibold tracking-[3px] outline-none" />
+            {/* Unter welchem Profil man erscheint — nur zu fragen, wenn es
+                wirklich etwas zu wählen gibt. Bei genau einem Profil wäre die
+                Zeile eine Pflichtentscheidung ohne Alternative. */}
+            {meineProfile.length > 1 && (
+              <div>
+                <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium mb-1.5">
+                  {t('invite.chooseProfile')}
+                </div>
+                <select value={profilWahl} onChange={e => setProfilWahl(e.target.value)}
+                  className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
+                  {meineProfile.map(p => (
+                    <option key={p.id} value={p.id}>{[p.name, p.last_name].filter(Boolean).join(' ')}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {meineProfile.length === 0 && (
+              <p className="text-[13px] text-[#FF9500] leading-snug">{t('group.joinNoProfile')}</p>
+            )}
             <p className="text-[12px] text-[#8E8E93] leading-snug">{t('group.joinFooter')}</p>
             {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
             <div className="flex gap-2">
