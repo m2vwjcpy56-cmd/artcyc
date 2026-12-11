@@ -1,3 +1,20 @@
+-- ⛔ NOCH NICHT ANWENDEN — erst wenn beide Apps draußen sind.
+--
+-- Am 11.12.2026 angewandt und am selben Tag zurückgenommen: Die Datenbank
+-- bedient ALLE Versionen gleichzeitig. Die laufende Web-App und TestFlight 264
+-- fragen `join_code` und `claim_code` noch mit ab; mit dem Entzug antwortete
+-- PostgREST ihnen 403, `fetchGroups` fing das ab und gab eine leere Liste
+-- zurück — Ruben sah keine einzige Gruppe mehr und konnte auch keine anlegen.
+--
+-- Die Reihenfolge ist deshalb: erst beide Apps mit den neuen Abfragen
+-- ausliefern (Web deployt, iOS-Build im Store), dann diese Datei anwenden.
+-- Dieselbe Regel wie „Web nie live vor der eingereichten App-Store-Version",
+-- nur für das Schema: eine Datenbank hat keine Versionen.
+--
+-- Zurücknehmen geht in einer Zeile:
+--   grant select on public.groups   to authenticated;
+--   grant select on public.athletes to authenticated;
+
 -- Beitritts- und Einlöse-Codes gegen Mitlesen schützen (11.12.2026)
 --
 -- Beim Durchspielen der Einladungen gefunden: Ein einfaches Mitglied einer
