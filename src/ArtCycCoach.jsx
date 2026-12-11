@@ -4668,6 +4668,16 @@ function FloatingChat({ data, setData, profile, refreshers, open, onClose }) {
     try { localStorage.removeItem(CHAT_HISTORY_KEY); } catch {}
   };
 
+  // Solange das Sheet offen ist, steht die Seite dahinter still. Ohne das
+  // scrollte der abgeblendete Hintergrund mit, sobald man über ihn wischte —
+  // und man kam aus dem Chat zurück in eine ganz andere Ansicht.
+  useEffect(() => {
+    if (!open) return;
+    const vorher = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = vorher; };
+  }, [open]);
+
   // Der Trigger-Button sitzt jetzt im App-Header (siehe App-Component).
   // Hier wird nur noch das Chat-Sheet kontrolliert via open-prop.
   if (!open) return null;
@@ -4691,8 +4701,9 @@ function FloatingChat({ data, setData, profile, refreshers, open, onClose }) {
                 className="text-slate-500 text-[13px] disabled:opacity-30">{t('chat.titleNew')}</button>
             </div>
 
-            {/* Messages */}
-            <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+            {/* Messages — `overscroll-contain`: am Ende der Liste scrollte sonst
+                die Seite hinter dem Sheet weiter (Scroll-Chaining). */}
+            <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3">
               {messages.length === 0 && !busy && (
                 <div className="text-center py-12 px-4">
                   <div className="inline-block w-14 h-14 rounded-full bg-gradient-to-br from-amber-100 to-orange-100 flex items-center justify-center mb-3">
@@ -6222,11 +6233,18 @@ export default function App() {
     ? (profile.role === 'coach' || profile.role === 'admin')
     : coachHintRef.current;
   // Export ist jetzt eine Sektion innerhalb der Einstellungen, nicht mehr im Nav.
+  // `desktopOnly` heißt: nur in der Seitenleiste. Die Mobil-Leiste bleibt bei den
+  // vier Tabs der nativen App — sonst wandern dort Einträge hinein, die es auf
+  // dem iPhone gar nicht gibt. Am Schreibtisch ist Platz, und Rückmeldungen,
+  // Gruppen und Profile waren bisher nur über Umwege erreichbar.
   const nav = [
     { id: 'dashboard', label: t('nav.dashboard'), icon: Home },
     { id: 'training', label: t('nav.training'), icon: Dumbbell },
     { id: 'wettkampf', label: t('nav.wettkampf'), icon: Trophy },
     { id: 'uebungen', label: t('nav.statistiken'), icon: BarChart3 },
+    { id: 'rueckmeldungen', label: t('fb.title'), icon: MessageCircle, desktopOnly: true },
+    { id: 'gruppen', label: t('group.title'), icon: Users, desktopOnly: true },
+    { id: 'sportler', label: t('nav.sportler'), icon: User, desktopOnly: true },
   ];
 
   // View dispatcher
@@ -6346,7 +6364,7 @@ export default function App() {
       <SwipeableMain
         view={view}
         setView={setView}
-        visibleNav={nav.filter(n => !n.soon).slice(0, 5)}>
+        visibleNav={nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}>
         <div className="max-w-5xl mx-auto p-4 sm:p-8">
           {viewEl}
         </div>
@@ -6390,7 +6408,7 @@ export default function App() {
 
       {/* Mobile Bottom-Nav — iOS 26 Liquid Glass Pill mit Finger-Drag */}
       <BottomNav
-        items={nav.filter(n => !n.soon).slice(0, 5)}
+        items={nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}
         view={view}
         setView={setView} />
 

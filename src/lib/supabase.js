@@ -891,15 +891,29 @@ export async function clearClaimCodeForAthlete(athleteId) {
 // =============================================================
 
 export async function fetchSessions() {
-  const { data, error } = await supabase
-    .from('sessions')
-    .select('id, athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, created_at, created_by')
-    .is('deleted_at', null)
-    .order('date', { ascending: false });
-  // null (NICHT []) bei Fehler → der Aufrufer behält den vorhandenen Stand,
-  // statt die Liste zu leeren (Offline-View-Wipe-Bug, Offline Phase 2).
-  if (error) { console.warn('Sessions fetch:', error.message); return null; }
-  return data || [];
+  // PostgREST liefert per Default höchstens 1000 Zeilen. Ohne Blättern kam nur
+  // das jüngste Tausend ALLER Konten zurück — ein Admin mit vielen Sportlern
+  // verlor dadurch die eigene Vorgeschichte: 448 eigene Trainings schrumpften
+  // auf 102, und der Coach meldete „älteste Einheit Juli 2026", obwohl seit
+  // Januar 2024 protokolliert wird. Also seitenweise lesen, bis Schluss ist.
+  const PAGE = 1000;
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from('sessions')
+      .select('id, athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, created_at, created_by')
+      .is('deleted_at', null)
+      .order('date', { ascending: false })
+      .order('id', { ascending: false })   // stabile Reihenfolge: gleiche Daten sonst seitenübergreifend doppelt/fehlend
+      .range(from, from + PAGE - 1);
+    // null (NICHT []) bei Fehler → der Aufrufer behält den vorhandenen Stand,
+    // statt die Liste zu leeren (Offline-View-Wipe-Bug, Offline Phase 2).
+    if (error) { console.warn('Sessions fetch:', error.message); return null; }
+    if (!Array.isArray(data) || data.length === 0) break;
+    all.push(...data);
+    if (data.length < PAGE) break;         // letzte Seite
+  }
+  return all;
 }
 
 export async function insertSession({ athlete_id, exercise_id, date, entries, notes = '', exercise_name = '', with_rope = null, rep_count = null }) {
