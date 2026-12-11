@@ -13380,7 +13380,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     // `KI_FASSUNG` gehoert in den Schluessel: aendert sich die Anweisung an das
     // Modell, der Datenbestand aber nicht, lieferte der Zwischenspeicher sonst
     // weiter den alten Text — genau das sah Ruben nach der Prompt-Aenderung.
-    const key = 'fbsum-athlet:' + KI_FASSUNG + ':' + athleteId + ':' + alle.length + ':' + (alle[0]?.created_at || '');
+    const key = 'fbsum-athlet:' + KI_FASSUNG + ':' + athleteId + ':' + alle.length + ':' + (alle[0] ? fbTag(alle[0]) : '');
     let cached = null;
     try { cached = sessionStorage.getItem(key); } catch { /* egal */ }
     if (cached !== null) { setSummary(cached); return undefined; }
