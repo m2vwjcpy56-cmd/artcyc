@@ -706,10 +706,14 @@ export async function markGoalAchieved(id) {
 /// 'sportler' die eines Menschen über alle Übungen — dann trägt jeder Eintrag
 /// seine Übung mit (`uebung`), sonst kann das Modell kein Muster benennen, und
 /// `exercise` ist der Name des Sportlers.
-export async function summarizeFeedback(exercise, items, scope = 'uebung') {
+// `perspektive`: 'selbst' = der Sportler liest mit, 'trainer' = eine Leitung
+// schaut auf jemand anderen. Ohne das stand auf der Seite eines Mitglieds
+// „du musst deine Schultern …" — gemeint war aber das Mitglied, nicht der
+// Leser. Die beiden Sichten gehen auseinander.
+export async function summarizeFeedback(exercise, items, scope = 'uebung', perspektive = 'selbst') {
   try {
     const { data, error } = await supabase.functions.invoke('summarize-feedback', {
-      body: { exercise, items, scope }
+      body: { exercise, items, scope, perspektive }
     });
     if (error) { console.warn('summarize-feedback fehlgeschlagen:', error.message); return null; }
     return data || null;

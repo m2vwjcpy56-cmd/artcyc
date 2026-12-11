@@ -66,6 +66,11 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); } catch { body = {}; }
   const exercise = String(body?.exercise ?? "").slice(0, 120);
   const scope = body?.scope === "sportler" ? "sportler" : "uebung";
+  // WER liest? Ein Lehrgangsleiter, der die Seite eines Sportlers aufschlaegt,
+  // bekam bisher „du musst deine Schultern…" zu lesen — gemeint war aber
+  // Maximilian, nicht er selbst. Die beiden Sichten gehen auseinander, also
+  // muss die Anrede mitgehen.
+  const fuerTrainer = body?.perspektive === "trainer";
   // Über alle Übungen darf es mehr sein: bei fünfzehn Übungen wären 60 Zeilen
   // schon nach vier Rückmeldungen je Übung aufgebraucht.
   const max = scope === "sportler" ? 150 : 60;
@@ -93,6 +98,14 @@ Deno.serve(async (req: Request) => {
   // es im Kunstradsport so nicht gibt, und Ruben fragte zu Recht, was das sein
   // soll. Fachbegriffe stehen in den Rueckmeldungen; sie zu kuerzen oder zu
   // umschreiben macht sie falsch.
+  const anrede = fuerTrainer
+    ? (scope === "sportler"
+        ? `Du schreibst für die Trainerin oder den Trainer, nicht für den Sportler. Sprich über ` +
+          `${exercise || "den Sportler"} in der dritten Person und rede niemanden mit „du\" an.`
+        : "Du schreibst für die Trainerin oder den Trainer, nicht für den Sportler. Sprich über " +
+          "den Sportler in der dritten Person und rede niemanden mit „du\" an.")
+    : "Sprich den Sportler mit „du\" an.";
+
   const regeln =
     "Regeln: (1) Fachbegriffe GENAU so schreiben, wie sie in den Eintraegen stehen — " +
     "nie kuerzen, nie umschreiben, nie ein Wort weglassen (aus „Schultervorlage\" " +
@@ -110,13 +123,13 @@ Deno.serve(async (req: Request) => {
       "wiederkehrende Fehlerbilder und die Handlungsanweisungen, die mehrfach vorkommen. Nenne " +
       "dabei die betroffenen Übungen beim Namen. Was nur einmal vorkommt, lass weg. Schließe mit " +
       "einem Satz zur Entwicklung: woran gerade gearbeitet wird und was älter ist. " +
-      "Keine Einleitung, kein Markdown, maximal 5 kurze Sätze. Sprich den Sportler mit „du\" an. " +
+      "Keine Einleitung, kein Markdown, maximal 5 kurze Sätze. " + anrede + " " +
       "Wenn sich kein Muster zeigt, sage das in einem Satz. " + regeln
     : "Du bist Kunstradsport-Trainer (artistic cycling, UCI). Fasse Trainer-Feedback zu EINER Übung " +
       "knapp und konkret auf Deutsch zusammen; in runden Klammern steht das Datum. Keine Einleitung, " +
       "kein Markdown, maximal 4 kurze Sätze. Nenne die wiederkehrenden Fehlerbilder und die " +
       "wichtigsten Handlungsanweisungen, und sage, woran zuletzt gearbeitet wurde. " +
-      "Sprich den Sportler mit „du\" an. " + regeln;
+      anrede + " " + regeln;
   const user = scope === "sportler"
     ? `Sportler: ${exercise || "(ohne Namen)"}\nFeedback-Einträge (${items.length}):\n${lines}\n\n` +
       "Gib NUR die Zusammenfassung als Fließtext zurück."

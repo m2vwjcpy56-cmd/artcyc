@@ -6160,6 +6160,11 @@ export default function App() {
       programs,
       exercises,
       _viewingAthleteId: selectedAthleteId,
+      // Schaue ich auf MEINE Daten oder auf die von jemandem, den ich betreue?
+      // Die KI-Anrede haengt daran: „du musst…" gegenueber „Maximilian muss…".
+      // `_isReadOnly` taugt dafuer nicht — ein Trainer, der den Sportler
+      // verwaltet, darf schreiben und ist trotzdem nicht der Sportler.
+      _isOwnAthlete: isOwnAthlete,
       _isReadOnly: isReadOnlyView,
       _hasCoachingFeedback: hasCoachingFeedback,
     };
@@ -6261,8 +6266,9 @@ export default function App() {
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView} />;
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
-  else if (view === 'rueckmeldungen') viewEl = <RueckmeldungenView athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises} onBack={() => setView('dashboard')} />;
-  else if (view === 'gruppen') viewEl = <GruppenView myUserId={session?.user?.id || null} exercises={dbExercises} onBack={() => setView('einstellungen')} />;
+  else if (view === 'rueckmeldungen') viewEl = <RueckmeldungenView athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
+    fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')} />;
+  else if (view === 'gruppen') viewEl = <GruppenView myUserId={session?.user?.id || null} myAthleteId={myAthleteId} exercises={dbExercises} onBack={() => setView('einstellungen')} />;
   else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView} defaultName={[profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
   else if (view === 'kuer' || view === 'video') {
     viewEl = <ComingSoon viewId={view} />;
@@ -13259,7 +13265,7 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
 /// `mitglieder` schaltet den Sportler-Wechsel frei: Der Lehrgangsleiter
 /// springt oben zwischen den Leuten seiner Gruppe, ohne zurückzugehen.
 function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null,
-                              mitglieder = [], onWechsel = null, onBack }) {
+                              mitglieder = [], onWechsel = null, fremd = false, onBack }) {
   const { t } = useI18n();
   const [alle, setAlle] = useState([]);
   const [gruppen, setGruppen] = useState([]);
@@ -13376,7 +13382,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         datum: fbTag(f),
         fehlerbild: f.fehlerbild, handlungsanweisung: f.handlungsanweisung,
       })),
-      'sportler')
+      'sportler', fremd ? 'trainer' : 'selbst')
       .then(res => {
         if (ab) return;
         const s = (res && res.summary) || '';
@@ -13524,7 +13530,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 // GRUPPEN — Lehrgang, Kader, Verein. Ein Code für fünfzehn Leute statt
 // fünfzehn Einzel-Einladungen. Beitritt gibt NUR die Rückmeldungen frei.
 // =============================================================
-function GruppenView({ myUserId, exercises = [], onBack }) {
+function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState([]);
   const [mitglieder, setMitglieder] = useState([]);
@@ -13687,6 +13693,7 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
       : [];
     return <RueckmeldungenView athleteId={zeigeSportler.athleteId} titel={zeigeSportler.name}
       exercises={exercises} group={g}
+      fremd={!myAthleteId || zeigeSportler.athleteId !== myAthleteId}
       mitglieder={wechselbar} onWechsel={(m) => setZeigeSportler({ athleteId: m.athleteId, name: m.name })}
       onBack={() => setZeigeSportler(null)} />;
   }
@@ -14118,7 +14125,7 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
   );
 }
 
-function FeedbackSection({ athleteId, exercise, defaultOpen = false }) {
+function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = false }) {
   const { t } = useI18n();
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -14170,7 +14177,7 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false }) {
     if (cached) { setSummary(cached); return undefined; }
     let cancelled = false;
     setSummaryBusy(true);
-    summarizeFeedback(exercise.name, entries.map(e => ({ datum: fbTag(e), fehlerbild: e.fehlerbild, handlungsanweisung: e.handlungsanweisung })))
+    summarizeFeedback(exercise.name, entries.map(e => ({ datum: fbTag(e), fehlerbild: e.fehlerbild, handlungsanweisung: e.handlungsanweisung })), 'uebung', fremd ? 'trainer' : 'selbst')
       .then(res => {
         if (cancelled) return;
         const s = (res && res.summary) || '';
@@ -14563,7 +14570,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
         )}
 
         {/* Feedback — Soft-Rollout: nur für Accounts mit bestehenden Feedback-Daten (analog iOS) */}
-        <FeedbackSection athleteId={data._viewingAthleteId || null} exercise={exercise} />
+        <FeedbackSection athleteId={data._viewingAthleteId || null} exercise={exercise} fremd={data._isOwnAthlete === false} />
 
         {/* 07b — Übung (Stammdaten-Infozeile, Parität zu iOS) */}
         <div className="pt-2 space-y-2">
