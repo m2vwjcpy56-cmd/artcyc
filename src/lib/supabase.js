@@ -581,15 +581,37 @@ export async function acceptGroupInvite(token, chosenAthlete = null) {
 /// Die eigenen Sportlerprofile — das, was beim Beitritt zur Wahl steht.
 /// Fremde Sportler eines Trainers gehören NICHT dazu: in der Gruppe erscheint
 /// man selbst, nicht jemand, den man betreut.
+///
+/// Zweier-Paare schon. Ein Zweier ist hier kein Konto, sondern eine
+/// `athletes`-Zeile mit `type = 'team'` — an der hängt niemandes Konto. Ohne
+/// diesen Zweig konnte ein Paar einem Lehrgang gar nicht beitreten und tauchte
+/// in der Auswahl nicht auf. Dieselbe Regel steht in der Datenbank als
+/// `beitritts_profil(id)` — hier die Anzeige, dort der Riegel.
 export async function fetchMyAthleteProfiles() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
   const { data, error } = await supabase
-    .from('athletes').select('id, name, last_name, created_at')
-    .eq('auth_user_id', user.id)
+    .from('athletes').select('id, name, last_name, type, created_by_coach_id, auth_user_id, created_at')
+    .or(`auth_user_id.eq.${user.id},and(type.eq.team,created_by_coach_id.eq.${user.id})`)
     .order('created_at', { ascending: true });
   if (error) { console.warn('eigene Profile:', error.message); return []; }
-  return data || [];
+  const eigene = (data || []).filter(a => a.auth_user_id === user.id).map(a => a.id);
+  // Teams, in denen der eigene Eintrag Mitglied ist — die holt die Abfrage oben
+  // nicht, weil die Zugehörigkeit in `team_members` steht.
+  let teams = [];
+  if (eigene.length) {
+    const { data: tm } = await supabase
+      .from('team_members').select('team_id').in('athlete_id', eigene);
+    const ids = [...new Set((tm || []).map(r => r.team_id))]
+      .filter(id => !(data || []).some(a => a.id === id));
+    if (ids.length) {
+      const { data: extra } = await supabase
+        .from('athletes').select('id, name, last_name, type, created_by_coach_id, auth_user_id, created_at')
+        .in('id', ids);
+      teams = extra || [];
+    }
+  }
+  return [...(data || []), ...teams];
 }
 
 /// Legt ein eigenes Sportlerprofil an und verknüpft es mit dem Konto.

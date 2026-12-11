@@ -6721,7 +6721,10 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
       const eigene = await fetchMyAthleteProfiles();
       if (abgebrochen) return;
       setProfile(eigene);
-      setGewaehlt(eigene.length ? eigene[0].id : '__neu');
+      // Nur vorbelegen, wenn es nichts zu entscheiden gibt. Bei mehreren
+      // Profilen (eigener Eintrag, Zweier-Paar …) soll die Wahl bewusst fallen
+      // — sonst tritt man mit dem erstbesten bei und merkt es nicht.
+      setGewaehlt(eigene.length === 1 ? eigene[0].id : (eigene.length ? '' : '__neu'));
 
       // Namensvorschlag aus dem Konto — wer neu dazukommt, soll nicht tippen,
       // was die App schon weiß.
@@ -6869,6 +6872,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
             <>
               <select value={gewaehlt} onChange={e => setGewaehlt(e.target.value)}
                 className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
+                {profile.length > 1 && <option value="">{t('invite.pickOne')}</option>}
                 {profile.map(p => (
                   <option key={p.id} value={p.id}>
                     {[p.name, p.last_name].filter(Boolean).join(' ')}
@@ -6900,7 +6904,9 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
           {t('invite.later')}
         </button>
         <button onClick={annehmen}
-          disabled={busy || (info.role !== 'trainer' && gewaehlt === '__neu' && !vorname.trim())}
+          disabled={busy
+            || (info.role !== 'trainer' && !gewaehlt)
+            || (info.role !== 'trainer' && gewaehlt === '__neu' && !vorname.trim())}
           className="flex-1 py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
           {busy ? '…' : t('invite.accept')}
         </button>
@@ -13576,7 +13582,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
   useEffect(() => {
     fetchMyAthleteProfiles().then(p => {
       setMeineProfile(p);
-      setProfilWahl(p.length ? p[0].id : '');
+      // Nur bei genau einem Profil vorbelegen — bei mehreren (eigener Eintrag,
+      // Zweier-Paar …) soll die Wahl bewusst fallen.
+      setProfilWahl(p.length === 1 ? p[0].id : '');
     });
   }, []);
 
@@ -14102,6 +14110,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
                 </div>
                 <select value={profilWahl} onChange={e => setProfilWahl(e.target.value)}
                   className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
+                  <option value="">{t('invite.pickOne')}</option>
                   {meineProfile.map(p => (
                     <option key={p.id} value={p.id}>{[p.name, p.last_name].filter(Boolean).join(' ')}</option>
                   ))}
@@ -14115,7 +14124,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
             {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
             <div className="flex gap-2">
               <button onClick={() => setBeitrittOffen(false)} className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px]">{t('common.cancel')}</button>
-              <button onClick={beitreten} disabled={code.trim().length < 4 || busy}
+              <button onClick={beitreten} disabled={code.trim().length < 4 || busy || (meineProfile.length > 1 && !profilWahl)}
                 className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">{t('group.joinAction')}</button>
             </div>
           </div>
