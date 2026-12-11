@@ -13102,6 +13102,9 @@ function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, on
   const [gruppen, setGruppen] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // Kennung einer neu angelegten Rückmeldung — bleibt über einen fehlgeschlagenen
+  // Versuch hinweg stehen, damit der zweite Anlauf dieselbe Zeile trifft.
+  const neueId = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -13127,6 +13130,7 @@ function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, on
       setDartfish(''); setExRef(exercise?.id || ''); setRatings({}); setNotenOffen(false);
     }
     setErr('');
+    neueId.current = null;
   }, [entry, open, exercise?.id, group?.id]);
 
   if (!open) return null;
@@ -13152,8 +13156,15 @@ function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, on
       dartfish_url: dartfish.trim(),
       ...Object.fromEntries(FB_RATINGS.map(r => [r.key, ratings[r.key] || null])),
     };
-    const res = entry ? await updateFeedback(entry.id, payload) : await addFeedback(payload);
+    // Beim Anlegen trägt die Rückmeldung ihre Kennung von hier. Scheitert der
+    // erste Versuch (Verbindung), legt ein zweiter Klick auf Speichern dieselbe
+    // Zeile an statt einer zweiten.
+    if (!entry && !neueId.current) neueId.current = uid();
+    const res = entry
+      ? await updateFeedback(entry.id, payload)
+      : await addFeedback({ ...payload, id: neueId.current });
     if (res.error) { setErr(res.error.message || t('fb.saveFailed')); setBusy(false); return; }
+    neueId.current = null;
     setBusy(false); onSaved();
   };
 

@@ -375,12 +375,16 @@ export async function fetchFeedbackForAthletes(ids) {
   return data || [];
 }
 
+// Die Rückmeldung bekommt ihre Kennung hier, nicht erst am Server: scheitert der
+// Schreibvorgang, kann derselbe Eintrag später noch einmal losgeschickt werden,
+// ohne eine zweite Zeile anzulegen (onConflict: id).
 export async function addFeedback(entry) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
-  const payload = { ...entry, created_by: user.id };
+  const id = entry.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined);
+  const payload = { ...entry, ...(id ? { id } : {}), created_by: user.id };
   const { data, error } = await supabase
-    .from('feedback_entries').insert(payload).select().single();
+    .from('feedback_entries').upsert(payload, { onConflict: 'id' }).select().single();
   return { data, error };
 }
 
