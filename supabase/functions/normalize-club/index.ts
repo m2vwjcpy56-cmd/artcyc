@@ -26,6 +26,8 @@ const APP_TITLE          = Deno.env.get("APP_TITLE")   ?? "ArtCyc Coach";
 
 // @ts-ignore Deno-Runtime resolution
 import { corsHeaders, jsonHeaders } from "../_shared/cors.ts";
+// @ts-ignore Deno-Runtime resolution
+import { modelChain } from "../_shared/llm.ts";
 
 // Einfaches In-Memory-Rate-Limit pro Instanz (gegen Einzeltäter-Spam).
 const RL_WINDOW_MS = 10 * 60_000;
@@ -111,6 +113,9 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         model: OPENROUTER_MODEL,
+        // Faellt das Modell weg, nimmt OpenRouter das naechste aus
+        // der Kette — siehe _shared/llm.ts.
+        models: modelChain(OPENROUTER_MODEL),
         temperature: 0,
         max_tokens: 2000,
         messages: [

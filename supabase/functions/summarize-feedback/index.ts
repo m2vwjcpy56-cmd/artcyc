@@ -26,6 +26,8 @@ const APP_TITLE          = Deno.env.get("APP_TITLE")   ?? "ArtCyc Coach";
 
 // @ts-ignore Deno-Runtime resolution
 import { corsHeaders, jsonHeaders } from "../_shared/cors.ts";
+// @ts-ignore Deno-Runtime resolution
+import { modelChain } from "../_shared/llm.ts";
 
 const RL_WINDOW_MS = 10 * 60_000;
 const RL_MAX = 40;
@@ -108,6 +110,9 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         model: OPENROUTER_MODEL,
+        // Faellt das Modell weg, nimmt OpenRouter das naechste aus
+        // der Kette — siehe _shared/llm.ts.
+        models: modelChain(OPENROUTER_MODEL),
         temperature: 0.2,
         // Gemini 3.x denkt vor der Antwort, und das Denken zaehlt gegen
         // `max_tokens` — mit 220 blieb von der Zusammenfassung ein halber Satz

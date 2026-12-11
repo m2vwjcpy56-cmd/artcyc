@@ -40,6 +40,8 @@ const APP_TITLE          = Deno.env.get("APP_TITLE")   ?? "ArtCyc Coach";
 
 // @ts-ignore Deno-Runtime resolution
 import { corsHeaders, jsonHeaders } from "../_shared/cors.ts";
+// @ts-ignore Deno-Runtime resolution
+import { modelChain } from "../_shared/llm.ts";
 
 // =============================================================
 // Rate-Limit + Body-Größen-Schutz
@@ -467,6 +469,9 @@ async function callOpenRouter(systemPrompt: string, messages: any[], langTail: s
     headers: openRouterHeaders(),
     body: JSON.stringify({
       model: OPENROUTER_MODEL,
+      // Faellt das Modell weg, nimmt OpenRouter das naechste aus
+      // der Kette — siehe _shared/llm.ts.
+      models: modelChain(OPENROUTER_MODEL),
       messages: buildMessages(systemPrompt, messages, langTail, langName),
       tools: TOOLS,
       tool_choice: "auto",
@@ -486,6 +491,9 @@ async function callOpenRouterStream(systemPrompt: string, messages: any[], langT
     headers: openRouterHeaders(),
     body: JSON.stringify({
       model: OPENROUTER_MODEL,
+      // Faellt das Modell weg, nimmt OpenRouter das naechste aus
+      // der Kette — siehe _shared/llm.ts.
+      models: modelChain(OPENROUTER_MODEL),
       messages: buildMessages(systemPrompt, messages, langTail, langName),
       tools: TOOLS,
       tool_choice: "auto",

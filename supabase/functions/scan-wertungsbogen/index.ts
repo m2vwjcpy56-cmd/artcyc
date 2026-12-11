@@ -30,6 +30,8 @@ const APP_TITLE = Deno.env.get("APP_TITLE") ?? "ArtCyc Coach";
 
 // @ts-ignore Deno-Runtime resolution
 import { corsHeaders, jsonHeaders } from "../_shared/cors.ts";
+// @ts-ignore Deno-Runtime resolution
+import { modelChain } from "../_shared/llm.ts";
 
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 
@@ -115,6 +117,9 @@ async function callVision(systemPrompt: string, dataUrl: string, maxTokens: numb
     },
     body: JSON.stringify({
       model: model || VISION_MODEL,
+      // Alle Modelle der Kette koennen Bilder — faellt eines weg, liest das
+      // naechste den Bogen. Siehe _shared/llm.ts.
+      models: modelChain(model || VISION_MODEL),
       temperature: 0,
       max_tokens: maxTokens,
       messages: [
