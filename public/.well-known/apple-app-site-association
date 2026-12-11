@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["R52D6687L8.com.artcyc.coach"],
+        "components": [
+          {
+            "/": "/web",
+            "?": { "gruppe": "?*" },
+            "comment": "Beitritt über den Gruppen-Link"
+          },
+          {
+            "/": "/web",
+            "?": { "einladung": "?*" },
+            "comment": "Einladung aus einer Mail annehmen"
+          }
+        ]
+      }
+    ]
+  }
+}

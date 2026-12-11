@@ -7,7 +7,12 @@
     },
     {
       "source": "/:pfad*",
-      "has": [{ "type": "host", "value": "artcyc.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "artcyc.vercel.app"
+        }
+      ],
       "destination": "https://artcyc.app/:pfad*",
       "statusCode": 307
     }
@@ -22,8 +27,19 @@
       "destination": "/ski.html"
     },
     {
-      "source": "/((?!assets/|.*\\.[a-zA-Z0-9]+$).*)",
+      "source": "/((?!assets/|\\.well-known/|.*\\.[a-zA-Z0-9]+$).*)",
       "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/.well-known/apple-app-site-association",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
     }
   ]
 }
