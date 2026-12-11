@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -5344,13 +5344,18 @@ export default function App() {
   const [dbExercises, setDbExercises] = useState([]);
   const refreshAthletes = useCallback(async () => {
     if (!session) { setDbAthletes([]); setDbProfiles([]); setDbAthleteCoaches([]); setDbTeamMembers([]); return; }
-    const [list, profs, links, members] = await Promise.all([
+    const [list, profs, links, members, codes] = await Promise.all([
       fetchAthletes(),
       fetchProfiles(),
       fetchAthleteCoaches(),
       fetchTeamMembers(),
+      // Die Codes kommen getrennt: die Datenbank gibt `claim_code` und
+      // `join_code` seit 11.12.2026 nicht mehr in der Sportlerzeile heraus,
+      // sonst könnte eine Gruppenleitung den Code eines Mitglieds lesen und
+      // dessen Eintrag übernehmen. Eine Abfrage für alle eigenen, kein N+1.
+      fetchMyAthleteCodes(),
     ]);
-    setDbAthletes(list);
+    setDbAthletes(list.map(a => ({ ...a, ...(codes[a.id] || {}) })));
     setDbProfiles(profs);
     setDbAthleteCoaches(links);
     setDbTeamMembers(members);
@@ -13270,6 +13275,9 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
   // welchem man in der Gruppe erscheint.
   const [meineProfile, setMeineProfile] = useState([]);
   const [profilWahl, setProfilWahl] = useState('');
+  // Der Beitritts-Code der geöffneten Gruppe. Kommt einzeln, weil die Spalte
+  // seit 11.12.2026 nicht mehr in der Gruppenzeile steht.
+  const [joinCode, setJoinCode] = useState(null);
 
   const load = useCallback(async () => {
     const [g, m] = await Promise.all([fetchGroups(), fetchGroupMembers()]);
@@ -13348,9 +13356,10 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
     const g = gruppen.find(x => x.id === offen);
     if (!g || !(g.created_by === myUserId
       || mitglieder.some(m => m.group_id === g.id && m.user_id === myUserId && m.role === 'leiter'))) {
-      setEinladungen([]); return;
+      setEinladungen([]); setJoinCode(null); return;
     }
     ladeEinladungen(offen);
+    fetchGroupJoinCode(offen).then(setJoinCode);
   }, [offen, gruppen, mitglieder, myUserId, ladeEinladungen]);
 
   const einladen = async () => {
@@ -13510,12 +13519,19 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
                 </button>
                 {verwaltet(detail) && m.user_id !== myUserId && (
                   <>
-                    <button onClick={async () => {
-                      await setGroupMemberRole(m.id, ['leiter', 'trainer'].includes(m.role) ? 'sportler' : 'trainer');
-                      await load();
-                    }} className="text-[12px] text-[#007AFF] active:opacity-60">
-                      {t(['leiter', 'trainer'].includes(m.role) ? 'group.makeAthlete' : 'group.makeTrainer')}
-                    </button>
+                    {/* Drei Stufen statt eines Umschalters: eine Leitung kann
+                        jetzt eine zweite ernennen, ohne in die Datenbank zu
+                        greifen. Die Gründerin behält ihre Rechte über
+                        `groups.created_by` — aussperren kann man sie nicht. */}
+                    <select
+                      value={m.role}
+                      onChange={async (e) => { await setGroupMemberRole(m.id, e.target.value); await load(); }}
+                      aria-label={t('group.changeRole')}
+                      className="text-[12px] bg-transparent text-[#007AFF] outline-none cursor-pointer">
+                      <option value="sportler">{t('group.roleSportler')}</option>
+                      <option value="trainer">{t('group.roleTrainer')}</option>
+                      <option value="leiter">{t('group.roleLeiter')}</option>
+                    </select>
                     <button onClick={async () => {
                       if (!confirm(t('group.removeTitle').replace('{name}', mitgliedName(m)) + '\n' + t('group.removeMessage'))) return;
                       await removeGroupMember(m.id); await load();
@@ -13577,16 +13593,21 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
 
         {verwaltet(detail) && (
           <IOSList header={t('group.code')} footer={t('group.codeFooter')}>
+            {/* Der Code steht nicht mehr in der Gruppenzeile — die Datenbank
+                gibt die Spalte nicht mehr breit heraus, weil sonst jedes
+                Mitglied Fremde einladen könnte. Die Leitung holt ihn einzeln. */}
             <div className="px-4 py-3 flex items-center justify-between gap-3">
-              <span className="text-[20px] font-semibold tracking-[3px]">{detail.join_code || '—'}</span>
-              {detail.join_code && (
-                <button onClick={() => navigator.clipboard?.writeText(detail.join_code)}
+              <span className="text-[20px] font-semibold tracking-[3px]">{joinCode || '—'}</span>
+              {joinCode && (
+                <button onClick={() => navigator.clipboard?.writeText(joinCode)}
                   className="text-[13px] text-[#007AFF] active:opacity-60">{t('common.copy')}</button>
               )}
             </div>
             <button onClick={async () => {
               if (!confirm(t('group.newCodeTitle') + '\n' + t('group.newCodeMessage'))) return;
-              await regenerateGroupCode(detail.id); await load();
+              const r = await regenerateGroupCode(detail.id);
+              setJoinCode(r.data || null);
+              await load();
             }} className="w-full px-4 py-3 text-left text-[15px] text-[#8E8E93] active:opacity-60">
               {t('group.newCode')}
             </button>

@@ -238,7 +238,11 @@ export async function fetchProfiles() {
 export async function fetchAthletes() {
   const { data, error } = await supabase
     .from('athletes')
-    .select('id, name, last_name, type, discipline, notes, email, auth_user_id, created_by_coach_id, claim_code, join_code, created_at')
+    // OHNE `claim_code` und `join_code`: die Datenbank gibt sie seit dem
+    // 11.12.2026 nicht mehr breit heraus. Wer sie braucht, holt sie je Sportler
+    // über `fetchAthleteCodes` — sonst könnte eine Gruppenleitung den Code
+    // eines Mitglieds lesen und dessen Eintrag übernehmen.
+    .select('id, name, last_name, type, discipline, notes, email, auth_user_id, created_by_coach_id, created_at')
     .order('created_at', { ascending: true });
   if (error) {
     console.warn('Athletes fetch fehlgeschlagen:', error.message);
@@ -375,7 +379,10 @@ export async function deleteFeedback(id) {
 // Beitritt gibt NUR die Rückmeldungen frei (share='feedback').
 // =============================================================
 
-const GROUP_COLS = 'id, name, kind, created_by, join_code, note, created_at';
+// OHNE `join_code`: jedes Mitglied konnte ihn sonst über die Schnittstelle
+// lesen und damit Fremde in die Gruppe holen. Die Leitung holt ihn über
+// `fetchGroupJoinCode`.
+const GROUP_COLS = 'id, name, kind, created_by, note, created_at';
 const GROUP_MEMBER_COLS = 'id, group_id, user_id, athlete_id, role, share, joined_at';
 
 export async function fetchGroups() {
@@ -384,6 +391,36 @@ export async function fetchGroups() {
     .order('created_at', { ascending: false });
   if (error) { console.warn('groups fetch fehlgeschlagen:', error.message); return []; }
   return data || [];
+}
+
+/// Der Beitritts-Code einer Gruppe — die Datenbank gibt ihn nur der Leitung.
+/// Getrennt von `fetchGroups`, weil die Spalte dort nicht mehr lesbar ist.
+export async function fetchGroupJoinCode(groupId) {
+  const { data, error } = await supabase.rpc('group_join_code', { gid: groupId });
+  if (error) return null;
+  return data || null;
+}
+
+/// Die Codes ALLER eigenen Sportler auf einmal — die Liste zeigt sie an jeder
+/// Zeile, einzeln nachladen wären so viele Anfragen wie Sportler.
+/// Gibt ein Objekt `{ athleteId: { claim_code, join_code } }` zurück.
+export async function fetchMyAthleteCodes() {
+  const { data, error } = await supabase.rpc('my_athlete_codes');
+  if (error) { console.warn('athlete codes:', error.message); return {}; }
+  const out = {};
+  for (const r of (data || [])) {
+    out[r.athlete_id] = { claim_code: r.claim_code || null, join_code: r.join_code || null };
+  }
+  return out;
+}
+
+/// Einlöse- und Beitritts-Code eines Sportlers — nur für den, dem der Eintrag
+/// gehört. Ebenfalls getrennt, aus demselben Grund.
+export async function fetchAthleteCodes(athleteId) {
+  const { data, error } = await supabase.rpc('athlete_codes', { aid: athleteId });
+  if (error) return { claim_code: null, join_code: null };
+  const r = Array.isArray(data) ? data[0] : data;
+  return { claim_code: r?.claim_code || null, join_code: r?.join_code || null };
 }
 
 export async function fetchGroupMembers() {
@@ -410,7 +447,7 @@ export async function createGroup({ name, kind = 'lehrgang' }) {
   });
   if (memErr) console.warn('Leitung-Zuordnung fehlgeschlagen:', memErr.message);
   const code = await regenerateGroupCode(g.id);
-  return { data: { ...g, join_code: code.data || g.join_code } };
+  return { data: { ...g, join_code: code.data || null } };
 }
 
 export async function updateGroup(id, fields) {
