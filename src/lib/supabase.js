@@ -632,6 +632,22 @@ export async function fetchAthleteNames(ids) {
   return out;
 }
 
+/// Namen der Mitglieder EINER Gruppe. Die Sportlerzeilen fremder Leute darf
+/// eine Leitung nicht lesen — RLS kennt dort keine Gruppen, und in der Zeile
+/// stünden auch Einlöse- und Beitritts-Code. Deshalb eine Funktion, die nur
+/// Namen herausgibt. Nur die Leitung bekommt etwas zurück.
+export async function fetchGroupMemberNames(groupId) {
+  if (!groupId) return {};
+  const { data, error } = await supabase.rpc('group_member_names', { gid: groupId });
+  if (error) { console.warn('group member names fehlgeschlagen:', error.message); return {}; }
+  const out = {};
+  for (const r of (data || [])) {
+    const n = [r.vorname, r.nachname].filter(Boolean).join(' ').trim();
+    if (r.athlete_id && n) out[r.athlete_id] = n;
+  }
+  return out;
+}
+
 // =============================================================
 // ZIELE — „90 % bis Januar", je Sportler UND Übung.
 // Eigene Tabelle statt exercises.target_rate: die alte Spalte hängt an der
