@@ -58,6 +58,28 @@ export const INVITE_TOKEN = (() => {
   } catch { return null; }
 })();
 
+// Code aus einem Gruppen-Link (?gruppe=…). Derselbe Mechanismus wie beim
+// Einladungs-Token: Er muss eine Anmeldung überstehen, die dazwischen liegt.
+export const GROUP_LINK_CODE = (() => {
+  try {
+    if (typeof window === 'undefined') return null;
+    const aus = new URLSearchParams(window.location.search || '').get('gruppe');
+    if (aus) { try { sessionStorage.setItem('artcyc:gruppenlink', aus); } catch { /* egal */ } return aus; }
+    try { return sessionStorage.getItem('artcyc:gruppenlink'); } catch { return null; }
+  } catch { return null; }
+})();
+
+export function clearGroupLinkCode() {
+  try { sessionStorage.removeItem('artcyc:gruppenlink'); } catch { /* egal */ }
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.has('gruppe')) {
+      u.searchParams.delete('gruppe');
+      window.history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
+    }
+  } catch { /* egal */ }
+}
+
 export function clearInviteToken() {
   try { sessionStorage.removeItem('artcyc:einladung'); } catch { /* egal */ }
   try {
@@ -536,6 +558,17 @@ export async function groupInviteInfo(token) {
       inviter: r.out_inviter, status: r.out_status,
     },
   };
+}
+
+/// Was hinter einem Gruppen-Link steht — Name und Mitgliederzahl, mehr nicht.
+/// Auch ohne Anmeldung abrufbar, damit die Seite etwas zeigen kann, bevor man
+/// sich anmeldet.
+export async function groupByCode(code) {
+  const { data, error } = await supabase.rpc('group_by_code', { input_code: code });
+  if (error) return { status: 'unbekannt' };
+  const r = Array.isArray(data) ? data[0] : data;
+  if (!r) return { status: 'unbekannt' };
+  return { group: r.out_name, members: r.out_members, status: r.out_status };
 }
 
 export async function acceptGroupInvite(token, chosenAthlete = null) {

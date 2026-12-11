@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, groupByCode } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -5158,15 +5158,22 @@ export default function App() {
   // Einladungs-Link aus der Mail (?einladung=…). Der Token wird beim Modul-Load
   // gelesen und in den sessionStorage gelegt, damit er eine Anmeldung übersteht.
   const [inviteToken, setInviteToken] = useState(INVITE_TOKEN);
+  // Gruppen-Link (?gruppe=CODE) — derselbe Weg, nur ohne Mail davor.
+  const [gruppenLink, setGruppenLink] = useState(GROUP_LINK_CODE);
   // Worum es geht — schon VOR der Anmeldung, damit der Login-Screen nicht nur
   // ein Login-Screen ist, auf dem man sich fragt, warum man hier gelandet ist.
   const [inviteInfo, setInviteInfo] = useState(null);
   useEffect(() => {
-    if (!inviteToken) { setInviteInfo(null); return; }
     let weg = false;
-    groupInviteInfo(inviteToken).then(({ data }) => { if (!weg && data) setInviteInfo(data); });
+    if (inviteToken) {
+      groupInviteInfo(inviteToken).then(({ data }) => { if (!weg && data) setInviteInfo(data); });
+    } else if (gruppenLink) {
+      groupByCode(gruppenLink).then(d => { if (!weg && d) setInviteInfo(d); });
+    } else {
+      setInviteInfo(null);
+    }
     return () => { weg = true; };
-  }, [inviteToken]);
+  }, [inviteToken, gruppenLink]);
 
   // Systemweit: bei jedem Seitenwechsel (Tab/Unterseite) nach ganz oben scrollen,
   // damit eine neu geöffnete Seite nicht die Scroll-Position der vorigen erbt
@@ -6173,11 +6180,15 @@ export default function App() {
   // Einladungs-Link aus der Mail. Angemeldet → direkt die Annahme-Seite. Nicht
   // angemeldet → erst der AuthScreen, aber MIT dem Hinweis worum es geht; der
   // Token überlebt die Anmeldung im sessionStorage, danach greift dieser Zweig.
-  if (inviteToken && session) {
+  if ((inviteToken || gruppenLink) && session) {
+    const aufraeumen = () => {
+      clearInviteToken(); setInviteToken(null);
+      clearGroupLinkCode(); setGruppenLink(null);
+    };
     return <EinladungAnnehmen
-      token={inviteToken} session={session}
-      onFertig={() => { clearInviteToken(); setInviteToken(null); setView('gruppen'); }}
-      onAbbruch={() => { clearInviteToken(); setInviteToken(null); }} />;
+      token={inviteToken} gruppenCode={inviteToken ? null : gruppenLink} session={session}
+      onFertig={() => { aufraeumen(); setView('gruppen'); }}
+      onAbbruch={aufraeumen} />;
   }
 
   // Nicht eingeloggt → AuthScreen
@@ -6651,7 +6662,7 @@ function AuthWheel() {
 //    Datenbank geraten; wer keins hatte, wurde stilles Mitglied ohne Profil und
 //    konnte nie eine Rückmeldung bekommen.
 // =============================================================
-function EinladungAnnehmen({ token, session, onFertig, onAbbruch }) {
+function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch }) {
   const { t } = useI18n();
   const [info, setInfo] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -6665,7 +6676,17 @@ function EinladungAnnehmen({ token, session, onFertig, onAbbruch }) {
   useEffect(() => {
     let abgebrochen = false;
     (async () => {
-      const { data, error } = await groupInviteInfo(token);
+      // Zwei Wege in dieselbe Seite: der Token aus einer Mail-Einladung, oder
+      // der Code aus einem Gruppen-Link. Was danach kommt — Profilwahl,
+      // Anmeldung abwarten, annehmen — ist identisch.
+      let data, error;
+      if (gruppenCode) {
+        data = await groupByCode(gruppenCode);
+        // Der Link kennt keine Rolle: wer über ihn kommt, kommt als Sportler.
+        data = { ...data, role: 'sportler', email: null, inviter: null };
+      } else {
+        ({ data, error } = await groupInviteInfo(token));
+      }
       if (abgebrochen) return;
       if (error) { setFehler(error.message); setInfo({ status: 'unbekannt' }); return; }
       setInfo(data);
@@ -6683,15 +6704,16 @@ function EinladungAnnehmen({ token, session, onFertig, onAbbruch }) {
       setNachname(p?.last_name || '');
     })();
     return () => { abgebrochen = true; };
-  }, [token]);
+  }, [token, gruppenCode]);
 
   // Ein Endzustand bleibt einer: den Token wegwerfen, sobald feststeht, dass
   // nichts mehr anzunehmen ist. Sonst steht die Seite bei JEDEM Aufruf wieder
   // da — der Token liegt im sessionStorage, damit er eine Anmeldung übersteht,
   // und blieb dort auch danach liegen (beim Durchspielen aufgefallen).
   useEffect(() => {
-    const erledigt = ['unbekannt', 'abgelaufen', 'zurueckgezogen', 'angenommen', 'geloescht'];
-    if (info && erledigt.includes(info.status)) clearInviteToken();
+    const erledigt = ['unbekannt', 'abgelaufen', 'zurueckgezogen', 'angenommen',
+                      'geloescht', 'gesperrt', 'schon_dabei'];
+    if (info && erledigt.includes(info.status)) { clearInviteToken(); clearGroupLinkCode(); }
   }, [info]);
 
   const annehmen = async () => {
@@ -6706,7 +6728,9 @@ function EinladungAnnehmen({ token, session, onFertig, onAbbruch }) {
         athleteId = gewaehlt;
       }
     }
-    const { error } = await acceptGroupInvite(token, athleteId);
+    const { error } = gruppenCode
+      ? await joinGroupByCode(gruppenCode, athleteId)
+      : await acceptGroupInvite(token, athleteId);
     setBusy(false);
     if (error) { setFehler(error.message); return; }
     setFertig(true);
@@ -6742,9 +6766,14 @@ function EinladungAnnehmen({ token, session, onFertig, onAbbruch }) {
   }
 
   const problem = {
-    unbekannt: 'invite.unknown', abgelaufen: 'invite.expired',
-    zurueckgezogen: 'invite.revoked', angenommen: 'invite.already',
+    unbekannt: gruppenCode ? 'group.linkUnknown' : 'invite.unknown',
+    abgelaufen: 'invite.expired',
+    zurueckgezogen: 'invite.revoked',
+    angenommen: gruppenCode ? 'group.linkAlready' : 'invite.already',
     geloescht: 'invite.groupGone',
+    // Zu oft falsch geraten — dieselbe Bremse wie beim Sportler-Code.
+    gesperrt: 'group.linkBlocked',
+    schon_dabei: 'group.linkAlready',
   }[info.status];
 
   if (problem) {
@@ -6770,15 +6799,23 @@ function EinladungAnnehmen({ token, session, onFertig, onAbbruch }) {
   return (
     <Rahmen>
       <div>
-        <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">{t('invite.title')}</div>
+        <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">
+          {t(gruppenCode ? 'group.linkTitle' : 'invite.title')}
+        </div>
         <h1 className="text-[26px] font-bold leading-tight mt-1">{info.group}</h1>
       </div>
 
+      {/* Über einen Link hat niemand jemanden persönlich eingeladen — dort
+          steht, wie groß die Gruppe ist, nicht von wem die Einladung kommt. */}
       <p className="text-[15px] text-[#8E8E93] leading-snug">
-        {(info.inviter
-          ? t('invite.intro').replace('{inviter}', info.inviter)
-          : t('invite.introNoName')
-        ).replace('{group}', info.group || '').replace('{role}', alsWas)}
+        {gruppenCode
+          ? t('group.linkIntro')
+              .replace('{group}', info.group || '')
+              .replace('{n}', info.members ?? 0)
+          : (info.inviter
+              ? t('invite.intro').replace('{inviter}', info.inviter)
+              : t('invite.introNoName')
+            ).replace('{group}', info.group || '').replace('{role}', alsWas)}
       </p>
 
       {/* Die Adressen gehen auseinander — das ist erlaubt, und genau deshalb
@@ -13593,14 +13630,33 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
 
         {verwaltet(detail) && (
           <IOSList header={t('group.code')} footer={t('group.codeFooter')}>
-            {/* Der Code steht nicht mehr in der Gruppenzeile — die Datenbank
-                gibt die Spalte nicht mehr breit heraus, weil sonst jedes
-                Mitglied Fremde einladen könnte. Die Leitung holt ihn einzeln. */}
+            {/* Der Link ist der Hauptweg: man schickt ihn in die Lehrgangs-
+                Gruppe, und wer ihn öffnet, bekommt dieselbe Seite wie bei einer
+                Einladung — Gruppenname, Profilwahl, ein Knopf. Der Code darunter
+                ist die Rückfallebene für den, der im Raum steht und ihn
+                vorgelesen bekommt.
+                Der Code steht nicht mehr in der Gruppenzeile; die Datenbank gibt
+                die Spalte nicht mehr breit heraus. Die Leitung holt ihn einzeln. */}
+            <div className="px-4 py-3 flex items-center gap-3">
+              <span className="flex-1 min-w-0 text-[13px] text-[#8E8E93] truncate font-mono">
+                {joinCode ? `${window.location.origin}/web?gruppe=${joinCode}` : '—'}
+              </span>
+              {joinCode && (
+                <button onClick={() => navigator.clipboard?.writeText(
+                  `${window.location.origin}/web?gruppe=${joinCode}`)}
+                  className="text-[13px] text-[#007AFF] active:opacity-60 shrink-0 font-medium">
+                  {t('group.copyLink')}
+                </button>
+              )}
+            </div>
             <div className="px-4 py-3 flex items-center justify-between gap-3">
-              <span className="text-[20px] font-semibold tracking-[3px]">{joinCode || '—'}</span>
+              <span className="flex flex-col min-w-0">
+                <span className="text-[11px] uppercase tracking-wide text-[#8E8E93]">{t('group.orCode')}</span>
+                <span className="text-[20px] font-semibold tracking-[3px]">{joinCode || '—'}</span>
+              </span>
               {joinCode && (
                 <button onClick={() => navigator.clipboard?.writeText(joinCode)}
-                  className="text-[13px] text-[#007AFF] active:opacity-60">{t('common.copy')}</button>
+                  className="text-[13px] text-[#007AFF] active:opacity-60 shrink-0">{t('common.copy')}</button>
               )}
             </div>
             <button onClick={async () => {

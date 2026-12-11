@@ -378,6 +378,30 @@ function rpc(name, args = {}) {
       }
       persist(); return ok(g.id);
     }
+    // Seit 11.12.2026 holt die App Codes nur noch über Funktionen — die
+    // Spalten sind in der echten Datenbank nicht mehr lesbar. Ohne diese drei
+    // Fälle zeigt der Demo-Modus überall „—" statt eines Codes.
+    case 'group_join_code': {
+      const g = table('groups').find(x => x.id === args.gid);
+      return ok(g ? g.join_code || null : null);
+    }
+    case 'group_by_code': {
+      const code = String(args.input_code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const g = table('groups').find(x => x.join_code === code && !x.deleted_at);
+      if (!g) return ok([{ out_name: null, out_members: null, out_status: 'unbekannt' }]);
+      const n = table('group_members').filter(m => m.group_id === g.id).length;
+      const drin = table('group_members').some(m => m.group_id === g.id && m.user_id === ME);
+      return ok([{ out_name: g.name, out_members: n, out_status: drin ? 'schon_dabei' : 'offen' }]);
+    }
+    case 'my_athlete_codes':
+      return ok(athletes
+        .filter(a => a.auth_user_id === ME || a.created_by_coach_id === ME)
+        .map(a => ({ athlete_id: a.id, claim_code: a.claim_code || null, join_code: a.join_code || null })));
+    case 'athlete_codes': {
+      const a = athletes.find(x => x.id === args.aid);
+      if (!a) return fail('Kein Zugriff auf diesen Sportler');
+      return ok([{ claim_code: a.claim_code || null, join_code: a.join_code || null }]);
+    }
     case 'redeem_athlete_code': return fail('Im Demo-Modus nicht möglich (braucht ein zweites Konto).');
     case 'move_athlete_data': {
       const { p_source, p_target, p_sessions = true, p_competitions = true } = args;
