@@ -12912,6 +12912,11 @@ const FB_RATING_LABEL = { 4: 'fb.note4', 3: 'fb.note3', 2: 'fb.note2', 1: 'fb.no
 // und Geschwister bleiben in i18n.jsx stehen, falls sie wiederkommt.
 const groupRoleKey = (r) => ({ leiter: 'group.roleLeiter', trainer: 'group.roleTrainer' }[r]
   || 'group.roleSportler');
+// Fassung der KI-Anweisung. Hochzaehlen, wenn sich der Prompt in
+// `summarize-feedback` aendert — sonst bleibt der alte Text im
+// Sitzungsspeicher stehen, obwohl die Funktion laengst anders antwortet.
+const KI_FASSUNG = 'v2';
+
 // Tag einer Rückmeldung: given_on, ersatzweise der Erfassungstag (Altdaten).
 const fbTag = (f) => (f.given_on || (f.created_at || '').slice(0, 10));
 const heuteIso = () => new Date().toISOString().slice(0, 10);
@@ -13372,7 +13377,10 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     if (alle.length < 3) { setSummary(''); return undefined; }
     // Je Session gecacht, geschlüsselt über Anzahl + jüngsten Eintrag: Solange
     // nichts dazukommt, kostet das Öffnen der Seite keinen zweiten Aufruf.
-    const key = 'fbsum-athlet:' + athleteId + ':' + alle.length + ':' + (alle[0]?.created_at || '');
+    // `KI_FASSUNG` gehoert in den Schluessel: aendert sich die Anweisung an das
+    // Modell, der Datenbestand aber nicht, lieferte der Zwischenspeicher sonst
+    // weiter den alten Text — genau das sah Ruben nach der Prompt-Aenderung.
+    const key = 'fbsum-athlet:' + KI_FASSUNG + ':' + athleteId + ':' + alle.length + ':' + (alle[0]?.created_at || '');
     let cached = null;
     try { cached = sessionStorage.getItem(key); } catch { /* egal */ }
     if (cached !== null) { setSummary(cached); return undefined; }
@@ -14180,7 +14188,7 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
   useEffect(() => {
     if (entries.length < 2) { setSummary(''); return undefined; }
     const latest = entries[0]?.created_at || '';
-    const key = 'fbsum:' + (athleteId || '') + ':' + exerciseBaseKey(exercise.name) + ':' + entries.length + ':' + latest;
+    const key = 'fbsum:' + KI_FASSUNG + ':' + (athleteId || '') + ':' + exerciseBaseKey(exercise.name) + ':' + entries.length + ':' + latest;
     let cached = null;
     try { cached = sessionStorage.getItem(key); } catch { /* egal */ }
     if (cached) { setSummary(cached); return undefined; }
