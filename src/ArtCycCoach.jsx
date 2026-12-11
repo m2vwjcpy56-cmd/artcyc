@@ -6353,11 +6353,13 @@ export default function App() {
           );
         })}
 
-        {/* KI-Coach — eigene Pille im Brand-Look, abgehoben vom regulären Nav */}
+        {/* KI-Coach — wie ein Menüpunkt, nur das Funkeln trägt Orange. Die volle
+            orange Pille zog den Blick staerker an als alles andere in der
+            Leiste, obwohl der Coach keine Haupt-Aktion ist. */}
         <button onClick={() => setChatOpen(true)}
-          className="mt-3 flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition bg-gradient-to-br from-[#FF9500] to-[#FF6D00] text-white shadow-[0_2px_8px_rgba(255,149,0,0.25)] hover:brightness-105 active:scale-[0.98]">
-          <Sparkles size={18} strokeWidth={2.4} />
-          <span className="font-semibold">{t('nav.openCoach')}</span>
+          className="mt-1 flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition text-slate-700 hover:bg-slate-100">
+          <Sparkles size={18} strokeWidth={1.8} className="text-[#FF9500]" />
+          <span className="font-medium">{t('nav.openCoach')}</span>
         </button>
       </aside>
 
