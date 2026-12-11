@@ -8714,6 +8714,15 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null 
   const [filterRange, setFilterRange] = useState('all'); // 'all'|'7d'|'30d'|'90d'|'thisMonth'|'thisYear'
   const [histOpen, setHistOpen] = useState(false); // TrainingV2: Verlauf (Rohdaten) erst auf Wunsch
   const [showAllRuns, setShowAllRuns] = useState(false); // Trainings-Durchläufe: alle vs. letzte 3 (Parität iOS)
+  // Die Liste der gewerteten Durchläufe stand dauerhaft offen und nahm oben im
+  // Tab den halben Bildschirm ein. Zugeklappt als Standard, die Wahl bleibt
+  // gespeichert.
+  const [runsOpen, setRunsOpen] = useState(() => {
+    try { return localStorage.getItem('artcyc:training-runs-open') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('artcyc:training-runs-open', runsOpen ? '1' : '0'); } catch {}
+  }, [runsOpen]);
 
   // Übungs-CRUD + Detail-Navigation aus der Übungs-Sektion oben
   // (analog zu ProgrammeView, damit Klick auf Übung direkt in die
@@ -9463,15 +9472,37 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null 
         {/* Gewertete Trainings-Durchläufe: Programm mit Abzügen wie ein Wertungsbogen —
             fließt getrennt vom Wettkampf in die Statistiken ein (Bereich „Training"). */}
         <div className="card-surface rounded-[20px] overflow-hidden">
-          <button onClick={() => setRunEditorOpen(true)} className="w-full px-4 py-3 flex items-center gap-3 active:bg-[#D1D1D6]/30 transition">
-            <FileText size={18} className="text-[#FF9500] shrink-0" />
-            <span className="flex-1 text-left text-[15px] font-medium">{t('training.recordRun')}</span>
-            <Plus size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />
-          </button>
           {(() => {
             const runs = (data.competitions || []).filter(c => (c.kind || 'wettkampf') === 'training')
               .sort((x, y) => (y.date || '').localeCompare(x.date || ''));
-            if (runs.length === 0) return null;
+            return (
+              <div className="w-full px-4 py-3 flex items-center gap-3">
+                <FileText size={18} className="text-[#FF9500] shrink-0" />
+                {/* Der Titel klappt die bisherigen Wertungen auf, das „+" legt eine
+                    neue an. Vorher tat die ganze Zeile nur Letzteres — und die
+                    Liste stand immer offen. */}
+                <button onClick={() => setRunsOpen(v => !v)} disabled={runs.length === 0}
+                  className="flex-1 text-left flex items-center gap-2 min-w-0 disabled:cursor-default">
+                  <span className="text-[15px] font-medium truncate">{t('training.recordRun')}</span>
+                  {runs.length > 0 && (
+                    <span className="text-[13px] text-[#8E8E93] tabular-nums shrink-0">{runs.length}</span>
+                  )}
+                  {runs.length > 0 && (
+                    <ChevronRight size={16} strokeWidth={2.4}
+                      className={'text-[#C7C7CC] shrink-0 transition-transform ' + (runsOpen ? 'rotate-90' : '')} />
+                  )}
+                </button>
+                <button onClick={() => setRunEditorOpen(true)} aria-label={t('training.recordRun')}
+                  className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[#FF9500] active:bg-[#D1D1D6]/30 transition">
+                  <Plus size={18} strokeWidth={2.4} />
+                </button>
+              </div>
+            );
+          })()}
+          {(() => {
+            const runs = (data.competitions || []).filter(c => (c.kind || 'wettkampf') === 'training')
+              .sort((x, y) => (y.date || '').localeCompare(x.date || ''));
+            if (runs.length === 0 || !runsOpen) return null;
             const shown = showAllRuns ? runs : runs.slice(0, 3);
             return (<>
               {shown.map(c => {
