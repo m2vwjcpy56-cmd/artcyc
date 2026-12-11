@@ -19,5 +19,7 @@
   "parentalControls": false,
   "ageAssurance": false,
   "userGeneratedContent": false,
-  "healthOrWellnessTopics": false
+  "healthOrWellnessTopics": false,
+  "advertising": false,
+  "socialMedia": false
 }

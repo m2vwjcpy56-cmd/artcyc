@@ -40,7 +40,7 @@ export function buildCsv(history, notes, coins) {
   return "﻿" + [head, ...rows].map((r) => r.join(";")).join("\r\n") + "\r\n";
 }
 
-export const SITE_URL = "https://zaehlbrett.artcyc.app";
+export const SITE_URL = "https://artcyc.app/zaehlbrett";
 
 // ---- Text ----
 export function buildText(h, notes, coins) {
