@@ -18807,6 +18807,10 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
 function WettkampfEditor({ competition, programs, athletes, existingExercises, existingCompetitions, onSave, onCancel, initialPdf = null, kind = 'wettkampf', defaultAthleteId = null }) {
   const { t } = useI18n();
   const isNew = !competition;
+  // Trainingsdurchlauf statt Wettkampf: dann braucht der Bogen weder Name noch
+  // Ort, Ausrichter oder Startnummer. Die native App lässt sie seit Build 105
+  // weg; im Web standen sie weiter da.
+  const istDurchlauf = (competition ? (competition.kind || 'wettkampf') : kind) === 'training';
 
   // Draft-Persistierung: alle Form-Felder werden bei Änderung in localStorage
   // gespiegelt, damit ein Tab-Wechsel oder App-Reload nichts wegwirft.
@@ -19398,7 +19402,11 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
       competition: {
         // replaceTargetId gesetzt → vorhandenen Eintrag überschreiben (Parent upsertet nach ID).
         id: replaceTargetId || (competition && competition.id) || uid(),
-        name: name.trim(),
+        // Ein Durchlauf heißt „Programm · Datum", wenn nichts dasteht — gefragt
+        // wird nicht mehr danach (Parität zur nativen App).
+        name: name.trim() || (istDurchlauf
+          ? [program && program.name, formatDateShort(date)].filter(Boolean).join(' · ')
+          : ''),
         date, location, host,
         start_nr: startNr,
         athlete_id: athleteId || null,
@@ -19427,7 +19435,9 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
     });
   };
 
-  const canSave = name.trim() && program;
+  // Beim Durchlauf hängt „Sichern" nur am Programm — einen Namen gibt es da
+  // nicht mehr einzutippen.
+  const canSave = (istDurchlauf || name.trim()) && program;
 
   // Abbrechen mit Confirm, damit der User nicht versehentlich Daten verliert.
   // (User-Feedback: hat versehentlich „Fertig" gedrückt und alles war weg.)
@@ -19476,7 +19486,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
         <button onClick={handleCancel} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">
           {t('common.cancel')}
         </button>
-        <h1 className="font-semibold text-[17px] truncate px-2">{isNew ? t('competition.scoreSheet') : ((competition.kind || 'wettkampf') === 'training' ? 'Durchlauf bearbeiten' : t('competition.editTitle'))}</h1>
+        <h1 className="font-semibold text-[17px] truncate px-2">{isNew ? (istDurchlauf ? t('training.recordRun') : t('competition.scoreSheet')) : (istDurchlauf ? 'Durchlauf bearbeiten' : t('competition.editTitle'))}</h1>
         <button onClick={save} disabled={!canSave}
           className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
           {t('common.save')}
@@ -19702,21 +19712,28 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
         </div>
       )}
 
-      {/* Stammdaten */}
+      {/* Stammdaten. Beim Trainingsdurchlauf fallen Name, Ort, Ausrichter und
+          Startnummer weg — die native App macht das seit Build 105 so, im Web
+          wurden sie weiter abgefragt, obwohl bei einem Training niemand einen
+          Ausrichter hat. Der Name wird beim Sichern aus Programm und Datum
+          gebildet. */}
       <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-5 space-y-3">
-        <h2 className="font-semibold mb-1">{((competition ? (competition.kind || 'wettkampf') : kind) === 'training') ? 'Trainingsdurchlauf' : 'Wettkampf'}</h2>
+        <h2 className="font-semibold mb-1">{istDurchlauf ? 'Trainingsdurchlauf' : 'Wettkampf'}</h2>
         <div className="grid sm:grid-cols-2 gap-3">
+          {!istDurchlauf && (
           <div>
             <label className="text-xs font-medium text-slate-500 block mb-1">{t('field.nameRequired')}</label>
             <input value={name} onChange={e => setName(e.target.value)}
               placeholder={t('field.competitionPlaceholder')}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
+          )}
           <div>
             <label className="text-xs font-medium text-slate-500 block mb-1">{t('field.dateRequired')}</label>
             <input type="date" value={date} onChange={e => setDate(e.target.value)}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
+          {!istDurchlauf && (<>
           <div>
             <label className="text-xs font-medium text-slate-500 block mb-1">Ort</label>
             <input value={location} onChange={e => setLocation(e.target.value)}
@@ -19735,6 +19752,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
               placeholder={t('field.startNrPlaceholder')}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
+          </>)}
           {(athletes || []).length > 0 && (defaultAthleteId ? (
             // Fest der oben gewählte Sportler — gewechselt wird oben in der Leiste.
             <div>
