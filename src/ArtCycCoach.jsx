@@ -13178,7 +13178,19 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
 // in den letzten Wochen überhaupt gesagt wurde, musste Übung für Übung
 // durchklicken.
 // =============================================================
-function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null, onBack }) {
+/// Zwei Blicke auf dieselben Zeilen (Parität zu iOS Build 268).
+///
+/// **Rückmeldungen** ist die Chronik: was wurde wann gesagt. Der Blick nach
+/// einem Lehrgang.
+///
+/// **Je Übung** ist die zusammengezogene Sicht — eine Zeile pro Übung mit
+/// allem, was je dazu gesagt wurde. Die Frage ist dort nicht „was war am
+/// Samstag", sondern „woran hakt es bei der Steigerung".
+///
+/// `mitglieder` schaltet den Sportler-Wechsel frei: Der Lehrgangsleiter
+/// springt oben zwischen den Leuten seiner Gruppe, ohne zurückzugehen.
+function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null,
+                              mitglieder = [], onWechsel = null, onBack }) {
   const { t } = useI18n();
   const [alle, setAlle] = useState([]);
   const [gruppen, setGruppen] = useState([]);
@@ -13187,6 +13199,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   const [q, setQ] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
+  const [modus, setModus] = useState('chronik');
+  const [offen, setOffen] = useState({});   // welche Übungs-Blöcke aufgeklappt sind
 
   const load = useCallback(async () => {
     if (!athleteId) { setAlle([]); setLoading(false); return; }
@@ -13225,6 +13239,48 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
   }, [treffer]);
 
+  /// Nach Übung gruppiert. Geschlüsselt wird über die AUFGELÖSTE Übung, nicht
+  /// über den gespeicherten Text: in den Altdaten stehen 68 Schreibweisen für
+  /// ein paar Dutzend Übungen.
+  const bloecke = useMemo(() => {
+    const buckets = new Map();
+    for (const f of treffer) {
+      const u = fbUebung(f, exercises);
+      const code = ((u && u.code) || '').trim();
+      const name = ((u && u.name) || '').trim();
+      const key = code ? `nr:${code}` : (name ? `nm:${exerciseBaseKey(name)}` : '__ohne');
+      if (!buckets.has(key)) buckets.set(key, { key, name, code, eintraege: [] });
+      const b = buckets.get(key);
+      if (!b.name && name) b.name = name;     // den sprechendsten Titel behalten
+      if (!b.code && code) b.code = code;
+      b.eintraege.push(f);
+    }
+    const liste = [...buckets.values()].map(b => {
+      let summe = 0, anzahl = 0;
+      const noten = [];
+      for (const r of FB_RATINGS) {
+        let s = 0, n = 0;
+        for (const f of b.eintraege) { const w = f[r.key] || 0; if (w > 0) { s += w; n += 1; } }
+        if (n > 0) { noten.push({ label: t(r.label), wert: s / n }); summe += s; anzahl += n; }
+      }
+      const nummer = b.code ? `${t('prog.noShort')} ${b.code}` : '';
+      return {
+        ...b,
+        titel: b.name || nummer || t('fb.noExercise'),
+        nummer: b.name && nummer ? nummer : '',
+        schnitt: anzahl ? summe / anzahl : 0,
+        noten,
+        letzter: b.eintraege[0] ? fbTag(b.eintraege[0]) : null,
+        // Nummern zuerst aufsteigend, dann Benanntes, „ohne" zuletzt.
+        ord: b.key === '__ohne' ? [2, 0, ''] : (b.code ? [0, parseInt(b.code, 10) || 99999, b.name.toLowerCase()]
+                                                       : [1, 0, b.name.toLowerCase()]),
+      };
+    });
+    liste.sort((a, c) => (a.ord[0] - c.ord[0]) || (a.ord[1] - c.ord[1])
+      || (a.ord[2] < c.ord[2] ? -1 : a.ord[2] > c.ord[2] ? 1 : 0));
+    return liste;
+  }, [treffer, exercises, t]);
+
   const del = async (id) => {
     if (!confirm(t('feedback.deleteConfirm'))) return;
     await deleteFeedback(id); load();
@@ -13241,7 +13297,25 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           </button>
         )}
         <div className="flex items-end justify-between gap-3">
-          <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel || t('fb.title')}</h1>
+          {/* Der Sportler-Wechsel sitzt in der Überschrift, nicht in einer
+              Leiste darüber: So bleibt der Platz für Inhalt. Bei fünfzehn
+              Leuten im Kader hiess das vorher fünfzehnmal Zurück. */}
+          {mitglieder.length > 1 && onWechsel ? (
+            <select value={athleteId}
+              onChange={e => {
+                const m = mitglieder.find(x => x.athleteId === e.target.value);
+                if (m) onWechsel(m);
+              }}
+              className="text-[34px] font-bold tracking-tight leading-none bg-transparent outline-none -ml-1 max-w-full truncate">
+              {mitglieder.map(m => (
+                <option key={m.athleteId} value={m.athleteId}>
+                  {m.anzahl ? `${m.name} (${m.anzahl})` : m.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel || t('fb.title')}</h1>
+          )}
           {athleteId && (
             <button onClick={() => { setEditEntry(null); setEditorOpen(true); }}
               className="text-[15px] text-[#FF9500] font-semibold active:opacity-60 flex items-center gap-1 shrink-0">
@@ -13251,23 +13325,71 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         </div>
       </header>
 
+      <SegmentedControl value={modus} onChange={setModus}
+        options={[['chronik', t('fb.title')], ['uebungen', t('ov.byExercise')]]} />
+
       <input value={q} onChange={e => setQ(e.target.value)} placeholder={t('common.search')}
         className="w-full card-surface rounded-2xl px-4 py-2.5 text-[15px] outline-none placeholder:text-[#C7C7CC]" />
 
       {loading ? (
         <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('common.loadingShort')}</div>
-      ) : tage.length === 0 ? (
+      ) : treffer.length === 0 ? (
         <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">
           {suche ? t('fb.noHits') : t('fb.listEmpty')}
         </div>
-      ) : tage.map(([k, liste]) => (
+      ) : modus === 'chronik' ? tage.map(([k, liste]) => (
         <IOSList key={k} header={tagText(k)}>
           {liste.map(f => (
             <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises} zeigeDatum={false}
               onEdit={(x) => { setEditEntry(x); setEditorOpen(true); }} onDelete={del} />
           ))}
         </IOSList>
-      ))}
+      )) : (
+        // EINE Liste für alle Blöcke, nicht eine je Übung: mit einer Liste je
+        // Übung war die Seite dreimal so lang wie nötig — das Gegenteil von
+        // „alles auf einem Fleck".
+        <IOSList header={t('ov.exerciseCount').replace('{n}', bloecke.length)}>
+          {bloecke.map(b => (
+            <div key={b.key}>
+              <button onClick={() => setOffen(o => ({ ...o, [b.key]: !o[b.key] }))}
+                className="w-full text-left px-4 py-3 active:opacity-60">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[15px] font-semibold truncate">{b.titel}</span>
+                  {b.nummer && (
+                    <span className="text-[11px] text-[#8E8E93] bg-slate-500/15 rounded-full px-1.5 py-0.5 shrink-0">
+                      {b.nummer}
+                    </span>
+                  )}
+                  <span className="grow" />
+                  <ChevronRight size={16}
+                    className={`text-[#8E8E93] shrink-0 transition-transform ${offen[b.key] ? 'rotate-90' : ''}`} />
+                </div>
+                <div className="flex items-center gap-2 text-[12px] text-[#8E8E93] mt-0.5">
+                  <span className="font-semibold tabular-nums">{b.eintraege.length}×</span>
+                  {b.letzter && <span>{formatDateShort(b.letzter)}</span>}
+                  {b.schnitt > 0 && (
+                    <span className="text-[#FF9500] font-medium tabular-nums">Ø {b.schnitt.toFixed(1)}</span>
+                  )}
+                </div>
+              </button>
+              {offen[b.key] && (
+                <div className="border-t border-slate-500/10">
+                  {b.noten.length > 0 && (
+                    <div className="px-4 pt-2 text-[12px] text-[#FF9500]">
+                      {b.noten.map(n => `${n.label} Ø ${n.wert.toFixed(1)}`).join(' · ')}
+                    </div>
+                  )}
+                  {b.eintraege.map(f => (
+                    <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
+                      zeigeUebung={false}
+                      onEdit={(x) => { setEditEntry(x); setEditorOpen(true); }} onDelete={del} />
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </IOSList>
+      )}
 
       <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={null} entry={editEntry}
         group={group} exercises={exercises}
@@ -13416,8 +13538,18 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
 
   if (zeigeSportler) {
     const g = gruppen.find(x => x.id === offen) || null;
+    // Die Leute DIESER Gruppe mit Sportler-Eintrag — mehr darf der Wechsler
+    // nicht anbieten. Wer mehrere Gruppen leitet, bekommt über RLS auch
+    // andere; die gehören hier nicht hin (siehe artcyc-datenisolation).
+    const wechselbar = g && leitet(g)
+      ? mitgliederVon(g.id).filter(m => m.athlete_id).map(m => ({
+          athleteId: m.athlete_id, name: mitgliedName(m), anzahl: standVon(m).anzahl,
+        }))
+      : [];
     return <RueckmeldungenView athleteId={zeigeSportler.athleteId} titel={zeigeSportler.name}
-      exercises={exercises} group={g} onBack={() => setZeigeSportler(null)} />;
+      exercises={exercises} group={g}
+      mitglieder={wechselbar} onWechsel={(m) => setZeigeSportler({ athleteId: m.athleteId, name: m.name })}
+      onBack={() => setZeigeSportler(null)} />;
   }
 
   // ── Alle Rückmeldungen der Gruppe, chronologisch ─────────────────────────
