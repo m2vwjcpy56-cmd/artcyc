@@ -13370,6 +13370,10 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       titel || '',
       alle.map(f => ({
         uebung: (fbUebung(f, exercises) || {}).name || '',
+        // Ohne Datum kann das Modell nichts über die Entwicklung sagen —
+        // „was zieht sich durch" und „was ist zuletzt dazugekommen" sind
+        // zwei verschiedene Fragen.
+        datum: fbTag(f),
         fehlerbild: f.fehlerbild, handlungsanweisung: f.handlungsanweisung,
       })),
       'sportler')
@@ -14166,7 +14170,7 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false }) {
     if (cached) { setSummary(cached); return undefined; }
     let cancelled = false;
     setSummaryBusy(true);
-    summarizeFeedback(exercise.name, entries.map(e => ({ fehlerbild: e.fehlerbild, handlungsanweisung: e.handlungsanweisung })))
+    summarizeFeedback(exercise.name, entries.map(e => ({ datum: fbTag(e), fehlerbild: e.fehlerbild, handlungsanweisung: e.handlungsanweisung })))
       .then(res => {
         if (cancelled) return;
         const s = (res && res.summary) || '';

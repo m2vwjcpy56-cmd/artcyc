@@ -74,25 +74,49 @@ Deno.serve(async (req: Request) => {
     return new Response(JSON.stringify({ summary: "" }), { headers: jsonHeaders(req) });
   }
 
+  // Datum MIT in die Zeile: ohne das kann das Modell nichts ueber die
+  // Entwicklung sagen. „Was zieht sich durch" und „was ist zuletzt
+  // dazugekommen" sind zwei verschiedene Fragen, und die zweite ist fuer einen
+  // Trainer die interessantere.
   const lines = items.map((it: any, i: number) => {
     const f = String(it?.fehlerbild ?? "").slice(0, 400).trim();
     const h = String(it?.handlungsanweisung ?? "").slice(0, 400).trim();
     const u = String(it?.uebung ?? "").slice(0, 120).trim();
+    const d = String(it?.datum ?? "").slice(0, 10).trim();
     const vorn = scope === "sportler" && u ? `[${u}] ` : "";
-    return `${i + 1}. ${vorn}Fehlerbild: ${f || "—"} | Tipp: ${h || "—"}`;
+    const tag = d ? `(${d}) ` : "";
+    return `${i + 1}. ${tag}${vorn}Fehlerbild: ${f || "—"} | Tipp: ${h || "—"}`;
   }).join("\n");
+
+  // Gilt fuer beide Blickwinkel. Punkt 1 kam aus der Praxis: aus
+  // „Schultervorlage" machte das Modell „die noetige Vorlage" — ein Wort, das
+  // es im Kunstradsport so nicht gibt, und Ruben fragte zu Recht, was das sein
+  // soll. Fachbegriffe stehen in den Rueckmeldungen; sie zu kuerzen oder zu
+  // umschreiben macht sie falsch.
+  const regeln =
+    "Regeln: (1) Fachbegriffe GENAU so schreiben, wie sie in den Eintraegen stehen — " +
+    "nie kuerzen, nie umschreiben, nie ein Wort weglassen (aus „Schultervorlage\" " +
+    "wird nicht „Vorlage\"). Taucht ein Begriff nicht in den Eintraegen auf, benutze " +
+    "ihn nicht. (2) Die Eintraege tragen ihr Datum in Klammern. Sage, wie es sich " +
+    "entwickelt: was zuletzt neu dazukam, was sich durchzieht, was in juengeren " +
+    "Eintraegen nicht mehr vorkommt. Nur, was die Daten hergeben — wenn die " +
+    "Eintraege zeitlich zu dicht beieinander liegen, lass die Entwicklung weg. " +
+    "(3) Erfinde nichts dazu und deute nichts hinein.";
 
   const system = scope === "sportler"
     ? "Du bist Kunstradsport-Trainer (artistic cycling, UCI). Vor dir liegt das gesammelte " +
-      "Trainer-Feedback EINES Sportlers über mehrere Übungen; in eckigen Klammern steht die Übung. " +
-      "Benenne auf Deutsch, was sich durch MEHRERE Übungen zieht — wiederkehrende Fehlerbilder und " +
-      "die Handlungsanweisungen, die mehrfach vorkommen. Nenne dabei die betroffenen Übungen beim " +
-      "Namen. Was nur einmal vorkommt, lass weg. Keine Einleitung, kein Markdown, maximal 4 kurze " +
-      "Sätze. Sprich den Sportler mit „du\" an. Erfinde nichts dazu; wenn sich kein Muster zeigt, " +
-      "sage das in einem Satz."
+      "Trainer-Feedback EINES Sportlers über mehrere Übungen; in eckigen Klammern steht die Übung, " +
+      "in runden das Datum. Benenne auf Deutsch, was sich durch MEHRERE Übungen zieht — " +
+      "wiederkehrende Fehlerbilder und die Handlungsanweisungen, die mehrfach vorkommen. Nenne " +
+      "dabei die betroffenen Übungen beim Namen. Was nur einmal vorkommt, lass weg. Schließe mit " +
+      "einem Satz zur Entwicklung: woran gerade gearbeitet wird und was älter ist. " +
+      "Keine Einleitung, kein Markdown, maximal 5 kurze Sätze. Sprich den Sportler mit „du\" an. " +
+      "Wenn sich kein Muster zeigt, sage das in einem Satz. " + regeln
     : "Du bist Kunstradsport-Trainer (artistic cycling, UCI). Fasse Trainer-Feedback zu EINER Übung " +
-      "knapp und konkret auf Deutsch zusammen. Keine Einleitung, kein Markdown, maximal 3 kurze Sätze. " +
-      "Nenne die wiederkehrenden Fehlerbilder und die wichtigsten Handlungsanweisungen. Sprich den Sportler mit „du\" an.";
+      "knapp und konkret auf Deutsch zusammen; in runden Klammern steht das Datum. Keine Einleitung, " +
+      "kein Markdown, maximal 4 kurze Sätze. Nenne die wiederkehrenden Fehlerbilder und die " +
+      "wichtigsten Handlungsanweisungen, und sage, woran zuletzt gearbeitet wurde. " +
+      "Sprich den Sportler mit „du\" an. " + regeln;
   const user = scope === "sportler"
     ? `Sportler: ${exercise || "(ohne Namen)"}\nFeedback-Einträge (${items.length}):\n${lines}\n\n` +
       "Gib NUR die Zusammenfassung als Fließtext zurück."
