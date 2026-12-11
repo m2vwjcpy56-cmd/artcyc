@@ -69,9 +69,13 @@
     <section>
       <div class="sec-head"><h2>Kasse</h2></div>
       <div class="list set-list">
+        <label class="set-row" for="set-currency">
+          <span>Währung<small>Scheine und Münzen zum Zählen</small></span>
+          <select id="set-currency" class="set-select"></select>
+        </label>
         <label class="set-row" for="set-float">
           <span>Wechselgeld<small>Bleibt in der Kasse, zählt nicht als Einnahme</small></span>
-          <span class="money-in"><input id="set-float" inputmode="decimal" autocomplete="off" placeholder="0,00" enterkeyhint="done"> €</span>
+          <span class="money-in"><input id="set-float" inputmode="decimal" autocomplete="off" placeholder="0,00" enterkeyhint="done"> <span id="float-sym">€</span></span>
         </label>
       </div>
       <div class="foot-note">Die App zieht den Betrag von der Gesamtsumme ab und zeigt die Einnahmen extra an. 0 schaltet es aus.</div>

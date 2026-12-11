@@ -1,6 +1,7 @@
 Zählbrett macht den Kassenabschluss einfach. Du zählst wie gewohnt deine Scheine und Münzen und tippst nur die Stückzahl ein. Zählbrett rechnet sofort aus, wie viel Geld in jeder Stückelung steckt, und zeigt die Gesamtsumme, getrennt nach Scheinen und Münzen.
 
 • Alle Euro-Scheine von 5 bis 500 € und alle Münzen von 1 Cent bis 2 €
+• Auch für Schweizer Franken, Pfund, US-Dollar, Złoty, Kronen und Forint – einfach in den Einstellungen umstellen
 • Stückzahl eintippen oder mit + und − zählen
 • Gesamtsumme immer im Blick
 • Wechselgeld eintragen – Zählbrett zeigt die Einnahmen extra an
