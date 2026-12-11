@@ -7800,12 +7800,20 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
               <div className="space-y-0.5">
                 <h2 className="text-[15px] font-semibold flex items-center gap-2"><TrendingUp size={16} className="text-[#FF9500] shrink-0" /> Erfolgsquote</h2>
                 {trainEx && (trainExOptions.length > 1 ? (
-                  <select value={trainEx.id} onChange={e => { setChartExId(e.target.value); setBarSel(null); }}
-                    aria-label={t('common.chooseExercise')}
-                    className="max-w-full truncate text-[13px] font-semibold text-[#FF9500] bg-transparent border-0 p-0 pr-4 focus:outline-none appearance-none"
-                    style={{ backgroundImage: 'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'10\' height=\'10\' viewBox=\'0 0 10 10\'><path d=\'M2 4l3 3 3-3\' fill=\'none\' stroke=\'%23FF9500\' stroke-width=\'1.6\' stroke-linecap=\'round\'/></svg>")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right center' }}>
-                    {trainExOptions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                  </select>
+                  // Ein nacktes <select> wird in jedem Browser so breit wie die
+                  // LÄNGSTE Option — der Pfeil stand deshalb weit rechts, los-
+                  // gelöst vom Namen. Also derselbe Griff wie bei IOSPickerRow:
+                  // sichtbarer Text plus Pfeil, darüber ein unsichtbares
+                  // <select>, das die Auswahl übernimmt.
+                  <div className="relative inline-flex items-center gap-1 max-w-full">
+                    <span className="truncate text-[13px] font-semibold text-[#FF9500]">{trainEx.name}</span>
+                    <ChevronDown size={13} strokeWidth={2.6} className="text-[#FF9500] shrink-0" />
+                    <select value={trainEx.id} onChange={e => { setChartExId(e.target.value); setBarSel(null); }}
+                      aria-label={t('common.chooseExercise')}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                      {trainExOptions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                    </select>
+                  </div>
                 ) : (
                   <div className="truncate text-[13px] text-[#8E8E93]">{trainEx.name}</div>
                 ))}
@@ -9466,6 +9474,15 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null 
         <button onClick={() => setView('trainingsplan')} className="w-full card-surface rounded-[20px] px-4 py-3 flex items-center gap-3 active:bg-[#D1D1D6]/30 transition">
           <ListChecks size={18} className="text-[#FF9500] shrink-0" />
           <span className="flex-1 text-left text-[15px] font-medium">{t('training.plan')}</span>
+          <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />
+        </button>
+
+        {/* Übersicht — alles zu einem Sportler auf einer Seite: Zeitstrahl, je
+            Übung, Muster. Sie lag bis 11.12.2026 nur hinter einer Gruppe und
+            war damit für den eigenen Sportler gar nicht erreichbar. */}
+        <button onClick={() => setView('rueckmeldungen')} className="w-full card-surface rounded-[20px] px-4 py-3 flex items-center gap-3 active:bg-[#D1D1D6]/30 transition">
+          <MessageCircle size={18} className="text-[#FF9500] shrink-0" />
+          <span className="flex-1 text-left text-[15px] font-medium">{t('ov.openOverview')}</span>
           <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />
         </button>
 
@@ -13743,19 +13760,43 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
         </header>
 
         {leitet(detail) && (() => {
-          // Vier Zahlen statt fünfzehn Mal durchklicken. „Ohne Rückmeldung" ist
-          // die eigentliche Arbeitsfrage eines Lehrgangsleiters: Wen habe ich
-          // übersehen?
-          const ohne = ms.filter(m => m.athlete_id && standVon(m).anzahl === 0).length;
+          // Reihenfolge nach dem, was ein Lehrgangsleiter zuerst braucht:
+          // erst die Wege (Übersicht, ganzer Verlauf), dann die Zahlen, dann
+          // die Namen. Bis 11.12.2026 stand hier ein fünf Einträge langer
+          // Rückmeldungs-Strom VOR der Mitgliederliste — die Namen, also das
+          // eigentliche Arbeitsmittel, lagen weit unterhalb des Bildrands.
+          const mitProfil = ms.filter(m => m.athlete_id);
+          const ohne = mitProfil.filter(m => standVon(m).anzahl === 0).length;
+          const uebungen = new Set(
+            rueck.map(f => f.exercise_id || f.uci_code || f.exercise_name).filter(Boolean)
+          ).size;
           const kacheln = [
             [String(ms.length), t('group.members')],
+            [String(mitProfil.length), t('group.statAthletes')],
             [String(rueck.length), t('fb.title')],
+            [String(uebungen), t('group.statExercises')],
             [String(ohne), t('group.statWithout')],
             [rueck[0] ? formatDateShort(fbTag(rueck[0])) : '—', t('group.statLatest')],
           ];
+          const ersterSportler = mitProfil[0];
           return (
             <>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col sm:flex-row gap-2">
+                {ersterSportler && (
+                  <button onClick={() => setZeigeSportler({ athleteId: ersterSportler.athlete_id, name: mitgliedName(ersterSportler) })}
+                    className="flex-1 px-4 py-3 rounded-2xl bg-[#FF9500] text-white text-[15px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition">
+                    <BarChart3 size={17} strokeWidth={2.4} /> {t('group.openOverview')}
+                  </button>
+                )}
+                {rueck.length > 0 && (
+                  <button onClick={() => { setFeedQ(''); setZeigeFeed(true); }}
+                    className="flex-1 card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition">
+                    <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
+                    {t('fb.showAll').replace('{n}', rueck.length)}
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {kacheln.map(([wert, label]) => (
                   <div key={label} className="card-surface rounded-2xl px-4 py-4">
                     <div className="text-[28px] font-bold leading-none">{wert}</div>
@@ -13763,20 +13804,6 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
                   </div>
                 ))}
               </div>
-              {rueck.length > 0 && (
-                <IOSList header={t('group.latest')}>
-                  {rueck.slice(0, 5).map(f => (
-                    <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={profilNamen}
-                      exercises={exercises} sportler={sportlerName(f.athlete_id)} />
-                  ))}
-                  {rueck.length > 5 && (
-                    <button onClick={() => { setFeedQ(''); setZeigeFeed(true); }}
-                      className="w-full px-4 py-3 text-left text-[15px] text-[#FF9500] font-medium active:opacity-60">
-                      {t('fb.showAll').replace('%d', rueck.length)}
-                    </button>
-                  )}
-                </IOSList>
-              )}
             </>
           );
         })()}
@@ -13799,7 +13826,7 @@ function GruppenView({ myUserId, exercises = [], onBack }) {
                       // Orange, weil hier etwas zu TUN ist (jemand hat noch
                       // nichts bekommen) — nicht, weil eine Zahl schlecht wäre.
                       if (s.anzahl === 0) return <span className="text-[#FF9500] font-medium">{t('group.noFeedbackYet')}</span>;
-                      const zahl = t(s.anzahl === 1 ? 'group.fbCountOne' : 'group.fbCount').replace('%d', s.anzahl);
+                      const zahl = t(s.anzahl === 1 ? 'group.fbCountOne' : 'group.fbCount').replace('{n}', s.anzahl);
                       return s.letzter ? `${zahl} · ${t('group.lastFeedback').replace('%@', tagText(s.letzter))}` : zahl;
                     })()}
                   </div>
