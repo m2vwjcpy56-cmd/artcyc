@@ -9,38 +9,16 @@ import {
   cloudRead, cloudWrite, onCloudChange, mergeStates, sameItems,
 } from "./cloud.js";
 import { buildCsv, buildText, buildPdf, csvFileName, shareFile, shareText } from "./export.js";
+import {
+  CURRENCIES, CURRENCY_CODES, getCurrency, formatMoney, denomName as curDenomName, denomLabel,
+  parseMoney as curParseMoney, moneyText as curMoneyText, rescale,
+} from "./currencies.js";
 
 // Eigenes kleines Plugin (MainViewController.swift): stellt das ganze Fenster
 // auf Hell/Dunkel, damit auch Statusleiste und Tastatur mitziehen.
 const Appearance = registerPlugin("Appearance");
 const Confirm = registerPlugin("Confirm");
 
-// Stückelungen in Cent
-// Farben der echten Scheine (Europa-Serie, beim 500er die erste Serie).
-// `hi`/`lo` sind der hellere Mittelgrund und der dunklere Rand des Scheins –
-// daraus wird ein leichter Verlauf wie auf dem Papier. `ink` setzt die Ziffer
-// dunkel, wo Weiß auf dem hellen Grund zu schwach stünde (unter 4,5:1). Wie auf
-// dem echten Geldschein, wo die Wertzahl auch in einem dunklen Ton der
-// Scheinfarbe gedruckt ist.
-const NOTES = [
-  { c: 50000, label: "500", color: "#8C5AA5", hi: "#B28ACA", lo: "#62407A" },
-  { c: 20000, label: "200", color: "#D4A73A", hi: "#EDCF7A", lo: "#A67E22", ink: "#3A2D0B" },
-  { c: 10000, label: "100", color: "#57A04C", hi: "#8CC77B", lo: "#3B7A35", ink: "#11300E" },
-  { c: 5000,  label: "50",  color: "#E5852B", hi: "#F4B064", lo: "#B8611A", ink: "#4A2808" },
-  { c: 2000,  label: "20",  color: "#3E77BF", hi: "#7FA9DC", lo: "#2A5590" },
-  { c: 1000,  label: "10",  color: "#C84C4A", hi: "#E8857B", lo: "#9E3533" },
-  { c: 500,   label: "5",   color: "#8D9A93", hi: "#B6C0B9", lo: "#67736C", ink: "#1C211E" },
-];
-const COINS = [
-  { c: 200, label: "2 €", cls: "bi2" },
-  { c: 100, label: "1 €", cls: "bi1" },
-  { c: 50,  label: "50",  cls: "gold" },
-  { c: 20,  label: "20",  cls: "gold" },
-  { c: 10,  label: "10",  cls: "gold s" },
-  { c: 5,   label: "5",   cls: "copper" },
-  { c: 2,   label: "2",   cls: "copper s" },
-  { c: 1,   label: "1",   cls: "copper s" },
-];
 const DRAFT_KEY = "zaehlbrett.draft.v1";
 const HIST_KEY = "zaehlbrett.history.v1";
 // Gelöschte Einträge müssen gelöscht bleiben, sonst holt der Abgleich sie zurück.
@@ -49,11 +27,14 @@ const SETTINGS_KEY = "zaehlbrett.settings.v1";
 // Kopie der Darstellung im localStorage: der ist sofort lesbar, so blitzt beim
 // Start nicht kurz die falsche Farbe auf.
 const THEME_KEY = "zaehlbrett.theme";
-const DEFAULT_SETTINGS = { float: 0, cloud: true, haptics: true, theme: "auto" };
+const DEFAULT_SETTINGS = { float: 0, cloud: true, haptics: true, theme: "auto", currency: "EUR" };
 
-const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
-const fmt = (cents) => eur.format(cents / 100);
-const denomName = (d) => (d.c >= 100 ? d.c / 100 + " €" : d.c + " ct");
+// Die gewählte Währung. Gespeicherte Zählungen merken sich ihre eigene
+// (`cur`), die wird beim Anzeigen und Teilen verwendet.
+let cur = CURRENCIES.EUR;
+const fmt = (minor, c = cur) => formatMoney(c, minor);
+const denomName = (d, c = cur) => curDenomName(c, d);
+const entryCur = (h) => getCurrency(h.cur);
 const $ = (id) => document.getElementById(id);
 const isNative = Capacitor.isNativePlatform();
 
@@ -83,25 +64,25 @@ let openId = null;
 
 function totals(c) {
   let notes = 0, coins = 0, noteCount = 0, coinCount = 0;
-  NOTES.forEach((d) => { const n = c[d.c] || 0; notes += n * d.c; noteCount += n; });
-  COINS.forEach((d) => { const n = c[d.c] || 0; coins += n * d.c; coinCount += n; });
+  cur.notes.forEach((d) => { const n = c[d.c] || 0; notes += n * d.c; noteCount += n; });
+  cur.coins.forEach((d) => { const n = c[d.c] || 0; coins += n * d.c; coinCount += n; });
   return { notes, coins, noteCount, coinCount, total: notes + coins };
 }
 
 // ---- Zeilen ----
-const inputs = [];
-const rows = [];
+let inputs = [];
+let rows = [];
 function buildRow(d, isNote) {
   const row = document.createElement("div");
   row.className = "row";
   const badge = document.createElement("div");
   if (isNote) {
-    badge.className = d.ink ? "note ink" : "note";
+    badge.className = (d.ink ? "note ink" : "note") + (denomLabel(cur, d, true).length > 4 ? " long" : "");
     badge.style.background = `linear-gradient(115deg, ${d.hi} 0%, ${d.color} 45%, ${d.lo} 100%)`;
     if (d.ink) badge.style.color = d.ink;
   }
   else { badge.className = "coin " + d.cls; }
-  badge.textContent = d.label;
+  badge.textContent = denomLabel(cur, d, isNote);
   badge.setAttribute("aria-hidden", "true");
 
   const step = document.createElement("div");
@@ -141,8 +122,15 @@ function buildRow(d, isNote) {
   rows.push({ row, inp, amt, d });
   return row;
 }
-NOTES.forEach((d) => $("list-notes").append(buildRow(d, true)));
-COINS.forEach((d) => $("list-coins").append(buildRow(d, false)));
+/// Baut die Zeilen für die gewählte Währung (neu, wenn sie gewechselt wird).
+function buildRows() {
+  inputs = []; rows = [];
+  $("list-notes").textContent = "";
+  $("list-coins").textContent = "";
+  cur.notes.forEach((d) => $("list-notes").append(buildRow(d, true)));
+  cur.coins.forEach((d) => $("list-coins").append(buildRow(d, false)));
+}
+buildRows();
 
 function sumLine(el, count, cents) {
   el.textContent = count + " Stk · ";
@@ -253,21 +241,22 @@ function toast(msg, actionLabel, onAction, onClose) {
 
 // ---- Gespeicherte Zählungen ----
 function breakdown(h) {
+  const c = entryCur(h);
   const wrap = document.createElement("div");
   wrap.className = "bd";
-  NOTES.concat(COINS).forEach((d) => {
+  c.notes.concat(c.coins).forEach((d) => {
     const n = (h.counts || {})[d.c] || 0;
     if (!n) return;
-    const l = document.createElement("span"); l.textContent = n + " × " + denomName(d);
-    const r = document.createElement("span"); r.className = "num"; r.textContent = fmt(n * d.c);
+    const l = document.createElement("span"); l.textContent = n + " × " + denomName(d, c);
+    const r = document.createElement("span"); r.className = "num"; r.textContent = fmt(n * d.c, c);
     wrap.append(l, r);
   });
   if (h.float) {
     const sep = document.createElement("i"); sep.className = "bd-line";
     const l1 = document.createElement("span"); l1.textContent = "Abzgl. Wechselgeld";
-    const r1 = document.createElement("span"); r1.className = "num"; r1.textContent = "− " + fmt(h.float);
+    const r1 = document.createElement("span"); r1.className = "num"; r1.textContent = "− " + fmt(h.float, c);
     const l2 = document.createElement("span"); l2.textContent = "Einnahmen";
-    const r2 = document.createElement("span"); r2.className = "num"; r2.textContent = fmt(h.total - h.float);
+    const r2 = document.createElement("span"); r2.className = "num"; r2.textContent = fmt(h.total - h.float, c);
     wrap.append(sep, l1, r1, l2, r2);
   }
   return wrap;
@@ -303,9 +292,10 @@ function renderHistory() {
       d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) +
       ", " + d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
     const sub = document.createElement("small");
-    sub.textContent = "Scheine " + fmt(h.notes) + " · Münzen " + fmt(h.coins);
+    const hc = entryCur(h);
+    sub.textContent = "Scheine " + fmt(h.notes, hc) + " · Münzen " + fmt(h.coins, hc);
     const right = document.createElement("span");
-    right.className = "ht num"; right.textContent = fmt(h.total);
+    right.className = "ht num"; right.textContent = fmt(h.total, hc);
     head.append(title, right, sub);
     head.addEventListener("click", () => { openId = openId === h.id ? null : h.id; renderHistory(); });
     item.append(head);
@@ -332,7 +322,7 @@ $("btn-save").addEventListener("click", () => {
   const t = totals(counts);
   if (t.total === 0) { toast("Es ist noch nichts gezählt"); return; }
   const at = Date.now();
-  const entry = { id: String(at), at, counts: { ...counts }, total: t.total, notes: t.notes, coins: t.coins };
+  const entry = { id: String(at), at, cur: cur.code, counts: { ...counts }, total: t.total, notes: t.notes, coins: t.coins };
   if (settings.float) entry.float = settings.float;
   history.unshift(entry);
   save(HIST_KEY, history);
@@ -398,7 +388,7 @@ async function askDeleteOne(h, btn) {
   const ok = await confirmSheet(
     btn,
     "Zählung löschen?",
-    "Die Zählung vom " + whenText(h) + " über " + fmt(h.total) + " wird gelöscht." + cloudNote(),
+    "Die Zählung vom " + whenText(h) + " über " + fmt(h.total, entryCur(h)) + " wird gelöscht." + cloudNote(),
     "Zählung löschen"
   );
   if (ok) deleteEntries(new Set([h.id]), "Zählung gelöscht");
@@ -407,7 +397,7 @@ async function askDeleteOne(h, btn) {
 // ---- Export ----
 async function shareEntryText(h) {
   try {
-    const res = await shareText("Kassenzählung", buildText(h, NOTES, COINS));
+    const res = await shareText("Kassenzählung", buildText(h));
     if (res === "copied") toast("Aufstellung kopiert");
   } catch (e) {
     toast("Teilen hat nicht geklappt");
@@ -417,7 +407,7 @@ async function shareEntryText(h) {
 async function shareEntryPdf(h, btn) {
   if (btn) btn.disabled = true;
   try {
-    const { base64, fileName } = await buildPdf(h, NOTES, COINS, __APP_VERSION__);
+    const { base64, fileName } = await buildPdf(h, __APP_VERSION__);
     await shareFile({ fileName, base64, mime: "application/pdf", title: "Kassenbericht" });
   } catch (e) {
     toast("PDF hat nicht geklappt");
@@ -430,7 +420,7 @@ $("btn-export").addEventListener("click", async () => {
   if (!history.length) { toast("Es ist nichts gespeichert"); return; }
   try {
     await shareFile({
-      fileName: csvFileName(), text: buildCsv(history, NOTES, COINS),
+      fileName: csvFileName(), text: buildCsv(history),
       mime: "text/csv", title: "Zählbrett – alle Zählungen",
     });
   } catch (e) {
@@ -483,14 +473,21 @@ function applyTheme() {
   if (isNative) Appearance.set({ style: t }).catch(() => {});
 }
 
-function parseMoney(text) {
-  const v = String(text).replace(/[^\d,.]/g, "").replace(/\./g, "").replace(",", ".");
-  const n = parseFloat(v);
-  return Number.isFinite(n) ? Math.min(99999999, Math.max(0, Math.round(n * 100))) : 0;
-}
-const moneyText = (cents) => (cents ? (cents / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
+const parseMoney = (text) => curParseMoney(cur, text);
+const moneyText = (minor) => curMoneyText(cur, minor);
+
+// Auswahlliste der Währungen
+CURRENCY_CODES.forEach((code) => {
+  const o = document.createElement("option");
+  o.value = code;
+  o.textContent = CURRENCIES[code].name + " (" + CURRENCIES[code].sym + ")";
+  $("set-currency").append(o);
+});
 
 function renderSettings() {
+  $("set-currency").value = cur.code;
+  $("float-sym").textContent = cur.sym;
+  $("set-float").placeholder = moneyText(0) || (cur.decimals ? "0,00" : "0");
   $("set-float").value = moneyText(settings.float);
   const cloud = $("set-cloud");
   cloud.disabled = !cloudAvailable();
@@ -537,6 +534,33 @@ $("set-float").addEventListener("blur", tidyFloat);
 $("set-float").addEventListener("change", tidyFloat);
 $("set-float").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("set-float").blur(); } });
 
+// Währung wechseln: die Stückelungen passen nicht mehr zur laufenden Zählung,
+// deshalb vorher fragen und die Zählung leeren. Gespeicherte Zählungen behalten
+// ihre Währung.
+$("set-currency").addEventListener("change", async () => {
+  const sel = $("set-currency");
+  const next = getCurrency(sel.value);
+  if (next === cur) return;
+  if (totals(counts).total > 0) {
+    const ok = await confirmSheet(
+      sel,
+      "Währung auf " + next.name + " umstellen?",
+      "Die laufende Zählung über " + fmt(totals(counts).total) + " wird dabei geleert. Gespeicherte Zählungen bleiben erhalten.",
+      "Umstellen"
+    );
+    if (!ok) { sel.value = cur.code; return; }
+  }
+  settings.float = rescale(settings.float, cur, next);
+  cur = next;
+  settings.currency = cur.code;
+  saveSettings();
+  counts = {};
+  buildRows();
+  update();
+  renderSettings();
+  tap();
+});
+
 $("set-cloud").addEventListener("change", () => {
   settings.cloud = $("set-cloud").checked;
   saveSettings();
@@ -566,8 +590,8 @@ $("btn-wipe").addEventListener("click", async () => {
     $("btn-wipe"),
     n === 1 ? "Die gespeicherte Zählung löschen?" : "Alle " + n + " gespeicherten Zählungen löschen?",
     (n === 1
-      ? "Die Zählung vom " + whenText(history[0]) + " über " + fmt(sum) + " wird gelöscht."
-      : "Alle Zählungen mit zusammen " + fmt(sum) + " werden gelöscht.") +
+      ? "Die Zählung vom " + whenText(history[0]) + " über " + fmt(sum, entryCur(history[0])) + " wird gelöscht."
+      : "Alle " + n + " Zählungen werden gelöscht.") +
       cloudNote() + " Wenn du sie noch brauchst, sichere sie vorher mit „Alle Zählungen exportieren“.",
     n === 1 ? "Zählung löschen" : "Alle " + n + " löschen"
   );
@@ -592,6 +616,8 @@ try {
     load(DRAFT_KEY, {}), load(HIST_KEY, []), load(TOMB_KEY, {}), load(SETTINGS_KEY, {}),
   ]);
   settings = { ...DEFAULT_SETTINGS, ...stored };
+  cur = getCurrency(settings.currency);
+  if (cur.code !== "EUR") buildRows();
   setCloudWanted(settings.cloud);
   applyTheme();
   loaded = true;
