@@ -2,10 +2,14 @@
 // ArtCyc Coach — Feedback-Zusammenfassung (KI)
 // =============================================================
 //
-// Nimmt die Feedback-Einträge zu EINER Übung (Fehlerbild + Handlungsanweisung)
-// und liefert eine kurze, prägnante deutsche Zusammenfassung: wiederkehrende
-// Fehlerbilder + die wichtigsten Handlungsanweisungen. Damit sieht man auf
-// einen Blick „woran arbeite ich bei dieser Übung".
+// Zwei Blickwinkel, ein Endpunkt — gesteuert über `scope`:
+//
+//   scope "uebung" (Vorgabe)  Die Einträge zu EINER Übung. Antwort: „woran
+//                             arbeite ich bei dieser Übung".
+//   scope "sportler"          Die Einträge über ALLE Übungen eines Sportlers.
+//                             Antwort: was sich durch alles zieht. Dafür trägt
+//                             jeder Eintrag seine Übung mit (`uebung`), sonst
+//                             kann das Modell kein Muster benennen.
 //
 // Antwort-JSON: { summary: string }
 // Auth über Supabase-JWT-Boundary (verify_jwt = on).
@@ -59,7 +63,11 @@ Deno.serve(async (req: Request) => {
   let body: any;
   try { body = await req.json(); } catch { body = {}; }
   const exercise = String(body?.exercise ?? "").slice(0, 120);
-  const items: any[] = Array.isArray(body?.items) ? body.items.slice(0, 60) : [];
+  const scope = body?.scope === "sportler" ? "sportler" : "uebung";
+  // Über alle Übungen darf es mehr sein: bei fünfzehn Übungen wären 60 Zeilen
+  // schon nach vier Rückmeldungen je Übung aufgebraucht.
+  const max = scope === "sportler" ? 150 : 60;
+  const items: any[] = Array.isArray(body?.items) ? body.items.slice(0, max) : [];
   if (items.length === 0) {
     return new Response(JSON.stringify({ summary: "" }), { headers: jsonHeaders(req) });
   }
@@ -67,16 +75,27 @@ Deno.serve(async (req: Request) => {
   const lines = items.map((it: any, i: number) => {
     const f = String(it?.fehlerbild ?? "").slice(0, 400).trim();
     const h = String(it?.handlungsanweisung ?? "").slice(0, 400).trim();
-    return `${i + 1}. Fehlerbild: ${f || "—"} | Tipp: ${h || "—"}`;
+    const u = String(it?.uebung ?? "").slice(0, 120).trim();
+    const vorn = scope === "sportler" && u ? `[${u}] ` : "";
+    return `${i + 1}. ${vorn}Fehlerbild: ${f || "—"} | Tipp: ${h || "—"}`;
   }).join("\n");
 
-  const system =
-    "Du bist Kunstradsport-Trainer (artistic cycling, UCI). Fasse Trainer-Feedback zu EINER Übung " +
-    "knapp und konkret auf Deutsch zusammen. Keine Einleitung, kein Markdown, maximal 3 kurze Sätze. " +
-    "Nenne die wiederkehrenden Fehlerbilder und die wichtigsten Handlungsanweisungen. Sprich den Sportler mit „du\" an.";
-  const user =
-    `Übung: ${exercise || "(unbenannt)"}\nFeedback-Einträge (${items.length}):\n${lines}\n\n` +
-    "Gib NUR die Zusammenfassung als Fließtext zurück.";
+  const system = scope === "sportler"
+    ? "Du bist Kunstradsport-Trainer (artistic cycling, UCI). Vor dir liegt das gesammelte " +
+      "Trainer-Feedback EINES Sportlers über mehrere Übungen; in eckigen Klammern steht die Übung. " +
+      "Benenne auf Deutsch, was sich durch MEHRERE Übungen zieht — wiederkehrende Fehlerbilder und " +
+      "die Handlungsanweisungen, die mehrfach vorkommen. Nenne dabei die betroffenen Übungen beim " +
+      "Namen. Was nur einmal vorkommt, lass weg. Keine Einleitung, kein Markdown, maximal 4 kurze " +
+      "Sätze. Sprich den Sportler mit „du\" an. Erfinde nichts dazu; wenn sich kein Muster zeigt, " +
+      "sage das in einem Satz."
+    : "Du bist Kunstradsport-Trainer (artistic cycling, UCI). Fasse Trainer-Feedback zu EINER Übung " +
+      "knapp und konkret auf Deutsch zusammen. Keine Einleitung, kein Markdown, maximal 3 kurze Sätze. " +
+      "Nenne die wiederkehrenden Fehlerbilder und die wichtigsten Handlungsanweisungen. Sprich den Sportler mit „du\" an.";
+  const user = scope === "sportler"
+    ? `Sportler: ${exercise || "(ohne Namen)"}\nFeedback-Einträge (${items.length}):\n${lines}\n\n` +
+      "Gib NUR die Zusammenfassung als Fließtext zurück."
+    : `Übung: ${exercise || "(unbenannt)"}\nFeedback-Einträge (${items.length}):\n${lines}\n\n` +
+      "Gib NUR die Zusammenfassung als Fließtext zurück.";
 
   try {
     const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -90,7 +109,7 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({
         model: OPENROUTER_MODEL,
         temperature: 0.2,
-        max_tokens: 220,
+        max_tokens: scope === "sportler" ? 320 : 220,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

@@ -702,10 +702,14 @@ export async function markGoalAchieved(id) {
 
 // KI-Zusammenfassung der Feedbacks zu einer Übung. items = [{fehlerbild, handlungsanweisung}].
 // Gibt { summary } oder null bei Fehler.
-export async function summarizeFeedback(exercise, items) {
+/// `scope`: 'uebung' (Vorgabe) fasst die Einträge EINER Übung zusammen,
+/// 'sportler' die eines Menschen über alle Übungen — dann trägt jeder Eintrag
+/// seine Übung mit (`uebung`), sonst kann das Modell kein Muster benennen, und
+/// `exercise` ist der Name des Sportlers.
+export async function summarizeFeedback(exercise, items, scope = 'uebung') {
   try {
     const { data, error } = await supabase.functions.invoke('summarize-feedback', {
-      body: { exercise, items }
+      body: { exercise, items, scope }
     });
     if (error) { console.warn('summarize-feedback fehlgeschlagen:', error.message); return null; }
     return data || null;

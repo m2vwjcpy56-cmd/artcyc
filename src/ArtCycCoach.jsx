@@ -13281,6 +13281,39 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     return liste;
   }, [treffer, exercises, t]);
 
+  // Was sich durch MEHRERE Übungen zieht. Die Zusammenfassung je Übung gibt es
+  // im Übungs-Detail; hier ist die andere Frage: „woran hakt es überhaupt?"
+  // Erst ab drei Einträgen — bei zweien gibt es noch kein Muster, nur zwei
+  // Sätze, die man auch selbst lesen kann.
+  const [summary, setSummary] = useState('');
+  const [summaryBusy, setSummaryBusy] = useState(false);
+  useEffect(() => {
+    if (alle.length < 3) { setSummary(''); return undefined; }
+    // Je Session gecacht, geschlüsselt über Anzahl + jüngsten Eintrag: Solange
+    // nichts dazukommt, kostet das Öffnen der Seite keinen zweiten Aufruf.
+    const key = 'fbsum-athlet:' + athleteId + ':' + alle.length + ':' + (alle[0]?.created_at || '');
+    let cached = null;
+    try { cached = sessionStorage.getItem(key); } catch { /* egal */ }
+    if (cached !== null) { setSummary(cached); return undefined; }
+    let ab = false;
+    setSummaryBusy(true);
+    summarizeFeedback(
+      titel || '',
+      alle.map(f => ({
+        uebung: (fbUebung(f, exercises) || {}).name || '',
+        fehlerbild: f.fehlerbild, handlungsanweisung: f.handlungsanweisung,
+      })),
+      'sportler')
+      .then(res => {
+        if (ab) return;
+        const s = (res && res.summary) || '';
+        setSummary(s);
+        try { sessionStorage.setItem(key, s); } catch { /* egal */ }
+      })
+      .finally(() => { if (!ab) setSummaryBusy(false); });
+    return () => { ab = true; };
+  }, [alle, athleteId, titel, exercises]);
+
   const del = async (id) => {
     if (!confirm(t('feedback.deleteConfirm'))) return;
     await deleteFeedback(id); load();
@@ -13326,7 +13359,23 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       </header>
 
       <SegmentedControl value={modus} onChange={setModus}
-        options={[['chronik', t('fb.title')], ['uebungen', t('ov.byExercise')]]} />
+        options={[['chronik', t('ov.timeline')], ['uebungen', t('ov.byExercise')]]} />
+
+      {(summary || summaryBusy) && (
+        <div className="bg-[#FF9500]/10 border border-[#FF9500]/25 rounded-2xl px-4 py-3">
+          <div className="flex items-center gap-1.5 mb-1">
+            <Sparkles size={14} className="text-[#FF9500]" />
+            <span className="text-[12px] uppercase tracking-wide text-[#FF9500] font-semibold">
+              {t('ov.pattern')}
+            </span>
+          </div>
+          <div className="text-[14px] leading-snug">
+            {summaryBusy && !summary
+              ? <span className="text-[#8E8E93]">{t('ov.patternBusy')}</span>
+              : summary}
+          </div>
+        </div>
+      )}
 
       <input value={q} onChange={e => setQ(e.target.value)} placeholder={t('common.search')}
         className="w-full card-surface rounded-2xl px-4 py-2.5 text-[15px] outline-none placeholder:text-[#C7C7CC]" />
