@@ -1,0 +1,1 @@
+Kasse,Kassenabschluss,Bargeld,zählen,Münzen,Scheine,Kassensturz,Euro,Wechselgeld,Tageskasse

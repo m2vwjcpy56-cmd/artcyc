@@ -19,6 +19,48 @@
   ],
   "rewrites": [
     {
+      "source": "/zaehlbrett",
+      "destination": "/zaehlbrett/index.html"
+    },
+    {
+      "source": "/zaehlbrett/",
+      "destination": "/zaehlbrett/index.html"
+    },
+    {
+      "source": "/zaehlbrett/datenschutz",
+      "destination": "/zaehlbrett/datenschutz.html"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "zaehlbrett.artcyc.app"
+        }
+      ],
+      "destination": "/zaehlbrett/index.html"
+    },
+    {
+      "source": "/datenschutz",
+      "has": [
+        {
+          "type": "host",
+          "value": "zaehlbrett.artcyc.app"
+        }
+      ],
+      "destination": "/zaehlbrett/datenschutz.html"
+    },
+    {
+      "source": "/((?!zaehlbrett/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "zaehlbrett.artcyc.app"
+        }
+      ],
+      "destination": "/zaehlbrett/index.html"
+    },
+    {
       "source": "/ski",
       "destination": "/ski.html"
     },

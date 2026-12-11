@@ -1,0 +1,255 @@
+name: Zählbrett iOS → TestFlight / App Store
+
+# Baut die iPhone-App „Zählbrett" (Ordner zaehlbrett/) auf einem Mac in der Cloud,
+# signiert sie automatisch und lädt sie zu App Store Connect hoch (TestFlight).
+# Optional werden auch Texte, Screenshots und Altersfreigabe hochgeladen.
+#
+# Einmalig nötig (Repo → Settings → Secrets and variables → Actions):
+#   APPSTORE_API_KEY_ID      Schlüssel-ID des App-Store-Connect-API-Schlüssels
+#   APPSTORE_API_ISSUER_ID   Issuer-ID (steht über der Schlüsselliste)
+#   APPSTORE_API_KEY_P8      kompletter Inhalt der .p8-Datei
+#   APPLE_TEAM_ID            Team-ID aus developer.apple.com → Membership
+#   IOS_DIST_P12_BASE64      Verteilzertifikat + privater Schlüssel als .p12, base64
+#   IOS_DIST_P12_PASSWORD    Passwort dieses .p12
+#   IOS_PROFILE_BASE64       Bereitstellungsprofil "Zaehlbrett App Store CI", base64
+#   APPSTORE_REVIEW_FIRST_NAME / _LAST_NAME / _PHONE / _EMAIL
+#                            Kontakt fürs App-Prüfteam (nur für Texte + Screenshots)
+# Siehe zaehlbrett/APPSTORE.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      metadata:
+        description: "Texte + Screenshots auch hochladen"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "zaehlbrett/**"
+      - ".github/workflows/zaehlbrett-ios.yml"
+
+concurrency:
+  group: zaehlbrett-ios
+  cancel-in-progress: false
+
+jobs:
+  build-upload:
+    runs-on: macos-latest
+    timeout-minutes: 80
+    defaults:
+      run:
+        working-directory: zaehlbrett
+    env:
+      KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+      ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Secrets prüfen
+        run: |
+          missing=""
+          [ -z "$KEY_ID" ] && missing="$missing APPSTORE_API_KEY_ID"
+          [ -z "$ISSUER_ID" ] && missing="$missing APPSTORE_API_ISSUER_ID"
+          [ -z "${{ secrets.APPSTORE_API_KEY_P8 }}" ] && missing="$missing APPSTORE_API_KEY_P8"
+          [ -z "$TEAM_ID" ] && missing="$missing APPLE_TEAM_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Es fehlen GitHub-Secrets:$missing (siehe zaehlbrett/APPSTORE.md)"
+            exit 1
+          fi
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Web-App bauen + ins iOS-Projekt kopieren
+        run: |
+          npm ci
+          npm run ios:sync
+
+      - name: API-Schlüssel ablegen
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "${{ secrets.APPSTORE_API_KEY_P8 }}" > "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+          node -e '
+            const fs=require("fs");
+            fs.writeFileSync(process.env.RUNNER_TEMP+"/keys/api_key.json", JSON.stringify({
+              key_id: process.env.KEY_ID, issuer_id: process.env.ISSUER_ID,
+              key: fs.readFileSync(process.env.RUNNER_TEMP+"/keys/AuthKey_"+process.env.KEY_ID+".p8","utf8"),
+              in_house: false }));'
+
+      # Eigenes Zertifikat statt automatischem Signieren. Automatisch geht hier
+      # nicht: zum Archivieren will Xcode ein ENTWICKLUNGS-Profil, und das kann
+      # Apple ohne registriertes Gerät im Team nicht erzeugen. Ad-hoc verbietet
+      # das iOS-SDK. Also manuell, mit Zertifikat und Profil aus den Secrets.
+      - name: Signierzeug einrichten
+        env:
+          P12: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          P12_PW: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          KC="$RUNNER_TEMP/signing.keychain-db"
+          KC_PW=$(uuidgen)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KC_PW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KC_PW" "$KC"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KC" -P "$P12_PW" -T /usr/bin/codesign -A
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KC"
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "$PROFILE" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+          UUID=$(security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" | plutil -extract UUID raw -)
+          cp "$RUNNER_TEMP/profile.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          echo "▸ Profil $UUID abgelegt"
+
+      - name: Archiv bauen (verteilsigniert)
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          BUILD=$(( ${{ github.run_number }} + 1 ))
+          echo "Version $VERSION, Build $BUILD"
+
+          # Die Berechtigungsdatei im Projekt benutzt $(TeamIdentifierPrefix);
+          # das löst Xcode nur mit einem Profil auf. Ohne Profil stünde dort ein
+          # leerer Präfix. Also hier mit der echten Team-Kennung schreiben.
+          cat > "$RUNNER_TEMP/App.entitlements" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>com.apple.developer.ubiquity-kvstore-identifier</key>
+            <string>$TEAM_ID.zaehlbrett.app</string>
+          </dict>
+          </plist>
+          EOF
+          plutil -lint "$RUNNER_TEMP/App.entitlements"
+
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Zaehlbrett.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="Zaehlbrett App Store CI" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/signing.keychain-db" \
+            CODE_SIGN_ENTITLEMENTS="$RUNNER_TEMP/App.entitlements" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD"
+
+      - name: Verteilsigniert exportieren
+        run: |
+          # Ein unsigniert gebautes Archiv trägt keine Team-Kennung
+          # ("No Team Found in Archive"), also hier mitgeben.
+          cp ios/App/ci/ExportOptions.plist "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :teamID string $TEAM_ID" "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Set :signingStyle manual" "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :signingCertificate string Apple Distribution" "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:zaehlbrett.app string Zaehlbrett App Store CI" "$RUNNER_TEMP/ExportOptions.plist"
+          plutil -p "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Zaehlbrett.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID"
+          ls -la "$RUNNER_TEMP/export"
+
+      - name: iCloud-Berechtigung im fertigen Build prüfen
+        run: |
+          IPA=$(ls "$RUNNER_TEMP/export/"*.ipa | head -1)
+          rm -rf "$RUNNER_TEMP/ipa"; mkdir -p "$RUNNER_TEMP/ipa"
+          unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
+          APP=$(ls -d "$RUNNER_TEMP/ipa/Payload/"*.app | head -1)
+          codesign -d --entitlements :- "$APP" 2>/dev/null | tee "$RUNNER_TEMP/haben.plist"
+          if ! grep -q "ubiquity-kvstore-identifier" "$RUNNER_TEMP/haben.plist"; then
+            echo "— Zum Nachsignieren verfügbar wäre: —"
+            security list-keychains -d user || true
+            security find-identity -v -p codesigning || true
+            echo "::error::Die iCloud-Berechtigung fehlt im fertigen Build – der Abgleich wäre tot. Build NICHT hochgeladen."
+            exit 1
+          fi
+          codesign --verify --strict "$APP"
+          echo "▸ iCloud-Berechtigung vorhanden, Signatur gültig"
+
+      - name: Zu App Store Connect hochladen (TestFlight)
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" ~/.appstoreconnect/private_keys/
+          IPA=$(ls "$RUNNER_TEMP/export/"*.ipa | head -1)
+          xcrun altool --upload-app -f "$IPA" -t ios \
+            --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"
+          echo "::notice::Build hochgeladen. Apple verarbeitet ihn ca. 10–30 Minuten, dann erscheint er in TestFlight."
+
+      # Wartet auf Apples Verarbeitung, legt die interne Gruppe "Intern" an und
+      # trägt nur den Kontoinhaber (dich) als Tester ein.
+      - name: TestFlight einrichten (Gruppe + Tester)
+        run: |
+          BUILD=$(( ${{ github.run_number }} + 1 ))
+          KEY_PATH="$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
+            node scripts/testflight-setup.mjs zaehlbrett.app "$BUILD"
+
+      # Kein continue-on-error: der Schritt stand sonst auf grün, obwohl
+      # fastlane am zu langen Untertitel abgebrochen war – Screenshots und
+      # Datenschutz-URL fehlten, ohne dass es jemand gemerkt hätte. Der Build
+      # ist zu diesem Zeitpunkt längst hochgeladen, ein Fehler hier kostet also
+      # nichts außer einem erneuten Lauf.
+      - name: Texte, Screenshots, Altersfreigabe hochladen
+        if: github.event_name == 'push' || inputs.metadata
+        env:
+          REVIEW_FIRST_NAME: ${{ secrets.APPSTORE_REVIEW_FIRST_NAME }}
+          REVIEW_LAST_NAME: ${{ secrets.APPSTORE_REVIEW_LAST_NAME }}
+          REVIEW_PHONE: ${{ secrets.APPSTORE_REVIEW_PHONE }}
+          REVIEW_EMAIL: ${{ secrets.APPSTORE_REVIEW_EMAIL }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+
+          # Kontakt fürs Prüfteam. Ohne ihn bricht fastlane bei der allerersten
+          # Version mit "No data" ab (review_attachment_file), BEVOR die
+          # Screenshots hochgehen. Kommt aus Secrets, weil das Repo öffentlich ist.
+          missing=""
+          [ -z "$REVIEW_FIRST_NAME" ] && missing="$missing APPSTORE_REVIEW_FIRST_NAME"
+          [ -z "$REVIEW_LAST_NAME" ] && missing="$missing APPSTORE_REVIEW_LAST_NAME"
+          [ -z "$REVIEW_PHONE" ] && missing="$missing APPSTORE_REVIEW_PHONE"
+          [ -z "$REVIEW_EMAIL" ] && missing="$missing APPSTORE_REVIEW_EMAIL"
+          if [ -n "$missing" ]; then
+            echo "::error::Für Texte + Screenshots fehlen GitHub-Secrets:$missing (siehe zaehlbrett/APPSTORE.md). Der Build selbst ist trotzdem hochgeladen."
+            exit 1
+          fi
+          RI=fastlane/metadata/review_information
+          mkdir -p "$RI"
+          printf '%s' "$REVIEW_FIRST_NAME" > "$RI/first_name.txt"
+          printf '%s' "$REVIEW_LAST_NAME"  > "$RI/last_name.txt"
+          printf '%s' "$REVIEW_PHONE"      > "$RI/phone_number.txt"
+          printf '%s' "$REVIEW_EMAIL"      > "$RI/email_address.txt"
+          printf '%s' "Kein Login nötig. Die App speichert nur lokal auf dem Gerät (optional iCloud-Abgleich)." > "$RI/notes.txt"
+
+          fastlane deliver \
+            --api_key_path "$RUNNER_TEMP/keys/api_key.json" \
+            --app_identifier zaehlbrett.app \
+            --app_version "$VERSION" \
+            --metadata_path fastlane/metadata \
+            --screenshots_path fastlane/screenshots \
+            --app_rating_config_path fastlane/rating.json \
+            --skip_binary_upload true \
+            --overwrite_screenshots true \
+            --submit_for_review false \
+            --automatic_release false \
+            --force true \
+            --precheck_include_in_app_purchases false
+
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

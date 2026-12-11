@@ -1,0 +1,1 @@
+Erste Version: Scheine und Münzen zählen, Gesamtsumme sehen, Wechselgeld abziehen, Zählungen speichern und als PDF, Text oder Tabelle weitergeben. Vor dem Löschen fragt die App nach, danach lässt es sich noch kurz rückgängig machen. In den Einstellungen: iCloud-Abgleich, Vibration und Hell/Dunkel.

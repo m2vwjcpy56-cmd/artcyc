@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#138067"/>
+      <stop offset="1" stop-color="#0B5444"/>
+    </linearGradient>
+    <radialGradient id="gold" cx="0.38" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#F6DE8C"/>
+      <stop offset="1" stop-color="#BF9230"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- Scheine, leicht versetzt gestapelt -->
+  <g transform="rotate(-8 512 470)">
+    <rect x="196" y="300" width="560" height="300" rx="34" fill="#FFFFFF" opacity="0.35"/>
+    <rect x="226" y="340" width="560" height="300" rx="34" fill="#FFFFFF"/>
+    <rect x="266" y="380" width="140" height="220" rx="18" fill="#D8EFE6"/>
+    <rect x="680" y="370" width="26" height="240" rx="8" fill="#BFE3D5"/>
+  </g>
+  <!-- Münze mit Eurozeichen -->
+  <circle cx="660" cy="680" r="190" fill="#0B5444" opacity="0.35"/>
+  <circle cx="650" cy="665" r="185" fill="url(#gold)"/>
+  <circle cx="650" cy="665" r="150" fill="none" stroke="#9C7520" stroke-width="10" opacity="0.45"/>
+  <text x="650" y="738" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="210" fill="#5E440F">€</text>
+</svg>

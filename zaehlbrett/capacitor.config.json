@@ -1,0 +1,9 @@
+{
+  "appId": "zaehlbrett.app",
+  "appName": "Zählbrett",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#DCEDE3"
+  }
+}
