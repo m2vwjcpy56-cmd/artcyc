@@ -102,6 +102,10 @@ Deno.serve(async (req: Request) => {
     "Beispiel: {\"canonical\":\"RV Pfeil Magstadt\",\"country\":\"DE\",\"isClub\":true,\"duplicateOf\":null}";
 
   let aiText = "";
+  // Welches Modell OpenRouter tatsaechlich genommen hat — bei einer Kette
+  // (siehe _shared/llm.ts) nicht unbedingt das erste. Steht in der Antwort,
+  // damit sich nach einem Modellwechsel pruefen laesst, ob er greift.
+  let usedModel = "";
   try {
     const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -130,6 +134,7 @@ Deno.serve(async (req: Request) => {
     }
     const j = await res.json();
     aiText = j?.choices?.[0]?.message?.content ?? "";
+    usedModel = String(j?.model ?? "");
   } catch (e) {
     return new Response(JSON.stringify({ error: "llm fetch failed" }), { status: 502, headers: jsonHeaders(req) });
   }
@@ -142,6 +147,7 @@ Deno.serve(async (req: Request) => {
     isClub: parsed.isClub !== false,
     duplicateOf: (typeof parsed.duplicateOf === "string" && candidates.includes(parsed.duplicateOf))
       ? parsed.duplicateOf : null,
+    model: usedModel,
   };
   return new Response(JSON.stringify(out), { headers: jsonHeaders(req) });
 });
