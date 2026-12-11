@@ -18,7 +18,7 @@
 // @ts-ignore Deno-Runtime
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY") ?? "";
 // @ts-ignore Deno-Runtime
-const OPENROUTER_MODEL   = Deno.env.get("OPENROUTER_MODEL") ?? "google/gemini-2.5-flash";
+const OPENROUTER_MODEL   = Deno.env.get("OPENROUTER_MODEL") ?? "google/gemini-3.5-flash";
 // @ts-ignore Deno-Runtime
 const APP_REFERER        = Deno.env.get("APP_REFERER") ?? "https://artcyc.vercel.app";
 // @ts-ignore Deno-Runtime

@@ -17,7 +17,7 @@
 // @ts-ignore Deno-Runtime
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY") ?? "";
 // @ts-ignore Deno-Runtime
-// Default-Modell: `google/gemini-2.5-flash` — sehr starkes multi-
+// Default-Modell: `google/gemini-3.5-flash` — sehr starkes multi-
 // language pre-training (Google-typisch), günstig (~$0.30/$2.50 pro
 // M tokens), gutes Instruction-Following. gpt-4o-mini hatte
 // Probleme die Sprach-Anweisungen zu befolgen wenn der Großteil
@@ -30,7 +30,7 @@ const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY") ?? "";
 //     Following, aber ~3× teurer ($1/$5)
 //   openai/gpt-4o-mini          — günstigste Option ($0.15/$0.60),
 //     aber multilingual unzuverlässig
-const OPENROUTER_MODEL   = Deno.env.get("OPENROUTER_MODEL") ?? "google/gemini-2.5-flash";
+const OPENROUTER_MODEL   = Deno.env.get("OPENROUTER_MODEL") ?? "google/gemini-3.5-flash";
 // Optional: für OpenRouter-Analytics — zeigt auf welcher Site die Calls landen.
 // Wenn leer, wird der Header ausgelassen.
 // @ts-ignore Deno-Runtime

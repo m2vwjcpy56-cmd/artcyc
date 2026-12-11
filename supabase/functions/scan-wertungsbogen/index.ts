@@ -11,18 +11,18 @@
 // Body:  { image: "data:image/jpeg;base64,…" }
 // Antwort: { ok:true, data:{ …stammdaten…, exercises:[…] } }  | { ok:false, error }
 //
-// Default-Modell: google/gemini-2.5-flash (vision). Override via
+// Default-Modell: google/gemini-3.5-flash (vision). Override via
 // OPENROUTER_VISION_MODEL. OPENROUTER_API_KEY ist projektweit gesetzt.
 // =============================================================
 
 // @ts-ignore Deno-Runtime
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY") ?? "";
 // @ts-ignore Deno-Runtime
-const VISION_MODEL = Deno.env.get("OPENROUTER_VISION_MODEL") ?? Deno.env.get("OPENROUTER_MODEL") ?? "google/gemini-2.5-flash";
+const VISION_MODEL = Deno.env.get("OPENROUTER_VISION_MODEL") ?? Deno.env.get("OPENROUTER_MODEL") ?? "google/gemini-3.5-flash";
 // Modell für die Übungstabelle. Standard = schnelles Flash (Pro war zu langsam
 // → Edge-Timeouts/Totalausfall). Bei Bedarf per Env auf ein stärkeres Modell.
 // @ts-ignore Deno-Runtime
-const VISION_TABLE_MODEL = Deno.env.get("OPENROUTER_VISION_TABLE_MODEL") ?? "google/gemini-2.5-flash";
+const VISION_TABLE_MODEL = Deno.env.get("OPENROUTER_VISION_TABLE_MODEL") ?? "google/gemini-3.5-flash";
 // @ts-ignore Deno-Runtime
 const APP_REFERER = Deno.env.get("APP_REFERER") ?? "https://artcyc.vercel.app";
 // @ts-ignore Deno-Runtime
