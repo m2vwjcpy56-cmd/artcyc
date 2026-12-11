@@ -5458,8 +5458,12 @@ export default function App() {
     return [...byId.values()];
   }, []);
   const newRowId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+  // Die Erfassungsmaske vergibt schon eine echte UUID (uid()); ältere Import-Pfade
+  // bauen aber Kennungen wie „imp_<übung>_3_1765…". Die darf die Datenbank nicht
+  // sehen (Spalte ist uuid) — für die gibt es eine frische.
+  const istUuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
   const sessionBlobToRow = useCallback((s) => ({
-    id: s.id || newRowId(),
+    id: istUuid(s.id) ? s.id : newRowId(),
     athlete_id: s.athleteId || s.athlete_id || null,
     exercise_id: s.exerciseId || s.exercise_id,
     date: s.date,
@@ -5476,8 +5480,9 @@ export default function App() {
     for (const item of (newList || [])) {
       if (!item) continue;
       const norm = normalizeFn(item);
-      const changed = !item.id || !oldNorm.has(item.id) || oldNorm.get(item.id) !== JSON.stringify(norm);
-      if (changed) ops.push({ entity, action: 'upsert', row: { ...norm, id: item.id || newRowId() } });
+      const bekannt = item.id && oldNorm.has(item.id);
+      const changed = !bekannt || oldNorm.get(item.id) !== JSON.stringify(norm);
+      if (changed) ops.push({ entity, action: 'upsert', row: { ...norm, id: bekannt || istUuid(item.id) ? item.id : newRowId() } });
     }
     return ops;
   }, []);
@@ -5510,6 +5515,18 @@ export default function App() {
     window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, [flushOutbox]);
+
+  // Nachzügler automatisch nachtragen. Das `online`-Ereignis reicht nicht: in einer
+  // Halle mit einem Balken war der Browser nie „offline" — er hat nur jede Anfrage
+  // verloren. Also so lange im Takt nachfassen, bis die Outbox leer ist. Außerdem
+  // beim Zurückkehren auf den Tab, da pausieren Timer im Hintergrund.
+  useEffect(() => {
+    if (!outboxCount) return;
+    const tick = () => { if (!document.hidden) flushOutbox(); };
+    const id = setInterval(tick, 20000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [outboxCount, flushOutbox]);
 
   // Beim Start: Alt-Session-Outbox migrieren, offline erfasste (noch nicht gesyncte)
   // Datensätze optimistisch anzeigen (überleben so einen Reload) und — falls online —
@@ -5665,12 +5682,21 @@ export default function App() {
   }), []);
 
   // Phase 9d-3: Diff-basierter Sync Blob → DB-Tabellen
+  // Gibt { errors, failed } zurück: `failed` sind Outbox-Ops für alles, was NICHT
+  // am Server angekommen ist. Vorher endete ein fehlgeschlagener Schreibvorgang in
+  // einem console.warn — der Eintrag war danach still weg (Blob speichert bei
+  // migrierten Konten keine Sessions mehr, und refreshSessions holt den Serverstand).
+  // Genau das hat Hannah gemeldet. Jede Zeile trägt jetzt eine Client-id und geht
+  // per Upsert raus, damit der Nachzügler aus der Outbox keine Dublette anlegt.
   const syncSessionsToDb = useCallback(async (oldSessions, newSessions) => {
+    const errors = [];
+    const failed = [];
     const oldById = new Map((oldSessions || []).filter(s => s && s.id).map(s => [s.id, s]));
     const newById = new Map((newSessions || []).filter(s => s && s.id).map(s => [s.id, s]));
     const toInsert = (newSessions || []).filter(s => !s || !s.id || !oldById.has(s.id));
     if (toInsert.length > 0) {
       const payload = toInsert.map(s => ({
+        id: istUuid(s && s.id) ? s.id : newRowId(),
         athlete_id: s.athleteId || s.athlete_id || null,
         exercise_id: s.exerciseId || s.exercise_id,
         date: s.date,
@@ -5683,8 +5709,13 @@ export default function App() {
         rep_count: s.repCount || s.rep_count || null
       })).filter(p => p.exercise_id);
       if (payload.length > 0) {
-        const { error } = await bulkInsertSessions(payload);
-        if (error) console.warn('Session bulk insert:', error.message);
+        let error = null;
+        try { ({ error } = await upsertSessions(payload)); } catch (e) { error = e; }
+        if (error) {
+          console.warn('Session bulk insert:', error.message || error);
+          errors.push(error.message || String(error));
+          failed.push(...payload.map(row => ({ entity: 'session', action: 'upsert', row })));
+        }
       }
     }
     // UPDATES — vorhandene Sessions, deren Inhalt sich geändert hat
@@ -5703,61 +5734,89 @@ export default function App() {
         wr(old) !== wr(s) ||
         rc(old) !== rc(s);
       if (!changed) continue;
-      const { error } = await updateSession(s.id, {
-        date: s.date,
-        entries: s.entries || [],
-        notes: s.notes || '',
-        exercise_id: s.exerciseId || s.exercise_id,
-        with_rope: wr(s),
-        rep_count: rc(s)
-      });
-      if (error) console.warn('Session update:', error.message);
-    }
-    for (const o of (oldSessions || [])) {
-      if (o && o.id && !newById.has(o.id)) {
-        const { error } = await deleteSession(o.id);
-        if (error) console.warn('Session delete:', error.message);
+      let error = null;
+      try {
+        ({ error } = await updateSession(s.id, {
+          date: s.date,
+          entries: s.entries || [],
+          notes: s.notes || '',
+          exercise_id: s.exerciseId || s.exercise_id,
+          with_rope: wr(s),
+          rep_count: rc(s)
+        }));
+      } catch (e) { error = e; }
+      if (error) {
+        console.warn('Session update:', error.message || error);
+        errors.push(error.message || String(error));
+        failed.push({ entity: 'session', action: 'upsert', row: sessionBlobToRow(s) });
       }
     }
-  }, []);
+    // Löschen. Ein Diff, der ALLES wegräumen will, ist kein Löschwunsch, sondern
+    // ein veralteter Stand (z. B. ein zweiter Speichervorgang auf einer Ansicht,
+    // die den eben erfassten Eintrag noch nicht kennt). Dann lieber nichts tun.
+    const toDelete = (oldSessions || []).filter(o => o && o.id && !newById.has(o.id));
+    const alleWeg = toDelete.length > 0 && (newSessions || []).length === 0 && (oldSessions || []).length > 1;
+    if (alleWeg) {
+      console.warn('Sessions-Diff wollte alle', toDelete.length, 'Zeilen löschen — abgelehnt (veralteter Stand).');
+    } else {
+      for (const o of toDelete) {
+        let error = null;
+        try { ({ error } = await deleteSession(o.id)); } catch (e) { error = e; }
+        if (error) {
+          console.warn('Session delete:', error.message || error);
+          errors.push(error.message || String(error));
+          failed.push({ entity: 'session', action: 'delete', row: { id: o.id } });
+        }
+      }
+    }
+    return { errors, failed };
+  }, [sessionBlobToRow]);
 
   // Generischer Diff-Sync für upsertable Entitäten (competitions, programs, exercises)
-  // Gibt eine Liste der aufgetretenen Fehler zurück (leer = alles ok), damit
-  // save() echte Speicherfehler sichtbar machen kann (nicht mehr still schlucken).
-  const syncListToDb = useCallback(async (oldList, newList, upsertFn, deleteFn, normalizeFn) => {
+  // Gibt { errors, failed } zurück. `failed` sind Outbox-Ops für alles, was nicht
+  // durchkam — `entity` null (Übungen) heißt: keine Outbox, nur Fehlermeldung.
+  const syncListToDb = useCallback(async (oldList, newList, upsertFn, deleteFn, normalizeFn, entity = null) => {
     const errors = [];
+    const failed = [];
+    const merke = (op) => { if (entity) failed.push({ entity, ...op }); };
     const oldById = new Map((oldList || []).filter(x => x && x.id).map(x => [x.id, x]));
     const newById = new Map((newList || []).filter(x => x && x.id).map(x => [x.id, x]));
-    // Inserts (kein id) + Updates (id mit anderem Inhalt)
+    // Inserts + Updates. Auch neue Zeilen bekommen eine Client-id, damit ein
+    // Nachzügler aus der Outbox dieselbe Zeile trifft statt eine zweite anzulegen.
     for (const item of (newList || [])) {
       if (!item) continue;
       const payload = normalizeFn(item);
-      if (!item.id) {
-        // INSERT
-        const { error } = await upsertFn(payload);
-        if (error) { console.warn('Upsert (insert):', error.message); errors.push(error.message); }
-      } else if (oldById.has(item.id)) {
-        // UPDATE — nur wenn sich Inhalt geändert hat (deep equal vereinfacht)
+      const istUpdate = item.id && oldById.has(item.id);
+      const row = { ...payload, id: istUpdate || istUuid(item.id) ? item.id : newRowId() };
+      if (istUpdate) {
         const oldStr = JSON.stringify(normalizeFn(oldById.get(item.id)));
-        const newStr = JSON.stringify(payload);
-        if (oldStr !== newStr) {
-          const { error } = await upsertFn({ ...payload, id: item.id });
-          if (error) { console.warn('Upsert (update):', error.message); errors.push(error.message); }
-        }
-      } else {
-        // ID gesetzt aber nicht in alt → eingeschmuggelt von außen, INSERT
-        const { error } = await upsertFn({ ...payload, id: item.id });
-        if (error) { console.warn('Upsert (new-id):', error.message); errors.push(error.message); }
+        if (oldStr === JSON.stringify(payload)) continue; // unverändert
+      }
+      let error = null;
+      try { ({ error } = await upsertFn(row)); } catch (e) { error = e; }
+      if (error) {
+        console.warn('Upsert:', error.message || error);
+        errors.push(error.message || String(error));
+        merke({ action: 'upsert', row });
       }
     }
-    // DELETES
-    for (const o of (oldList || [])) {
-      if (o && o.id && !newById.has(o.id)) {
-        const { error } = await deleteFn(o.id);
-        if (error) { console.warn('Delete:', error.message); errors.push(error.message); }
+    // DELETES — wie bei den Sessions: ein Diff, der alles löschen will, ist ein
+    // veralteter Stand, kein Löschwunsch.
+    const toDelete = (oldList || []).filter(o => o && o.id && !newById.has(o.id));
+    if (toDelete.length > 0 && (newList || []).length === 0 && (oldList || []).length > 1) {
+      console.warn('Listen-Diff wollte alle', toDelete.length, 'Zeilen löschen — abgelehnt (veralteter Stand).');
+      return { errors, failed };
+    }
+    for (const o of toDelete) {
+      let error = null;
+      try { ({ error } = await deleteFn(o.id)); } catch (e) { error = e; }
+      if (error) {
+        console.warn('Delete:', error.message || error);
+        errors.push(error.message || String(error));
+        merke({ action: 'delete', row: { id: o.id } });
       }
     }
-    return errors;
+    return { errors, failed };
   }, []);
 
   // Normalizer: Blob-Shape → DB-Shape (für upserts)
@@ -5990,7 +6049,7 @@ export default function App() {
     return p.owner_id === undefined || p.owner_id === (session?.user?.id || null);
   }, [selectedAthleteId, session?.user?.id]);
 
-  const save = useCallback(async (next) => {
+  const saveImpl = useCallback(async (next) => {
     setActiveDb(next.uci_custom);
 
     // Athleten-Scope für DB-Sync:
@@ -6014,11 +6073,15 @@ export default function App() {
     if (data && data.migrated_to_tables) {
       const syncErrors = [];
       const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+      // Alles, was der Server NICHT angenommen hat. Landet unten in der Outbox und
+      // bleibt sichtbar — „online" heißt bei wackeligem Empfang nicht „angekommen".
+      const gescheitert = [];
       try {
         // Übungen: offline (noch) nicht in die Outbox — werden selten offline erstellt.
         if (catalogWritable && next.exercises && !offline) {
           const current = dbExercises.map(dbExerciseToBlob);
-          syncErrors.push(...(await syncListToDb(current, next.exercises, upsertExercise, deleteExercise, normalizeExercise) || []));
+          const r = await syncListToDb(current, next.exercises, upsertExercise, deleteExercise, normalizeExercise);
+          syncErrors.push(...(r?.errors || []));
           await refreshExercises();
         }
         if (catalogWritable && next.programs) {
@@ -6028,8 +6091,12 @@ export default function App() {
             const ops = diffToUpsertOps(current, next.programs, normalizeProgram, 'program');
             if (ops.length) { enqueueOps(ops); setDbPrograms(prev => mergeRows(prev, ops.map(o => o.row))); }
           } else {
-            syncErrors.push(...(await syncListToDb(current, next.programs, upsertProgram, deleteProgram, normalizeProgram) || []));
+            const r = await syncListToDb(current, next.programs, upsertProgram, deleteProgram, normalizeProgram, 'program');
+            syncErrors.push(...(r?.errors || []));
+            gescheitert.push(...(r?.failed || []));
             await refreshPrograms();
+            const rows = (r?.failed || []).filter(o => o.action === 'upsert').map(o => o.row);
+            if (rows.length) setDbPrograms(prev => mergeRows(prev, rows));
           }
         }
         if (next.sessions) {
@@ -6042,8 +6109,13 @@ export default function App() {
             const rows = newOnes.filter(s => !s.id || !oldIds.has(s.id)).map(sessionBlobToRow).filter(r => r.exercise_id);
             if (rows.length) { enqueueOps(rows.map(r => ({ entity: 'session', action: 'upsert', row: r }))); setDbSessions(prev => mergeRows(prev, rows)); }
           } else {
-            await syncSessionsToDb(current, newOnes);
+            const r = await syncSessionsToDb(current, newOnes);
+            syncErrors.push(...(r?.errors || []));
+            gescheitert.push(...(r?.failed || []));
             await refreshSessions();
+            // Nach dem Neuladen wieder einblenden: der Server kennt die Zeile ja nicht.
+            const rows = (r?.failed || []).filter(o => o.action === 'upsert').map(o => o.row);
+            if (rows.length) setDbSessions(prev => mergeRows(prev, rows));
           }
         }
         if (next.competitions) {
@@ -6054,17 +6126,24 @@ export default function App() {
             const ops = diffToUpsertOps(current, newOnes, normalizeCompetition, 'competition');
             if (ops.length) { enqueueOps(ops); setDbCompetitions(prev => mergeRows(prev, ops.map(o => o.row))); }
           } else {
-            syncErrors.push(...(await syncListToDb(current, newOnes, upsertCompetition, deleteCompetition, normalizeCompetition) || []));
+            const r = await syncListToDb(current, newOnes, upsertCompetition, deleteCompetition, normalizeCompetition, 'competition');
+            syncErrors.push(...(r?.errors || []));
+            gescheitert.push(...(r?.failed || []));
             await refreshCompetitions();
+            const rows = (r?.failed || []).filter(o => o.action === 'upsert').map(o => o.row);
+            if (rows.length) setDbCompetitions(prev => mergeRows(prev, rows));
           }
         }
       } catch (e) {
         console.warn('DB-Sync fehlgeschlagen:', e);
         syncErrors.push(String(e?.message || e));
       }
+      if (gescheitert.length) enqueueOps(gescheitert);
       if (syncErrors.length > 0) {
         setCloudStatus('error');
-        setSaveError('Speichern in der Cloud fehlgeschlagen: ' + syncErrors[0]);
+        setSaveError(gescheitert.length
+          ? `Die Verbindung hat nicht gereicht — ${gescheitert.length === 1 ? 'der Eintrag wartet' : `${gescheitert.length} Einträge warten`} und ${gescheitert.length === 1 ? 'wird' : 'werden'} automatisch nachgetragen.`
+          : 'Speichern in der Cloud fehlgeschlagen: ' + syncErrors[0]);
       }
     }
 
@@ -6094,6 +6173,17 @@ export default function App() {
     selectedAthleteId, isOwnAthlete, programInView, selectedAthlete,
     enqueueOps, mergeRows, diffToUpsertOps, sessionBlobToRow
   ]);
+
+  // Speichervorgänge hintereinander, nie nebeneinander. Wer in der Halle zügig
+  // einen Satz nach dem anderen einträgt, löste sonst zwei Abgleiche gleichzeitig
+  // aus — beide auf demselben alten Stand. Die Reihe sorgt dafür, dass der zweite
+  // erst anfängt, wenn der erste samt Neuladen durch ist.
+  const saveKette = useRef(Promise.resolve());
+  const save = useCallback((next) => {
+    const lauf = saveKette.current.catch(() => {}).then(() => saveImpl(next));
+    saveKette.current = lauf;
+    return lauf;
+  }, [saveImpl]);
 
   const resetAll = useCallback(() => {
     if (confirm('Wirklich ALLES lokale Daten zurücksetzen? (Account bleibt bestehen)')) {
@@ -6292,7 +6382,7 @@ export default function App() {
       {isOnlineWeb && outboxCount > 0 && (
         <div className="fixed top-0 inset-x-0 z-50 bg-[#34C759] text-white text-[13px] font-semibold px-4 py-1.5 text-center"
              style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
-          Synchronisiere {outboxCount} {outboxCount === 1 ? 'Eintrag' : 'Einträge'} …
+          {outboxCount === 1 ? '1 Eintrag wird' : `${outboxCount} Einträge werden`} nachgetragen — nichts geht verloren
         </div>
       )}
       {/* Mobile Header — iOS Navigation Bar Style */}
