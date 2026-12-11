@@ -6559,7 +6559,7 @@ function IOSList({ children, header, footer }) {
 }
 
 // iOS Listenelement mit Pfeil rechts
-function IOSListRow({ onClick, children, trailing, className = '' }) {
+function IOSListRow({ onClick, children, trailing, leading, className = '' }) {
   // <div role="button"> {t('common.insteadOf')} <button>: manche Zeilen tragen eigene Knöpfe
   // (Kopieren/Löschen) — Knopf-in-Knopf ist ungültiges HTML.
   return (
@@ -6569,6 +6569,7 @@ function IOSListRow({ onClick, children, trailing, className = '' }) {
       onClick={onClick}
       onKeyDown={onClick ? (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onClick(e); } } : undefined}
       className={'w-full text-left px-4 py-3.5 flex items-center gap-3 active:bg-[#D1D1D6]/40 transition ' + (onClick ? 'cursor-pointer ' : '') + className}>
+      {leading}
       <div className="flex-1 min-w-0">{children}</div>
       {trailing !== undefined ? trailing : <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />}
     </div>
@@ -17956,6 +17957,7 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
       const athlete = athletes.find(a => a.id === c.athlete_id);
       return (
         <IOSListRow key={c.id} onClick={() => setViewId(c.id)}
+          leading={<div className="w-[42px] h-[42px] rounded-[10px] bg-[#FF9500]/15 flex items-center justify-center shrink-0"><Trophy size={20} strokeWidth={2.1} className="text-[#FF9500]" /></div>}
           trailing={<div className="flex items-center gap-2 shrink-0">{final !== null && <div className="text-right"><div className="text-[14px] font-bold text-slate-900 dark:text-white leading-none tabular-nums">{final.toFixed(2)}</div><div className="text-[10px] text-[#8E8E93] uppercase tracking-wide font-medium mt-0.5">{t('common.pts')}</div></div>}<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" /></div>}>
           <div className="font-medium text-[15px] truncate">{c.name}</div>
           <div className="text-[13px] text-[#8E8E93] mt-0.5 truncate">
