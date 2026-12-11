@@ -110,12 +110,13 @@ Deno.serve(async (req: Request) => {
         model: OPENROUTER_MODEL,
         temperature: 0.2,
         // Gemini 3.x denkt vor der Antwort, und das Denken zaehlt gegen
-        // `max_tokens`. `reasoning: { enabled: false }` hat daran nichts
-        // geaendert — mit 320 kam „Du verlierst während der Ü", mit 700 noch
-        // „Du ver". Also Platz fuer beides. Die Laenge der Antwort begrenzt
-        // ohnehin die Anweisung („maximal 4 kurze Saetze"), nicht dieser Wert.
+        // `max_tokens` — mit 220 blieb von der Zusammenfassung ein halber Satz
+        // uebrig. Abschalten geht NICHT: OpenRouter antwortet auf
+        // `reasoning: { enabled: false }` mit „Reasoning is mandatory for this
+        // endpoint and cannot be disabled." Also Platz fuer beides. Die Laenge
+        // der Antwort begrenzt ohnehin die Anweisung („maximal 4 kurze
+        // Saetze"), nicht dieser Wert.
         max_tokens: scope === "sportler" ? 4000 : 3000,
-        reasoning: { enabled: false },
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

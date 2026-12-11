@@ -113,7 +113,6 @@ Deno.serve(async (req: Request) => {
         model: OPENROUTER_MODEL,
         temperature: 0,
         max_tokens: 2000,
-        reasoning: { enabled: false },
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

@@ -117,7 +117,6 @@ async function callVision(systemPrompt: string, dataUrl: string, maxTokens: numb
       model: model || VISION_MODEL,
       temperature: 0,
       max_tokens: maxTokens,
-      reasoning: { enabled: false },
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: [
@@ -231,7 +230,7 @@ Deno.serve(async (req: Request) => {
     // 1) Stammdaten — muss klappen (außer im reinen Korrektur-Durchlauf)
     let stammData: any = {};
     if (!tableOnly) {
-      const stamm = await callVision(STAMM_PROMPT, dataUrl, 1200);
+      const stamm = await callVision(STAMM_PROMPT, dataUrl, 4000);
       if (!stamm.data) {
         return new Response(JSON.stringify({ ok: false, error: stamm.error || "Antwort nicht lesbar" }), { status: 502, headers: jsonHeaders(req) });
       }
