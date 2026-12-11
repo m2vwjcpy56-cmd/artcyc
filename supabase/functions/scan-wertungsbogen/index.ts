@@ -117,6 +117,7 @@ async function callVision(systemPrompt: string, dataUrl: string, maxTokens: numb
       model: model || VISION_MODEL,
       temperature: 0,
       max_tokens: maxTokens,
+      reasoning: { enabled: false },
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: [

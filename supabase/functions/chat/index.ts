@@ -471,6 +471,7 @@ async function callOpenRouter(systemPrompt: string, messages: any[], langTail: s
       tools: TOOLS,
       tool_choice: "auto",
       max_tokens: 1500,
+      reasoning: { enabled: false },
     }),
   });
   if (!res.ok) {
@@ -490,6 +491,7 @@ async function callOpenRouterStream(systemPrompt: string, messages: any[], langT
       tools: TOOLS,
       tool_choice: "auto",
       max_tokens: 1500,
+      reasoning: { enabled: false },
       stream: true,
     }),
   });

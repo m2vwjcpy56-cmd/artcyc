@@ -109,7 +109,8 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({
         model: OPENROUTER_MODEL,
         temperature: 0.2,
-        max_tokens: scope === "sportler" ? 320 : 220,
+        max_tokens: scope === "sportler" ? 700 : 500,
+        reasoning: { enabled: false },
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
