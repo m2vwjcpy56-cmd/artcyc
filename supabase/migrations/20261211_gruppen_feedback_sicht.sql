@@ -77,4 +77,8 @@ as $$
    order by a.name, a.last_name
 $$;
 
-grant execute on function public.group_member_names(uuid) to authenticated;
+-- Funktionen haben per Vorgabe EXECUTE fuer PUBLIC. Anonym antwortet sie zwar
+-- leer (leads_group ist dann falsch), aber was nur die Leitung angeht, soll
+-- auch nur fuer Angemeldete aufrufbar sein.
+revoke execute on function public.group_member_names(uuid) from public, anon;
+grant  execute on function public.group_member_names(uuid) to authenticated;
