@@ -28,7 +28,13 @@ jobs:
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # NICHT auf `latest` zurueckstellen, ohne die Aufrufe unten zu
+          # pruefen: Mit dem Sprung auf 3.x brach genau das. `--project-ref`
+          # ist abgekuendigt (jetzt `--remote=<ref>`), und jede Aenderung an
+          # einem gehosteten Projekt verlangt `--yes`. Beides fehlte, der
+          # Deploy scheiterte ab dem 11.12.2026 still an „Confirmation
+          # required" — niemand sah es, weil nur der Workflow rot wurde.
+          version: 3.6.0
 
       - name: Verify token + CLI
         env:
@@ -94,7 +100,7 @@ jobs:
               return 0
             fi
             echo "Setting $name on Supabase..."
-            supabase secrets set "$name=$val" --project-ref "$SUPABASE_PROJECT_REF"
+            supabase secrets set "$name=$val" --remote="$SUPABASE_PROJECT_REF" --yes
           }
           push_secret RESEND_API_KEY      "$RESEND_API_KEY"
           push_secret FEEDBACK_EMAIL      "$FEEDBACK_EMAIL"
@@ -124,5 +130,5 @@ jobs:
               continue
             fi
             echo "Deploying function: $name"
-            supabase functions deploy "$name" --project-ref "$SUPABASE_PROJECT_REF"
+            supabase functions deploy "$name" --remote="$SUPABASE_PROJECT_REF" --yes
           done
