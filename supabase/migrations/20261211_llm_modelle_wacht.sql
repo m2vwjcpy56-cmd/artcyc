@@ -24,3 +24,13 @@ revoke all on public.llm_model_state from authenticated, anon;
 
 comment on table public.llm_model_state is
   'Merkzettel von model-check: welche KI-Modelle zuletzt fehlten und wann gemeldet wurde. Nur die Edge-Function schreibt hier.';
+
+-- Zeitplan: taeglich 07:20 UTC, kurz nach der Ablauf-Erinnerung (07:00), damit
+-- nicht zwei Mails gleichzeitig eintreffen. Der Aufruf traegt den Anon-Key
+-- (oeffentlich) und `x-cron-secret` aus dem Secret MODEL_CHECK_SECRET —
+-- derselbe Weg wie bei `expiry-reminder`.
+--
+-- Hier steht bewusst nur der Kommentar und nicht der Befehl: In der Datei
+-- stuenden sonst Anon-Key und Geheimnis im Klartext im Repo. Eingerichtet am
+-- 11.12.2026 ueber den SQL-Editor; nachzusehen mit
+--   select jobname, schedule from cron.job;
