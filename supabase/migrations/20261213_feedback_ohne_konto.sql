@@ -24,7 +24,11 @@
 --   * `exercises` hängt an `owner_id` (Konto), NICHT an einem Sportler.
 --     Eine Übungsliste „des Sportlers" gibt es also gar nicht. Zur Auswahl
 --     kommen deshalb die Übungen aus seinen bisherigen Rückmeldungen plus
---     der Reglement-Katalog (`uci_exercises`, für anon ohnehin lesbar).
+--     eine Reglement-Suche.
+--   * `uci_exercises` ist NICHT für anon lesbar — die Policy
+--     `uci_exercises_select_authenticated` gilt nur für Angemeldete. Hier stand
+--     zunächst das Gegenteil, und die Suche kam im Test leer zurück. Deshalb
+--     `feedback_link_uci_search` weiter unten.
 --   * `athletes` hat kein `deleted_at` — Sportler werden anders entfernt.
 
 -- -------------------------------------------------------------
@@ -410,6 +414,47 @@ grant execute on function public.revoke_feedback_link(uuid) to authenticated;
 grant execute on function public.feedback_link_open(text) to anon, authenticated;
 grant execute on function public.feedback_link_exercises(text, uuid) to anon, authenticated;
 grant execute on function public.feedback_link_submit(text, uuid, text, text, text, text, text, text, date) to anon, authenticated;
+
+-- -------------------------------------------------------------
+-- 8. Reglement-Suche am Link (OHNE Anmeldung)
+-- -------------------------------------------------------------
+-- Die Tabelle dafür für `anon` freizugeben wäre zu viel: in der Aufbereitung
+-- des Katalogs steckt Arbeit (siehe Memory „Reglement-Katalog"). Wer den
+-- QR-Code aus der Halle hat, darf suchen — und höchstens 30 Zeilen sehen.
+
+create or replace function public.feedback_link_uci_search(
+  input_code text,
+  term text,
+  disziplin text default '1er'
+)
+returns table (code text, name text, points numeric)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  c text := upper(regexp_replace(coalesce(input_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  q text := trim(coalesce(term, ''));
+begin
+  if not exists (select 1 from feedback_links fl where fl.code = c and fl.revoked_at is null) then
+    raise exception 'Dieser Link ist nicht (mehr) gültig.';
+  end if;
+  if length(q) < 2 then return; end if;
+
+  return query
+    select u.code, u.name_de, u.points
+      from uci_exercises u
+     where u.version = '2026'
+       and u.discipline = coalesce(nullif(disziplin, ''), '1er')
+       -- Wer mit einer Ziffer anfängt, meint die Übungsnummer.
+       and case when q ~ '^[0-9]' then u.code ilike q || '%'
+                else u.name_de ilike '%' || q || '%' end
+     order by u.code
+     limit 30;
+end
+$$;
+
+grant execute on function public.feedback_link_uci_search(text, text, text) to anon, authenticated;
 
 comment on table public.feedback_links is
   'Schreib-Links für Rückmeldungen ohne Konto (QR-Code). Gibt NUR Schreibrecht, nie Einblick. Nicht mit groups.join_code verwechseln.';

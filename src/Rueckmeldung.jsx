@@ -89,12 +89,12 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
     if (sucheRef.current) clearTimeout(sucheRef.current);
     const q = suche.trim();
     if (q.length < 2) { setTreffer([]); return; }
-    const disziplin = uciDisziplin(info?.athleten?.find(a => a.id === sportler)?.discipline);
+    const disziplin = uciDisziplin(info?.athleten?.find(a => a.id === sportler)?.discipline) || '1er';
     sucheRef.current = setTimeout(async () => {
-      setTreffer(await searchUciExercises(q, { discipline: disziplin }));
+      setTreffer(await searchUciExercises(code, q, { discipline: disziplin }));
     }, 250);
     return () => { if (sucheRef.current) clearTimeout(sucheRef.current); };
-  }, [suche, sportler, info]);
+  }, [suche, sportler, info, code]);
 
   const uebungWaehlen = useCallback((name, c = '') => {
     setUebungName(name); setUebungCode(c);
@@ -373,8 +373,8 @@ function Uebungswahl({ t, vorschlaege, suche, setSuche, treffer, onWahl, onZu })
             treffer.length ? (
               <Liste>
                 {treffer.map(e => (
-                  <Zeile key={e.code} onClick={() => onWahl(e.name_de, e.code)}
-                    code={e.code} name={e.name_de} />
+                  <Zeile key={e.code} onClick={() => onWahl(e.name, e.code)}
+                    code={e.code} name={e.name} />
                 ))}
               </Liste>
             ) : (

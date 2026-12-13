@@ -1417,19 +1417,20 @@ export async function feedbackLinkSubmit({
   return { id: data };
 }
 
-/** Reglement-Suche für die Abgabeseite. Bewusst schlank: die volle Liste
- *  (2069 Übungen) zu laden wäre für ein Formular mit zwei Feldern absurd. */
-export async function searchUciExercises(term, { discipline = null, limit = 20 } = {}) {
+/** Reglement-Suche für die Abgabeseite.
+ *
+ *  Über eine eigene RPC, nicht über die Tabelle: `uci_exercises` ist nur für
+ *  `authenticated` lesbar (Policy `uci_exercises_select_authenticated`), und wer
+ *  über den QR-Code kommt, hat kein Konto — die direkte Abfrage kam leer zurück.
+ *  Die Tabelle dafür für jeden freizugeben wäre zu viel: in der Aufbereitung
+ *  steckt Arbeit. `feedback_link_uci_search` prüft stattdessen den Link und gibt
+ *  höchstens 30 Zeilen heraus. */
+export async function searchUciExercises(code, term, { discipline = '1er' } = {}) {
   const t = String(term || '').trim();
   if (t.length < 2) return [];
-  let q = supabase.from('uci_exercises')
-    .select('code, name_de, discipline, points')
-    .eq('version', '2026')
-    .limit(limit);
-  // Nummer oder Name? Wer „1175" tippt, meint die Nummer.
-  q = /^\d/.test(t) ? q.ilike('code', `${t}%`) : q.ilike('name_de', `%${t}%`);
-  if (discipline) q = q.eq('discipline', discipline);
-  const { data, error } = await q;
+  const { data, error } = await supabase.rpc('feedback_link_uci_search', {
+    input_code: code, term: t, disziplin: discipline || '1er',
+  });
   if (error) return [];
   return data || [];
 }

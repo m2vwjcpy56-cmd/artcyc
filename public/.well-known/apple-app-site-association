@@ -13,6 +13,11 @@
             "/": "/web",
             "?": { "einladung": "?*" },
             "comment": "Einladung aus einer Mail annehmen"
+          },
+          {
+            "/": "/web",
+            "?": { "rueckmeldung": "?*" },
+            "comment": "QR-Code aus der Halle: Rückmeldung abgeben, auch ohne Konto"
           }
         ]
       }
