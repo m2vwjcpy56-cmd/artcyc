@@ -12,8 +12,10 @@ import {
   SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
+import RueckmeldungAbgeben from './Rueckmeldung.jsx';
+import QrCode from './QrCode.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, groupByCode, fetchGroupMemberNames } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, groupByCode, fetchGroupMemberNames, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -5171,6 +5173,9 @@ export default function App() {
   const [inviteToken, setInviteToken] = useState(INVITE_TOKEN);
   // Gruppen-Link (?gruppe=CODE) — derselbe Weg, nur ohne Mail davor.
   const [gruppenLink, setGruppenLink] = useState(GROUP_LINK_CODE);
+  // Rückmelde-Link (?rueckmeldung=CODE) — der QR-Code vom Hallenrand. Führt
+  // auf eine eigene Seite ganz ohne Anmeldung, siehe weiter unten.
+  const [feedbackLink, setFeedbackLink] = useState(FEEDBACK_LINK_CODE);
   // Worum es geht — schon VOR der Anmeldung, damit der Login-Screen nicht nur
   // ein Login-Screen ist, auf dem man sich fragt, warum man hier gelandet ist.
   const [inviteInfo, setInviteInfo] = useState(null);
@@ -6276,6 +6281,22 @@ export default function App() {
       </div>
     </div>
   );
+
+  // Rückmelde-Link (?rueckmeldung=…) — vor ALLEM anderen, auch vor dem
+  // Passwort-Reset. Wer hier landet, hat einen QR-Code gescannt und will eine
+  // Rückmeldung abgeben, nicht die App benutzen. Angemeldet oder nicht spielt
+  // bewusst keine Rolle: der Lehrgangsleiter mit Konto soll denselben Code
+  // scannen können wie der Betreuer ohne.
+  if (feedbackLink) {
+    return <RueckmeldungAbgeben code={feedbackLink} onClose={() => {
+      setFeedbackLink(null);
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete('rueckmeldung');
+        window.history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
+      } catch { /* egal */ }
+    }} />;
+  }
 
   // Passwort-Reset-Link geklickt → neues Passwort setzen (vor allem anderen)
   if (recoveryMode) return <SetNewPasswordScreen onDone={() => {
@@ -13680,6 +13701,13 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
   // Der Beitritts-Code der geöffneten Gruppe. Kommt einzeln, weil die Spalte
   // seit 11.12.2026 nicht mehr in der Gruppenzeile steht.
   const [joinCode, setJoinCode] = useState(null);
+  // Rückmelde-Links (QR). NICHT derselbe Code wie oben: der Beitritts-Code gibt
+  // Einblick, dieser nur Schreibrecht. Siehe 20261213_feedback_ohne_konto.sql.
+  const [fbLinks, setFbLinks] = useState([]);
+  const [qrOffen, setQrOffen] = useState(null);     // { url, titel }
+  const [kopiert, setKopiert] = useState('');
+  // Mitglied in eine andere Gruppe verschieben (Aufstieg in Kader o. ä.).
+  const [verschiebe, setVerschiebe] = useState(null); // { mitglied, name }
 
   const load = useCallback(async () => {
     const [g, m] = await Promise.all([fetchGroups(), fetchGroupMembers()]);
@@ -13777,10 +13805,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
     const g = gruppen.find(x => x.id === offen);
     if (!g || !(g.created_by === myUserId
       || mitglieder.some(m => m.group_id === g.id && m.user_id === myUserId && m.role === 'leiter'))) {
-      setEinladungen([]); setJoinCode(null); return;
+      setEinladungen([]); setJoinCode(null); setFbLinks([]); return;
     }
     ladeEinladungen(offen);
     fetchGroupJoinCode(offen).then(setJoinCode);
+    fetchFeedbackLinks({ groupId: offen }).then(setFbLinks);
   }, [offen, gruppen, mitglieder, myUserId, ladeEinladungen]);
 
   const einladen = async () => {
@@ -13974,6 +14003,14 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
                       <option value="trainer">{t('group.roleTrainer')}</option>
                       <option value="leiter">{t('group.roleLeiter')}</option>
                     </select>
+                    {/* Verschieben steht VOR dem Entfernen: beim Aufstieg in
+                        den Kader war bis 13.12.2026 „rauswerfen und neu
+                        einladen" der einzige Weg — mit dem Risiko, dass der
+                        Beitritt nie kommt. */}
+                    <button onClick={() => { setFehler(''); setVerschiebe({ mitglied: m, name: mitgliedName(m) }); }}
+                      className="p-1.5 text-[#007AFF] active:opacity-60" aria-label={t('group.move')}>
+                      <ArrowUpCircle size={15} />
+                    </button>
                     <button onClick={async () => {
                       if (!confirm(t('group.removeTitle').replace('{name}', mitgliedName(m)) + '\n' + t('group.removeMessage'))) return;
                       await removeGroupMember(m.id); await load();
@@ -14075,6 +14112,54 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
           </IOSList>
         )}
 
+        {/* Rückmelde-Links. Bewusst UNTER dem Beitritts-Code und mit eigenem
+            Fuß-Text: die beiden sehen gleich aus, tun aber Gegenteiliges. Wer
+            sie verwechselt, gibt Einblick statt Schreibrecht. */}
+        {leitet(detail) && (
+          <IOSList header={t('fblink.manage')} footer={t('fblink.manageHint')}>
+            {fbLinks.length === 0 && (
+              <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('fblink.none')}</div>
+            )}
+            {fbLinks.map(l => {
+              const url = feedbackLinkUrl(l.code);
+              return (
+                <div key={l.id} className="px-4 py-3 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex-1 min-w-0 text-[13px] text-[#8E8E93] truncate font-mono">{url}</span>
+                    <button onClick={() => { navigator.clipboard?.writeText(url); setKopiert(l.id); setTimeout(() => setKopiert(''), 1800); }}
+                      className="text-[13px] text-[#007AFF] active:opacity-60 shrink-0 font-medium">
+                      {kopiert === l.id ? t('fblink.copied') : t('fblink.copy')}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-3 text-[12px] text-[#8E8E93]">
+                    <span className="flex-1">
+                      {l.use_count > 0 ? t('fblink.usedCount').replace('{n}', l.use_count) : t('fblink.usedNever')}
+                    </span>
+                    <button onClick={() => setQrOffen({ url, titel: detail.name })}
+                      className="text-[#007AFF] active:opacity-60">{t('fblink.showQr')}</button>
+                    <button onClick={async () => {
+                      if (!confirm(t('fblink.revokeConfirm'))) return;
+                      await revokeFeedbackLink(l.id);
+                      setFbLinks(await fetchFeedbackLinks({ groupId: detail.id }));
+                    }} className="text-[#FF3B30] active:opacity-60">{t('fblink.revoke')}</button>
+                  </div>
+                </div>
+              );
+            })}
+            <button onClick={async () => {
+              const r = await createFeedbackLink({ groupId: detail.id });
+              if (r.error) { setFehler(r.error.message); return; }
+              const frisch = await fetchFeedbackLinks({ groupId: detail.id });
+              setFbLinks(frisch);
+              // Direkt den QR zeigen: der Knopf wird fast immer gedrückt, weil
+              // gleich jemand davorsteht, der scannen soll.
+              if (r.code) setQrOffen({ url: feedbackLinkUrl(r.code), titel: detail.name });
+            }} className="w-full px-4 py-3 text-left text-[15px] text-[#FF9500] font-medium active:opacity-60">
+              {t('fblink.create')}
+            </button>
+          </IOSList>
+        )}
+
         <IOSList>
           {verwaltet(detail) ? (
             <button onClick={async () => {
@@ -14096,6 +14181,80 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
             }} className="w-full px-4 py-3 text-left text-[15px] text-[#FF3B30] active:opacity-60">{t('group.leave')}</button>
           ) : null}
         </IOSList>
+
+        {/* QR-Code zum Herzeigen. Groß, weil er quer durch die Halle gescannt
+            wird, und auf weißem Grund: die App hat nur die dunkle Fläche. */}
+        {qrOffen && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-5"
+               onClick={() => setQrOffen(null)}>
+            <div className="card-surface rounded-3xl w-full sm:max-w-sm p-6 space-y-4 text-center"
+                 onClick={e => e.stopPropagation()}>
+              <h3 className="font-semibold text-[17px]">{qrOffen.titel}</h3>
+              <div className="flex justify-center">
+                <div className="bg-white rounded-2xl p-3">
+                  <QrCode text={qrOffen.url} size={232} />
+                </div>
+              </div>
+              <p className="text-[13px] text-[#8E8E93] leading-snug">{t('fblink.qrHint')}</p>
+              <div className="flex gap-2">
+                <button onClick={() => { navigator.clipboard?.writeText(qrOffen.url); setKopiert('qr'); setTimeout(() => setKopiert(''), 1800); }}
+                  className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px] font-medium active:opacity-60">
+                  {kopiert === 'qr' ? t('fblink.copied') : t('fblink.copy')}
+                </button>
+                <button onClick={() => setQrOffen(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white text-[15px] font-semibold active:opacity-80">
+                  {t('common.close')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Verschieben statt entfernen-und-neu-einladen: Wer in den Kader
+            aufsteigt, soll seine Rückmeldungen behalten. Das tut er von selbst
+            — sie hängen am Sportler, nicht an der Gruppe. Was sich ändert, ist
+            nur, WER sie künftig sieht. Genau das steht im Hinweis. */}
+        {verschiebe && (
+          <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
+               onClick={() => setVerschiebe(null)}>
+            <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-4 space-y-3"
+                 onClick={e => e.stopPropagation()}>
+              <h3 className="font-semibold text-[17px]">
+                {t('group.moveTitle').replace('{name}', verschiebe.name)}
+              </h3>
+              <p className="text-[13px] text-[#8E8E93] leading-snug">{t('group.moveHint')}</p>
+              {(() => {
+                const ziele = gruppen.filter(g => g.id !== detail.id && verwaltet(g));
+                if (!ziele.length) {
+                  return <p className="text-[13px] text-[#8E8E93]">{t('group.moveNoTarget')}</p>;
+                }
+                return (
+                  <div className="rounded-2xl overflow-hidden bg-[#78788014] divide-y divide-black/5 dark:divide-white/5">
+                    {ziele.map(g => (
+                      <button key={g.id} disabled={busy}
+                        onClick={async () => {
+                          setBusy(true); setFehler('');
+                          const { error } = await moveGroupMember(verschiebe.mitglied.id, g.id);
+                          setBusy(false);
+                          if (error) { setFehler(error.message); return; }
+                          setVerschiebe(null);
+                          await load();
+                        }}
+                        className="w-full px-4 py-3 text-left text-[15px] active:opacity-60 disabled:opacity-50">
+                        {g.name}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
+              {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
+              <button onClick={() => setVerschiebe(null)}
+                className="w-full py-2.5 rounded-xl bg-[#78788014] text-[15px] font-medium active:opacity-60">
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Einladen: ein Feld für beliebig viele Adressen. Getrennt wird an
             Komma, Semikolon oder Zeilenumbruch — man soll eine Liste aus einer

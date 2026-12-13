@@ -69,6 +69,18 @@ export const GROUP_LINK_CODE = (() => {
   } catch { return null; }
 })();
 
+// Code aus einem Rückmelde-Link (?rueckmeldung=…). ANDERS als die beiden
+// oben: der wandert bewusst NICHT in den sessionStorage. Hier liegt keine
+// Anmeldung dazwischen, die überbrückt werden müsste — der ganze Sinn ist ja,
+// dass man ohne Konto abgibt. Und wer fertig ist, soll beim nächsten Besuch
+// nicht wieder im Formular landen.
+export const FEEDBACK_LINK_CODE = (() => {
+  try {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search || '').get('rueckmeldung');
+  } catch { return null; }
+})();
+
 export function clearGroupLinkCode() {
   try { sessionStorage.removeItem('artcyc:gruppenlink'); } catch { /* egal */ }
   try {
@@ -643,6 +655,23 @@ export async function removeGroupMember(memberId) {
 
 export async function setGroupMemberRole(memberId, role) {
   const { error } = await supabase.from('group_members').update({ role }).eq('id', memberId);
+  return { error };
+}
+
+// Ein Mitglied in eine andere Gruppe verschieben — der Aufstieg in den Kader.
+//
+// Es ist ein einziges UPDATE auf `group_id`, und das ist Absicht: Die
+// Rückmeldungen hängen am Sportler, nicht an der Gruppe, also bleiben sie von
+// selbst erhalten. Wer stattdessen entfernt und neu aufnimmt, riskiert eine
+// Lücke zwischen beidem.
+//
+// Die Berechtigung prüft die Datenbank in BEIDE Richtungen: die Regel
+// `group_members_update` verlangt manages_group für die alte Gruppe (USING)
+// und für die neue (WITH CHECK). Wer nur eine von beiden leitet, kommt nicht
+// durch — hier nichts nachbauen.
+export async function moveGroupMember(memberId, targetGroupId) {
+  const { error } = await supabase.from('group_members')
+    .update({ group_id: targetGroupId }).eq('id', memberId);
   return { error };
 }
 
@@ -1303,4 +1332,104 @@ export async function adminDeleteUser(user_id) {
 }
 export async function adminCreateImpersonation(user_id) {
   return callAdminFn('create_impersonation', { user_id });
+}
+
+// ============================================================
+// Rückmelde-Links (QR-Code) — abgeben ohne Konto
+// ============================================================
+//
+// Zwei Welten in einer Datei, deshalb hier getrennt notiert:
+//
+//   createFeedbackLink / revokeFeedbackLink / fetchFeedbackLinks
+//     laufen ANGEMELDET — der Leiter erzeugt und verwaltet seine Links.
+//
+//   feedbackLinkOpen / feedbackLinkExercises / feedbackLinkSubmit
+//     laufen OHNE Anmeldung, mit dem anon-Schlüssel. Sie geben nie fremde
+//     Rückmeldungen heraus; die Prüfung steckt in der Datenbank
+//     (20261213_feedback_ohne_konto.sql).
+//
+// Der Code hier ist NICHT groups.join_code. Der gibt Einblick, dieser nicht.
+
+export async function createFeedbackLink({ groupId = null, athleteId = null, label = null } = {}) {
+  const { data, error } = await supabase.rpc('create_feedback_link', {
+    gid: groupId, aid: athleteId, bezeichnung: label,
+  });
+  if (error) return { error };
+  const r = Array.isArray(data) ? data[0] : data;
+  return { id: r?.id, code: r?.code };
+}
+
+export async function revokeFeedbackLink(id) {
+  const { error } = await supabase.rpc('revoke_feedback_link', { link_id: id });
+  return { error };
+}
+
+export async function fetchFeedbackLinks({ groupId = null, athleteId = null } = {}) {
+  let q = supabase.from('feedback_links')
+    .select('id, code, group_id, athlete_id, label, created_at, revoked_at, last_used_at, use_count')
+    .is('revoked_at', null)
+    .order('created_at', { ascending: false });
+  if (groupId) q = q.eq('group_id', groupId);
+  if (athleteId) q = q.eq('athlete_id', athleteId);
+  const { data, error } = await q;
+  if (error) return [];
+  return data || [];
+}
+
+/** Die Adresse, die hinter dem QR-Code steckt. */
+export function feedbackLinkUrl(code) {
+  const basis = (typeof window !== 'undefined' && window.location)
+    ? `${window.location.origin}${window.location.pathname.replace(/\/$/, '')}`
+    : 'https://artcyc.app/web';
+  return `${basis}?rueckmeldung=${encodeURIComponent(code)}`;
+}
+
+/** Link öffnen — gibt Titel und die Sportler zur Auswahl. Ohne Anmeldung. */
+export async function feedbackLinkOpen(code) {
+  const { data, error } = await supabase.rpc('feedback_link_open', { input_code: code });
+  if (error) return { error: error.message };
+  const r = Array.isArray(data) ? data[0] : data;
+  if (!r) return { error: 'Dieser Link ist nicht (mehr) gültig.' };
+  return { art: r.art, titel: r.titel, athleten: r.athleten || [] };
+}
+
+/** Die Übungen, zu denen dieser Sportler schon Rückmeldungen hat. */
+export async function feedbackLinkExercises(code, athleteId) {
+  const { data, error } = await supabase.rpc('feedback_link_exercises', {
+    input_code: code, aid: athleteId,
+  });
+  if (error) return [];
+  return data || [];
+}
+
+/** Rückmeldung abgeben. Ohne Anmeldung. */
+export async function feedbackLinkSubmit({
+  code, athleteId, author, fehlerbild, handlungsanweisung,
+  uebungCode = null, uebungName = null, wo = null, datum = null,
+}) {
+  const { data, error } = await supabase.rpc('feedback_link_submit', {
+    input_code: code, aid: athleteId, autor: author,
+    fehler: fehlerbild, anweisung: handlungsanweisung,
+    uebung_code: uebungCode, uebung_name: uebungName,
+    wo, datum,
+  });
+  if (error) return { error: error.message };
+  return { id: data };
+}
+
+/** Reglement-Suche für die Abgabeseite. Bewusst schlank: die volle Liste
+ *  (2069 Übungen) zu laden wäre für ein Formular mit zwei Feldern absurd. */
+export async function searchUciExercises(term, { discipline = null, limit = 20 } = {}) {
+  const t = String(term || '').trim();
+  if (t.length < 2) return [];
+  let q = supabase.from('uci_exercises')
+    .select('code, name_de, discipline, points')
+    .eq('version', '2026')
+    .limit(limit);
+  // Nummer oder Name? Wer „1175" tippt, meint die Nummer.
+  q = /^\d/.test(t) ? q.ilike('code', `${t}%`) : q.ilike('name_de', `%${t}%`);
+  if (discipline) q = q.eq('discipline', discipline);
+  const { data, error } = await q;
+  if (error) return [];
+  return data || [];
 }
