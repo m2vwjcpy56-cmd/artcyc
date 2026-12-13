@@ -14,6 +14,7 @@ import {
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
+import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, groupByCode, fetchGroupMemberNames, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
@@ -13705,6 +13706,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
   // Einblick, dieser nur Schreibrecht. Siehe 20261213_feedback_ohne_konto.sql.
   const [fbLinks, setFbLinks] = useState([]);
   const [qrOffen, setQrOffen] = useState(null);     // { url, titel }
+  const [aushang, setAushang] = useState(null);     // { url, titel } — A4 zum Aufhängen
   const [kopiert, setKopiert] = useState('');
   // Mitglied in eine andere Gruppe verschieben (Aufstieg in Kader o. ä.).
   const [verschiebe, setVerschiebe] = useState(null); // { mitglied, name }
@@ -14196,19 +14198,59 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
                 </div>
               </div>
               <p className="text-[13px] text-[#8E8E93] leading-snug">{t('fblink.qrHint')}</p>
+              {/* Der Aushang ist hier die eigentliche Absicht: wer den Code
+                  herzeigt, will ihn meistens aufhängen. Deshalb oben und
+                  orange, Kopieren und Schließen darunter. */}
+              <button onClick={() => { setAushang({ url: qrOffen.url, titel: qrOffen.titel }); setQrOffen(null); }}
+                className="w-full py-2.5 rounded-xl bg-[#FF9500] text-white text-[15px] font-semibold active:opacity-80">
+                {t('fblink.poster')}
+              </button>
               <div className="flex gap-2">
                 <button onClick={() => { navigator.clipboard?.writeText(qrOffen.url); setKopiert('qr'); setTimeout(() => setKopiert(''), 1800); }}
                   className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px] font-medium active:opacity-60">
                   {kopiert === 'qr' ? t('fblink.copied') : t('fblink.copy')}
                 </button>
                 <button onClick={() => setQrOffen(null)}
-                  className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white text-[15px] font-semibold active:opacity-80">
+                  className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px] font-medium active:opacity-60">
                   {t('common.close')}
                 </button>
               </div>
             </div>
           </div>
         )}
+
+        {/* Aushang: eine A4-Seite mit dem Code, zum Aufhängen in der Halle.
+            Am Bildschirm nur verkleinert gezeigt — gedruckt trifft sie A4,
+            dafür sorgen die `.print-sheet`-Regeln in index.css. */}
+        {aushang && (() => {
+          // 198 mm × 285 mm bei 96 dpi. Fest, nicht gemessen: die Seite soll
+          // auf dem Papier stimmen, nicht im Fenster.
+          const BREIT = 748, HOCH = 1077;
+          const skala = Math.min(1, (window.innerWidth - 40) / BREIT);
+          return (
+            <div className="fixed inset-0 z-[90] bg-black/60 overflow-auto print:bg-white print:static print:overflow-visible"
+                 onClick={() => setAushang(null)}>
+              <div className="mx-auto my-4 px-4 w-fit" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-end gap-2 mb-3 print:hidden">
+                  <button onClick={() => window.print()}
+                    className="px-4 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold active:scale-95 transition">
+                    {t('common.printOrPdf')}
+                  </button>
+                  <button onClick={() => setAushang(null)}
+                    className="px-4 py-2 rounded-full bg-white border border-slate-300 text-slate-800 text-[14px] font-medium">
+                    {t('common.close')}
+                  </button>
+                </div>
+                <div style={{ width: BREIT * skala, height: HOCH * skala }}>
+                  <div className="print-sheet shadow-2xl"
+                       style={{ transform: `scale(${skala})`, transformOrigin: 'top left', width: BREIT }}>
+                    <Aushang url={aushang.url} titel={aushang.titel} t={t} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Verschieben statt entfernen-und-neu-einladen: Wer in den Kader
             aufsteigt, soll seine Rückmeldungen behalten. Das tut er von selbst
@@ -14224,7 +14266,19 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
               </h3>
               <p className="text-[13px] text-[#8E8E93] leading-snug">{t('group.moveHint')}</p>
               {(() => {
-                const ziele = gruppen.filter(g => g.id !== detail.id && verwaltet(g));
+                // Gruppen, in denen der Sportler schon steht, dürfen nicht
+                // angeboten werden: auf `group_members` liegt ein eindeutiger
+                // Index über (group_id, athlete_id) bzw. (group_id, user_id).
+                // Ohne diesen Filter bricht das Verschieben mit einer rohen
+                // Datenbank-Meldung ab — und der Fall ist nicht selten, ein
+                // Sportler steht oft in Lehrgang UND Kader.
+                const m = verschiebe.mitglied;
+                const schonDrin = new Set(mitglieder
+                  .filter(x => (m.athlete_id ? x.athlete_id === m.athlete_id
+                                             : (m.user_id ? x.user_id === m.user_id : false)))
+                  .map(x => x.group_id));
+                const ziele = gruppen.filter(g =>
+                  g.id !== detail.id && verwaltet(g) && !schonDrin.has(g.id));
                 if (!ziele.length) {
                   return <p className="text-[13px] text-[#8E8E93]">{t('group.moveNoTarget')}</p>;
                 }

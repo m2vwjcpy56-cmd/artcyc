@@ -434,7 +434,53 @@ html[data-theme="dark"] select.border-slate-300 {
   }
   .wb-page { break-after: page; page-break-after: always; margin: 0 !important; }
   .wb-page:last-child { break-after: auto; page-break-after: auto; }
+  /* Der Aushang ist genau eine Seite und soll keine zweite, leere nach
+     sich ziehen. */
+  .ah-page { break-after: auto; page-break-after: auto; margin: 0 !important; }
 }
+
+/* ---------------------------------------------------------------
+   Aushang für die Halle (Aushang.jsx) — A4 hoch, weiß.
+   Alle Maße in mm: das Blatt soll gedruckt treffen, nicht am
+   Bildschirm gefallen. Am Bildschirm wird es nur verkleinert.
+   Farben fest, nicht über die App-Variablen: die App hat nur die
+   dunkle Fläche, das Papier ist weiß.
+   --------------------------------------------------------------- */
+.ah-page {
+  width: 198mm; height: 285mm;
+  background: #fff; color: #000;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 20mm 18mm 12mm;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  text-align: center;
+  position: relative; overflow: hidden;
+  /* Ohne das druckt Safari den orangen Grund als weiße Fläche. */
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+/* Ein Streifen oben. Das einzige Stück Farbe, das sich über die ganze
+   Breite zieht — es hält das Blatt zusammen, ohne Tinte zu kosten. */
+.ah-page::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4mm;
+  background: linear-gradient(90deg, #FFB340, #FF8A00);
+}
+.ah-marke { display: flex; align-items: center; gap: 3.5mm; margin-bottom: 12mm; }
+.ah-logo {
+  width: 12mm; height: 12mm; border-radius: 3.3mm;
+  background: linear-gradient(135deg, #FFB340, #FF8A00);
+  display: flex; align-items: center; justify-content: center; padding: 2.6mm;
+}
+.ah-wort { font-size: 21pt; font-weight: 700; letter-spacing: -0.02em; }
+.ah-titel { font-size: 33pt; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em;
+  margin: 0; text-wrap: balance; }
+.ah-zweck { font-size: 16pt; font-weight: 600; color: #E07A00; margin: 3.5mm 0 0; }
+/* `auto`-Ränder oben und unten: der Code sitzt immer in der Mitte, egal wie
+   lang der Gruppenname geworden ist. */
+.ah-qr { margin: auto 0; width: 108mm; height: 108mm; flex: none; }
+.ah-qr svg { width: 100%; height: 100%; display: block; }
+.ah-schritte { font-size: 15pt; font-weight: 600; margin: 0 0 2.5mm; }
+.ah-ohne { font-size: 12.5pt; color: #555; margin: 0 0 10mm; }
+.ah-url { font-size: 8.5pt; color: #999; margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
 
 /* ---------------------------------------------------------------
    Wertungsbogen — Nachbau des offiziellen Formulars „WERTUNGSBOGEN
