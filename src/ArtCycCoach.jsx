@@ -6390,8 +6390,10 @@ export default function App() {
     { id: 'training', label: t('nav.training'), icon: Dumbbell },
     { id: 'wettkampf', label: t('nav.wettkampf'), icon: Trophy },
     { id: 'uebungen', label: t('nav.statistiken'), icon: BarChart3 },
+    // „Gruppen" war bis 14.12.2026 ein eigener Punkt daneben. Beides steckt
+    // jetzt hier drin — der Streifen oben schaltet um. Ruben: „Ich möchte auf
+    // keinen Fall noch einen extra Punkt haben."
     { id: 'rueckmeldungen', label: t('fb.title'), icon: MessageCircle, desktopOnly: true },
-    { id: 'gruppen', label: t('group.title'), icon: Users, desktopOnly: true },
     { id: 'sportler', label: t('nav.sportler'), icon: User, desktopOnly: true },
   ];
 
@@ -6409,9 +6411,15 @@ export default function App() {
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView} />;
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
-  else if (view === 'rueckmeldungen') viewEl = <RueckmeldungenView athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
+  else if (view === 'rueckmeldungen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
+    athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
     fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')} />;
-  else if (view === 'gruppen') viewEl = <GruppenView myUserId={session?.user?.id || null} myAthleteId={myAthleteId} exercises={dbExercises} onBack={() => setView('einstellungen')} />;
+  // 'gruppen' bleibt als Einstieg bestehen: aus den Einstellungen und aus
+  // älteren Verweisen führt der Weg weiter hierher — jetzt aber in denselben
+  // zusammengelegten Punkt, mit dem Streifen auf der Gruppen-Seite.
+  else if (view === 'gruppen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
+    athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
+    fremd={false} startWahl="verwalten" onBack={() => setView('einstellungen')} />;
   else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView} defaultName={[profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
   else if (view === 'kuer' || view === 'video') {
     viewEl = <ComingSoon viewId={view} />;
@@ -13708,12 +13716,104 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 // GRUPPEN — Lehrgang, Kader, Verein. Ein Code für fünfzehn Leute statt
 // fünfzehn Einzel-Einladungen. Beitritt gibt NUR die Rückmeldungen frei.
 // =============================================================
-function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
+/// **Feedback — ein Punkt für eigene Rückmeldungen UND Gruppen.**
+///
+/// Bis 14.12.2026 waren das zwei Menüpunkte nebeneinander. Ruben: „Der Punkt
+/// Feedback und Gruppen sollte für mich kombiniert werden. Ich möchte auf
+/// keinen Fall noch einen extra Punkt haben." Und zum Warum: Als
+/// Lehrgangsleiter sucht er den Überblick dort, wo die Rückmeldungen sind —
+/// nicht in einer zweiten Liste, in der die Verwaltung „versteckt" ist.
+///
+/// Der Streifen oben ist die ganze Navigation: links die eigenen
+/// Rückmeldungen, daneben je Gruppe ein Knopf, rechts das Plus zum Anlegen
+/// oder Beitreten. Wer in keiner Gruppe ist, sieht den Streifen gar nicht —
+/// für den ändert sich nichts.
+function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
+                        athleteId = null, fremd = false, onBack,
+                        startWahl = 'eigene' }) {
+  const { t } = useI18n();
+  const [gruppen, setGruppen] = useState([]);
+  // 'eigene' | 'verwalten' | Gruppen-Id
+  const [wahl, setWahl] = useState(startWahl);
+
+  useEffect(() => {
+    let ab = false;
+    (async () => {
+      const gs = await fetchGroups();
+      if (!ab) setGruppen(gs || []);
+    })();
+    return () => { ab = true; };
+  }, []);
+
+  // Eine gelöschte oder verlassene Gruppe darf nicht als Auswahl hängen
+  // bleiben — sonst zeigt die Seite dauerhaft ins Leere.
+  //
+  // 'eigene' und 'verwalten' sind KEINE Gruppen-Ids und müssen hier heraus:
+  // ohne die zweite Ausnahme warf dieser Effekt den Nutzer sofort wieder auf
+  // „Meine", sobald er das Gruppen-Symbol antippte (beim Durchspielen
+  // aufgefallen — der Knopf sah schlicht kaputt aus).
+  useEffect(() => {
+    if (wahl !== 'eigene' && wahl !== 'verwalten'
+        && gruppen.length && !gruppen.some(g => g.id === wahl)) {
+      setWahl('eigene');
+    }
+  }, [gruppen, wahl]);
+
+  // Das Plus ganz rechts führt in die Gruppenliste — dort sitzen „Gruppe
+  // anlegen" und „Beitreten". Ohne das wären beide unerreichbar, sobald der
+  // eigene Menüpunkt weg ist. Wer noch in KEINER Gruppe ist, braucht es am
+  // nötigsten; deshalb steht der Streifen auch dann da.
+  const streifen = (
+    <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      {[{ id: 'eigene', name: t('fb.mine') }, ...gruppen].map(g => (
+        <button key={g.id} onClick={() => setWahl(g.id)}
+          className={'shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-medium transition active:opacity-60 '
+            + (wahl === g.id ? 'bg-[#FF9500] text-white' : 'card-surface text-[#8E8E93]')}>
+          {g.name}
+        </button>
+      ))}
+      <button onClick={() => setWahl('verwalten')}
+        aria-label={t('group.title')}
+        className={'shrink-0 px-3 py-1.5 rounded-full transition active:opacity-60 '
+          + (wahl === 'verwalten' ? 'bg-[#FF9500] text-white' : 'card-surface text-[#FF9500]')}>
+        <Users size={15} />
+      </button>
+    </div>
+  );
+
+  if (wahl === 'eigene') {
+    return (
+      <div className="space-y-4">
+        {streifen}
+        <RueckmeldungenView athleteId={athleteId} exercises={exercises}
+          fremd={fremd} onBack={onBack} />
+      </div>
+    );
+  }
+
+  // 'verwalten' heißt: die Gruppenliste zeigen (anlegen, beitreten), ohne eine
+  // bestimmte Gruppe zu öffnen.
+  return (
+    <GruppenView myUserId={myUserId} myAthleteId={myAthleteId} exercises={exercises}
+      startGroupId={wahl === 'verwalten' ? null : wahl} kopf={streifen} onBack={onBack} />
+  );
+}
+
+/// `startGroupId` und `kopf` gibt es, seit „Gruppen" kein eigener Menüpunkt mehr
+/// ist (14.12.2026, auf Rubens Wunsch: „Ich möchte auf keinen Fall noch einen
+/// extra Punkt haben"). FeedbackView reicht beides herein: welche Gruppe offen
+/// sein soll, und den Auswahlstreifen, der an die Stelle des Zurück-Knopfes
+/// tritt. Ohne die beiden verhält sich die Ansicht wie vorher — der eigene
+/// Einstieg über die Gruppenliste bleibt also erhalten.
+function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
+                       startGroupId = null, kopf = null }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState([]);
   const [mitglieder, setMitglieder] = useState([]);
   const [namen, setNamen] = useState({});
-  const [offen, setOffen] = useState(null);       // id der geöffneten Gruppe
+  const [offen, setOffen] = useState(startGroupId); // id der geöffneten Gruppe
+  // Wechselt der Streifen die Gruppe, muss die Detailansicht mitziehen.
+  useEffect(() => { if (startGroupId) setOffen(startGroupId); }, [startGroupId]);
   const [zeigeSportler, setZeigeSportler] = useState(null); // {athleteId, name}
   const [neuOffen, setNeuOffen] = useState(false);
   const [beitrittOffen, setBeitrittOffen] = useState(false);
@@ -13960,10 +14060,15 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
     });
     return (
       <div className="space-y-5">
+        {kopf}
         <header className="pt-2 px-1">
-          <button onClick={() => setOffen(null)} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
-            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('group.title')}
-          </button>
+          {/* Im Feedback-Punkt ist der Streifen die Navigation — ein zweiter
+              Zurück-Weg zur Gruppenliste führte dort ins Leere. */}
+          {!startGroupId && (
+            <button onClick={() => setOffen(null)} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+              <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('group.title')}
+            </button>
+          )}
           <h1 className="text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
           {/* Hier stand bis 10.12.2026 die Gruppen-Art („Lehrgang"). Die Zahl
               der Mitglieder sagt mehr über die Gruppe als ihre Sorte. */}
@@ -14466,8 +14571,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
 
   return (
     <div className="space-y-5">
+      {kopf}
       <header className="pt-2 px-1">
-        {onBack && (
+        {/* Mit Streifen ist der Zurück-Knopf überflüssig: „Meine" steht dort
+            als erster Eintrag. */}
+        {onBack && !kopf && (
           <button onClick={onBack} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
             <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
           </button>
