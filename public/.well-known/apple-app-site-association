@@ -2,22 +2,37 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["R52D6687L8.com.artcyc.coach"],
+        "appIDs": [
+          "R52D6687L8.com.artcyc.coach"
+        ],
         "components": [
           {
             "/": "/web",
-            "?": { "gruppe": "?*" },
+            "?": {
+              "gruppe": "?*"
+            },
             "comment": "Beitritt über den Gruppen-Link"
           },
           {
             "/": "/web",
-            "?": { "einladung": "?*" },
+            "?": {
+              "einladung": "?*"
+            },
             "comment": "Einladung aus einer Mail annehmen"
           },
           {
             "/": "/web",
-            "?": { "rueckmeldung": "?*" },
+            "?": {
+              "rueckmeldung": "?*"
+            },
             "comment": "QR-Code aus der Halle: Rückmeldung abgeben, auch ohne Konto"
+          },
+          {
+            "/": "/web",
+            "?": {
+              "sportler": "?*"
+            },
+            "comment": "Sportler-Link: ein Trainer gibt die Daten an das Konto des Sportlers weiter"
           }
         ]
       }
