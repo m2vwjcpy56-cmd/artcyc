@@ -189,6 +189,24 @@ function seed() {
         r_technik: 3, r_ausfuehrung: 2, r_fortschritt: 3, r_programm: 2, r_wettkampf: 2,
         given_on: isoDaysAgo(1), group_id: G1, given_by_user: null,
         created_by: ME, created_at: new Date(Date.now() - 86400000).toISOString(), deleted_at: null },
+      // Drei Einträge mit freiem Übungsnamen und ohne Zuordnung — so kamen
+      // die 170 importierten Rückmeldungen an. Damit lässt sich „Übungen
+      // zuordnen" im Demo-Modus durchspielen, Tippfehler inklusive.
+      { id: uuid(), athlete_id: A1, exercise_ref: null, exercise_name: 'Drehsprung', exercise_code: '',
+        fehlerbild: 'Absprung zu früh', handlungsanweisung: 'Erst abdrücken, dann drehen',
+        dartfish_url: '', context: '', given_by: 'Dieter Maute', feedback_type: '',
+        given_on: isoDaysAgo(5), group_id: G1, given_by_user: null,
+        created_by: ME, created_at: now, deleted_at: null },
+      { id: uuid(), athlete_id: A1, exercise_ref: null, exercise_name: 'Drehspung', exercise_code: '',
+        fehlerbild: 'Landung unsicher', handlungsanweisung: 'Blick nach vorn halten',
+        dartfish_url: '', context: '', given_by: 'Dieter Maute', feedback_type: '',
+        given_on: isoDaysAgo(12), group_id: G1, given_by_user: null,
+        created_by: ME, created_at: now, deleted_at: null },
+      { id: uuid(), athlete_id: A1, exercise_ref: null, exercise_name: 'Sprung', exercise_code: '',
+        fehlerbild: 'Zu wenig Höhe', handlungsanweisung: 'Mehr Schwung aus dem Anlauf',
+        dartfish_url: '', context: '', given_by: 'Dieter Maute', feedback_type: '',
+        given_on: isoDaysAgo(20), group_id: G1, given_by_user: null,
+        created_by: ME, created_at: now, deleted_at: null },
       { id: uuid(), athlete_id: A1, exercise_ref: null, exercise_name: '', exercise_code: '',
         fehlerbild: 'Nach zwei Runden war es relativ monoton',
         handlungsanweisung: 'Die einzelnen Übungen sind gut auftrainiert — jetzt am Übergang arbeiten',
@@ -417,6 +435,65 @@ function rpc(name, args = {}) {
       for (const r of table('competitions')) if (r.athlete_id === p_source) r.athlete_id = p_target;
       load().athletes = athletes.filter(a => a.id !== p_source); persist(); return ok(true);
     }
+    // --- Übungsnamen zuordnen ------------------------------------------
+    //
+    // Nachbau für den Demo-Modus. Die echten Funktionen rechnen in der
+    // Datenbank mit Trigramm-Ähnlichkeit gegen 2069 Reglement-Zeilen; hier
+    // reicht eine Handvoll fester Fälle, damit die Oberfläche bedienbar ist.
+    // Der Demo-Modus zeigt also das Verfahren, nicht die Suchqualität.
+    case 'open_exercise_names': {
+      const offen = table('feedback_entries').filter(f =>
+        !f.deleted_at && f.exercise_name && String(f.exercise_name).trim()
+        && !f.exercise_ref && !String(f.exercise_code || '').trim() && !f.base_code);
+      const zaehler = new Map();
+      for (const f of offen) {
+        const k = f.exercise_name;
+        const e = zaehler.get(k) || { name: k, anzahl: 0, letzter: null };
+        e.anzahl += 1;
+        if (!e.letzter || (f.given_on || '') > e.letzter) e.letzter = f.given_on || null;
+        zaehler.set(k, e);
+      }
+      return ok([...zaehler.values()].sort((a, b) => b.anzahl - a.anzahl
+        || a.name.localeCompare(b.name)));
+    }
+    case 'suggest_exercise_for_name': {
+      const s = String(args.suchname || '').trim().toLowerCase();
+      const treffer = [];
+      // „Drehsprung" und seine Tippfehler → die Grundübung
+      if (/^dreh?s?p?rung$|^drehsprung$|^drehspung$|^drehsrung$/.test(s)) {
+        treffer.push({ art: 'base', code: 'B-1er-drehsprung', name: 'Drehsprung',
+          discipline: '1er', punkte: null, guete: s === 'drehsprung' ? 1 : 0.49,
+          grund: s === 'drehsprung' ? 'grundexakt' : 'aehnlich' });
+      }
+      if (s === 'sprung' || s.includes('maute')) {
+        treffer.push({ art: 'uci', code: '1186a', name: 'Maute Sprung',
+          discipline: '1er', punkte: 7.3, guete: 0.9, grund: 'anfang' });
+      }
+      if (s.includes('lenkerstand')) {
+        treffer.push({ art: 'uci', code: '1124c', name: 'Lenkerstand S',
+          discipline: '1er', punkte: 8.8, guete: 0.9, grund: 'anfang' });
+      }
+      return ok(treffer);
+    }
+    case 'assign_exercise_to_name': {
+      const s = String(args.der_name || '').trim().toLowerCase();
+      let n = 0;
+      for (const f of table('feedback_entries')) {
+        if (f.deleted_at) continue;
+        if (String(f.exercise_name || '').trim().toLowerCase() !== s) continue;
+        if (args.art === 'base') {
+          if (f.base_code) continue;
+          f.base_code = args.ziel_code;
+        } else {
+          if (String(f.exercise_code || '').trim()) continue;
+          f.exercise_code = args.ziel_code;
+        }
+        n += 1;
+      }
+      persist();
+      return ok(n);
+    }
+
     case 'register_club': return ok(true);
     case 'migrate_blob_to_tables': return ok({ ok: true });
     case 'delete_my_account': return fail('Im Demo-Modus nicht möglich.');

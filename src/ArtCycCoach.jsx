@@ -17,7 +17,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, groupByCode, fetchGroupMemberNames, setMemberLastName, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -13717,6 +13717,151 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 // GRUPPEN — Lehrgang, Kader, Verein. Ein Code für fünfzehn Leute statt
 // fünfzehn Einzel-Einladungen. Beitritt gibt NUR die Rückmeldungen frei.
 // =============================================================
+/// **Übungsnamen zuordnen — die Liste abarbeiten, Name für Name.**
+///
+/// Ruben: „Sowas ist ja kein Zustand, das darf auch nicht später in der App
+/// passieren. Das muss irgendwie erkennen oder dich fragen, ist das die Übung
+/// oder sonst noch was?"
+///
+/// Das „oder dich fragen" bestimmt den ganzen Aufbau: Die Datenbank legt
+/// Kandidaten vor, hier wird ausgewählt. Nichts passiert von selbst, und
+/// „Überspringen" ist immer eine gültige Antwort — bei „Übergang …
+/// Schultersitz" gegen „… Schulterstand" (zwei verschiedene Übungen, über
+/// 95 % Ähnlichkeit) ist sie sogar die richtige, wenn man es nicht weiß.
+///
+/// Ein Name steht für alle gleichnamigen Rückmeldungen: „Drehsprung" räumt 54
+/// Einträge auf einmal ab.
+function NamenZuordnen({ onBack }) {
+  const { t } = useI18n();
+  const [namen, setNamen] = useState(null);     // null = lädt
+  const [i, setI] = useState(0);
+  const [vorschlaege, setVorschlaege] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [erledigt, setErledigt] = useState(0);
+  const [fehler, setFehler] = useState('');
+
+  const laden = useCallback(async () => {
+    setNamen(await fetchOpenExerciseNames());
+  }, []);
+  useEffect(() => { laden(); }, [laden]);
+
+  const aktuell = namen && namen[i];
+
+  // Vorschläge immer für den gerade sichtbaren Namen holen.
+  useEffect(() => {
+    let ab = false;
+    if (!aktuell) { setVorschlaege(null); return; }
+    setVorschlaege(null);
+    (async () => {
+      const v = await suggestExerciseForName(aktuell.name);
+      if (!ab) setVorschlaege(v);
+    })();
+    return () => { ab = true; };
+  }, [aktuell]);
+
+  async function waehlen(v) {
+    if (busy || !aktuell) return;
+    setBusy(true); setFehler('');
+    const { error, count } = await assignExerciseToName(aktuell.name, v.art, v.code);
+    setBusy(false);
+    if (error) { setFehler(error.message); return; }
+    setErledigt(e => e + (count || 0));
+    weiter();
+  }
+
+  function weiter() { setI(n => n + 1); }
+
+  if (namen === null) {
+    return <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">…</div>;
+  }
+
+  const fertig = !aktuell;
+
+  return (
+    <div className="space-y-5">
+      <header className="pt-2 px-1">
+        <button onClick={onBack} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+          <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+        </button>
+        <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('assign.title')}</h1>
+        {!fertig && (
+          <p className="text-[#8E8E93] text-[15px] mt-1">
+            {t('assign.progress').replace('{n}', i + 1).replace('{total}', namen.length)}
+          </p>
+        )}
+      </header>
+
+      {fertig ? (
+        <div className="card-surface rounded-2xl px-4 py-5 text-center space-y-2">
+          <Check size={28} className="text-[#34C759] mx-auto" />
+          <p className="text-[15px] font-medium">{t('assign.done')}</p>
+          {erledigt > 0 && (
+            <p className="text-[13px] text-[#8E8E93]">
+              {t('assign.doneCount').replace('{n}', erledigt)}
+            </p>
+          )}
+          <button onClick={() => { setI(0); setErledigt(0); laden(); }}
+            className="text-[15px] text-[#FF9500] font-medium active:opacity-60 pt-1">
+            {t('assign.again')}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="card-surface rounded-2xl px-4 py-4">
+            <div className="text-[22px] font-semibold leading-tight">{aktuell.name}</div>
+            <div className="text-[13px] text-[#8E8E93] mt-1">
+              {t(aktuell.anzahl === 1 ? 'assign.countOne' : 'assign.count').replace('{n}', aktuell.anzahl)}
+            </div>
+          </div>
+
+          {fehler && <p className="text-[13px] text-[#FF3B30] px-1">✗ {fehler}</p>}
+
+          {vorschlaege === null ? (
+            <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">…</div>
+          ) : vorschlaege.length === 0 ? (
+            <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">
+              {t('assign.noMatch')}
+            </div>
+          ) : (
+            <IOSList header={t('assign.suggestions')} footer={t('assign.hint')}>
+              {vorschlaege.map(v => (
+                <button key={v.art + v.code} disabled={busy} onClick={() => waehlen(v)}
+                  className="w-full px-4 py-3 text-left active:opacity-60 disabled:opacity-40 flex items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[15px] flex items-center gap-1.5 flex-wrap">
+                      {v.name}
+                      {/* Die Grundübung ist die ehrliche Antwort, wenn die
+                          Variante nicht feststeht — deshalb hervorgehoben. */}
+                      {v.art === 'base' && (
+                        <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#FF9500]/15 text-[#FF9500] font-medium">
+                          {t('assign.baseTag')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[12px] text-[#8E8E93]">
+                      {v.art === 'uci' ? `${t('prog.noShort')} ${v.code}` : t('assign.baseHint')}
+                      {v.discipline ? ` · ${v.discipline}` : ''}
+                      {v.punkte != null ? ` · ${v.punkte} ${t('common.points')}` : ''}
+                    </div>
+                  </div>
+                  <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />
+                </button>
+              ))}
+            </IOSList>
+          )}
+
+          <IOSList>
+            <button onClick={weiter} disabled={busy}
+              className="w-full px-4 py-3 text-left text-[15px] text-[#8E8E93] active:opacity-60">
+              {t('assign.skip')}
+            </button>
+          </IOSList>
+        </>
+      )}
+    </div>
+  );
+}
+
 /// Adresse der App im App Store. Steht auch in Landing.jsx — beim Ändern
 /// beide Stellen anfassen.
 const APP_STORE_URL = 'https://apps.apple.com/de/app/artcyc/id6783066572';
@@ -13795,15 +13940,22 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   const [gruppen, setGruppen] = useState([]);
   // 'eigene' | 'verwalten' | Gruppen-Id
   const [wahl, setWahl] = useState(startWahl);
+  const [offeneNamen, setOffeneNamen] = useState(0);
+  const [zuordnen, setZuordnen] = useState(false);
 
   useEffect(() => {
     let ab = false;
     (async () => {
       const gs = await fetchGroups();
       if (!ab) setGruppen(gs || []);
+      // Wie viele Übungsnamen noch keiner Übung zugeordnet sind. Steht als
+      // Karte über den eigenen Rückmeldungen — sonst fände das Werkzeug
+      // niemand, und die 170 Altlasten blieben für immer liegen.
+      const n = await fetchOpenExerciseNames();
+      if (!ab) setOffeneNamen((n || []).length);
     })();
     return () => { ab = true; };
-  }, []);
+  }, [zuordnen]);
 
   // Eine gelöschte oder verlassene Gruppe darf nicht als Auswahl hängen
   // bleiben — sonst zeigt die Seite dauerhaft ins Leere.
@@ -13841,10 +13993,27 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     </div>
   );
 
+  if (zuordnen) {
+    return <NamenZuordnen onBack={() => setZuordnen(false)} />;
+  }
+
   if (wahl === 'eigene') {
     return (
       <div className="space-y-4">
         {streifen}
+        {offeneNamen > 0 && (
+          <button onClick={() => setZuordnen(true)}
+            className="w-full card-surface rounded-2xl px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
+            <ListChecks size={18} className="text-[#FF9500] shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className="text-[15px] font-medium">{t('assign.title')}</div>
+              <div className="text-[12px] text-[#8E8E93]">
+                {t(offeneNamen === 1 ? 'assign.openOne' : 'assign.open').replace('{n}', offeneNamen)}
+              </div>
+            </div>
+            <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />
+          </button>
+        )}
         <RueckmeldungenView athleteId={athleteId} exercises={exercises}
           fremd={fremd} onBack={onBack} />
       </div>

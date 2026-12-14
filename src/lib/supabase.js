@@ -718,6 +718,45 @@ export async function setMemberLastName(athleteId, lastName) {
 }
 
 // =============================================================
+// ÜBUNGSNAMEN ZUORDNEN
+//
+// 170 der 173 Rückmeldungen tragen keine Übungsnummer — sie kamen aus Dieters
+// Liste, in der die Übung als freier Text stand. Die Hälfte davon scheitert
+// nicht an Tippfehlern, sondern an einer fehlenden Ebene: Der Trainer schreibt
+// „Lenkerhandstand", das Reglement kennt vier Nummern dafür (HR./R./S/8).
+//
+// Deshalb schlägt die Datenbank vor und der Trainer entscheidet — nie
+// umgekehrt. „Schultersitz" und „Schulterstand" liegen bei über 95 %
+// Ähnlichkeit und sind zwei verschiedene Übungen.
+// =============================================================
+
+/// Offene Namen, nach Häufigkeit. Die Liste, die abgearbeitet wird.
+export async function fetchOpenExerciseNames() {
+  const { data, error } = await supabase.rpc('open_exercise_names');
+  if (error) { console.warn('offene Namen:', error.message); return []; }
+  return data || [];
+}
+
+/// Kandidaten zu einem geschriebenen Namen. `disziplin` null = alle.
+export async function suggestExerciseForName(name, disziplin = null) {
+  const { data, error } = await supabase.rpc('suggest_exercise_for_name', {
+    suchname: name, disziplin,
+  });
+  if (error) { console.warn('Vorschläge:', error.message); return []; }
+  return data || [];
+}
+
+/// Schreibt die Entscheidung für ALLE Rückmeldungen mit diesem Namen.
+/// Gibt die Anzahl der geänderten Einträge zurück.
+export async function assignExerciseToName(name, art, code) {
+  const { data, error } = await supabase.rpc('assign_exercise_to_name', {
+    der_name: name, art, ziel_code: code,
+  });
+  if (error) return { error: { message: error.message } };
+  return { count: data ?? 0 };
+}
+
+// =============================================================
 // ZIELE — „90 % bis Januar", je Sportler UND Übung.
 // Eigene Tabelle statt exercises.target_rate: die alte Spalte hängt an der
 // Übung, ein Trainer mit sechs Sportlern bräuchte sechs verschiedene Ziele für
