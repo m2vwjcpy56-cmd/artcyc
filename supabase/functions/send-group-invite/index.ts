@@ -25,10 +25,17 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+// Wie die Rolle in der Mail benannt wird. „Leitung" statt „Leiter:in", weil
+// die Rolle in der Gruppe eine Aufgabe ist und nicht an einer Person hängt —
+// ein Lehrgang hat oft mehrere.
+function rollenWort(rolle: string) {
+  if (rolle === "leiter") return "als Leitung";
+  if (rolle === "trainer") return "als Trainer:in";
+  return "als Sportler:in";
+}
+
 function html(gruppe: string, einlader: string, rolle: string, link: string) {
-  const alsWas = rolle === "trainer"
-    ? "als Trainer:in"
-    : "als Sportler:in";
+  const alsWas = rollenWort(rolle);
   return `<!DOCTYPE html>
 <html lang="de">
 <body style="margin:0;padding:0;background:#F2F2F7;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',Helvetica,Arial,sans-serif">
@@ -74,7 +81,7 @@ function html(gruppe: string, einlader: string, rolle: string, link: string) {
 }
 
 function plain(gruppe: string, einlader: string, rolle: string, link: string) {
-  const alsWas = rolle === "trainer" ? "als Trainer:in" : "als Sportler:in";
+  const alsWas = rollenWort(rolle);
   return [
     `Einladung zu "${gruppe}"`,
     "",
@@ -103,7 +110,12 @@ Deno.serve(async (req) => {
   catch { return Response.json({ error: "Kein JSON" }, { status: 400, headers: cors }); }
 
   const groupId = (body.groupId ?? "").trim();
-  const rolle = body.role === "trainer" ? "trainer" : "sportler";
+  // „leiter" seit 14.12.2026. Die eigentliche Rechteprüfung steckt in
+  // create_group_invites (nur wer die Gruppe leitet, darf überhaupt einladen);
+  // hier wird nur auf die drei bekannten Werte eingedampft.
+  const rolle = body.role === "leiter" ? "leiter"
+    : body.role === "trainer" ? "trainer"
+    : "sportler";
   const adressen = (body.emails ?? []).map((e) => String(e).trim()).filter(Boolean);
   if (!groupId || adressen.length === 0) {
     return Response.json({ error: "Gruppe oder Adressen fehlen" }, { status: 400, headers: cors });

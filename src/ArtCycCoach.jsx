@@ -14371,7 +14371,19 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
                   className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
                   <option value="sportler">{t('group.roleSportler')}</option>
                   <option value="trainer">{t('group.roleTrainer')}</option>
+                  {/* Leitung seit 14.12.2026. Die Rolle gab es in der Datenbank
+                      schon immer, nur einladen konnte man sie nicht — „leiter"
+                      wurde wortlos zu „sportler". Ein Lehrgang hat oft mehrere
+                      Verantwortliche, deshalb darf eine Leitung eine weitere
+                      dazuholen. */}
+                  <option value="leiter">{t('group.roleLeiter')}</option>
                 </select>
+                {einladeRolle === 'leiter' && (
+                  <p className="text-[12px] text-[#FF9500] leading-snug mt-1.5 flex items-start gap-1.5">
+                    <AlertTriangle size={13} className="shrink-0 mt-[1px]" />
+                    <span>{t('group.roleLeiterHint')}</span>
+                  </p>
+                )}
               </div>
               {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
               {einladeInfo && <p className="text-[13px] text-[#34C759]">✓ {einladeInfo}</p>}
