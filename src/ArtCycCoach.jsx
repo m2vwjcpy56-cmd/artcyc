@@ -17,7 +17,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -5206,6 +5206,11 @@ export default function App() {
   // Rückmelde-Link (?rueckmeldung=CODE) — der QR-Code vom Hallenrand. Führt
   // auf eine eigene Seite ganz ohne Anmeldung, siehe weiter unten.
   const [feedbackLink, setFeedbackLink] = useState(FEEDBACK_LINK_CODE);
+  // Sportler-Link (?sportler=CODE): Ein Trainer gibt die Daten eines Sportlers
+  // an dessen eigenes Konto weiter. Der Code dahinter ist derselbe, den man
+  // auch von Hand eintippen kann — der Link spart nur das Abtippen.
+  const [sportlerLink, setSportlerLink] = useState(ATHLETE_LINK_CODE);
+  const [sportlerLinkInfo, setSportlerLinkInfo] = useState(null);
   // Worum es geht — schon VOR der Anmeldung, damit der Login-Screen nicht nur
   // ein Login-Screen ist, auf dem man sich fragt, warum man hier gelandet ist.
   const [inviteInfo, setInviteInfo] = useState(null);
@@ -5220,6 +5225,30 @@ export default function App() {
     }
     return () => { weg = true; };
   }, [inviteToken, gruppenLink]);
+
+  // Sportler-Link einlösen, sobald jemand angemeldet ist. Die Anmeldung liegt
+  // fast immer dazwischen: Wer den Link bekommt, hat oft noch kein Konto.
+  //
+  // Der Code wird in JEDEM Fall weggeräumt — auch wenn das Einlösen scheitert.
+  // Sonst versucht die App es bei jedem Seitenaufruf erneut und zeigt dieselbe
+  // Fehlermeldung wieder und wieder, ohne dass der Nutzer sie loswird.
+  useEffect(() => {
+    if (!sportlerLink || !session) return;
+    let weg = false;
+    (async () => {
+      const code = sportlerLink.toUpperCase().replace(/[\s-]/g, '');
+      const { data, error } = await redeemAthleteCode(code);
+      clearAthleteLinkCode();
+      if (weg) return;
+      setSportlerLink(null);
+      setSportlerLinkInfo(error
+        ? { ok: false, text: error.message }
+        : { ok: true, text: data?.athlete_name || '' });
+      if (!error) await refreshAthletes();
+    })();
+    return () => { weg = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sportlerLink, session]);
 
   // Systemweit: bei jedem Seitenwechsel (Tab/Unterseite) nach ganz oben scrollen,
   // damit eine neu geöffnete Seite nicht die Scroll-Position der vorigen erbt
@@ -6447,6 +6476,22 @@ export default function App() {
         </div>
       )}
       <AppHinweis />
+      {/* Ergebnis eines Sportler-Links. Steht ganz oben und bleibt, bis man
+          es wegklickt: Es ist die einzige Rückmeldung darüber, ob die
+          Übergabe geklappt hat — der Link selbst ist dann schon weg. */}
+      {sportlerLinkInfo && (
+        <div className={'fixed top-0 inset-x-0 z-50 px-3 py-2 flex items-center gap-2 text-white text-[13px] font-semibold '
+          + (sportlerLinkInfo.ok ? 'bg-[#34C759]' : 'bg-[#FF3B30]')}
+             style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.5rem)' }}>
+          <span className="flex-1 leading-snug">
+            {sportlerLinkInfo.ok
+              ? t('athletes.linkRedeemed').replace('{name}', sportlerLinkInfo.text)
+              : sportlerLinkInfo.text}
+          </span>
+          <button onClick={() => setSportlerLinkInfo(null)} aria-label={t('common.close')}
+            className="p-1 shrink-0 active:opacity-60"><X size={15} /></button>
+        </div>
+      )}
       {/* Mobile Header — iOS Navigation Bar Style */}
       <div
         className="ios-header-bg sm:hidden px-4 pb-3 flex items-center justify-between gap-2 sticky top-0 z-30"
@@ -22310,6 +22355,21 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                     ? t('athletes.claimCodeAthleteHint')
                     : t('athletes.claimCodeCoachHint')}
                 </div>
+                {/* Der Link ist nur die Verpackung desselben Codes: Er spart
+                    dem Sportler das Abtippen und öffnet auf dem iPhone direkt
+                    die App. Verschickt wird NICHTS — der Trainer gibt ihn
+                    selbst weiter, über den Weg, den er mit diesem Sportler
+                    ohnehin nutzt. */}
+                <button onClick={async () => {
+                  const url = athleteLinkUrl(a.claim_code);
+                  try {
+                    if (navigator.share) await navigator.share({ url, title: a.name });
+                    else { await navigator.clipboard.writeText(url); setInfo(t('athletes.linkCopied')); }
+                  } catch { /* abgebrochen — nichts zu tun */ }
+                }}
+                  className="mt-1.5 text-[12px] text-amber-900 font-semibold underline underline-offset-2 active:opacity-60">
+                  {t('athletes.shareLink')}
+                </button>
               </div>
             )}
           </div>

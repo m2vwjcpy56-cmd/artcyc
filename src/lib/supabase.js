@@ -69,6 +69,41 @@ export const GROUP_LINK_CODE = (() => {
   } catch { return null; }
 })();
 
+// Code aus einem Sportler-Link (?sportler=…). Damit gibt ein Trainer die
+// Daten eines Sportlers an dessen eigenes Konto weiter.
+//
+// Es gibt den Weg über den Code schon länger — der Sportler tippt sechs
+// Zeichen ein. Der Link ist nur die bequeme Verpackung davon: derselbe Code,
+// derselbe Einlöse-Vorgang, nur ohne Abtippen.
+//
+// ⚠️ Es geht KEINE Mail raus. Ruben am 14.12.2026: „Die E-Mails sollen nicht
+// automatisch an die Sportler rausgehen, das ist wichtig." Der Trainer
+// bekommt den Link und gibt ihn selbst weiter — über den Weg, den er mit
+// diesem Sportler ohnehin nutzt.
+//
+// Wie die beiden oben in den sessionStorage, weil eine Anmeldung dazwischen
+// liegt: Wer den Link bekommt, hat oft noch kein Konto.
+export const ATHLETE_LINK_CODE = (() => {
+  try {
+    if (typeof window === 'undefined') return null;
+    const aus = new URLSearchParams(window.location.search || '').get('sportler');
+    if (aus) { try { sessionStorage.setItem('artcyc:sportlerlink', aus); } catch { /* egal */ } return aus; }
+    try { return sessionStorage.getItem('artcyc:sportlerlink'); } catch { return null; }
+  } catch { return null; }
+})();
+
+export function clearAthleteLinkCode() {
+  try { sessionStorage.removeItem('artcyc:sportlerlink'); } catch { /* egal */ }
+}
+
+/// Der Link, den der Trainer weitergibt. Zeigt auf dieselbe Adresse wie die
+/// App selbst — ein Universal Link, der die iPhone-App öffnet, wenn sie da ist.
+export function athleteLinkUrl(code) {
+  const basis = (typeof window !== 'undefined' && window.location?.origin)
+    ? window.location.origin : 'https://artcyc.app';
+  return `${basis}/web?sportler=${encodeURIComponent(code)}`;
+}
+
 // Code aus einem Rückmelde-Link (?rueckmeldung=…). ANDERS als die beiden
 // oben: der wandert bewusst NICHT in den sessionStorage. Hier liegt keine
 // Anmeldung dazwischen, die überbrückt werden müsste — der ganze Sinn ist ja,
