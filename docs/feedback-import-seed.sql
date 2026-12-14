@@ -1,11 +1,34 @@
 -- =====================================================
 -- Feedback-Import (Forms-Excel 2024) — Kader + alle Feedbacks MIT Datum
 -- created_at = Startzeit aus der Excel (Excel-Serial -> Timestamp).
--- Idempotent: Athleten ON CONFLICT; Feedbacks via created_by IS NULL ersetzbar.
+--
+-- ⚠️ EINMAL-WERKZEUG, NICHT WIEDERHOLEN. Diese Datei ist NICHT idempotent,
+--    auch wenn das hier früher stand. Sie löscht in Zeile 1 des DO-Blocks
+--    alle Rückmeldungen ohne Ersteller und legt sie neu an — mit NEUEN IDs.
+--
+--    Was das zweimal gekostet hat:
+--    • 14.12.2026 lief sie ein zweites Mal und hat damit die Datums-Reparatur
+--      vom 13.12. überschrieben: 170 Zeilen standen wieder auf dem Importtag.
+--      Repariert in 20261215_feedback_datum_riegel.sql.
+--    • `created_by IS NULL` hieß 2024 „aus dem Import". Seit dem 13.12.2026
+--      können Sportler OHNE Konto über einen QR-Link Rückmeldungen abgeben —
+--      die haben ebenfalls keinen Ersteller. Ein weiterer Lauf würde sie
+--      mitlöschen. Heute sind es 0, morgen vielleicht nicht.
+--
+--    Wer sie trotzdem braucht: vorher `python3 scripts/sicherung.py --vor "…"`,
+--    und den Riegel unten bewusst öffnen.
 -- =====================================================
 DO $$
-DECLARE rub UUID; rubath UUID;
+DECLARE rub UUID; rubath UUID; fremd INT;
 BEGIN
+  -- Riegel: bricht ab, sobald echte (nicht importierte) Rückmeldungen ohne
+  -- Ersteller in der Tabelle stehen. Zum bewussten Öffnen diese IF-Klammer
+  -- auskommentieren — und vorher sichern.
+  SELECT count(*) INTO fremd FROM feedback_entries
+   WHERE created_by IS NULL AND (given_by_user IS NOT NULL OR group_id IS NOT NULL);
+  IF fremd > 0 THEN
+    RAISE EXCEPTION 'Abbruch: % Rückmeldungen ohne Ersteller stammen NICHT aus diesem Import (QR-Link oder Gruppe). Der DELETE unten würde sie löschen.', fremd;
+  END IF;
   SELECT id INTO rub FROM profiles WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1;
   IF rub IS NULL THEN SELECT id INTO rub FROM auth.users WHERE lower(email) = 'info@neue-weberei.de' LIMIT 1; END IF;
   IF rub IS NULL THEN RAISE NOTICE 'Admin/Ruben nicht gefunden, skip'; RETURN; END IF;
