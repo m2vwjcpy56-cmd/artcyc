@@ -6446,6 +6446,7 @@ export default function App() {
           {outboxCount === 1 ? '1 Eintrag wird' : `${outboxCount} Einträge werden`} nachgetragen — nichts geht verloren
         </div>
       )}
+      <AppHinweis />
       {/* Mobile Header — iOS Navigation Bar Style */}
       <div
         className="ios-header-bg sm:hidden px-4 pb-3 flex items-center justify-between gap-2 sticky top-0 z-30"
@@ -13716,6 +13717,65 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 // GRUPPEN — Lehrgang, Kader, Verein. Ein Code für fünfzehn Leute statt
 // fünfzehn Einzel-Einladungen. Beitritt gibt NUR die Rückmeldungen frei.
 // =============================================================
+/// Adresse der App im App Store. Steht auch in Landing.jsx — beim Ändern
+/// beide Stellen anfassen.
+const APP_STORE_URL = 'https://apps.apple.com/de/app/artcyc/id6783066572';
+
+/// **Hinweis auf die App — oben, über allem, aber nur wo er Sinn ergibt.**
+///
+/// Ruben am 14.12.2026: Sportler sollen alles auch nur im Browser verwalten
+/// können, aber überall den Hinweis sehen: „Lade dir jetzt die App runter und
+/// verknüpfe es mit deinem ArtCyc-Account."
+///
+/// Drei Fälle, in denen er NICHT kommt, sonst wäre er sinnlos oder ärgerlich:
+///   * die Seite läuft schon in der App oder als installierte PWA
+///     (`display-mode: standalone`) — dann ist die App ja da
+///   * kein iPhone/iPad: die App gibt es nur für iOS, auf Android führt der
+///     Link ins Leere (die Android-Fassung ist noch in Googles Prüfung)
+///   * der Nutzer hat ihn weggeklickt — das merkt sich der Browser dauerhaft
+///
+/// Der Link ist bewusst der App-Store-Link und nicht ein Universal Link:
+/// Wer die App schon hat, sieht den Hinweis gar nicht erst.
+function AppHinweis() {
+  const { t } = useI18n();
+  const [weg, setWeg] = useState(() => {
+    try { return localStorage.getItem('artcyc:appHinweisWeg') === '1'; } catch { return true; }
+  });
+
+  const zeigen = (() => {
+    if (weg) return false;
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+    // In der App oder als installierte PWA: nichts zu holen.
+    const standalone = window.matchMedia?.('(display-mode: standalone)')?.matches
+      || window.navigator.standalone === true;
+    if (standalone) return false;
+    // Nur iOS. iPadOS meldet sich seit 13 als "Macintosh" — deshalb der
+    // zusätzliche Test auf Mehrfingereingabe.
+    const ua = navigator.userAgent || '';
+    const iOS = /iPhone|iPad|iPod/.test(ua)
+      || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+    return iOS;
+  })();
+
+  if (!zeigen) return null;
+
+  return (
+    <div className="fixed top-0 inset-x-0 z-50 bg-[#FF9500] text-white px-3 py-1.5 flex items-center gap-2"
+         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
+      <a href={APP_STORE_URL} target="_blank" rel="noreferrer"
+         className="flex-1 text-[13px] font-semibold leading-snug underline-offset-2 active:opacity-70">
+        {t('app.getApp')}
+      </a>
+      <button onClick={() => {
+        setWeg(true);
+        try { localStorage.setItem('artcyc:appHinweisWeg', '1'); } catch { /* egal */ }
+      }} aria-label={t('common.close')} className="p-1 shrink-0 active:opacity-60">
+        <X size={15} />
+      </button>
+    </div>
+  );
+}
+
 /// **Feedback — ein Punkt für eigene Rückmeldungen UND Gruppen.**
 ///
 /// Bis 14.12.2026 waren das zwei Menüpunkte nebeneinander. Ruben: „Der Punkt
