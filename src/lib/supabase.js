@@ -1082,7 +1082,7 @@ export async function deleteProgram(id) {
 export async function fetchExercises() {
   const { data, error } = await supabase
     .from('exercises')
-    .select('id, owner_id, name, uci_code, uci_disc, points, active, category_mode, third_label, success_label, fail_label, default_series, target_rate, has_rope_variant, created_at, category_order')
+    .select('id, owner_id, athlete_id, name, uci_code, uci_disc, points, active, category_mode, third_label, success_label, fail_label, default_series, target_rate, has_rope_variant, created_at, category_order')
     .is('deleted_at', null)
     .order('created_at', { ascending: true });
   if (error) { console.warn('Exercises fetch:', error.message); return null; }

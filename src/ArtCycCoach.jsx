@@ -3357,17 +3357,45 @@ function ownsExerciseForWrite(e, myUserId) {
   return e.owner_id === undefined || e.owner_id === myUserId;
 }
 
-// Eigene aktive Übung mit dieser Reglement-Nummer — pro Konto höchstens eine
-// (DB: exercises_owner_code_active_uniq). Fremde (Co-Trainer-Konten, Admin-Sicht)
+// Eigene aktive Übung mit dieser Reglement-Nummer — je Sportler höchstens eine
+// (DB: exercises_owner_athlete_code_uniq). Fremde (Co-Trainer-Konten, Admin-Sicht)
 // zählen nicht; Alt-Übungen ohne Besitzer schon. Parität zu iOS `ownExercise(forCode:)`.
-function findOwnExerciseByCode(exercises, code, myUserId) {
+//
+// Mit athleteId: seine eigene Übung schlägt die Konto-Übung. Gibt es seine noch
+// nicht, kommt die Konto-Übung zurück — sonst wäre der gesamte Altbestand
+// (athlete_id = null) über Nacht unsichtbar.
+function findOwnExerciseByCode(exercises, code, myUserId, athleteId = null) {
   const c = String(code || '').trim().toLowerCase();
   if (!c) return null;
   const me = myUserId || currentUserId();
-  return (exercises || []).find(e =>
+  const ziel = athleteId || null;
+  const passend = (exercises || []).filter(e =>
     e.active !== false && !e.deleted_at
     && (e.owner_id == null || e.owner_id === me)
-    && String(e.uci_code || '').trim().toLowerCase() === c) || null;
+    && String(e.uci_code || '').trim().toLowerCase() === c);
+  return passend.find(e => (e.athlete_id || null) === ziel)
+      || passend.find(e => !e.athlete_id)
+      || null;
+}
+
+// Die Übungen, die für diesen Sportler gelten: seine eigenen plus die
+// Konto-Übungen, zu denen er noch keine eigene hat. Nach Reglement-Nummer
+// entdoppelt, damit nicht „Drehsprung" zweimal in der Liste steht.
+// Parität zu iOS `exercisesFor(athlete:)`.
+function exercisesForAthlete(exercises, athleteId) {
+  const ziel = athleteId || null;
+  const list = exercises || [];
+  if (!ziel) return list.filter(e => !e.athlete_id);
+  const seine = list.filter(e => e.athlete_id && e.athlete_id === ziel);
+  const belegt = new Set(seine
+    .map(e => String(e.uci_code || '').trim().toLowerCase())
+    .filter(Boolean));
+  const konto = list.filter(e => {
+    if (e.athlete_id) return false;
+    const c = String(e.uci_code || '').trim().toLowerCase();
+    return !c || !belegt.has(c);
+  });
+  return [...seine, ...konto];
 }
 
 // Wie viele Programme/Übungen sind doppelt? Zähl-Vorschau für die Bestätigung.
@@ -5684,6 +5712,8 @@ export default function App() {
     default_series: e.default_series,
     target_rate: e.target_rate,
     owner_id: e.owner_id,
+    // null = gilt fürs ganze Konto (Altbestand). Seit 14.12.
+    athlete_id: e.athlete_id || null,
     has_rope_variant: !!e.has_rope_variant
   }), []);
 
@@ -6369,11 +6399,11 @@ export default function App() {
   if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onOpenFeedback={openFeedback}
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
-  else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} />;
+  else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} />;
   else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
-  else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} />;
+  else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView data={effectiveData} setData={save} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} />;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView} />;
@@ -8837,7 +8867,7 @@ function groupSessionsByExercise(sessions) {
   return Array.from(byEx.values()).sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 }
 
-function TrainingView({ data, setData, setView, profile = null, myUserId = null }) {
+function TrainingView({ data, setData, setView, profile = null, myUserId = null, dbAthletes = [] }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(null); // { session, origIdx }
@@ -9280,10 +9310,18 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null 
   if (newExercise || editingExercise) {
     return <ExerciseEditor
       exercise={editingExercise}
+      athletes={dbAthletes}
+      defaultAthleteId={data._viewingAthleteId || null}
+      sessions={data.sessions || []}
       existingCodes={new Set((data.exercises || []).filter(e => findOwnExerciseByCode([e], e.uci_code)).map(e => String(e.uci_code).trim().toLowerCase()))}
       onSave={(ex) => {
-        // Nummer schon im Konto? Dann ist DIE Übung das Ergebnis — keine Dublette.
-        const dup = !editingExercise && ex.uci_code ? findOwnExerciseByCode(data.exercises, ex.uci_code) : null;
+        // Nummer bei DIESEM Sportler schon da? Dann ist DIE Übung das Ergebnis.
+        // Der Vergleich der athlete_id ist der Punkt: findOwnExerciseByCode fällt
+        // auf die Konto-Übung zurück, wenn der Sportler noch keine eigene hat —
+        // ohne ihn bekäme man beim Anlegen der eigenen die Konto-Übung zurück.
+        const dupC = !editingExercise && ex.uci_code
+          ? findOwnExerciseByCode(data.exercises, ex.uci_code, null, ex.athlete_id || null) : null;
+        const dup = dupC && (dupC.athlete_id || null) === (ex.athlete_id || null) ? dupC : null;
         if (dup && dup.id !== ex.id) {
           setNewExercise(false); setEditingExercise(null); setSelectedExercise(dup);
           return;
@@ -10370,9 +10408,11 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   const { t } = useI18n();
   useEdgeSwipeBack(onBack);
   const plans = data.trainingPlans || [];
-  const activeExercises = (data.exercises || []).filter(e => e.active);
   const today = new Date().toISOString().slice(0, 10);
   const athleteId = data._viewingAthleteId || null;
+  // Wie beim Erfassen: seine Übungen plus die Konto-Übungen.
+  const activeExercises = exercisesForAthlete(data.exercises || [], athleteId)
+    .filter(e => e.active);
 
   const [selectedId, setSelectedId] = useState(plans[0]?.id || null);
   const [editing, setEditing] = useState(false);
@@ -15563,7 +15603,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
 // =============================================================
 // ÜBUNGEN VERWALTEN
 // =============================================================
-function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFocusConsumed }) {
+function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFocusConsumed, dbAthletes = [] }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(null);
   const [showNew, setShowNew] = useState(false);
@@ -15730,10 +15770,16 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   if (showNew || editing) {
     return <ExerciseEditor
       exercise={editing}
+      athletes={dbAthletes}
+      defaultAthleteId={data._viewingAthleteId || null}
+      sessions={data.sessions || []}
       existingCodes={new Set((data.exercises || []).filter(e => findOwnExerciseByCode([e], e.uci_code)).map(e => String(e.uci_code).trim().toLowerCase()))}
       onSave={(ex) => {
-        // Nummer schon im Konto? Dann ist DIE Übung das Ergebnis — keine Dublette.
-        const dup = !editing && ex.uci_code ? findOwnExerciseByCode(data.exercises, ex.uci_code) : null;
+        // Nummer bei DIESEM Sportler schon da? Dann ist DIE Übung das Ergebnis.
+        // Zum athlete_id-Vergleich siehe TrainingView — gleicher Grund.
+        const dupC = !editing && ex.uci_code
+          ? findOwnExerciseByCode(data.exercises, ex.uci_code, null, ex.athlete_id || null) : null;
+        const dup = dupC && (dupC.athlete_id || null) === (ex.athlete_id || null) ? dupC : null;
         if (dup && dup.id !== ex.id) { setShowNew(false); setEditing(null); setSelected(dup); return; }
         upsert(ex);
         setShowNew(false);
@@ -15990,7 +16036,8 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
 // =============================================================
 // ÜBUNGS-EDITOR
 // =============================================================
-function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null }) {
+function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
+                          athletes = [], defaultAthleteId = null, sessions = [] }) {
   const { t } = useI18n();
   // Neue Übung = aus dem Reglement wählen (Parität zu iOS `ReglementPickerView`). Der
   // freie Name ist nur der Nebenweg — vorher startete der Editor bei „Eigene Übung",
@@ -16012,6 +16059,22 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null }) {
   const [hasRopeVariant, setHasRopeVariant] = useState(
     exercise ? !!exercise.has_rope_variant : false
   );
+  // Gilt für — '' heißt weiterhin „ganzes Konto". Neue Übungen starten beim
+  // Sportler, bei dem man gerade ist; wer sie für alle will, stellt es um.
+  const [athleteId, setAthleteId] = useState(
+    exercise ? (exercise.athlete_id || '') : (defaultAthleteId || '')
+  );
+  // Andere Sportler, die an dieser Übung schon trainiert haben: die verlören sie
+  // aus ihrer Liste. Die Trainings bleiben (sessions.exercise_id rührt sich nicht),
+  // aber der Nutzer muss es vorher sehen.
+  const betroffeneAndere = (() => {
+    if (!athleteId || !exercise) return [];
+    const ids = new Set((sessions || [])
+      .filter(s => (s.exerciseId || s.exercise_id) === exercise.id)
+      .map(s => s.athleteId || s.athlete_id)
+      .filter(Boolean));
+    return (athletes || []).filter(a => ids.has(a.id) && a.id !== athleteId);
+  })();
   // Editor oben starten (sonst erbt er die Scroll-Position der vorigen Ansicht).
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -16060,7 +16123,8 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null }) {
       default_series: (exercise && exercise.default_series) || 10,
       points: (uciCode && typeof uciPoints === 'number') ? uciPoints
         : (exercise && typeof exercise.points === 'number' ? exercise.points : 0),
-      has_rope_variant: hasRopeVariant
+      has_rope_variant: hasRopeVariant,
+      athlete_id: athleteId || null
     });
   };
 
@@ -16126,6 +16190,27 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null }) {
               <input value={name} onChange={e => setName(e.target.value)}
                 placeholder={t('plan.blockPlaceholder')}
                 className="w-full bg-transparent text-[15px] outline-none placeholder:text-[#C7C7CC]" />
+            </div>
+          </IOSList>
+        )}
+
+        {/* Gilt für — die Einstellungen einer Übung (Stufen, Serie, Ziel) sind
+            meist persönlich. Leer heißt weiterhin „ganzes Konto", damit der
+            Altbestand unangetastet bleibt. Parität zu iOS ExerciseEditorView. */}
+        {athletes.length > 0 && (
+          <IOSList
+            header={t('exercise.forAthlete')}
+            footer={betroffeneAndere.length
+              ? t('exercise.forAthleteWarn').replace('{names}', betroffeneAndere.map(a => a.name).join(', '))
+              : t(athleteId ? 'exercise.forAthleteFooter' : 'exercise.forAllFooter')}>
+            <div className="px-4 py-3 flex items-center gap-3">
+              <label className="text-[15px] text-[#3C3C43] shrink-0">{t('exercise.forAthlete')}</label>
+              <select value={athleteId} onChange={e => setAthleteId(e.target.value)}
+                className="flex-1 bg-transparent text-[15px] outline-none appearance-none text-right">
+                <option value="">{t('exercise.forAll')}</option>
+                {athletes.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+              <ChevronRight size={16} className="text-[#C7C7CC] rotate-90 shrink-0" />
             </div>
           </IOSList>
         )}
@@ -16691,7 +16776,10 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
 
 function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null }) {
   const { t } = useI18n();
-  const activeExercises = data.exercises.filter(e => e.active);
+  // Nur die Übungen dieses Sportlers plus die Konto-Übungen — nicht mehr die
+  // gesamte Liste des Kontos (Ruben, 14.12.).
+  const activeExercises = exercisesForAthlete(data.exercises || [], selectedAthleteId)
+    .filter(e => e.active);
   // Athletes aus DB (Phase 9a). Fallback auf data.athletes für legacy
   const athletes = (dbAthletes && dbAthletes.length > 0) ? dbAthletes : (data.athletes || []);
 
@@ -17167,6 +17255,9 @@ function ProgrammeView({ data, setData, myUserId = null, dbAthletes = [] }) {
   if (editingExercise) {
     return <ExerciseEditor
       exercise={editingExercise}
+      athletes={dbAthletes}
+      defaultAthleteId={data._viewingAthleteId || null}
+      sessions={data.sessions || []}
       onSave={(ex) => {
         upsertExercise(ex);
         const wasViewing = selectedExercise && editingExercise && selectedExercise.id === editingExercise.id;
