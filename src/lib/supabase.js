@@ -703,6 +703,20 @@ export async function fetchGroupMemberNames(groupId) {
   return out;
 }
 
+/// Trägt einen FEHLENDEN Nachnamen nach.
+///
+/// Geht bewusst über eine eigene Datenbank-Funktion statt über ein Update auf
+/// `athletes`: Die Zugriffsregel dort lässt nur den Sportler selbst, den
+/// anlegenden Trainer und Admins ran, und das soll so bleiben. Die Funktion
+/// ist die eng gezogene Ausnahme — nur die Leitung einer gemeinsamen Gruppe,
+/// nur wenn das Feld leer ist, nichts anderes am Profil.
+export async function setMemberLastName(athleteId, lastName) {
+  const { error } = await supabase.rpc('set_member_last_name', {
+    aid: athleteId, nachname: lastName,
+  });
+  return error ? { error: { message: error.message } } : {};
+}
+
 // =============================================================
 // ZIELE — „90 % bis Januar", je Sportler UND Übung.
 // Eigene Tabelle statt exercises.target_rate: die alte Spalte hängt an der

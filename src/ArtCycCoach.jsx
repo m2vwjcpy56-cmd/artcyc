@@ -9,14 +9,15 @@ import {
   Mail, KeyRound, UserCog, MessageCircle, Send, Loader2,
   Globe, Paperclip, Image as ImageIcon,
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
-  SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown
+  SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
+  UserPlus
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, groupByCode, fetchGroupMemberNames, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, groupByCode, fetchGroupMemberNames, setMemberLastName, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -13750,6 +13751,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
   const [kopiert, setKopiert] = useState('');
   // Mitglied in eine andere Gruppe verschieben (Aufstieg in Kader o. ä.).
   const [verschiebe, setVerschiebe] = useState(null); // { mitglied, name }
+  const [nachnameFuer, setNachnameFuer] = useState(null); // { mitglied, name, eingabe }
 
   const load = useCallback(async () => {
     const [g, m] = await Promise.all([fetchGroups(), fetchGroupMembers()]);
@@ -13796,6 +13798,18 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
   const leitet = (g) => g.created_by === myUserId || ['leiter', 'trainer'].includes(meine(g)?.role);
   const verwaltet = (g) => g.created_by === myUserId || meine(g)?.role === 'leiter';
   const mitgliedName = (m) => namen[m.athlete_id] || '—';
+  /// Fehlt der Nachname? In der Optimierten Förderung stehen drei Sportler
+  /// namens „Simon" und zwei namens „Hannah" — ohne Nachnamen lassen sich
+  /// deren Rückmeldungen später nicht mehr auseinanderhalten.
+  ///
+  /// `namen` liefert Vor- und Nachnamen schon zusammengesetzt; ein fehlendes
+  /// Leerzeichen heißt also, dass eins von beiden fehlt. Wer den vollen Namen
+  /// in einem Feld hat (so kamen die importierten Sportler an), fällt damit
+  /// richtigerweise NICHT auf. Parität zu AppData.memberBrauchtNachname.
+  const brauchtNachname = (m) => {
+    const n = namen[m.athlete_id];
+    return !!m.athlete_id && !!n && !n.includes(' ');
+  };
   const sportlerName = (aid) => namen[aid] || null;
   /// Anzahl und jüngster Tag je Mitglied. Der Tag ist das eigentlich Nützliche:
   /// Er zeigt, wen man beim letzten Lehrgang übersehen hat.
@@ -14021,6 +14035,12 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
                       <span className="text-[#FF9500] font-semibold">{t(groupRoleKey(m.role))} · </span>
                     )}
                     {!m.athlete_id ? t('group.noAthlete') : (() => {
+                      // Steht VOR dem Rückmeldungs-Stand: ein Name, der sich
+                      // nicht zuordnen lässt, wiegt schwerer als die Frage, ob
+                      // schon jemand eine Rückmeldung bekommen hat.
+                      if (brauchtNachname(m)) {
+                        return <span className="text-[#FF9500] font-medium">{t('group.lastNameMissing')}</span>;
+                      }
                       const s = standVon(m);
                       // Orange, weil hier etwas zu TUN ist (jemand hat noch
                       // nichts bekommen) — nicht, weil eine Zahl schlecht wäre.
@@ -14049,6 +14069,15 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
                         den Kader war bis 13.12.2026 „rauswerfen und neu
                         einladen" der einzige Weg — mit dem Risiko, dass der
                         Beitritt nie kommt. */}
+                    {/* Nur solange der Nachname wirklich fehlt — danach
+                        verschwindet der Knopf. Die Datenbank überschreibt
+                        einen vorhandenen Nachnamen ohnehin nicht. */}
+                    {verwaltet(detail) && brauchtNachname(m) && (
+                      <button onClick={() => { setFehler(''); setNachnameFuer({ mitglied: m, name: mitgliedName(m), eingabe: '' }); }}
+                        className="p-1.5 text-[#FF9500] active:opacity-60" aria-label={t('group.addLastName')}>
+                        <UserPlus size={15} />
+                      </button>
+                    )}
                     <button onClick={() => { setFehler(''); setVerschiebe({ mitglied: m, name: mitgliedName(m) }); }}
                       className="p-1.5 text-[#007AFF] active:opacity-60" aria-label={t('group.move')}>
                       <ArrowUpCircle size={15} />
@@ -14296,6 +14325,39 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack }) {
             aufsteigt, soll seine Rückmeldungen behalten. Das tut er von selbst
             — sie hängen am Sportler, nicht an der Gruppe. Was sich ändert, ist
             nur, WER sie künftig sieht. Genau das steht im Hinweis. */}
+        {nachnameFuer && (
+          <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
+               onClick={() => setNachnameFuer(null)}>
+            <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-4 space-y-3"
+                 onClick={e => e.stopPropagation()}>
+              <h3 className="font-semibold text-[17px]">
+                {t('group.addLastNameTitle').replace('{name}', nachnameFuer.name)}
+              </h3>
+              <p className="text-[13px] text-[#8E8E93] leading-snug">{t('group.addLastNameHint')}</p>
+              <input autoFocus value={nachnameFuer.eingabe}
+                onChange={e => setNachnameFuer({ ...nachnameFuer, eingabe: e.target.value })}
+                placeholder={t('group.lastNamePlaceholder')}
+                className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none" />
+              {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
+              <div className="flex gap-2">
+                <button onClick={() => setNachnameFuer(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px]">{t('common.cancel')}</button>
+                <button disabled={!nachnameFuer.eingabe.trim()}
+                  onClick={async () => {
+                    const { error } = await setMemberLastName(
+                      nachnameFuer.mitglied.athlete_id, nachnameFuer.eingabe.trim());
+                    if (error) { setFehler(error.message); return; }
+                    setNachnameFuer(null);
+                    await load();
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
+                  {t('common.save')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {verschiebe && (
           <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
                onClick={() => setVerschiebe(null)}>
