@@ -5958,6 +5958,27 @@ export default function App() {
     // Fremdzugriff läuft ausschließlich über Einstellungen → Admin (AdminAccountsView).
     return list;
   }, [dbAthletes, dbAthleteCoaches, dbTeamMembers, session?.user?.id, profile?.role]);
+
+  /** Darf dieser Sportler überhaupt ausgewählt sein?
+   *
+   * ⚠️ Die Auswahlliste oben (`availableAthletes`) ist bewusst eng: Sie füllt
+   * den Picker, und dort gehören fremde Sportler nicht hinein. Unter „Meine
+   * Profile" gibt es für Admins aber zusätzlich den Abschnitt „Alle anderen"
+   * mit dem Knopf „Daten ansehen" — ein ausdrücklicher Klick auf einen
+   * Sportler, der NICHT im Picker steht.
+   *
+   * Bis zum 14.12.2026 tat dieser Knopf nichts: `chooseAthlete` setzte die
+   * Auswahl, der Effekt darunter fand den Sportler nicht in
+   * `availableAthletes` und setzte sofort auf das eigene Profil zurück. Von
+   * außen sah es aus, als wäre der Knopf tot.
+   *
+   * Darum zählt hier zusätzlich, was ein Admin bewusst gewählt hat — die
+   * Liste selbst bleibt unverändert eng. */
+  const waehlbar = useCallback((id) => {
+    if (!id) return false;
+    if (availableAthletes.some(a => a.id === id)) return true;
+    return profile?.role === 'admin' && dbAthletes.some(a => a.id === id);
+  }, [availableAthletes, dbAthletes, profile?.role]);
   // Rückmeldungen sind seit 29.11.2026 für alle sichtbar. Vorher lag alles hinter
   // einem Soft-Rollout („nur Konten, die schon Feedback haben") — und daran hing
   // versehentlich auch das Entwickler-Feedback: Wer noch nie eine Rückmeldung
@@ -5987,7 +6008,7 @@ export default function App() {
     // „ich selbst bewusst gewählt" nicht von „noch nichts gewählt" unterscheiden und
     // setzte Team-Mitglieder bei jedem Laden aufs Team zurück (Fehler, 02.10.2026).
     try { chosen = uid ? localStorage.getItem(CHOSEN_ATHLETE_KEY + uid) : null; } catch { /* egal */ }
-    if (chosen && availableAthletes.some(a => a.id === chosen)) {
+    if (chosen && waehlbar(chosen)) {
       if (selectedAthleteId !== chosen) setSelectedAthleteId(chosen);
       return;
     }
@@ -5996,7 +6017,7 @@ export default function App() {
       ? (dbTeamMembers || []).map(tm => tm.athlete_id === myAthleteId
           ? availableAthletes.find(a => a.id === tm.team_id && a.type === 'team')?.id : null).find(Boolean)
       : null;
-    const currentIsValid = selectedAthleteId && availableAthletes.some(a => a.id === selectedAthleteId);
+    const currentIsValid = selectedAthleteId && waehlbar(selectedAthleteId);
     // Team-Mitglied OHNE bewusst abweichende Auswahl (nichts gemerkt oder nur eigenes Profil)
     // → eigenes Team vorbelegen (Simon-Wunsch).
     if (myTeamId && (!saved || saved === myAthleteId)) {
@@ -6006,10 +6027,10 @@ export default function App() {
     if (currentIsValid) return;
     // Zuletzt gewählte Auswahl BEHALTEN – z. B. der von einem Trainer betreute Sportler
     // (Marius → Ruben). Darf nicht verworfen werden, sonst landet der Trainer auf sich selbst.
-    if (saved && availableAthletes.some(a => a.id === saved)) { setSelectedAthleteId(saved); return; }
+    if (saved && waehlbar(saved)) { setSelectedAthleteId(saved); return; }
     const auto = myTeamId || myAthleteId || (availableAthletes.length > 0 ? availableAthletes[0].id : null);
     if (auto && auto !== selectedAthleteId) setSelectedAthleteId(auto);
-  }, [myAthleteId, selectedAthleteId, availableAthletes, dbTeamMembers, session?.user?.id]);
+  }, [myAthleteId, selectedAthleteId, availableAthletes, dbTeamMembers, session?.user?.id, waehlbar]);
 
   // Auswahl pro Konto merken, damit sie App-Neustart/Reload überlebt.
   useEffect(() => {
@@ -13157,6 +13178,89 @@ const groupRoleKey = (r) => ({ leiter: 'group.roleLeiter', trainer: 'group.roleT
 // Sitzungsspeicher stehen, obwohl die Funktion laengst anders antwortet.
 const KI_FASSUNG = 'v2';
 
+// ——— Wiederkehrende Fehler ———————————————————————————————————————————
+// Ruben am 14.12.2026, nachdem er die übungsübergreifende KI-Box gesehen
+// hatte: „Da kannst du zum Beispiel Hinweise machen, wenn ein Fehler wieder
+// auftritt, der vielleicht vor einigen Monaten oder Jahren schon mal da war.
+// […] Aber du darfst da nicht so viel interpretieren und so, weil du davon
+// keine Ahnung hast."
+//
+// Also wird hier nichts gedeutet, nur gezählt und verglichen — und zwar
+// IMMER innerhalb EINER Übung, nie quer darüber.
+
+// Trigramm-Ähnlichkeit, so wie pg_trgm sie rechnet (geteilte durch alle
+// Trigramme). Nötig, weil Fehlerbilder frei getippt sind: „Lenker läuft
+// quer" und „Lenker quer" sind derselbe Fehler, aber nicht derselbe Text.
+const trigramme = (s) => {
+  const t = ' ' + String(s || '').toLowerCase()
+    .replace(/[^a-zäöüß0-9]+/g, ' ').trim() + '  ';
+  const out = new Set();
+  for (let i = 0; i < t.length - 2; i++) out.add(t.slice(i, i + 3));
+  return out;
+};
+const textAehnlich = (a, b) => {
+  const A = trigramme(a), B = trigramme(b);
+  if (!A.size || !B.size) return 0;
+  let gemeinsam = 0;
+  for (const g of A) if (B.has(g)) gemeinsam++;
+  return gemeinsam / (A.size + B.size - gemeinsam);
+};
+
+// Ab wann gilt ein Fehler als „wieder da"? Zwei Schwellen, beide bewusst
+// hoch gewählt — lieber nichts sagen als etwas Belangloses behaupten.
+const WIEDER_AEHNLICH = 0.45;   // Textähnlichkeit der Fehlerbilder
+const WIEDER_TAGE = 60;         // Mindest-Pause dazwischen
+
+/** Fehler, die JE ÜBUNG nach langer Pause wiederkommen. Reine Rechnung. */
+function wiederkehrendeFehler(alle, exercises, fbUebung, fbTag) {
+  const jeUebung = new Map();
+  for (const f of alle || []) {
+    const u = (fbUebung(f, exercises) || {}).name || '';
+    const tag = fbTag(f);
+    if (!u || !tag || !f.fehlerbild) continue;
+    if (!jeUebung.has(u)) jeUebung.set(u, []);
+    jeUebung.get(u).push({ tag, text: f.fehlerbild });
+  }
+
+  const funde = [];
+  for (const [uebung, liste] of jeUebung) {
+    if (liste.length < 2) continue;
+    liste.sort((a, b) => (a.tag < b.tag ? 1 : a.tag > b.tag ? -1 : 0)); // neu → alt
+    const neu = liste[0];
+    // Den ÄLTESTEN ähnlichen Eintrag suchen: „schon vor zwei Jahren" ist
+    // der interessantere Hinweis als „schon vor zwei Monaten".
+    let aeltester = null;
+    for (let i = liste.length - 1; i >= 1; i--) {
+      if (textAehnlich(neu.text, liste[i].text) < WIEDER_AEHNLICH) continue;
+      const tage = Math.round(
+        (new Date(neu.tag) - new Date(liste[i].tag)) / 86400000);
+      if (tage >= WIEDER_TAGE) { aeltester = { ...liste[i], tage }; break; }
+    }
+    if (aeltester) funde.push({ uebung, text: neu.text, neu: neu.tag,
+                                frueher: aeltester.tag, tage: aeltester.tage });
+  }
+  // Die längste Pause zuerst — die überrascht am meisten.
+  funde.sort((a, b) => b.tage - a.tage);
+  return funde.slice(0, 3);
+}
+
+/** „3. Aug. 2026" — kurz und ohne Wochentag. */
+const kurzDatum = (iso, lang) => {
+  try {
+    return new Date(iso).toLocaleDateString(lang === 'de' ? 'de-DE' : undefined,
+      { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch { return iso; }
+};
+
+/** Eine Pause in Worten: „4 Monaten", „2 Jahren". Gerundet, nie genauer
+ *  als die Aussage trägt — „nach 127 Tagen" klingt exakter, als es ist. */
+const zeitraumText = (tage, t) => {
+  const jahre = Math.round(tage / 365);
+  if (tage >= 548) return t('ov.recurringYears', { n: jahre });   // ab 1,5 Jahren
+  const monate = Math.max(2, Math.round(tage / 30));
+  return t('ov.recurringMonths', { n: monate });
+};
+
 // Tag einer Rückmeldung: given_on, ersatzweise der Erfassungstag (Altdaten).
 const fbTag = (f) => (f.given_on || (f.created_at || '').slice(0, 10));
 const heuteIso = () => new Date().toISOString().slice(0, 10);
@@ -13618,45 +13722,22 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     return liste;
   }, [treffer, exercises, t]);
 
-  // Was sich durch MEHRERE Übungen zieht. Die Zusammenfassung je Übung gibt es
-  // im Übungs-Detail; hier ist die andere Frage: „woran hakt es überhaupt?"
-  // Erst ab drei Einträgen — bei zweien gibt es noch kein Muster, nur zwei
-  // Sätze, die man auch selbst lesen kann.
-  const [summary, setSummary] = useState('');
-  const [summaryBusy, setSummaryBusy] = useState(false);
-  useEffect(() => {
-    if (alle.length < 3) { setSummary(''); return undefined; }
-    // Je Session gecacht, geschlüsselt über Anzahl + jüngsten Eintrag: Solange
-    // nichts dazukommt, kostet das Öffnen der Seite keinen zweiten Aufruf.
-    // `KI_FASSUNG` gehoert in den Schluessel: aendert sich die Anweisung an das
-    // Modell, der Datenbestand aber nicht, lieferte der Zwischenspeicher sonst
-    // weiter den alten Text — genau das sah Ruben nach der Prompt-Aenderung.
-    const key = 'fbsum-athlet:' + KI_FASSUNG + ':' + athleteId + ':' + alle.length + ':' + (alle[0] ? fbTag(alle[0]) : '');
-    let cached = null;
-    try { cached = sessionStorage.getItem(key); } catch { /* egal */ }
-    if (cached !== null) { setSummary(cached); return undefined; }
-    let ab = false;
-    setSummaryBusy(true);
-    summarizeFeedback(
-      titel || '',
-      alle.map(f => ({
-        uebung: (fbUebung(f, exercises) || {}).name || '',
-        // Ohne Datum kann das Modell nichts über die Entwicklung sagen —
-        // „was zieht sich durch" und „was ist zuletzt dazugekommen" sind
-        // zwei verschiedene Fragen.
-        datum: fbTag(f),
-        fehlerbild: f.fehlerbild, handlungsanweisung: f.handlungsanweisung,
-      })),
-      'sportler', fremd ? 'trainer' : 'selbst')
-      .then(res => {
-        if (ab) return;
-        const s = (res && res.summary) || '';
-        setSummary(s);
-        try { sessionStorage.setItem(key, s); } catch { /* egal */ }
-      })
-      .finally(() => { if (!ab) setSummaryBusy(false); });
-    return () => { ab = true; };
-  }, [alle, athleteId, titel, exercises]);
+  // ⚠️ HIER STAND EINE KI-ZUSAMMENFASSUNG ÜBER ALLE ÜBUNGEN HINWEG.
+  // Ruben am 14.12.2026: „Das darf niemals übungsübergreifend sein. Das muss
+  // immer auf die Übung bezogen sein, wenn dann. […] Aber du darfst da nicht
+  // so viel interpretieren, weil du davon keine Ahnung hast."
+  //
+  // Dieselbe Regel gilt schon für die Erfolgsquoten: Ein Fehlerbild aus dem
+  // Drehsprung sagt nichts über den Steiger. Was quer über alle Übungen
+  // „auffällt", ist bestenfalls Zufall — und die Box schrieb im Normalfall
+  // ohnehin nur, dass sich KEIN Muster zeigt. Also ersatzlos raus.
+  //
+  // An ihre Stelle tritt das, was Ruben als sinnvoll bezeichnet hat: der
+  // Hinweis auf einen Fehler, der JE ÜBUNG nach langer Zeit wiederkommt.
+  // Das ist gerechnet, nicht gedeutet — kein Modell beteiligt.
+  const wiederkehr = useMemo(
+    () => wiederkehrendeFehler(alle, exercises, fbUebung, fbTag),
+    [alle, exercises]);
 
   const del = async (id) => {
     if (!confirm(t('feedback.deleteConfirm'))) return;
@@ -13705,19 +13786,31 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       <SegmentedControl value={modus} onChange={setModus}
         options={[['chronik', t('ov.timeline')], ['uebungen', t('ov.byExercise')]]} />
 
-      {(summary || summaryBusy) && (
+      {/* Nur wenn es wirklich einen Fund gibt. Eine Box, die „kein Muster
+          erkennbar" schreibt, ist keine Information — sie nimmt nur Platz
+          weg und war genau der Grund, warum die KI-Fassung rausflog. */}
+      {wiederkehr.length > 0 && (
         <div className="bg-[#FF9500]/10 border border-[#FF9500]/25 rounded-2xl px-4 py-3">
-          <div className="flex items-center gap-1.5 mb-1">
+          <div className="flex items-center gap-1.5 mb-1.5">
             <Sparkles size={14} className="text-[#FF9500]" />
             <span className="text-[12px] uppercase tracking-wide text-[#FF9500] font-semibold">
-              {t('ov.pattern')}
+              {t('ov.recurring')}
             </span>
           </div>
-          <div className="text-[14px] leading-snug">
-            {summaryBusy && !summary
-              ? <span className="text-[#8E8E93]">{t('ov.patternBusy')}</span>
-              : summary}
-          </div>
+          <ul className="space-y-1.5">
+            {wiederkehr.map((w, i) => (
+              <li key={i} className="text-[14px] leading-snug">
+                <span className="font-semibold">{w.uebung}</span>
+                {': „'}{w.text}{'" — '}
+                <span className="text-[#8E8E93]">
+                  {t('ov.recurringGap', {
+                    frueher: kurzDatum(w.frueher, lang),
+                    dauer: zeitraumText(w.tage, t),
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
