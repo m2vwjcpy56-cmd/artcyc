@@ -1478,11 +1478,15 @@ export async function feedbackLinkSubmit({
  *  Die Tabelle dafür für jeden freizugeben wäre zu viel: in der Aufbereitung
  *  steckt Arbeit. `feedback_link_uci_search` prüft stattdessen den Link und gibt
  *  höchstens 30 Zeilen heraus. */
-export async function searchUciExercises(code, term, { discipline = '1er' } = {}) {
+/// `discipline` null (Vorgabe) sucht über ALLE Disziplinen. Vorher stand hier
+/// fest '1er' — damit fand niemand „Lenkerstanddrehung", eine 2er-Übung, und
+/// tippte den Namen wieder von Hand. Genau so entstehen die Schreibweisen, die
+/// wir gerade loswerden. Die Antwort trägt die Disziplin jetzt mit.
+export async function searchUciExercises(code, term, { discipline = null } = {}) {
   const t = String(term || '').trim();
   if (t.length < 2) return [];
   const { data, error } = await supabase.rpc('feedback_link_uci_search', {
-    input_code: code, term: t, disziplin: discipline || '1er',
+    input_code: code, term: t, disziplin: discipline || null,
   });
   if (error) return [];
   return data || [];

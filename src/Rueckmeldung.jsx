@@ -89,7 +89,13 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
     if (sucheRef.current) clearTimeout(sucheRef.current);
     const q = suche.trim();
     if (q.length < 2) { setTreffer([]); return; }
-    const disziplin = uciDisziplin(info?.athleten?.find(a => a.id === sportler)?.discipline) || '1er';
+    // KEIN Rückfall auf '1er': `athletes.discipline` ist bei den meisten
+    // Sportlern leer (am 14.12.2026 bei allen 17 mit Rückmeldungen). Mit dem
+    // alten `|| '1er'` suchte die Seite also praktisch immer im 1er — wer eine
+    // 2er-Übung wie „Lenkerstanddrehung" eingeben wollte, fand nichts und
+    // tippte den Namen von Hand. Genau so entstehen die Schreibweisen, die
+    // wir loswerden wollen. null heißt: über alle Disziplinen suchen.
+    const disziplin = uciDisziplin(info?.athleten?.find(a => a.id === sportler)?.discipline) || null;
     sucheRef.current = setTimeout(async () => {
       setTreffer(await searchUciExercises(code, q, { discipline: disziplin }));
     }, 250);
@@ -373,8 +379,12 @@ function Uebungswahl({ t, vorschlaege, suche, setSuche, treffer, onWahl, onZu })
             treffer.length ? (
               <Liste>
                 {treffer.map(e => (
+                  // Die Disziplin steht dabei, seit über alle gesucht wird:
+                  // „Frontlenkerstanddrehung ½-fach" gibt es als 1er UND als
+                  // 2er-Übung mit verschiedenen Nummern. Ohne den Zusatz
+                  // stünden zwei gleich aussehende Zeilen untereinander.
                   <Zeile key={e.code} onClick={() => onWahl(e.name, e.code)}
-                    code={e.code} name={e.name} />
+                    code={e.code} name={e.name} zusatz={e.discipline || null} />
                 ))}
               </Liste>
             ) : (
