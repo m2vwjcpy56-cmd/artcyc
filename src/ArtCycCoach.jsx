@@ -3385,7 +3385,18 @@ function findOwnExerciseByCode(exercises, code, myUserId, athleteId = null) {
 // Parität zu iOS `exercisesFor(athlete:)`.
 function exercisesForAthlete(exercises, athleteId) {
   const ziel = athleteId || null;
-  const list = exercises || [];
+  // ⚠️ ZUERST nach dem Konto filtern. Die Datenbank gibt einem Trainer auch
+  // die Übungen ANDERER Konten heraus (Lesen über betreute Sportler) —
+  // gefiltert wird hier, nicht dort.
+  //
+  // Ruben meldete am 14.12.2026 fünf Maute-Sprünge mit derselben Nummer 1186a
+  // in seiner Auswahl: fünf verschiedene Konten, jedes mit seinem eigenen,
+  // korrekten Eintrag. Von 118 aktiven Übungen gehörten ihm 12, drei waren
+  // besitzerlos — 103 waren fremde.
+  //
+  // owner_id == null heißt „gehört allen" (Seed-Übungen), die bleiben.
+  const me = currentUserId();
+  const list = (exercises || []).filter(e => !me || e.owner_id == null || e.owner_id === me);
   if (!ziel) return list.filter(e => !e.athlete_id);
   const seine = list.filter(e => e.athlete_id && e.athlete_id === ziel);
   const belegt = new Set(seine
@@ -6280,8 +6291,30 @@ export default function App() {
     if (!data.migrated_to_tables && !coachView) {
       return { ...data, _viewingAthleteId: selectedAthleteId || myAthleteId || null, _hasCoachingFeedback: hasCoachingFeedback };
     }
+    // ⚠️ ZUERST nach dem Konto filtern — an DIESER Stelle, damit jede Liste
+    // weiter unten sauber ist. Die Datenbank gibt einem Trainer auch die
+    // Übungen anderer Konten heraus (Lesen über betreute Sportler).
+    //
+    // Ruben sah am 14.12.2026 fünf Maute-Sprünge mit derselben Nummer 1186a:
+    // fünf verschiedene Konten, jedes mit seinem eigenen, korrekten Eintrag.
+    // Von 118 aktiven Übungen gehörten ihm 12 — 103 waren fremde.
+    //
+    // owner_id == null heißt „gehört allen" (Seed-Übungen), die bleiben.
+    //
+    // ⚠️ UND: Übungen, auf die eigene Trainings zeigen, bleiben ebenfalls —
+    // auch wenn sie einem fremden Konto gehören. Beim Prüfen kam heraus, dass
+    // Ruben und Theresa sich zwei Übungen teilen: „Sattellenkerstand rw. 8"
+    // trägt 104 Trainings, davon 44 von ihm und 60 von ihr. Ein reiner
+    // Besitzer-Filter hätte seine 44 von ihrer Übung getrennt — die Einträge
+    // blieben, aber die Statistik je Übung wäre auseinandergefallen. Lieber
+    // zwei fremde Zeilen in der Liste als eine zerrissene Auswertung.
+    const meinKonto = session?.user?.id || null;
+    const selbstTrainiert = new Set((dbSessions || []).map(s => s.exercise_id).filter(Boolean));
+    const eigene = dbExercises.filter(e =>
+      !meinKonto || e.owner_id == null || e.owner_id === meinKonto
+      || selbstTrainiert.has(e.id));
     // Maute-Sprung: has_rope_variant auto-aktivieren falls in DB nicht gesetzt
-    const exercises = dbExercises.map(e => {
+    const exercises = eigene.map(e => {
       const blob = dbExerciseToBlob(e);
       if (!blob.has_rope_variant && (blob.name || '').toLowerCase().includes('maute')) {
         return { ...blob, has_rope_variant: true };
