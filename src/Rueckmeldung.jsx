@@ -33,6 +33,16 @@ function uciDisziplin(d) {
   return null;
 }
 
+// Der ÖRTLICHE Tag, nicht der UTC-Tag. `toISOString()` rechnet nach UTC um:
+// in Mitteleuropa liegt der zwischen 00:00 und 01:00 (Sommerzeit 02:00) noch
+// im Vortag. Diese Seite wird am Hallenrand nach dem Training ausgefüllt,
+// also genau zu der Zeit — sie hätte dann den gestrigen Tag vorgeschlagen.
+// Aufgefallen am 15.12.2026 um 00:21: das Formular schlug den 14.12. vor.
+function heuteOertlich() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function RueckmeldungAbgeben({ code, onClose = null }) {
   const { t } = useI18n();
 
@@ -54,7 +64,7 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
     try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; }
   });
   const [wo, setWo] = useState('');
-  const [datum, setDatum] = useState(() => new Date().toISOString().slice(0, 10));
+  const [datum, setDatum] = useState(() => heuteOertlich());
 
   const [senden, setSenden] = useState(false);
   const [fertig, setFertig] = useState(false);
@@ -270,7 +280,7 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
               className="w-full bg-transparent py-3 text-[15px] outline-none placeholder:text-[#C7C7CC]" />
           </Feld>
           <Feld label={t('fb.when')}>
-            <input type="date" value={datum} max={new Date().toISOString().slice(0, 10)}
+            <input type="date" value={datum} max={heuteOertlich()}
               onChange={e => setDatum(e.target.value)}
               className="w-full bg-transparent py-3 text-[15px] outline-none" />
           </Feld>

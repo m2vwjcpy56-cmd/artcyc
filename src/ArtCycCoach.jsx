@@ -13263,8 +13263,15 @@ const zeitraumText = (tage, t) => {
 
 // Tag einer Rückmeldung: given_on, ersatzweise der Erfassungstag (Altdaten).
 const fbTag = (f) => (f.given_on || (f.created_at || '').slice(0, 10));
-const heuteIso = () => new Date().toISOString().slice(0, 10);
-const isoVorTagen = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+// Örtlicher Tag, NICHT der UTC-Tag. `toISOString()` rechnet nach UTC um: in
+// Mitteleuropa liegt der zwischen 00:00 und 01:00 (Sommerzeit 02:00) noch im
+// Vortag. Wer nach einem späten Training um halb eins eine Rückmeldung
+// erfasst, bekam dadurch den gestrigen Tag — und im Zeitstrahl hiess „heute"
+// dann nicht heute. Aufgefallen am 15.12.2026 um 00:21 im Rückmelde-Formular,
+// das als Datum den 14.12. vorschlug.
+const alsIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const heuteIso = () => alsIso(new Date());
+const isoVorTagen = (n) => alsIso(new Date(Date.now() - n * 86400000));
 function fbColor(v) {
   if (v >= 4) return '#34C759';
   if (v === 3) return '#FF9F0A';
@@ -14199,6 +14206,104 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   );
 }
 
+// =============================================================
+// Adressen eingeben — eine Pille je Adresse
+// =============================================================
+//
+// Vorher stand hier ein Textfeld mit dem Hinweis „mehrere Adressen durch
+// Komma, Semikolon oder Zeilenumbruch trennen". Das verlangt vom Benutzer,
+// eine Regel zu kennen und einzuhalten, und er sieht erst nach dem Absenden,
+// ob er sie getroffen hat. Ruben am 15.12.2026: „Bitte hier nicht die
+// Funktion mit Komma trennen, sondern das sollen einfach Extrafelder sein
+// oder irgendwie eine Extra-Abfrage. Das muss alles smooth sein."
+//
+// Jetzt: jede fertige Adresse wird sofort zu einer Pille mit eigenem
+// Löschknopf, dahinter steht immer ein leeres Feld für die nächste. Was
+// falsch geschrieben ist, färbt sich rot, BEVOR abgeschickt wird.
+//
+// Die Trennzeichen sind trotzdem geblieben, nur unsichtbar: Komma, Semikolon
+// und Zeilenumbruch schließen eine Pille ab, und wer eine ganze Liste aus
+// einer Mail hineinkopiert, bekommt sie automatisch zerlegt. Das war der
+// eigentliche Zweck der alten Regel — er darf nicht verloren gehen, bloß
+// weil die Regel nicht mehr dasteht.
+const MAIL_MUSTER = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@verein.de' }) {
+  const [entwurf, setEntwurf] = useState('');
+  const feldRef = useRef(null);
+
+  // Nimmt rohen Text und macht Pillen daraus. Doppelte fallen weg — zweimal
+  // dieselbe Adresse einzuladen erzeugt sonst zwei Einladungen, von denen
+  // eine ins Leere läuft.
+  const uebernehmen = (roh) => {
+    const neu = String(roh).split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+    if (!neu.length) return false;
+    const zusammen = [...werte];
+    for (const m of neu) if (!zusammen.some(v => v.toLowerCase() === m.toLowerCase())) zusammen.push(m);
+    onChange(zusammen);
+    return true;
+  };
+
+  const taste = (e) => {
+    if (e.key === 'Enter' || e.key === ',' || e.key === ';' || e.key === 'Tab') {
+      if (!entwurf.trim()) return;           // Tab darf weiterspringen, wenn leer
+      e.preventDefault();
+      if (uebernehmen(entwurf)) setEntwurf('');
+      return;
+    }
+    // Rückschritt im leeren Feld holt die letzte Pille ZURÜCK ins Feld,
+    // statt sie wegzuwerfen. Wer sich vertippt hat, kann sofort weiterschreiben.
+    if (e.key === 'Backspace' && !entwurf && werte.length) {
+      e.preventDefault();
+      setEntwurf(werte[werte.length - 1]);
+      onChange(werte.slice(0, -1));
+    }
+  };
+
+  return (
+    <div onClick={() => feldRef.current?.focus()}
+      className="w-full bg-[#78788014] rounded-xl px-2.5 py-2 flex flex-wrap gap-1.5 items-center min-h-[44px] cursor-text">
+      {werte.map((m, i) => {
+        const ok = MAIL_MUSTER.test(m);
+        return (
+          <span key={`${m}-${i}`}
+            className={'inline-flex items-center gap-1 rounded-full pl-2.5 pr-1 py-1 text-[14px] max-w-full '
+              + (ok ? 'bg-[#FF950022] text-[#FF9500]' : 'bg-[#FF3B3022] text-[#FF3B30]')}>
+            <span className="truncate">{m}</span>
+            <button type="button" aria-label={`${m} entfernen`}
+              onClick={(e) => { e.stopPropagation(); onChange(werte.filter((_, k) => k !== i)); }}
+              className="shrink-0 w-[18px] h-[18px] rounded-full flex items-center justify-center active:opacity-60">
+              <X size={12} strokeWidth={3} />
+            </button>
+          </span>
+        );
+      })}
+      <input
+        ref={feldRef}
+        value={entwurf}
+        autoFocus={autoFocus}
+        type="email"
+        inputMode="email"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        onChange={e => setEntwurf(e.target.value)}
+        onKeyDown={taste}
+        // Beim Verlassen übernehmen: sonst verschwindet eine fertig getippte
+        // Adresse, wenn jemand direkt auf „Einladungen senden" tippt.
+        onBlur={() => { if (entwurf.trim() && uebernehmen(entwurf)) setEntwurf(''); }}
+        onPaste={e => {
+          const text = e.clipboardData?.getData('text') || '';
+          if (!/[\s,;]/.test(text)) return;   // eine einzelne Adresse normal einfügen
+          e.preventDefault();
+          if (uebernehmen(text)) setEntwurf('');
+        }}
+        placeholder={werte.length ? '' : platzhalter}
+        className="flex-1 min-w-[120px] bg-transparent text-[15px] outline-none py-1" />
+    </div>
+  );
+}
+
 /// `startGroupId` und `kopf` gibt es, seit „Gruppen" kein eigener Menüpunkt mehr
 /// ist (14.12.2026, auf Rubens Wunsch: „Ich möchte auf keinen Fall noch einen
 /// extra Punkt haben"). FeedbackView reicht beides herein: welche Gruppe offen
@@ -14233,7 +14338,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // einmal einlösbar, mit Rolle schon vorab.
   const [einladungen, setEinladungen] = useState([]);
   const [einladenOffen, setEinladenOffen] = useState(false);
-  const [adressen, setAdressen] = useState('');
+  // Eine Adresse je Eintrag, nicht ein Text mit Trennzeichen (15.12.2026).
+  const [adressen, setAdressen] = useState([]);
   const [einladeRolle, setEinladeRolle] = useState('sportler');
   const [einladeInfo, setEinladeInfo] = useState('');
   // Eigene Sportlerprofile — beim Beitritt per Code steht zur Wahl, unter
@@ -14368,18 +14474,22 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     fetchFeedbackLinks({ groupId: offen }).then(setFbLinks);
   }, [offen, gruppen, mitglieder, myUserId, ladeEinladungen]);
 
+  // Adressen, die das Muster nicht erfüllen. Sie stehen in der Eingabe schon
+  // rot da; hier zählen sie, damit der Absende-Knopf gesperrt bleibt, statt
+  // die Einladung still an einer unzustellbaren Adresse scheitern zu lassen.
+  const adressenFalsch = adressen.filter(m => !MAIL_MUSTER.test(m));
+
   const einladen = async () => {
-    const liste = adressen.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
-    if (!liste.length) return;
+    if (!adressen.length || adressenFalsch.length) return;
     setBusy(true); setFehler(''); setEinladeInfo('');
-    const { data, error } = await sendGroupInvites(offen, liste, einladeRolle);
+    const { data, error } = await sendGroupInvites(offen, adressen, einladeRolle);
     setBusy(false);
     if (error) { setFehler(error.message); return; }
     const n = data?.sent ?? 0;
     const schief = data?.failed?.length ?? 0;
     setEinladeInfo(t('group.inviteSent').replace('{n}', n)
       + (schief ? ' · ' + t('group.inviteFailed').replace('{n}', schief) : ''));
-    setAdressen('');
+    setAdressen([]);
     await ladeEinladungen(offen);
   };
 
@@ -14917,19 +15027,22 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           </div>
         )}
 
-        {/* Einladen: ein Feld für beliebig viele Adressen. Getrennt wird an
-            Komma, Semikolon oder Zeilenumbruch — man soll eine Liste aus einer
-            Mail hineinwerfen können, ohne sie vorher aufzuräumen. */}
+        {/* Einladen: eine Pille je Adresse (siehe AdressFelder). Eine Liste
+            aus einer Mail darf man weiterhin am Stück hineinkopieren — sie
+            wird beim Einfügen selbst zerlegt. */}
         {einladenOffen && (
           <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
                onClick={() => setEinladenOffen(false)}>
             <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-4 space-y-4"
                  onClick={e => e.stopPropagation()}>
               <h3 className="font-semibold text-[17px]">{t('group.invite')}</h3>
-              <textarea value={adressen} onChange={e => setAdressen(e.target.value)}
-                rows={3} placeholder={'max@verein.de\nlena@example.org'}
-                className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none resize-none" />
-              <p className="text-[12px] text-[#8E8E93] leading-snug">{t('group.inviteEmailsHint')}</p>
+              <AdressFelder werte={adressen} onChange={setAdressen} autoFocus
+                platzhalter={t('group.inviteEmailPlaceholder')} />
+              <p className={'text-[12px] leading-snug ' + (adressenFalsch.length ? 'text-[#FF3B30]' : 'text-[#8E8E93]')}>
+                {adressenFalsch.length
+                  ? t('group.inviteEmailsBad').replace('{list}', adressenFalsch.join(', '))
+                  : t('group.inviteEmailsHint')}
+              </p>
               <div>
                 <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium mb-1.5">
                   {t('group.inviteRole')}
@@ -14957,7 +15070,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
               <div className="flex gap-2">
                 <button onClick={() => setEinladenOffen(false)}
                   className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px]">{t('common.cancel')}</button>
-                <button onClick={einladen} disabled={!adressen.trim() || busy}
+                <button onClick={einladen} disabled={!adressen.length || adressenFalsch.length > 0 || busy}
                   className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
                   {busy ? '…' : t('group.inviteSend')}
                 </button>
