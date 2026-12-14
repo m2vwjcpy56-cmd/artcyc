@@ -1,3 +1,13 @@
+-- ⚠️ ÜBERHOLT durch 20261214_uebung_vorschlagen_v2.sql (am selben Tag).
+-- Dort bekommt die Funktion eine Spalte mehr (discipline) und eine optionale
+-- Disziplin; das Warum steht in jener Datei. Diese Fassung bleibt stehen,
+-- weil Migrationen eine Chronik sind und nicht umgeschrieben werden.
+--
+-- Der DROP darunter macht sie wiederholbar: Ohne ihn scheitert ein erneuter
+-- Lauf mit „cannot change return type of existing function", sobald v2 schon
+-- angewendet wurde. Beim Durchtesten aller Migrationen aufgefallen.
+drop function if exists public.suggest_exercise_for_name(text, text, real);
+
 -- Übungsnamen zuordnen: Vorschläge, keine Entscheidungen (14.12.2026)
 --
 -- Ruben zum Tippfehler-Problem: „Sowas ist ja kein Zustand, das darf auch
