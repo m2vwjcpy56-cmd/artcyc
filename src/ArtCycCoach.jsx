@@ -16196,13 +16196,23 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
 
         {/* Gilt für — die Einstellungen einer Übung (Stufen, Serie, Ziel) sind
             meist persönlich. Leer heißt weiterhin „ganzes Konto", damit der
-            Altbestand unangetastet bleibt. Parität zu iOS ExerciseEditorView. */}
+            Altbestand unangetastet bleibt. Parität zu iOS ExerciseEditorView.
+            Die Liste bekommt bewusst KEINE Überschrift: die Zeile trägt die
+            Beschriftung „Gilt für" schon links. Mit Überschrift stand sie
+            doppelt da — anders als bei „Name", wo die Zeile selbst
+            unbeschriftet ist. Auf iOS hat die Section ebenfalls keinen Kopf. */}
         {athletes.length > 0 && (
           <IOSList
-            header={t('exercise.forAthlete')}
-            footer={betroffeneAndere.length
-              ? t('exercise.forAthleteWarn').replace('{names}', betroffeneAndere.map(a => a.name).join(', '))
-              : t(athleteId ? 'exercise.forAthleteFooter' : 'exercise.forAllFooter')}>
+            footer={betroffeneAndere.length ? (
+              // Orange mit Warndreieck statt grauem Fußtext: die Zeile sagt dem
+              // Trainer, dass er anderen gerade eine Übung aus der Liste nimmt.
+              // Grau las sich wie eine Erklärung und wurde überlesen. Parität zum
+              // Label in iOS ExerciseEditorView.
+              <span className="flex items-start gap-1.5 text-[#FF9500]">
+                <AlertTriangle size={13} className="shrink-0 mt-[1px]" />
+                <span>{t('exercise.forAthleteWarn').replace('{names}', betroffeneAndere.map(a => a.name).join(', '))}</span>
+              </span>
+            ) : t(athleteId ? 'exercise.forAthleteFooter' : 'exercise.forAllFooter')}>
             <div className="px-4 py-3 flex items-center gap-3">
               <label className="text-[15px] text-[#3C3C43] shrink-0">{t('exercise.forAthlete')}</label>
               <select value={athleteId} onChange={e => setAthleteId(e.target.value)}
