@@ -422,6 +422,40 @@ export async function fetchFeedbackForAthletes(ids) {
   return data || [];
 }
 
+// =============================================================
+// „Schon gesehen" — je NUTZER, nicht je Gerät
+// =============================================================
+//
+// Ruben am 15.12.2026: „wenn es der eine Leiter schon gesehen hat, der andere
+// nicht, dann zeigt sie ihm immer noch neue Sachen an." Deshalb liegt der
+// Merker in der Datenbank an `auth.uid()` und nicht in localStorage — sonst
+// wäre er am zweiten Gerät weg und für den zweiten Leiter falsch.
+//
+// `scope` ist 'group:<id>' oder 'athlete:<id>'.
+
+export async function fetchFeedbackSeen(scopes) {
+  const liste = [...new Set((scopes || []).filter(Boolean))];
+  if (!liste.length) return {};
+  const { data, error } = await supabase
+    .from('feedback_seen').select('scope,seen_at').in('scope', liste);
+  if (error) { console.warn('gesehen laden:', error.message); return {}; }
+  const map = {};
+  for (const z of data || []) map[z.scope] = z.seen_at;
+  return map;
+}
+
+/** Merkt sich: bis hierhin ist alles gesehen. `bis` ist ein ISO-Zeitpunkt. */
+export async function markFeedbackSeen(scope, bis = null) {
+  if (!scope) return { error: null };
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: { message: 'Nicht angemeldet' } };
+  const { error } = await supabase.from('feedback_seen')
+    .upsert({ user_id: user.id, scope, seen_at: bis || new Date().toISOString() },
+            { onConflict: 'user_id,scope' });
+  if (error) console.warn('gesehen merken:', error.message);
+  return { error };
+}
+
 // Die Rückmeldung bekommt ihre Kennung hier, nicht erst am Server: scheitert der
 // Schreibvorgang, kann derselbe Eintrag später noch einmal losgeschickt werden,
 // ohne eine zweite Zeile anzulegen (onConflict: id).

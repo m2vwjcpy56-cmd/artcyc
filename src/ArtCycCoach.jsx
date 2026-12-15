@@ -17,7 +17,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -13959,6 +13959,15 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // Welche Übung offen ist, steht in der Adresszeile (/web/feedback/<block>) —
   // ausser wenn die Liste in der Gruppen-Ansicht steckt: die gehört einem
   // anderen Sportler und teilt sich die Adresse nicht.
+  // Der Zeitstrahl ist seit 15.12.2026 wieder da — aber UNTER der
+  // Übungsliste, nicht als zweiter Reiter daneben. Ruben: „das ist jetzt
+  // völlig ohne Zeitstrahl … ich möchte zumindest, dass der Lehrgangsleiter
+  // immer irgendwie eine Übersicht hat, wenn neue Feedbacks reinkommen."
+  // Standardmäßig die letzten acht; „alle ansehen" klappt den Rest auf.
+  const [alleZeigen, setAlleZeigen] = useState(false);
+  // Wann dieser NUTZER hier zuletzt hingeschaut hat (aus der Datenbank, nicht
+  // aus dem Gerät — zwei Leiter haben zwei verschiedene Stände).
+  const [gesehenBis, setGesehenBis] = useState(null);
   const [lokalOffen, setLokalOffen] = useState(null);
   // Der Block-Schlüssel ist `nr:1186a` oder `nm:drehsprung`. In der Adresse
   // wird aus dem Doppelpunkt ein Bindestrich — sonst steht dort `nr%3A1186a`,
@@ -14076,6 +14085,60 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   const wiederkehr = useMemo(
     () => wiederkehrendeFehler(alle, exercises, fbUebung, fbTag),
     [alle, exercises]);
+
+  // ───── „Seit deinem letzten Besuch" ─────
+  //
+  // Der Merker hängt am Nutzer. Gezählt wird nach `created_at`, nicht nach
+  // `given_on`: Eine Rückmeldung von letzter Woche, die heute eingetragen
+  // wurde, ist für den Leser neu — das Datum, an dem sie gegeben wurde,
+  // sagt darüber nichts.
+  const bereich = group ? ('group:' + group.id) : (athleteId ? ('athlete:' + athleteId) : null);
+  useEffect(() => {
+    if (!bereich) { setGesehenBis(null); return undefined; }
+    let ab = false;
+    fetchFeedbackSeen([bereich]).then(m => {
+      if (ab) return;
+      const stand = m[bereich] || null;
+      setGesehenBis(stand);
+      // Beim ERSTEN Besuch gibt es keinen Merker. Dann wird er still auf
+      // jetzt gesetzt: Gezählt wird ab dem nächsten Mal. Ohne das bliebe er
+      // für immer leer — und ein Band „167 neue Feedbacks" beim ersten
+      // Öffnen hilft niemandem.
+      if (!stand) markFeedbackSeen(bereich);
+    });
+    return () => { ab = true; };
+  }, [bereich]);
+
+  const neueListe = useMemo(() => {
+    if (!gesehenBis) return [];
+    return alle.filter(f => (f.created_at || '') > gesehenBis);
+  }, [alle, gesehenBis]);
+
+  /// Abhaken: ab jetzt gilt alles als gesehen. Die Zahl verschwindet dadurch
+  /// erst beim nächsten Laden — wer gerade liest, soll nicht zusehen müssen,
+  /// wie ihm der Hinweis unter den Augen wegspringt.
+  const alsGesehen = useCallback(() => {
+    if (!bereich) return;
+    markFeedbackSeen(bereich);
+  }, [bereich]);
+
+  // Die flache Chronik — der Zeitstrahl, den Ruben zurückhaben wollte.
+  const chronik = useMemo(() => {
+    const sortiert = alle.slice().sort((a, b) =>
+      (fbTag(b) || '').localeCompare(fbTag(a) || '') ||
+      (b.created_at || '').localeCompare(a.created_at || ''));
+    return alleZeigen ? sortiert : sortiert.slice(0, 8);
+  }, [alle, alleZeigen]);
+
+  const chronikTage = useMemo(() => {
+    const m = new Map();
+    for (const f of chronik) {
+      const k = fbTag(f) || '—';
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(f);
+    }
+    return [...m.entries()];
+  }, [chronik]);
 
   const del = async (id) => {
     if (!confirm(t('feedback.deleteConfirm'))) return;
@@ -14236,6 +14299,31 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         </div>
       )}
 
+      {/* Was seit dem letzten Hinschauen dazukam. Steht ganz oben, weil es
+          die Frage eines Lehrgangsleiters ist, mit der er die Seite öffnet.
+          Orange, weil hier wirklich etwas zu tun ist. Antippen springt in
+          den Zeitstrahl und hakt alles ab. */}
+      {neueListe.length > 0 && (
+        <button
+          onClick={() => {
+            setAlleZeigen(true);
+            alsGesehen();
+            document.getElementById('fb-chronik')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          className="w-full bg-[#FF9500]/12 border border-[#FF9500]/30 rounded-2xl px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
+          <span className="w-8 h-8 rounded-full bg-[#FF9500]/20 flex items-center justify-center shrink-0">
+            <MessageCircle size={16} className="text-[#FF9500]" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-semibold text-[#FF9500]">
+              {t(neueListe.length === 1 ? 'fb.newOne' : 'fb.newMany').replace('{n}', neueListe.length)}
+            </span>
+            <span className="block text-[12px] text-[#8E8E93]">{t('fb.newHint')}</span>
+          </span>
+          <ChevronRight size={18} className="text-[#FF9500] shrink-0" />
+        </button>
+      )}
+
       <input value={q} onChange={e => setQ(e.target.value)} placeholder={t('common.search')}
         className="w-full card-surface rounded-2xl px-4 py-2.5 text-[15px] outline-none placeholder:text-[#C7C7CC]" />
 
@@ -14285,6 +14373,37 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             </button>
           ))}
         </IOSList>
+      )}
+
+      {/* Der Zeitstrahl. Bis zum 15.12.2026 war er ein eigener Reiter neben
+          der Übungsliste — zwei Antworten auf dieselbe Frage. Jetzt steht er
+          DARUNTER: Die Übungsliste sagt, woran es hakt, der Zeitstrahl, was
+          zuletzt passiert ist. Beides auf einer Seite, nichts versteckt.
+          Ruben: „Alle ansehen muss natürlich durchgehend möglich sein." */}
+      {!suche && !loading && chronikTage.length > 0 && (
+        <div className="space-y-1.5" id="fb-chronik">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium pl-3">
+              {alleZeigen ? t('fb.timelineAll') : t('fb.timelineRecent')}
+            </span>
+            {alle.length > 8 && (
+              <button onClick={() => { setAlleZeigen(v => !v); if (!alleZeigen) alsGesehen(); }}
+                className="text-[13px] text-[#007AFF] font-medium active:opacity-60 pr-1">
+                {alleZeigen ? t('common.showLess') : t('fb.showAll').replace('{n}', alle.length)}
+              </button>
+            )}
+          </div>
+          {chronikTage.map(([k, liste]) => (
+            <IOSList key={k} header={tagText(k)}>
+              {liste.map(f => (
+                <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
+                  zeigeDatum={false}
+                  onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }}
+                  onDelete={del} />
+              ))}
+            </IOSList>
+          ))}
+        </div>
       )}
 
       <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
@@ -14951,6 +15070,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const [rueck, setRueck] = useState([]);
   const [profilNamen, setProfilNamen] = useState({});
   const [zeigeFeed, setZeigeFeed] = useState(false);
+  // Wann DIESER Leiter zuletzt in die Rückmeldungen der Gruppe geschaut hat.
+  // Aus der Datenbank, damit zwei Leiter zwei Stände haben — Ruben am
+  // 15.12.2026: „wenn es der eine Leiter schon gesehen hat, der andere
+  // nicht, dann zeigt sie ihm immer noch neue Sachen an."
+  const [gesehenBis, setGesehenBis] = useState(null);
   const [feedQ, setFeedQ] = useState('');
   const [editEntry, setEditEntry] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -15028,6 +15152,28 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     setRueck((fb || []).filter(f => erlaubt.has(f.athlete_id)));
   }, []);
   useEffect(() => { ladeRueck(offen, mitglieder); }, [offen, mitglieder, ladeRueck]);
+
+  // Der Stand DIESES Leiters für die geöffnete Gruppe.
+  useEffect(() => {
+    if (!offen) { setGesehenBis(null); return undefined; }
+    let ab = false;
+    const bereich = 'group:' + offen;
+    fetchFeedbackSeen([bereich]).then(m => {
+      if (ab) return;
+      const stand = m[bereich] || null;
+      setGesehenBis(stand);
+      // Erster Besuch: still auf jetzt setzen, gezählt wird ab dem nächsten
+      // Mal. Sonst stünde beim ersten Öffnen „+167" am Knopf.
+      if (!stand) markFeedbackSeen(bereich);
+    });
+    return () => { ab = true; };
+  }, [offen]);
+
+  // Nach `created_at`, nicht nach `given_on`: Eine Rückmeldung von letzter
+  // Woche, die heute eingetragen wurde, ist für den Leiter neu.
+  const neuInGruppe = useMemo(
+    () => (gesehenBis ? rueck.filter(f => (f.created_at || '') > gesehenBis).length : 0),
+    [rueck, gesehenBis]);
 
   const mitgliederVon = (gid) => mitglieder.filter(m => m.group_id === gid);
   const meine = (g) => mitgliederVon(g.id).find(m => m.user_id === myUserId) || null;
@@ -15252,10 +15398,20 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                   </button>
                 )}
                 {rueck.length > 0 && (
-                  <button onClick={() => { setFeedQ(''); setZeigeFeed(true); }}
-                    className="flex-1 card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition">
+                  // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
+                  // damit sie nicht erst auffällt, wenn man schon drin ist.
+                  <button onClick={() => {
+                      setFeedQ(''); setZeigeFeed(true);
+                      markFeedbackSeen('group:' + detail.id);
+                    }}
+                    className="flex-1 card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
                     <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
                     {t('fb.showAll').replace('{n}', rueck.length)}
+                    {neuInGruppe > 0 && (
+                      <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
+                        +{neuInGruppe}
+                      </span>
+                    )}
                   </button>
                 )}
               </div>
