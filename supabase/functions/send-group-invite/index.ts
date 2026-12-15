@@ -11,8 +11,15 @@
 // und niemand soll sehen, wer sonst noch eingeladen wurde.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const ACCENT = "#F58C21"; // App-Orange, wie in auth-email-hook
-const INK = "#0F172A";
+// Farben wie in der App. Die Mail war bis zum 15.12.2026 hell (#F2F2F7 mit
+// weisser Karte) — ein Stand von vor dem 10.12., als die App Hell und Dunkel
+// noch nebeneinander hatte. Seitdem gibt es nur noch die dunkle Flaeche, und
+// die Mail sah daneben aus wie aus einem anderen Programm.
+const ACCENT = "#FF9500";   // Orange heisst: hier ist etwas zu tun
+const GRUND  = "#0B0F17";   // Seitengrund, wie theme-color der App
+const KARTE  = "#151C28";   // die Flaeche darauf
+const TEXT   = "#E8EAED";
+const MATT   = "#8E949E";
 const FROM = Deno.env.get("RESEND_FROM") ?? "ArtCyc Coach <no-reply@artcyc.app>";
 const SITE = Deno.env.get("SITE_URL") ?? "https://artcyc.app";
 
@@ -36,42 +43,40 @@ function rollenWort(rolle: string) {
 
 function html(gruppe: string, einlader: string, rolle: string, link: string) {
   const alsWas = rollenWort(rolle);
+  // Kein Logo-Block mehr. Oben stand ein 56 Pixel grosser Kasten mit einem
+  // Pokal-Emoji darin — Ruben am 15.12.2026: „vor allem das Logo mit dem
+  // Pokal stoert mich voll" und „muss ja nichtmal unbedingt das Logo da so
+  // fett hin". Jetzt traegt nur noch eine kleine Zeile den Namen.
   return `<!DOCTYPE html>
 <html lang="de">
-<body style="margin:0;padding:0;background:#F2F2F7;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',Helvetica,Arial,sans-serif">
-  <table cellspacing="0" cellpadding="0" border="0" width="100%" style="background:#F2F2F7;padding:32px 12px">
+<body style="margin:0;padding:0;background:${GRUND};font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',Helvetica,Arial,sans-serif">
+  <table cellspacing="0" cellpadding="0" border="0" width="100%" style="background:${GRUND};padding:40px 12px">
     <tr><td align="center">
-      <table cellspacing="0" cellpadding="0" border="0" width="520" style="max-width:520px;width:100%;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.06)">
-        <tr><td style="background:linear-gradient(135deg,${INK},#334155);padding:28px 32px;text-align:center">
-          <div style="display:inline-block;width:56px;height:56px;border-radius:14px;background:rgba(255,255,255,0.08);line-height:56px;text-align:center;font-size:30px">🏆</div>
-          <div style="color:#fff;font-size:22px;font-weight:700;margin-top:10px;letter-spacing:-0.3px">ArtCyc Coach</div>
-        </td></tr>
-        <tr><td style="padding:28px 32px">
-          <h1 style="margin:0 0 12px;font-size:21px;line-height:1.3;color:${INK}">Einladung zu „${esc(gruppe)}“</h1>
-          <p style="color:#334155;font-size:15px;line-height:1.6;margin:0">
-            ${einlader ? esc(einlader) + " lädt dich" : "Du wurdest"} ${alsWas} in die Gruppe
-            <strong>${esc(gruppe)}</strong> eingeladen.
+      <table cellspacing="0" cellpadding="0" border="0" width="480" style="max-width:480px;width:100%;background:${KARTE};border-radius:20px">
+        <tr><td style="padding:28px 28px 26px">
+          <div style="color:${MATT};font-size:12px;letter-spacing:0.6px;text-transform:uppercase;font-weight:600">ArtCyc</div>
+          <h1 style="margin:14px 0 10px;font-size:20px;line-height:1.35;color:${TEXT};font-weight:700">Einladung zu „${esc(gruppe)}“</h1>
+          <p style="color:${TEXT};font-size:15px;line-height:1.6;margin:0;opacity:0.85">
+            ${einlader
+              ? esc(einlader) + " lädt dich " + alsWas + " in diese Gruppe ein."
+              : "Du wurdest " + alsWas + " in diese Gruppe eingeladen."}
           </p>
-          <table cellspacing="0" cellpadding="0" border="0" align="center" style="margin:24px auto 8px">
-            <tr><td style="border-radius:14px;background:${ACCENT}" align="center">
-              <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;color:#fff;text-decoration:none;font-weight:600;font-size:16px;border-radius:14px">
+          <table cellspacing="0" cellpadding="0" border="0" style="margin:22px 0 0">
+            <tr><td style="border-radius:12px;background:${ACCENT}">
+              <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:13px 26px;color:#fff;text-decoration:none;font-weight:600;font-size:15px;border-radius:12px">
                 Einladung ansehen
               </a>
             </td></tr>
           </table>
-          <p style="color:#64748B;font-size:13px;line-height:1.55;margin:16px 0 0">
-            Du brauchst kein Konto unter dieser Adresse: wenn du dich schon mit einer
-            anderen E-Mail bei ArtCyc angemeldet hast, kannst du die Einladung
-            genauso annehmen. Der Link gilt 14 Tage.
+          <p style="color:${MATT};font-size:13px;line-height:1.55;margin:20px 0 0">
+            Der Link gilt 14 Tage. Dein Konto darf auch auf einer anderen
+            Adresse laufen.
           </p>
-          <p style="color:#94A3B8;font-size:12px;line-height:1.5;margin:14px 0 0;word-break:break-all">
-            Falls der Knopf nicht geht: ${esc(link)}
+          <p style="color:${MATT};font-size:12px;line-height:1.5;margin:18px 0 0;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08)">
+            Du kennst die Gruppe nicht? Dann ignorier die Mail.
           </p>
-        </td></tr>
-        <tr><td style="padding:0 32px 26px">
-          <p style="color:#94A3B8;font-size:12px;line-height:1.5;margin:0;border-top:1px solid #E2E8F0;padding-top:14px">
-            Du kennst die Gruppe nicht? Dann ignoriere diese Mail — ohne den Link
-            passiert nichts.
+          <p style="color:${MATT};font-size:11px;line-height:1.5;margin:12px 0 0;word-break:break-all;opacity:0.65">
+            ${esc(link)}
           </p>
         </td></tr>
       </table>
@@ -85,15 +90,15 @@ function plain(gruppe: string, einlader: string, rolle: string, link: string) {
   return [
     `Einladung zu "${gruppe}"`,
     "",
-    `${einlader ? einlader + " lädt dich" : "Du wurdest"} ${alsWas} in die Gruppe "${gruppe}" eingeladen.`,
+    einlader
+      ? `${einlader} lädt dich ${alsWas} in die Gruppe "${gruppe}" ein.`
+      : `Du wurdest ${alsWas} in die Gruppe "${gruppe}" eingeladen.`,
     "",
     link,
     "",
-    "Du brauchst kein Konto unter dieser Adresse: wenn du dich schon mit einer",
-    "anderen E-Mail bei ArtCyc angemeldet hast, kannst du die Einladung genauso",
-    "annehmen. Der Link gilt 14 Tage.",
+    "Der Link gilt 14 Tage. Dein Konto darf auch auf einer anderen Adresse laufen.",
     "",
-    "Du kennst die Gruppe nicht? Dann ignoriere diese Mail.",
+    "Du kennst die Gruppe nicht? Dann ignorier die Mail.",
   ].join("\n");
 }
 

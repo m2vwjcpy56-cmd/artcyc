@@ -10,7 +10,7 @@ import {
   Globe, Paperclip, Image as ImageIcon,
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
-  UserPlus
+  UserPlus, MoreHorizontal
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
@@ -14811,8 +14811,14 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   // 'verwalten' heißt: die Gruppenliste zeigen (anlegen, beitreten), ohne eine
   // bestimmte Gruppe zu öffnen.
   return (
+    // Über einen Gruppen-Chip geöffnet ist die Gruppe reine ANZEIGE. Verwalten
+    // läuft über das Gruppen-Symbol rechts in der Chip-Zeile — dort kommt man
+    // über die Gruppenliste hinein und weiß, dass man gerade verwaltet.
+    // Ruben am 15.12.2026: „hier will ich nicht die Verwaltung … da wirklich
+    // nur REIN Anzeige!"
     <GruppenView myUserId={myUserId} myAthleteId={myAthleteId} exercises={exercises}
-      startGroupId={wahl === 'verwalten' ? null : wahl} kopf={streifen} onBack={onBack} />
+      startGroupId={wahl === 'verwalten' ? null : wahl} kopf={streifen} onBack={onBack}
+      nurAnzeige={wahl !== 'verwalten'} />
   );
 }
 
@@ -14921,14 +14927,18 @@ function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@
 /// tritt. Ohne die beiden verhält sich die Ansicht wie vorher — der eigene
 /// Einstieg über die Gruppenliste bleibt also erhalten.
 function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
-                       startGroupId = null, kopf = null }) {
+                       startGroupId = null, kopf = null, nurAnzeige = false }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState([]);
   const [mitglieder, setMitglieder] = useState([]);
   const [namen, setNamen] = useState({});
   const [offen, setOffen] = useState(startGroupId); // id der geöffneten Gruppe
   // Wechselt der Streifen die Gruppe, muss die Detailansicht mitziehen.
-  useEffect(() => { if (startGroupId) setOffen(startGroupId); }, [startGroupId]);
+  // Beim Wechsel auf einen Gruppen-Chip die Gruppe öffnen — beim Wechsel auf
+  // das Gruppen-Symbol (startGroupId = null) wieder die LISTE zeigen. Ohne den
+  // zweiten Teil blieb die zuvor geöffnete Gruppe stehen, und man landete
+  // nicht dort, wo verwaltet wird.
+  useEffect(() => { setOffen(startGroupId); }, [startGroupId]);
   const [zeigeSportler, setZeigeSportler] = useState(null); // {athleteId, name}
   const [neuOffen, setNeuOffen] = useState(false);
   const [beitrittOffen, setBeitrittOffen] = useState(false);
@@ -14952,6 +14962,16 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const [adressen, setAdressen] = useState([]);
   const [einladeRolle, setEinladeRolle] = useState('sportler');
   const [einladeInfo, setEinladeInfo] = useState('');
+  // Verwaltung eines Mitglieds: EIN Knopf öffnet ein Blatt, statt vier
+  // Steuerelemente nebeneinander in die Zeile zu quetschen. Ruben hat am
+  // 15.12.2026 Charlotte Bantle versehentlich verschoben — der Pfeil lag
+  // einen Daumen neben dem Namen. Und das Auswahlfeld für die Rolle zeichnete
+  // der Browser selbst: hell, mit eigener Schrift, mitten in einer dunklen App.
+  const [mitgliedMenu, setMitgliedMenu] = useState(null);   // das Mitglied
+  const [rollenMenu, setRollenMenu] = useState(null);       // Untermenü Rolle
+  // Verschieben läuft jetzt in zwei Schritten: erst Gruppe wählen, dann
+  // bestätigen. Vorher reichte ein Fehlgriff.
+  const [verschiebeZiel, setVerschiebeZiel] = useState(null); // {mitglied, name, gruppe}
   // Eigene Sportlerprofile — beim Beitritt per Code steht zur Wahl, unter
   // welchem man in der Gruppe erscheint.
   const [meineProfile, setMeineProfile] = useState([]);
@@ -15097,7 +15117,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     if (error) { setFehler(error.message); return; }
     const n = data?.sent ?? 0;
     const schief = data?.failed?.length ?? 0;
-    setEinladeInfo(t('group.inviteSent').replace('{n}', n)
+    // Einzahl und Mehrzahl getrennt. „1 Einladung(en) verschickt" war genau
+    // das, was Ruben am 15.12.2026 „billig / KI-generiert" nannte.
+    setEinladeInfo(t(n === 1 ? 'group.inviteSentOne' : 'group.inviteSent').replace('{n}', n)
       + (schief ? ' · ' + t('group.inviteFailed').replace('{n}', schief) : ''));
     setAdressen([]);
     await ladeEinladungen(offen);
@@ -15211,7 +15233,10 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           const kacheln = [
             [String(ms.length), t('group.members')],
             [String(mitProfil.length), t('group.statAthletes')],
-            [String(rueck.length), t('fb.title')],
+            // Mehrzahl, wenn es mehrere sind. „167 Feedback" las sich falsch
+            // (Ruben, 15.12.2026). In manchen Sprachen ist beides gleich —
+            // Englisch kennt kein „feedbacks" —, dafür sind es zwei Schlüssel.
+            [String(rueck.length), t(rueck.length === 1 ? 'fb.countLabelOne' : 'fb.countLabel')],
             [String(uebungen), t('group.statExercises')],
             [String(ohne), t('group.statWithout')],
             [rueck[0] ? formatDateShort(fbTag(rueck[0])) : '—', t('group.statLatest')],
@@ -15275,43 +15300,17 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                     })()}
                   </div>
                 </button>
-                {verwaltet(detail) && m.user_id !== myUserId && (
-                  <>
-                    {/* Drei Stufen statt eines Umschalters: eine Leitung kann
-                        jetzt eine zweite ernennen, ohne in die Datenbank zu
-                        greifen. Die Gründerin behält ihre Rechte über
-                        `groups.created_by` — aussperren kann man sie nicht. */}
-                    <select
-                      value={m.role}
-                      onChange={async (e) => { await setGroupMemberRole(m.id, e.target.value); await load(); }}
-                      aria-label={t('group.changeRole')}
-                      className="text-[12px] bg-transparent text-[#007AFF] outline-none cursor-pointer">
-                      <option value="sportler">{t('group.roleSportler')}</option>
-                      <option value="trainer">{t('group.roleTrainer')}</option>
-                      <option value="leiter">{t('group.roleLeiter')}</option>
-                    </select>
-                    {/* Verschieben steht VOR dem Entfernen: beim Aufstieg in
-                        den Kader war bis 13.12.2026 „rauswerfen und neu
-                        einladen" der einzige Weg — mit dem Risiko, dass der
-                        Beitritt nie kommt. */}
-                    {/* Nur solange der Nachname wirklich fehlt — danach
-                        verschwindet der Knopf. Die Datenbank überschreibt
-                        einen vorhandenen Nachnamen ohnehin nicht. */}
-                    {verwaltet(detail) && brauchtNachname(m) && (
-                      <button onClick={() => { setFehler(''); setNachnameFuer({ mitglied: m, name: mitgliedName(m), eingabe: '' }); }}
-                        className="p-1.5 text-[#FF9500] active:opacity-60" aria-label={t('group.addLastName')}>
-                        <UserPlus size={15} />
-                      </button>
-                    )}
-                    <button onClick={() => { setFehler(''); setVerschiebe({ mitglied: m, name: mitgliedName(m) }); }}
-                      className="p-1.5 text-[#007AFF] active:opacity-60" aria-label={t('group.move')}>
-                      <ArrowUpCircle size={15} />
-                    </button>
-                    <button onClick={async () => {
-                      if (!confirm(t('group.removeTitle').replace('{name}', mitgliedName(m)) + '\n' + t('group.removeMessage'))) return;
-                      await removeGroupMember(m.id); await load();
-                    }} className="p-1.5 text-[#FF3B30] active:opacity-60"><Trash2 size={15} /></button>
-                  </>
+                {/* EIN Knopf statt vier Steuerelementen — und nur, wenn man
+                    wirklich verwaltet. Über einen Gruppen-Chip geöffnet ist
+                    die Liste reine Anzeige; verwalten läuft über das
+                    Gruppen-Symbol oben. Ruben am 15.12.2026: „hier will ich
+                    nicht die Verwaltung … da wirklich nur REIN Anzeige!" */}
+                {!nurAnzeige && verwaltet(detail) && m.user_id !== myUserId && (
+                  <button onClick={() => { setFehler(''); setMitgliedMenu(m); }}
+                    className="p-2 -mr-1 text-[#8E8E93] active:opacity-60 shrink-0"
+                    aria-label={t('group.manageMember')}>
+                    <MoreHorizontal size={18} />
+                  </button>
                 )}
               </div>
             ))}
@@ -15324,7 +15323,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
 
         {/* Einladen per E-Mail. Steht ÜBER dem Code, weil es der gezieltere Weg
             ist: der Code ist für den Raum, in dem alle sitzen. */}
-        {verwaltet(detail) && (
+        {!nurAnzeige && verwaltet(detail) && (
           <IOSList header={t('group.inviteSection')} footer={t('group.inviteFooter')}>
             <IOSListRow onClick={() => { setEinladenOffen(true); setFehler(''); setEinladeInfo(''); }}>
               <span className="flex items-center gap-3">
@@ -15348,7 +15347,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                   </span>
                   <button onClick={async () => {
                     await sendGroupInvites(detail.id, [e.email], e.role);
-                    setEinladeInfo(t('group.inviteSent').replace('{n}', 1));
+                    setEinladeInfo(t('group.inviteSentOne').replace('{n}', 1));
                     await ladeEinladungen(detail.id);
                   }} className="text-[13px] text-[#007AFF] px-2 py-1 active:opacity-60 shrink-0">
                     {t('group.inviteResend')}
@@ -15366,7 +15365,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           </IOSList>
         )}
 
-        {verwaltet(detail) && (
+        {!nurAnzeige && verwaltet(detail) && (
           <IOSList header={t('group.code')} footer={t('group.codeFooter')}>
             {/* Der Link ist der Hauptweg: man schickt ihn in die Lehrgangs-
                 Gruppe, und wer ihn öffnet, bekommt dieselbe Seite wie bei einer
@@ -15411,7 +15410,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
         {/* Rückmelde-Links. Bewusst UNTER dem Beitritts-Code und mit eigenem
             Fuß-Text: die beiden sehen gleich aus, tun aber Gegenteiliges. Wer
             sie verwechselt, gibt Einblick statt Schreibrecht. */}
-        {leitet(detail) && (
+        {!nurAnzeige && leitet(detail) && (
           <IOSList header={t('fblink.manage')} footer={t('fblink.manageHint')}>
             {fbLinks.length === 0 && (
               <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('fblink.none')}</div>
@@ -15457,14 +15456,14 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
         )}
 
         <IOSList>
-          {verwaltet(detail) ? (
+          {!nurAnzeige && verwaltet(detail) ? (
             <button onClick={async () => {
               const n = prompt(t('group.namePlaceholder'), detail.name);
               if (n === null) return;
               await updateGroup(detail.id, { name: n.trim() || detail.name }); await load();
             }} className="w-full px-4 py-3 text-left text-[15px] active:opacity-60">{t('group.rename')}</button>
           ) : null}
-          {verwaltet(detail) ? (
+          {!nurAnzeige && verwaltet(detail) ? (
             <button onClick={async () => {
               if (!confirm(t('group.deleteTitle') + '\n' + t('group.deleteMessage'))) return;
               await deleteGroup(detail.id); setOffen(null); await load();
@@ -15583,6 +15582,102 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           </div>
         )}
 
+        {/* Verwaltung EINES Mitglieds. Alles, was vorher als Reihe kleiner
+            Symbole neben dem Namen stand, liegt jetzt hinter einem Knopf —
+            mit Beschriftung statt Rätselraten, und ohne dass ein Daumen
+            danebengreifen kann. */}
+        <ActionSheet
+          open={!!mitgliedMenu}
+          onClose={() => setMitgliedMenu(null)}
+          title={mitgliedMenu ? mitgliedName(mitgliedMenu) : ''}
+          message={mitgliedMenu ? t(groupRoleKey(mitgliedMenu.role)) : ''}
+          cancelLabel={t('common.cancel')}
+          actions={mitgliedMenu ? [
+            { label: t('group.changeRole'), icon: UserCog,
+              onClick: () => { const m = mitgliedMenu; setMitgliedMenu(null); setRollenMenu(m); } },
+            // Nur solange der Nachname wirklich fehlt — danach verschwindet der
+            // Eintrag. Die Datenbank überschreibt einen vorhandenen ohnehin nicht.
+            ...(brauchtNachname(mitgliedMenu) ? [{
+              label: t('group.addLastName'), icon: UserPlus,
+              onClick: () => { const m = mitgliedMenu; setMitgliedMenu(null); setFehler('');
+                               setNachnameFuer({ mitglied: m, name: mitgliedName(m), eingabe: '' }); },
+            }] : []),
+            // Verschieben steht VOR dem Entfernen: beim Aufstieg in den Kader
+            // war bis 13.12.2026 „rauswerfen und neu einladen" der einzige Weg.
+            { label: t('group.move'), icon: ArrowUpCircle,
+              onClick: () => { const m = mitgliedMenu; setMitgliedMenu(null); setFehler('');
+                               setVerschiebe({ mitglied: m, name: mitgliedName(m) }); } },
+            { label: t('group.remove'), icon: Trash2, destructive: true,
+              onClick: async () => {
+                const m = mitgliedMenu;
+                setMitgliedMenu(null);
+                if (!confirm(t('group.removeTitle').replace('{name}', mitgliedName(m)) + '\n' + t('group.removeMessage'))) return;
+                await removeGroupMember(m.id); await load();
+              } },
+          ] : []} />
+
+        {/* Rolle wählen — drei beschriftete Zeilen mit je einem Satz dazu,
+            statt eines Auswahlfelds, das der Browser hell zeichnet. */}
+        <ActionSheet
+          open={!!rollenMenu}
+          onClose={() => setRollenMenu(null)}
+          title={rollenMenu ? mitgliedName(rollenMenu) : ''}
+          message={t('group.changeRole')}
+          cancelLabel={t('common.cancel')}
+          actions={rollenMenu ? ['sportler', 'trainer', 'leiter'].map(r => ({
+            label: t(groupRoleKey(r)) + (rollenMenu.role === r ? ' ✓' : ''),
+            sublabel: t('group.roleHint.' + r),
+            onClick: async () => {
+              const m = rollenMenu;
+              setRollenMenu(null);
+              if (m.role === r) return;
+              await setGroupMemberRole(m.id, r);
+              await load();
+            },
+          })) : []} />
+
+        {/* Die Rückfrage vor dem Verschieben. Steht bewusst als eigener
+            Schritt: der Name und BEIDE Gruppen müssen dastehen, sonst merkt
+            niemand, dass gerade die falsche Person wandert. */}
+        {verschiebeZiel && (
+          <div className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
+               onClick={() => setVerschiebeZiel(null)}>
+            <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-4 space-y-3"
+                 onClick={e => e.stopPropagation()}>
+              <h3 className="font-semibold text-[17px]">{t('group.moveConfirmTitle')}</h3>
+              <div className="rounded-2xl bg-[#78788014] px-4 py-3 space-y-1">
+                <div className="text-[15px] font-medium">{verschiebeZiel.name}</div>
+                <div className="text-[13px] text-[#8E8E93] flex items-center gap-1.5 flex-wrap">
+                  <span>{detail.name}</span>
+                  <ChevronRight size={14} className="shrink-0" />
+                  <span className="text-[#FF9500] font-medium">{verschiebeZiel.gruppe.name}</span>
+                </div>
+              </div>
+              <p className="text-[13px] text-[#8E8E93] leading-snug">{t('group.moveConfirmHint')}</p>
+              {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
+              <div className="flex gap-2">
+                <button onClick={() => setVerschiebeZiel(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px] font-medium active:opacity-60">
+                  {t('common.cancel')}
+                </button>
+                <button disabled={busy}
+                  onClick={async () => {
+                    setBusy(true); setFehler('');
+                    const { error } = await moveGroupMember(verschiebeZiel.mitglied.id, verschiebeZiel.gruppe.id);
+                    setBusy(false);
+                    if (error) { setFehler(error.message); return; }
+                    setVerschiebeZiel(null);
+                    setVerschiebe(null);
+                    await load();
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] active:opacity-60 disabled:opacity-40">
+                  {busy ? '…' : t('group.moveConfirmDo')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {verschiebe && (
           <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
                onClick={() => setVerschiebe(null)}>
@@ -15612,17 +15707,15 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                 return (
                   <div className="rounded-2xl overflow-hidden bg-[#78788014] divide-y divide-black/5 dark:divide-white/5">
                     {ziele.map(g => (
+                      // Nur AUSWÄHLEN. Ausgeführt wird erst nach der Rückfrage
+                      // darunter: am 15.12.2026 war Charlotte Bantle mit einem
+                      // Fehlgriff in einer anderen Gruppe, ohne dass irgendwo
+                      // noch einmal nachgefragt wurde.
                       <button key={g.id} disabled={busy}
-                        onClick={async () => {
-                          setBusy(true); setFehler('');
-                          const { error } = await moveGroupMember(verschiebe.mitglied.id, g.id);
-                          setBusy(false);
-                          if (error) { setFehler(error.message); return; }
-                          setVerschiebe(null);
-                          await load();
-                        }}
-                        className="w-full px-4 py-3 text-left text-[15px] active:opacity-60 disabled:opacity-50">
-                        {g.name}
+                        onClick={() => { setFehler(''); setVerschiebeZiel({ ...verschiebe, gruppe: g }); }}
+                        className="w-full px-4 py-3 text-left text-[15px] active:opacity-60 disabled:opacity-50 flex items-center justify-between gap-2">
+                        <span>{g.name}</span>
+                        <ChevronRight size={16} className="text-[#C7C7CC] shrink-0" />
                       </button>
                     ))}
                   </div>
@@ -15648,32 +15741,38 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
               <h3 className="font-semibold text-[17px]">{t('group.invite')}</h3>
               <AdressFelder werte={adressen} onChange={setAdressen} autoFocus
                 platzhalter={t('group.inviteEmailPlaceholder')} />
-              <p className={'text-[12px] leading-snug ' + (adressenFalsch.length ? 'text-[#FF3B30]' : 'text-[#8E8E93]')}>
-                {adressenFalsch.length
-                  ? t('group.inviteEmailsBad').replace('{list}', adressenFalsch.join(', '))
-                  : t('group.inviteEmailsHint')}
-              </p>
+              {/* Der Tipp zur Eingabetaste steht nur da, solange noch keine
+                  Adresse drin ist. Danach zeigen die Pillen selbst, wie es
+                  geht, und ein Satz, der nichts mehr erklärt, wirkt wie
+                  Füllmaterial. */}
+              {(adressenFalsch.length > 0 || adressen.length === 0) && (
+                <p className={'text-[12px] leading-snug ' + (adressenFalsch.length ? 'text-[#FF3B30]' : 'text-[#8E8E93]')}>
+                  {adressenFalsch.length
+                    ? t('group.inviteEmailsBad').replace('{list}', adressenFalsch.join(', '))
+                    : t('group.inviteEmailsHint')}
+                </p>
+              )}
               <div>
-                <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium mb-1.5">
-                  {t('group.inviteRole')}
-                </div>
-                <select value={einladeRolle} onChange={e => setEinladeRolle(e.target.value)}
-                  className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
-                  <option value="sportler">{t('group.roleSportler')}</option>
-                  <option value="trainer">{t('group.roleTrainer')}</option>
-                  {/* Leitung seit 14.12.2026. Die Rolle gab es in der Datenbank
-                      schon immer, nur einladen konnte man sie nicht — „leiter"
-                      wurde wortlos zu „sportler". Ein Lehrgang hat oft mehrere
-                      Verantwortliche, deshalb darf eine Leitung eine weitere
-                      dazuholen. */}
-                  <option value="leiter">{t('group.roleLeiter')}</option>
-                </select>
-                {einladeRolle === 'leiter' && (
-                  <p className="text-[12px] text-[#FF9500] leading-snug mt-1.5 flex items-start gap-1.5">
-                    <AlertTriangle size={13} className="shrink-0 mt-[1px]" />
-                    <span>{t('group.roleLeiterHint')}</span>
-                  </p>
-                )}
+                {/* Drei Knöpfe statt eines Auswahlfelds: Das native <select>
+                    öffnet eine Liste, die der Browser zeichnet — hell, mit
+                    eigener Schrift, mitten in einer dunklen App. Ruben am
+                    15.12.2026: „das passt gar nicht ins Design". Nebenbei
+                    stehen jetzt alle drei Rollen sofort da, statt sich hinter
+                    einem Griff zu verstecken.
+                    Leitung seit 14.12.2026: Die Rolle gab es in der Datenbank
+                    schon immer, nur einladen konnte man sie nicht. */}
+                <SegmentedControl value={einladeRolle} onChange={setEinladeRolle}
+                  options={[
+                    ['sportler', t('group.roleSportler')],
+                    ['trainer', t('group.roleTrainer')],
+                    ['leiter', t('group.roleLeiter')],
+                  ]} />
+                {/* Jede Rolle erklärt sich in einem Satz, nicht nur die
+                    gefährlichste. Und in Grau: Orange heißt in dieser App
+                    „hier ist etwas zu tun" — ein Hinweis ist das nicht. */}
+                <p className="text-[12px] text-[#8E8E93] leading-snug mt-2">
+                  {t('group.roleHint.' + einladeRolle)}
+                </p>
               </div>
               {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
               {einladeInfo && <p className="text-[13px] text-[#34C759]">✓ {einladeInfo}</p>}
