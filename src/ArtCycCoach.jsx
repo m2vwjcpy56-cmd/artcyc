@@ -13850,14 +13850,19 @@ function fbUebung(f, exercises = []) {
   return code ? { name: '', code } : null;
 }
 
-function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeUebung = true, zeigeDatum = true, sportler = null, onEdit, onDelete }) {
+function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeUebung = true, zeigeDatum = true, sportler = null, zeigeGruppe = true, onEdit, onDelete }) {
   const { t } = useI18n();
   const tag = fbTag(f);
   const datumText = tag === heuteIso() ? t('date.today')
     : tag === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(tag);
-  const anlass = (gruppen.find(g => g.id === f.group_id) || {}).name
-    || (f.context || '').trim() || null;
-  const geber = (f.given_by_user && namen[f.given_by_user]) || (f.given_by || '').trim() || null;
+  // In der Gruppe selbst ist der Gruppenname überflüssig — man steht ja drin.
+  // Der Freitext-Anlass der Altdaten bleibt, der sagt etwas anderes.
+  const gruppenName = (gruppen.find(g => g.id === f.group_id) || {}).name || null;
+  const anlass = (zeigeGruppe ? gruppenName : null) || (f.context || '').trim() || null;
+  const geberRoh = (f.given_by_user && namen[f.given_by_user]) || (f.given_by || '').trim() || null;
+  // „Ruben Geyer · Ruben Geyer" sah aus wie ein Fehler: In der Gruppenliste
+  // steht der Sportler vorne, und wer sich selbst notiert, stand zweimal da.
+  const geber = (geberRoh && sportler && geberRoh === sportler) ? null : geberRoh;
   const meta = [zeigeDatum ? datumText : null, anlass, geber].filter(Boolean).join(' · ');
   const noten = FB_RATINGS.filter(r => (f[r.key] || 0) > 0);
   // Um welche Übung geht es? Das ist die erste Frage beim Überfliegen —
@@ -15075,6 +15080,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // 15.12.2026: „wenn es der eine Leiter schon gesehen hat, der andere
   // nicht, dann zeigt sie ihm immer noch neue Sachen an."
   const [gesehenBis, setGesehenBis] = useState(null);
+  // Der Zeitstrahl UNTER der Mitgliederliste. Ruben am 15.12.2026: „wenn ich
+  // auf die Gruppe tippe, dann habe ich unten wieder nicht den Zeitstrahl."
+  // Stimmte — eingebaut war er nur in der eigenen Liste, die Gruppenseite
+  // ist eine andere Ansicht.
+  const [gruppeAlleZeigen, setGruppeAlleZeigen] = useState(false);
   const [feedQ, setFeedQ] = useState('');
   const [editEntry, setEditEntry] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -15174,6 +15184,24 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const neuInGruppe = useMemo(
     () => (gesehenBis ? rueck.filter(f => (f.created_at || '') > gesehenBis).length : 0),
     [rueck, gesehenBis]);
+
+  // Die Chronik der Gruppe — acht Einträge, „alle ansehen" klappt auf.
+  const gruppenChronik = useMemo(() => {
+    const sortiert = rueck.slice().sort((a, b) =>
+      (fbTag(b) || '').localeCompare(fbTag(a) || '') ||
+      (b.created_at || '').localeCompare(a.created_at || ''));
+    return gruppeAlleZeigen ? sortiert : sortiert.slice(0, 8);
+  }, [rueck, gruppeAlleZeigen]);
+
+  const gruppenChronikTage = useMemo(() => {
+    const m = new Map();
+    for (const f of gruppenChronik) {
+      const k = fbTag(f) || '—';
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(f);
+    }
+    return [...m.entries()];
+  }, [gruppenChronik]);
 
   const mitgliederVon = (gid) => mitglieder.filter(m => m.group_id === gid);
   const meine = (g) => mitgliederVon(g.id).find(m => m.user_id === myUserId) || null;
@@ -15483,6 +15511,39 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
         ) : (
           <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93] leading-snug">
             {t('group.memberInfo')}
+          </div>
+        )}
+
+        {/* Was zuletzt passiert ist. Dieselbe Idee wie in der eigenen Liste:
+            Die Mitglieder sagen, WER dabei ist, der Zeitstrahl, was zuletzt
+            geschrieben wurde. Hier steht zusätzlich der Sportlername an jeder
+            Zeile — sonst weiß man nicht, zu wem die Rückmeldung gehört. */}
+        {gruppenChronik.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium pl-3">
+                {gruppeAlleZeigen ? t('fb.timelineAll') : t('fb.timelineRecent')}
+              </span>
+              {rueck.length > 8 && (
+                <button onClick={() => {
+                    setGruppeAlleZeigen(v => !v);
+                    if (!gruppeAlleZeigen) markFeedbackSeen('group:' + detail.id);
+                  }}
+                  className="text-[13px] text-[#007AFF] font-medium active:opacity-60 pr-1">
+                  {gruppeAlleZeigen ? t('common.showLess') : t('fb.showAll').replace('{n}', rueck.length)}
+                </button>
+              )}
+            </div>
+            {gruppenChronikTage.map(([k, liste]) => (
+              <IOSList key={k} header={tagText(k)}>
+                {liste.map(f => (
+                  <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={profilNamen}
+                    exercises={exercises} zeigeDatum={false} sportler={sportlerName(f.athlete_id)}
+                    zeigeGruppe={false}
+                    onEdit={verwaltet(detail) ? ((x) => { setEditEntry(x); setEditorOpen(true); }) : undefined} />
+                ))}
+              </IOSList>
+            ))}
           </div>
         )}
 
