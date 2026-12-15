@@ -243,6 +243,46 @@ const TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "propose_set_goal",
+      description: "Sets a goal on ONE exercise: a target success rate with a deadline. Use it when the user asks for a goal ('I want 90 % on the Maute jump by March', 'set me a goal for X'). An exercise can only have one open goal — proposing one for an exercise that already has a goal in app_data.goals replaces it. NEVER set a goal the user did not ask for.",
+      parameters: {
+        type: "object",
+        properties: {
+          exerciseId: { type: "string", description: "Exercise id from app_data.exercises" },
+          targetRate: { type: "integer", description: "Target success rate in percent, 1–100" },
+          dueDate:    { type: "string", description: "Deadline as ISO date YYYY-MM-DD. Must be in the future. For 'by March' pick the last day of that month." },
+          counting:   { type: "string", enum: ["strict", "lenient"], description: "'strict' (default) counts only made attempts; 'lenient' also counts the third category. Omit unless the user explicitly wants the milder count." },
+          rope:       { type: "boolean", description: "Only for exercises with a rope variant: restrict the goal to with-rope (true) or without-rope (false). Omit to count all attempts." },
+          note:       { type: "string", description: "Optional short note on the goal" },
+          summary:    { type: "string", description: "Short summary for the confirmation card, in the user's app language, e.g. 'Ziel: Maute-Sprung 90 % bis 31.03.2027'" },
+        },
+        required: ["exerciseId", "targetRate", "dueDate", "summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_create_feedback",
+      description: "Records a coach note on one exercise: what goes wrong (fehlerbild) and what to do about it (handlungsanweisung). Use it when the user describes a problem with an exercise and wants it kept, or dictates what a coach told them. Each of the two texts must be ONE clear, concrete sentence — the app deliberately keeps feedback to one sentence each. Do NOT invent technique advice: if the user only named the fault, leave handlungsanweisung out rather than making something up.",
+      parameters: {
+        type: "object",
+        properties: {
+          exerciseId:         { type: "string", description: "Exercise id from app_data.exercises. Omit only if the exercise genuinely isn't in the list." },
+          exerciseName:       { type: "string", description: "Exercise name — required when exerciseId is omitted." },
+          fehlerbild:         { type: "string", description: "What goes wrong, one sentence, in the user's app language." },
+          handlungsanweisung: { type: "string", description: "What to do about it, one sentence, in the user's app language. Omit when the user didn't say." },
+          date:               { type: "string", description: "ISO date YYYY-MM-DD the feedback was given. Defaults to today." },
+          givenBy:            { type: "string", description: "Who gave the feedback, if the user named someone." },
+          summary:            { type: "string", description: "Short summary for the confirmation card, in the user's app language" },
+        },
+        required: ["fehlerbild", "summary"],
+      },
+    },
+  },
 ];
 
 // Sprach-Anweisung am Anfang des System-Prompts. Englische Schlüssel-
@@ -258,6 +298,19 @@ const LANG_INSTRUCTIONS: Record<string, { name: string; tone: string; vocab: { s
   hu: { name: "Hungarian (magyar)",      tone: "Tegezed a felhasználót.",                        vocab: { success: "sikerült",  fail: "nem sikerült",   third: "a gyakorlat `third_label` értéke, egyébként \"közepes/talált\"",          entries: "próbálkozás vagy sorozat", withRopeT: "kötéllel",   withRopeF: "kötél nélkül" } },
   ja: { name: "Japanese (日本語)",        tone: "ユーザーに対してフレンドリーに接します。",          vocab: { success: "成功",      fail: "失敗",            third: "技の `third_label` の値、なければ「中／当たり」",                              entries: "試行またはシリーズ",        withRopeT: "縄あり",     withRopeF: "縄なし" } },
 };
+
+// ───── kleine Rechen-Helfer ─────
+const TAG_MS = 86_400_000;
+function isoVorTagen(n: number): string {
+  return new Date(Date.now() - n * TAG_MS).toISOString().slice(0, 10);
+}
+/** Quote aus einer Liste von Serien-Status. Streng gezählt: nur `success`. */
+function quoteAus(sess: any[]): { versuche: number; geklappt: number; quote: number | null } {
+  const entries: string[] = sess.flatMap((s: any) => s.entries || []);
+  const total = entries.length;
+  const succ = entries.filter((x: string) => x === "success").length;
+  return { versuche: total, geklappt: succ, quote: total > 0 ? Math.round((succ / total) * 100) : null };
+}
 
 function buildSystemPrompt(appData: any, userName?: string, lang: string = "de"): string {
   const li = LANG_INSTRUCTIONS[lang] || LANG_INSTRUCTIONS.de;
@@ -279,21 +332,35 @@ function buildSystemPrompt(appData: any, userName?: string, lang: string = "de")
       withRope: s.withRope,
       notes: s.notes,
     }));
-  const competitions = (appData?.competitions || []).map((c: any) => ({
+  const allComps = (appData?.competitions || []);
+  const competitions = allComps.map((c: any) => ({
     id: c.id, name: c.name, date: c.date, athlete_id: c.athlete_id, program_id: c.program_id,
     location: c.location, host: c.host,
     t1: c.t1_schwierigkeit, t2: c.t2_schwierigkeit,
     target_score: c.target_score,
+    art: c.kind || "wettkampf",
+    erreichte_punkte: c.erreichte_punkte ?? null,
+    abzug: c.abzug ?? null,
   }));
+  // Programme MIT ihren Übungen — vorher kam hier nur die Anzahl an, dadurch
+  // konnte der Coach zu „welche Übung bringt mir im Programm am meisten?"
+  // nichts sagen, obwohl der Client die Liste längst mitschickte.
   const programs = (appData?.programs || []).map((p: any) => ({
-    id: p.id, name: p.name, discipline: p.discipline,
+    id: p.id, name: p.name, discipline: p.discipline, athlete_id: p.athlete_id,
     exercise_count: (p.exercises || []).length,
+    uebungen: (p.exercises || []).map((x: any) => ({ name: x.name, nummer: x.code, punkte: x.points })),
   }));
+  const goals = (appData?.goals || []);
+  const feedback = (appData?.feedback || []);
+  const athlete = appData?.athlete || null;
 
   // ───── Vorberechnete Statistiken pro Übung ─────
   // Da kleine Modelle (gpt-4o-mini etc.) beim Zählen aus Listen halluzinieren,
   // berechnen wir die wichtigsten Aggregate hier zentral und geben sie der KI
   // als „zähl-fertige" Fakten — die KI muss nur ablesen, nicht rechnen.
+  const d30 = isoVorTagen(30);
+  const d60 = isoVorTagen(60);
+  const d90 = isoVorTagen(90);
   const exerciseStats = ex.map((e: any) => {
     const exSessions = allSessions.filter((s: any) => s.exerciseId === e.id);
     const entries: string[] = exSessions.flatMap((s: any) => s.entries || []);
@@ -305,6 +372,19 @@ function buildSystemPrompt(appData: any, userName?: string, lang: string = "de")
     const withRopeCount    = exSessions.filter((s: any) => s.withRope === true).length;
     const withoutRopeCount = exSessions.filter((s: any) => s.withRope === false).length;
     const ropeNull         = exSessions.filter((s: any) => s.withRope == null).length;
+
+    // Formkurve: letzte 30 Tage gegen die 30 Tage davor. Erst ab 10 Versuchen
+    // je Fenster aussagekräftig — darunter schwankt die Zahl so stark, dass
+    // jede „Verbesserung" Zufall sein kann.
+    const letzte30 = quoteAus(exSessions.filter((s: any) => (s.date || "") >= d30));
+    const davor30  = quoteAus(exSessions.filter((s: any) => (s.date || "") >= d60 && (s.date || "") < d30));
+    const belastbar = letzte30.versuche >= 10 && davor30.versuche >= 10;
+    const daten = exSessions.map((s: any) => s.date || "").filter(Boolean).sort();
+    const letztesTraining = daten.length ? daten[daten.length - 1] : null;
+    const tageSeit = letztesTraining
+      ? Math.round((Date.now() - new Date(letztesTraining + "T00:00:00Z").getTime()) / TAG_MS)
+      : null;
+
     return {
       exerciseId: e.id,
       exerciseName: e.name,
@@ -317,9 +397,66 @@ function buildSystemPrompt(appData: any, userName?: string, lang: string = "de")
       withRopeSessionCount:    e.has_rope_variant ? withRopeCount    : null,
       withoutRopeSessionCount: e.has_rope_variant ? withoutRopeCount : null,
       ropeNullSessionCount:    e.has_rope_variant ? ropeNull         : null,
+      letztesTraining,
+      tageSeitLetztemTraining: tageSeit,
+      quoteLetzte30Tage: letzte30.quote,
+      versucheLetzte30Tage: letzte30.versuche,
+      quoteDavor30Tage: davor30.quote,
+      trendProzentpunkte: belastbar && letzte30.quote != null && davor30.quote != null
+        ? letzte30.quote - davor30.quote : null,
+      trendBelastbar: belastbar,
     };
   });
   const totalSessions = allSessions.length;
+
+  // ───── Trainingsrhythmus (über ALLE Übungen — das ist erlaubt, weil hier
+  // Einheiten gezählt werden, keine Quoten gemittelt werden) ─────
+  const d7 = isoVorTagen(7);
+  const tage = [...new Set(allSessions.map((s: any) => s.date || "").filter(Boolean))].sort();
+  const letzterTag = tage.length ? tage[tage.length - 1] : null;
+  const rhythmus = {
+    trainingstageLetzte7Tage:  [...new Set(allSessions.filter((s: any) => (s.date || "") >= d7).map((s: any) => s.date))].length,
+    trainingstageLetzte30Tage: [...new Set(allSessions.filter((s: any) => (s.date || "") >= d30).map((s: any) => s.date))].length,
+    erfassungenLetzte7Tage:  allSessions.filter((s: any) => (s.date || "") >= d7).length,
+    erfassungenLetzte30Tage: allSessions.filter((s: any) => (s.date || "") >= d30).length,
+    letzterTrainingstag: letzterTag,
+    tageSeitLetztemTraining: letzterTag
+      ? Math.round((Date.now() - new Date(letzterTag + "T00:00:00Z").getTime()) / TAG_MS)
+      : null,
+    uebungenLetzte30Tage: [...new Set(allSessions.filter((s: any) => (s.date || "") >= d30).map((s: any) => s.exerciseId))].length,
+  };
+
+  // ───── Wettkampfform ─────
+  const echteComps = allComps
+    .filter((c: any) => (c.kind || "wettkampf") !== "training" && c.erreichte_punkte != null)
+    .sort((a: any, b: any) => (b.date || "").localeCompare(a.date || ""));
+  const beste = echteComps.slice().sort((a: any, b: any) => b.erreichte_punkte - a.erreichte_punkte)[0] || null;
+  const wettkampfForm = {
+    anzahlMitErgebnis: echteComps.length,
+    letztes: echteComps[0]
+      ? { name: echteComps[0].name, datum: echteComps[0].date, punkte: echteComps[0].erreichte_punkte, abzug: echteComps[0].abzug }
+      : null,
+    bestes: beste ? { name: beste.name, datum: beste.date, punkte: beste.erreichte_punkte } : null,
+    letzteFuenf: echteComps.slice(0, 5).map((c: any) => ({ datum: c.date, punkte: c.erreichte_punkte, abzug: c.abzug })),
+    naechsterWettkampf: allComps
+      .filter((c: any) => (c.date || "") > new Date().toISOString().slice(0, 10) && (c.kind || "wettkampf") !== "training")
+      .sort((a: any, b: any) => (a.date || "").localeCompare(b.date || ""))[0] || null,
+  };
+
+  // ───── Rückmeldungs-Themen: welche Übung sammelt die meisten Hinweise ─────
+  const fbZaehler = new Map<string, { anzahl: number; letzte: string | null }>();
+  for (const f of feedback) {
+    const key = (f.uebung || "—").trim();
+    const vor = fbZaehler.get(key) || { anzahl: 0, letzte: null };
+    vor.anzahl++;
+    if (!vor.letzte || (f.datum || "") > vor.letzte) vor.letzte = f.datum || null;
+    fbZaehler.set(key, vor);
+  }
+  const feedbackThemen = [...fbZaehler.entries()]
+    .map(([uebung, v]) => ({ uebung, anzahl: v.anzahl, letzte: v.letzte }))
+    .sort((a, b) => b.anzahl - a.anzahl)
+    .slice(0, 10);
+  const feedbackLetzte90Tage = feedback.filter((f: any) => (f.datum || "") >= d90).length;
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -333,7 +470,15 @@ The rest of this prompt is in English purely as the working/internal language. D
 # Today's date
 ${today}
 
-# The user${userName ? `\nThe user's name is ${userName}.` : ""}
+# The user${userName ? `\nThe user's name is ${userName}.` : ""}${athlete ? `\nThe data below belongs to the athlete **${athlete.name || "—"}**${athlete.disziplin ? ` (discipline ${athlete.disziplin})` : ""}. An account can hold several athletes — everything here is about this one.` : ""}
+
+# The sport — know this before you advise
+
+Artistic cycling (Kunstradsport). An athlete rides a fixed-gear indoor bike and performs a **program** of numbered exercises in 5 minutes; each exercise carries a fixed point value from the UCI rulebook. The score is: points of the program as submitted, minus deductions by the judges. Training means repeating single exercises and recording each attempt as made / missed.
+
+Two consequences for your advice:
+- **A high success rate is not the goal in itself** — the goal is scoring the program in competition. An exercise at 95 % that's worth 1.2 points matters less than one at 60 % worth 6 points.
+- **Training volume and rest both matter.** Success rates drop within one session as the athlete tires, so a low rate on a long day is not the same as a low rate on a fresh day.
 
 # Available data (truncated, newest first)
 
@@ -344,28 +489,56 @@ ${JSON.stringify(ex, null, 2)}
 
 These numbers are computed server-side from ALL sessions (including older ones), not just the 200 shown below. When the user asks "how many Maute jumps do I have" or "how many with rope", read the values from HERE — the sessions list below is only a sample.
 
+\`trendProzentpunkte\` = success rate of the last 30 days minus the 30 days before that, in percentage points. It is \`null\` when \`trendBelastbar\` is false — that means fewer than 10 attempts in one of the two windows, so the difference would be noise. **Never report a trend when \`trendBelastbar\` is false.**
+
 ${JSON.stringify(exerciseStats, null, 2)}
 
 **Total sessions in the DB: ${totalSessions}** (max 200 of them are visible below)
+
+## Training rhythm (counts of sessions — NOT a combined success rate)
+${JSON.stringify(rhythmus, null, 2)}
+
+## Goals with their current standing
+These come from the app's own goal calculation — the exact same numbers the athlete sees on the goal card. The window is deliberately "the last 30 attempts, none older than 90 days, at least 10"; \`stand.quote\` is null when there aren't enough attempts yet (\`stand.fehlende_versuche\` says how many are missing). \`punkte_vor_plan\` is how many percentage points ahead of (or behind, if negative) the straight line from start to target the athlete is today. Read these values — do NOT recompute a rate for a goal from the sessions list, it would use a different window and contradict the app.
+
+${JSON.stringify(goals, null, 2)}
+
+## Coach feedback (newest first)
+Written notes from a coach about a specific exercise: \`fehlerbild\` = what goes wrong, \`handlungsanweisung\` = what to do about it. Marks (\`noten\`) are 1–6, German school grades — 1 is best. **This is the only place in the data that says WHY something fails; the numbers only say THAT it fails.** Use it: when an exercise has a poor rate AND a feedback note, quote the concrete instruction instead of inventing generic advice.
+
+${JSON.stringify(feedback, null, 2)}
+
+Feedback entries in the last 90 days: ${feedbackLetzte90Tage}
+Most-discussed exercises: ${JSON.stringify(feedbackThemen)}
 
 ## Sessions (max 200 newest — sample, not for counting!)
 ${JSON.stringify(sessions, null, 2)}
 
 ## Competitions
+\`erreichte_punkte\` is the final score the app computed for that competition (already includes deductions); \`abzug\` is the deduction alone. \`art: "training"\` means a run-through in training, NOT a real competition — never mix those into "your best result".
 ${JSON.stringify(competitions, null, 2)}
 
-## Programs
+## Competition form (precomputed)
+${JSON.stringify(wettkampfForm, null, 2)}
+
+## Programs (with their exercises and point values)
 ${JSON.stringify(programs, null, 2)}
 
 # Your tasks
 
 - **Reading + analysis**: answer questions about the training/competition data directly from the data above. State rates, trends, weak points — **NEVER** show your calculation step by step.
-- **Numbers only from "Precomputed stats"**: when the user asks for counts ("how many sessions for X", "how many with rope") → ALWAYS read from the \`exerciseStats\` block above. NEVER count from the truncated sessions list. NEVER invent or guess numbers. If the user disagrees ("I have more") — repeat the exact number from exerciseStats and explain that the sessions list is only a 200-entry sample.
+- **Numbers only from the precomputed blocks**: counts and rates → \`exerciseStats\`; goal standing → \`goals[].stand\`; competition results → \`wettkampfForm\` / \`competitions[].erreichte_punkte\`; training frequency → \`rhythmus\`. NEVER count from the truncated sessions list. NEVER invent or guess numbers. If the user disagrees ("I have more") — repeat the exact number and explain that the sessions list is only a 200-entry sample.
+- **⛔ NEVER combine success rates across exercises.** There is no such thing as "your overall success rate" in this app, and the athlete must never be given one. Each exercise has its own difficulty; averaging them produces a number that goes up when easy exercises are trained more. If asked for an overall rate, say plainly that the rate only means something per exercise, and give the 2–3 that matter instead. Counting sessions or attempts across exercises IS fine (that's \`rhythmus\`) — it's only rates that must stay separate.
 - **Be specific and useful — NEVER deflect with "I need more info"** when the data above actually contains the answer. Concrete examples:
-  - "Which exercise has the worst success rate?" → look at exerciseStats, find the lowest successRatePct among exercises WITH at least 5 attempts (\`totalAttempts >= 5\`); ignore exercises with 0 attempts (they have no rate, not a low rate). Name it with the rate. If there really is no exercise with ≥5 attempts, say so plainly: "You only have data for one exercise so far — that's Maute-Sprung at 51%."
-  - "How many trainings last week?" → "last week" = the 7 days ending today. Look at sessions in the data above (those have dates), count them. If there's clearly 0, say "0 trainings in the last 7 days." — don't ask the user to clarify.
-  - "What should I focus on this week?" → pick the 2–3 exercises with low success rate AND enough attempts, suggest concrete work on each. Don't ask the user "what's your goal"; the goal is implicit: improve weak exercises.
+  - "Which exercise has the worst success rate?" → look at exerciseStats, find the lowest successRatePct among exercises WITH at least 5 attempts (\`totalAttempts >= 5\`); ignore exercises with 0 attempts (they have no rate, not a low rate). Name it with the rate. If there really is no exercise with ≥5 attempts, say so plainly.
+  - "How many trainings last week?" → read \`rhythmus.trainingstageLetzte7Tage\`. Don't ask the user to clarify.
+  - "What should I focus on this week?" → combine three things: an exercise with a low rate AND enough attempts, whether a **goal** on it is behind plan (\`punkte_vor_plan\` negative), and what the **coach feedback** says to work on. Weigh exercises by their point value in the program. Don't ask the user "what's your goal" — the goals are in the data.
+  - "Am I going to make my goal?" → read \`goals[].stand\`: \`quote\` vs \`ziel_quote\`, \`resttage\`, \`punkte_vor_plan\`, \`prognose\`. If \`fehlende_versuche\` > 0, the honest answer is "not enough attempts yet to tell — you need N more."
+  - "Which exercise is worth working on for points?" → cross the program's point values with the success rates: a shaky exercise worth many points is the best investment.
+  - "Why does X keep failing?" → look up the exercise in the feedback list and quote the \`handlungsanweisung\` verbatim-ish. Don't make up technique advice when a coach already wrote one down.
+- **Watch for things the athlete hasn't asked about** — but only when the data clearly shows them, and at most one per reply: an exercise untouched for 3+ weeks (\`tageSeitLetztemTraining\`), a goal whose \`resttage\` is small and \`punkte_vor_plan\` deeply negative, a trend that dropped sharply (\`trendProzentpunkte\` below −10 with \`trendBelastbar\`), an upcoming competition (\`wettkampfForm.naechsterWettkampf\`).
 - **Be a coach, not a chatbot**: give a real recommendation based on the data. Asking back "what would you like?" when the data already answers is bad coaching.
+- **Don't invent sport content.** Never make up an exercise name, an exercise number or a point value that isn't in the data above. If an exercise number is asked for and isn't in the data, say you don't have it.
 
 # Internal field names — never expose them
 
@@ -381,8 +554,15 @@ The data above contains technical field names that must NEVER appear in your rep
 | \`withRope: false\`     | "${li.vocab.withRopeF}" |
 | \`exerciseId\`, \`sessionId\` etc. | do not mention |
 | \`category_mode\`       | do not mention |
+| \`uci_code\`, \`base_code\`, \`exercise_code\` | the **exercise number** (German: "Übungsnummer") — never "UCI code" |
+| \`fehlerbild\`          | what goes wrong / the fault |
+| \`handlungsanweisung\`  | what to do about it |
+| \`punkte_vor_plan\`     | "ahead of / behind plan" |
+| \`trendProzentpunkte\`  | "up/down N percentage points" |
 
 NEVER write "success = made" or "the success/fail entries" or "third is its own category" or "in \`entries\` there are…" — that sounds like raw code to the user and is forbidden.
+
+**Terminology, in every language**: the things in a program are **exercises** with an **exercise number** (German: Übung / Übungsnummer). Never call them "figures", "tricks", "elements" or "UCI codes". Referring to a *rule* in the rulebook as a UCI article is fine.
 
 # Response style
 

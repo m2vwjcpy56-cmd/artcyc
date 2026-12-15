@@ -82,8 +82,12 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 // vergleichen sie mit dem eingebauten Build-Stempel. Bei Abweichung: Caches weg,
 // SW deregistrieren, hart neu laden. Nur DANN — sonst bleibt Offline erhalten.
 // ---------------------------------------------------------------------------
+let healing = false;
+let checkFresh = async () => {};
+// Der allererste Frische-Check als Promise — der Render unten wartet darauf,
+// statt eine zweite Abfrage loszuschicken.
+let ersterCheck = Promise.resolve();
 if (typeof window !== 'undefined') {
-  let healing = false;
   const selfHeal = async (target) => {
     if (healing) return;
     // Schleifen-Sicherung: höchstens EIN Selbstheilungs-Reload pro neuer
@@ -108,7 +112,7 @@ if (typeof window !== 'undefined') {
     } catch { /* ignore */ }
     window.location.reload();
   };
-  const checkFresh = async () => {
+  checkFresh = async () => {
     if (!navigator.onLine) return;   // offline ist kein veralteter Stand
     try {
       const res = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -119,7 +123,7 @@ if (typeof window !== 'undefined') {
       }
     } catch { /* Netzfehler: nichts tun */ }
   };
-  checkFresh();
+  ersterCheck = checkFresh();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFresh(); });
   window.addEventListener('focus', checkFresh);
   window.addEventListener('pageshow', checkFresh);
@@ -168,12 +172,38 @@ if (_isApp) {
   }
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <ErrorBoundary>
-      <I18nProvider>
-        <Root />
-      </I18nProvider>
-    </ErrorBoundary>
-  </React.StrictMode>,
-);
+function zeichnen() {
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    <React.StrictMode>
+      <ErrorBoundary>
+        <I18nProvider>
+          <Root />
+        </I18nProvider>
+      </ErrorBoundary>
+    </React.StrictMode>,
+  );
+}
+
+// Hat ein Service Worker diese Seite ausgeliefert, kann es eine alte Fassung
+// sein. Genau das ist Ruben am 15.12.2026 passiert: erst sah er kurz das
+// vorherige Design („Coach öffnen" noch als gelbe Pille"), dann lud die
+// Selbstheilung neu. Darum in DIESEM Fall höchstens eine Sekunde auf die
+// Frische-Antwort warten, bevor gezeichnet wird — findet sie eine neue
+// Version, lädt die Seite ohnehin neu und das alte Bild erscheint nie.
+//
+// Beim ersten Besuch gibt es keinen Controller, und offline bringt die
+// Prüfung nichts: dann wird sofort gezeichnet, ohne jede Verzögerung.
+const _ausDemSpeicher = typeof navigator !== 'undefined'
+  && 'serviceWorker' in navigator
+  && !!navigator.serviceWorker.controller
+  && navigator.onLine !== false;
+
+if (_ausDemSpeicher) {
+  Promise.race([
+    ersterCheck,
+    new Promise(r => setTimeout(r, 1000)),
+  ]).then(() => { if (!healing) zeichnen(); })
+    .catch(() => zeichnen());
+} else {
+  zeichnen();
+}

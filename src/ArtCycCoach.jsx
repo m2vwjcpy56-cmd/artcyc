@@ -4095,16 +4095,29 @@ const CHAT_HISTORY_KEY = 'artcyc:chat:v1';
 
 // Schlanker app_data-Payload für den KI-Coach: NUR die Felder, die die
 // Edge-Function nutzt. Vermeidet das 256-kB-Limit (413) — vor allem werden
-// die schweren competitions-Felder (table1/table2/pdf_ref) NICHT mitgesendet.
-function buildChatAppData(appData) {
+// die schweren competitions-Felder (table1/table2) NICHT mitgesendet.
+//
+// Gerechnet wird HIER, nicht in der Edge-Function: Wettkampf-Ergebnis und
+// Zielstand kommen aus genau denselben Funktionen, die auch die Oberfläche
+// füttert (compFinalScore, calcGoalProgress). Sonst stünde im Chat eine
+// andere Zahl als zwei Bildschirme weiter — und die Zielquote hat ein
+// eigenes Fenster (30 Versuche / 90 Tage / mind. 10), das man nicht
+// versehentlich zweimal verschieden nachbauen darf.
+function buildChatAppData(appData, extra = {}) {
+  const { goals = [], feedback = [], athlete = null } = extra;
+  const sessions = appData?.sessions || [];
+  const programMap = new Map((appData?.programs || []).map(p => [p.id, p]));
+  const kurz = (s, n) => (typeof s === 'string' && s.length > n ? s.slice(0, n) + '…' : (s || null));
+
   return {
+    athlete,
     exercises: (appData?.exercises || []).map(e => ({
       id: e.id, name: e.name, uci_code: e.uci_code, uci_disc: e.uci_disc,
       category_mode: e.category_mode, third_label: e.third_label,
       has_rope_variant: !!e.has_rope_variant, active: e.active !== false,
       points: e.points, target_rate: e.target_rate,
     })),
-    sessions: (appData?.sessions || [])
+    sessions: sessions
       .slice()
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
       .slice(0, 1500)
@@ -4113,20 +4126,62 @@ function buildChatAppData(appData) {
         exerciseName: s.exerciseName, entries: s.entries,
         withRope: s.withRope, notes: s.notes,
       })),
-    competitions: (appData?.competitions || []).map(c => ({
-      id: c.id, name: c.name, date: c.date, athlete_id: c.athlete_id,
-      program_id: c.program_id, location: c.location, host: c.host,
-      t1_schwierigkeit: c.t1_schwierigkeit, t2_schwierigkeit: c.t2_schwierigkeit,
-      target_score: c.target_score,
-    })),
+    competitions: (appData?.competitions || []).map(c => {
+      const program = programForCompetition(c, programMap);
+      let erreicht = null, abzug = null;
+      if (program) {
+        erreicht = compFinalScore(program, c);
+        abzug = compTotalDeduction(program, c);
+      } else if (c.pdf_ref && c.pdf_ref.endergebnis != null) {
+        erreicht = Number(c.pdf_ref.endergebnis);
+      }
+      return {
+        id: c.id, name: c.name, date: c.date, athlete_id: c.athlete_id,
+        program_id: c.program_id, location: c.location, host: c.host,
+        t1_schwierigkeit: c.t1_schwierigkeit, t2_schwierigkeit: c.t2_schwierigkeit,
+        target_score: c.target_score,
+        // `training` = Wettkampf-Durchlauf im Training, kein echtes Ergebnis.
+        kind: c.kind || 'wettkampf',
+        erreichte_punkte: erreicht != null ? Math.round(erreicht * 100) / 100 : null,
+        abzug: abzug != null ? Math.round(abzug * 100) / 100 : null,
+      };
+    }),
     programs: (appData?.programs || []).map(p => ({
-      id: p.id, name: p.name, discipline: p.discipline,
+      id: p.id, name: p.name, discipline: p.discipline, athlete_id: p.athlete_id,
       exercises: (p.exercises || []).map(x => ({ name: x.name, points: x.points, code: x.code })),
+    })),
+    // Ziele samt fertig gerechnetem Stand — die KI liest nur ab.
+    goals: (goals || []).map(g => {
+      let st = null;
+      try { st = calcGoalProgress(g, sessions); } catch { st = null; }
+      return {
+        exercise_id: g.exercise_id, stage: g.stage, ziel_quote: g.target_rate,
+        frist: g.due_date, zaehlweise: g.counting, seil: g.rope, notiz: kurz(g.note, 200),
+        erreicht_am: g.achieved_at || null, start_quote: g.start_rate,
+        stand: st ? {
+          quote: st.rate, versuche_im_fenster: st.total, fehlende_versuche: st.missing,
+          resttage: st.daysLeft, soll_heute: st.planned, punkte_vor_plan: st.deltaToPlan,
+          prognose: st.forecast,
+          trainings_4wochen: st.recentSessions, versuche_4wochen: st.recentAttempts,
+        } : null,
+      };
+    }),
+    // Rückmeldungen: der Trainer-Text zu einer Übung. Das ist das Einzige im
+    // Datenbestand, das sagt WARUM etwas nicht klappt — Zahlen sagen nur DASS.
+    feedback: (feedback || []).slice(0, 50).map(f => ({
+      datum: f.given_on, uebung: f.exercise_name, uebungsnummer: f.exercise_code,
+      fehlerbild: kurz(f.fehlerbild, 300),
+      handlungsanweisung: kurz(f.handlungsanweisung, 300),
+      zusammenhang: f.context || null, von: f.given_by || null,
+      noten: {
+        technik: f.r_technik, ausfuehrung: f.r_ausfuehrung, fortschritt: f.r_fortschritt,
+        programm: f.r_programm, wettkampf: f.r_wettkampf,
+      },
     })),
   };
 }
 
-async function callChatApi(messages, appData, userName, lang) {
+async function callChatApi(messages, appData, userName, lang, extra = {}) {
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
   if (!token) throw new Error('Nicht angemeldet');
@@ -4139,7 +4194,7 @@ async function callChatApi(messages, appData, userName, lang) {
     },
     body: JSON.stringify({
       messages: sanitizeMessagesForApi(messages),
-      app_data: buildChatAppData(appData),
+      app_data: buildChatAppData(appData, extra),
       user_name: userName || null,
       lang: lang || 'de',
     }),
@@ -4185,7 +4240,7 @@ function sanitizeMessagesForApi(msgs) {
  *   onPhase(name)        für interne Phasen ('thinking', 'tool')
  *   onFinal(content,act) am Ende mit komplettem Text + ggf. Action
  */
-async function callChatApiStream(messages, appData, userName, lang, callbacks) {
+async function callChatApiStream(messages, appData, userName, lang, callbacks, extra = {}) {
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
   if (!token) throw new Error('Nicht angemeldet');
@@ -4198,7 +4253,7 @@ async function callChatApiStream(messages, appData, userName, lang, callbacks) {
     },
     body: JSON.stringify({
       messages: sanitizeMessagesForApi(messages),
-      app_data: buildChatAppData(appData),
+      app_data: buildChatAppData(appData, extra),
       user_name: userName || null,
       lang: lang || 'de',
     }),
@@ -4413,6 +4468,8 @@ function toolLabel(toolName) {
     case 'propose_delete_session':       return 'Session löschen';
     case 'propose_create_exercise':      return 'Übung anlegen';
     case 'propose_update_exercise':      return 'Übung ändern';
+    case 'propose_set_goal':             return 'Ziel setzen';
+    case 'propose_create_feedback':      return 'Rückmeldung notieren';
     default: return 'Aktion ausführen';
   }
 }
@@ -4432,10 +4489,62 @@ function blobFieldsToDb(fields) {
 // Aktion vom AI auf den App-State anwenden.
 // ASYNC, weil DB-Pfad bei migrated_to_tables aktive Supabase-Aufrufe nötig.
 // onRefresh-Callbacks werden danach gerufen damit die UI frische Daten zieht.
-async function applyChatAction(action, data, setData, refreshers) {
+async function applyChatAction(action, data, setData, refreshers, athleteId = null) {
   if (!action || !action.tool) return 'Keine Aktion.';
   const p = action.params || {};
   const useDb = !!data.migrated_to_tables;
+
+  // Ziel setzen. Ein Ziel hängt IMMER an einem Sportler — ohne den geht es
+  // nicht, und raten wäre hier besonders schlecht (das Ziel landete beim
+  // Falschen).
+  if (action.tool === 'propose_set_goal') {
+    if (!athleteId) return '⚠ Kein Sportler ausgewählt — Ziele hängen an einem Sportler.';
+    const ex = (data.exercises || []).find(e => e.id === p.exerciseId);
+    if (!ex) return '⚠ Übung nicht gefunden (ID: ' + (p.exerciseId || '—') + ')';
+    const quote = Number(p.targetRate);
+    if (!Number.isFinite(quote) || quote < 1 || quote > 100) return '⚠ Zielquote muss zwischen 1 und 100 liegen.';
+    if (!p.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(p.dueDate)) return '⚠ Keine gültige Frist angegeben.';
+    // Startquote festhalten: ohne sie gibt es keine Plan-Linie und die Karte
+    // kann später nicht sagen, ob jemand vor oder hinter dem Plan liegt.
+    let startQuote = null;
+    try {
+      const w = goalWindowRate(data.sessions || [], ex.id, p.counting === 'lenient', p.rope ?? null);
+      startQuote = w.rate;
+    } catch { startQuote = null; }
+    const { error } = await saveGoal({
+      athlete_id: athleteId, exercise_id: ex.id, stage: 'einzeln',
+      target_rate: Math.round(quote), due_date: p.dueDate,
+      counting: p.counting === 'lenient' ? 'lenient' : 'strict',
+      rope: typeof p.rope === 'boolean' ? p.rope : null,
+      note: p.note || null, start_rate: startQuote,
+    });
+    if (error) return '⚠ DB-Fehler: ' + error.message;
+    return '✓ Ziel gesetzt: ' + ex.name + ' · ' + Math.round(quote) + ' % bis ' + p.dueDate;
+  }
+
+  // Rückmeldung notieren.
+  if (action.tool === 'propose_create_feedback') {
+    if (!athleteId) return '⚠ Kein Sportler ausgewählt — Rückmeldungen hängen an einem Sportler.';
+    const fehler = (p.fehlerbild || '').trim();
+    if (!fehler) return '⚠ Ohne Fehlerbild keine Rückmeldung.';
+    const ex = p.exerciseId ? (data.exercises || []).find(e => e.id === p.exerciseId) : null;
+    const name = ex ? ex.name : (p.exerciseName || '').trim();
+    if (!name) return '⚠ Zu welcher Übung? Die Übung fehlt.';
+    const { error } = await addFeedback({
+      athlete_id: athleteId,
+      exercise_ref: ex ? ex.id : null,
+      exercise_name: name,
+      exercise_code: ex ? (ex.uci_code || null) : null,
+      fehlerbild: fehler,
+      handlungsanweisung: (p.handlungsanweisung || '').trim() || null,
+      given_on: (p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) ? p.date : new Date().toISOString().slice(0, 10),
+      given_by: (p.givenBy || '').trim() || null,
+      feedback_type: 'coach',
+    });
+    if (error) return '⚠ DB-Fehler: ' + error.message;
+    return '✓ Rückmeldung notiert: ' + name;
+  }
+
   if (action.tool === 'propose_create_session') {
     const ex = (data.exercises || []).find(e => e.id === p.exerciseId);
     const entries = Array.isArray(p.entries) ? p.entries : [];
@@ -4582,7 +4691,7 @@ async function applyChatAction(action, data, setData, refreshers) {
   return '⚠ Aktion „' + action.tool + '" nicht erkannt';
 }
 
-function FloatingChat({ data, setData, profile, refreshers, open, onClose }) {
+function FloatingChat({ data, setData, profile, refreshers, open, onClose, athleteId, athleteName, athleteDiscipline }) {
   const { t, lang } = useI18n();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -4592,6 +4701,29 @@ function FloatingChat({ data, setData, profile, refreshers, open, onClose }) {
   const [err, setErr] = useState('');
   const [pendingAction, setPendingAction] = useState(null);
   const scrollRef = useRef(null);
+
+  // Ziele und Rückmeldungen hängen nicht am Snapshot, sondern an eigenen
+  // Tabellen — sie werden beim Öffnen des Chats nachgeladen. Ohne sie weiß
+  // der Coach nur, DASS eine Übung schlecht läuft, nicht warum.
+  const [coachGoals, setCoachGoals] = useState([]);
+  const [coachFeedback, setCoachFeedback] = useState([]);
+
+  // Zurück-Taste schließt den Chat, statt die Ansicht dahinter zu verlassen.
+  useZurueckSchliesst(open, onClose);
+
+  useEffect(() => {
+    if (!open || !athleteId) { return undefined; }
+    let ab = false;
+    Promise.all([
+      fetchGoals(athleteId).catch(() => []),
+      fetchFeedback(athleteId).catch(() => []),
+    ]).then(([g, f]) => {
+      if (ab) return;
+      setCoachGoals(g || []);
+      setCoachFeedback(f || []);
+    });
+    return () => { ab = true; };
+  }, [open, athleteId]);
 
   // History laden
   useEffect(() => {
@@ -4650,6 +4782,10 @@ function FloatingChat({ data, setData, profile, refreshers, open, onClose }) {
         onFinal: (content, action) => {
           // Letztes Update kommt automatisch über streamingText
         }
+      }, {
+        goals: coachGoals,
+        feedback: coachFeedback,
+        athlete: athleteId ? { id: athleteId, name: athleteName || null, disziplin: athleteDiscipline || null } : null,
       });
       const assistantMsg = {
         role: 'assistant',
@@ -4688,9 +4824,19 @@ function FloatingChat({ data, setData, profile, refreshers, open, onClose }) {
     const action = pendingAction.action;
     setPendingAction(null);
     setMessages(m => [...m, { role: 'system', content: '⏳ Wird ausgeführt…' }]);
-    const result = await applyChatAction(action, data, setData, refreshers);
+    const result = await applyChatAction(action, data, setData, refreshers, athleteId);
     // Letzte Status-Message durch das echte Ergebnis ersetzen
     setMessages(m => [...m.slice(0, -1), { role: 'system', content: result }]);
+    // Ziel/Rückmeldung frisch nachladen, damit die nächste Frage den neuen
+    // Stand kennt — sonst schlägt der Coach dasselbe Ziel gleich nochmal vor.
+    if ((action.tool === 'propose_set_goal' || action.tool === 'propose_create_feedback') && athleteId) {
+      const [g, f] = await Promise.all([
+        fetchGoals(athleteId).catch(() => null),
+        fetchFeedback(athleteId).catch(() => null),
+      ]);
+      if (g) setCoachGoals(g);
+      if (f) setCoachFeedback(f);
+    }
   };
 
   const denyAction = () => {
@@ -5166,6 +5312,120 @@ function usePullToRefresh(onRefresh, enabled = true) {
   return { pull, refreshing };
 }
 
+// ───────────────────────────────────────────────────────────────────────
+// Ansicht ↔ Adresszeile
+//
+// Bis zum 15.12.2026 stand in der Adresszeile immer nur `/web`, egal wo man
+// in der App war. Zwei Folgen: Die Zurück-Taste des Browsers verließ die App
+// komplett, statt eine Ansicht zurückzugehen, und man konnte niemandem einen
+// Bildschirm schicken. Jede Hauptansicht hat jetzt ihren eigenen Pfad.
+//
+// Der Server schickt schon alles auf die index.html (vercel.json, der
+// catch-all am Ende der Rewrites), ein direkter Aufruf von /web/training
+// funktioniert also ohne weitere Änderung.
+// ───────────────────────────────────────────────────────────────────────
+const VIEW_PFADE = {
+  dashboard: '',
+  training: 'training',
+  erfassen: 'erfassen',
+  trainingsplan: 'trainingsplan',
+  uebungen: 'uebungen',
+  wettkampf: 'wettkampf',
+  kuer: 'kuer',
+  rueckmeldungen: 'feedback',
+  gruppen: 'gruppen',
+  sportler: 'sportler',
+  einstellungen: 'einstellungen',
+  export: 'export',
+  mauteimport: 'maute-import',
+  video: 'video',
+};
+const PFAD_VIEWS = Object.fromEntries(
+  Object.entries(VIEW_PFADE).filter(([, p]) => p).map(([v, p]) => [p, v])
+);
+
+/** Basis des App-Pfads — /web oder /app, je nachdem, worüber man kam. */
+function appBasis() {
+  if (typeof window === 'undefined') return '/web';
+  return /^\/app(\/|$)/.test(window.location.pathname) ? '/app' : '/web';
+}
+
+function viewAusAdresse() {
+  if (typeof window === 'undefined') return 'dashboard';
+  const m = window.location.pathname.match(/^\/(?:web|app)\/?(.*)$/);
+  if (!m) return 'dashboard';
+  const rest = (m[1] || '').replace(/\/+$/, '');
+  return PFAD_VIEWS[rest] || 'dashboard';
+}
+
+function adresseFuerView(v) {
+  const p = VIEW_PFADE[v];
+  return appBasis() + (p ? '/' + p : '');
+}
+
+/**
+ * `view` wie ein useState, aber an die Adresszeile gekoppelt.
+ *
+ * Zwei Feinheiten, die beide einmal weh getan hätten:
+ *  • Beim ERSTEN Rendern wird nichts in die Historie geschoben. Sonst würde
+ *    ein Anmelde-Rücksprung (…/?code=…) sofort überschrieben und der Code
+ *    wäre weg, bevor die App ihn einlösen kann.
+ *  • Der Querystring bleibt stehen (`?demo`, Einladungs-Token). Geändert wird
+ *    ausschließlich der Pfad.
+ */
+function useAnsichtAdresse() {
+  const [view, setViewRoh] = useState(viewAusAdresse);
+  const ausHistorie = useRef(false);
+  const erstesRendern = useRef(true);
+
+  useEffect(() => {
+    if (erstesRendern.current) { erstesRendern.current = false; return; }
+    if (ausHistorie.current) { ausHistorie.current = false; return; }
+    if (typeof window === 'undefined') return;
+    const ziel = adresseFuerView(view);
+    if (window.location.pathname !== ziel) {
+      try {
+        window.history.pushState({ artcycView: view }, '', ziel + window.location.search + window.location.hash);
+      } catch { /* z. B. about:blank — dann eben ohne Adresse */ }
+    }
+  }, [view]);
+
+  useEffect(() => {
+    const zurueck = () => { ausHistorie.current = true; setViewRoh(viewAusAdresse()); };
+    window.addEventListener('popstate', zurueck);
+    return () => window.removeEventListener('popstate', zurueck);
+  }, []);
+
+  return [view, setViewRoh];
+}
+
+/**
+ * Ein Vollbild-Overlay an die Zurück-Taste hängen.
+ *
+ * Solange es offen ist, liegt ein zusätzlicher Eintrag in der Historie.
+ * Zurück schließt dann das Overlay, statt die Ansicht darunter zu verlassen
+ * — am Handy die Geste, die jeder erwartet. Wird das Overlay stattdessen
+ * über sein eigenes X geschlossen, räumen wir den Eintrag wieder ab; sonst
+ * müsste man hinterher zweimal Zurück drücken, bis etwas passiert.
+ */
+function useZurueckSchliesst(offen, schliessen) {
+  const zuRef = useRef(schliessen);
+  zuRef.current = schliessen;
+  useEffect(() => {
+    if (!offen || typeof window === 'undefined') return undefined;
+    let eigenerEintrag = true;
+    try {
+      window.history.pushState({ artcycOverlay: true }, '', window.location.href);
+    } catch { eigenerEintrag = false; }
+    const zurueck = () => { eigenerEintrag = false; zuRef.current(); };
+    window.addEventListener('popstate', zurueck);
+    return () => {
+      window.removeEventListener('popstate', zurueck);
+      if (eigenerEintrag) { try { window.history.back(); } catch { /* egal */ } }
+    };
+  }, [offen]);
+}
+
 function PullToRefreshIndicator({ pull, refreshing }) {
   if (pull === 0 && !refreshing) return null;
   const progress = Math.min(pull / 60, 1);
@@ -5193,7 +5453,7 @@ export default function App() {
   const { t, lang, langPref, setLangPref } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState('dashboard');
+  const [view, setView] = useAnsichtAdresse();
   // Übung, die nach einem Ansichtswechsel direkt im Detail geöffnet werden soll
   // (z. B. Tipp auf eine Übung im Trainings-Rückblick auf dem Dashboard).
   const [focusExerciseId, setFocusExerciseId] = useState(null);
@@ -6678,6 +6938,9 @@ export default function App() {
         profile={profile}
         open={chatOpen}
         onClose={() => setChatOpen(false)}
+        athleteId={selectedAthleteId || myAthleteId || null}
+        athleteName={selectedAthlete?.name || profile?.display_name || null}
+        athleteDiscipline={selectedAthlete?.discipline || null}
         refreshers={{
           sessions:    refreshSessions,
           exercises:   refreshExercises,
