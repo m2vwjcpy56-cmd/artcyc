@@ -15262,11 +15262,20 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     setBusy(false);
     if (error) { setFehler(error.message); return; }
     const n = data?.sent ?? 0;
-    const schief = data?.failed?.length ?? 0;
-    // Einzahl und Mehrzahl getrennt. „1 Einladung(en) verschickt" war genau
-    // das, was Ruben am 15.12.2026 „billig / KI-generiert" nannte.
-    setEinladeInfo(t(n === 1 ? 'group.inviteSentOne' : 'group.inviteSent').replace('{n}', n)
-      + (schief ? ' · ' + t('group.inviteFailed').replace('{n}', schief) : ''));
+    const gescheitert = data?.failed || [];
+    // Adressen, deren Domain es gar nicht gibt, werden NAMENTLICH genannt.
+    // Ruben hat sich am 15.12.2026 zweimal an „info@artcyc.de" eingeladen und
+    // gesucht, wo die Mail bleibt — die Domain existiert nicht. Eine Zahl
+    // hätte ihm nichts gesagt, der Tippfehler springt so ins Auge.
+    const unbekannt = gescheitert.filter(f => f.reason === 'unbekannte-domain').map(f => f.email);
+    const sonstige = gescheitert.length - unbekannt.length;
+    const teile = [];
+    if (n > 0) teile.push(t(n === 1 ? 'group.inviteSentOne' : 'group.inviteSent').replace('{n}', n));
+    if (unbekannt.length) teile.push(t('group.inviteBadDomain').replace('{list}', unbekannt.join(', ')));
+    if (sonstige) teile.push(t(sonstige === 1 ? 'group.inviteFailedOne' : 'group.inviteFailed').replace('{n}', sonstige));
+    // Scheitert ALLES, gehört das in die Fehlerzeile und nicht in die grüne.
+    if (n === 0 && teile.length) { setFehler(teile.join(' · ')); setEinladeInfo(''); }
+    else setEinladeInfo(teile.join(' · '));
     setAdressen([]);
     await ladeEinladungen(offen);
   };

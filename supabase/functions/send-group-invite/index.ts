@@ -102,6 +102,49 @@ function plain(gruppe: string, einlader: string, rolle: string, link: string) {
   ].join("\n");
 }
 
+/// Nimmt diese Domain überhaupt Mail an?
+///
+/// Ruben hat sich am 15.12.2026 zweimal an `info@artcyc.de` eingeladen und
+/// gesucht, wo die Mail bleibt — die Domain gibt es gar nicht. Resend nimmt
+/// jede syntaktisch gültige Adresse an und merkt das erst beim Zustellen;
+/// die App erfuhr davon nie und meldete „verschickt".
+///
+/// Geprüft wird nur, ob ein MX- oder wenigstens ein A-Eintrag existiert. Ob
+/// das POSTFACH existiert, sagt kein DNS der Welt — dafür braucht es die
+/// Rückläufer von Resend. Aber der Tippfehler in der Domain, der häufigste
+/// Fall, fällt damit sofort auf.
+///
+/// ⚠️ Im Zweifel wird DURCHGELASSEN. Kann die Laufzeit gar kein DNS — das
+/// ist von Supabase nicht zugesichert —, dürfen nicht plötzlich alle
+/// Einladungen scheitern. Nur ein klares „diese Domain gibt es nicht"
+/// stoppt; jeder andere Fehler gilt als „weiß ich nicht, schick los".
+async function domainNimmtMail(email: string): Promise<boolean> {
+  const domain = email.split("@")[1]?.trim().toLowerCase();
+  if (!domain) return false;
+  if (typeof Deno.resolveDns !== "function") return true;   // kein DNS: durchlassen
+
+  let mxFehlt = false;
+  try {
+    const mx = await Deno.resolveDns(domain, "MX");
+    if (mx.length > 0) return true;
+    mxFehlt = true;
+  } catch (e) {
+    // NotFound heißt: Die Domain hat keinen MX. Alles andere (kein Netz,
+    // keine Berechtigung, Zeitüberschreitung) ist KEINE Aussage über sie.
+    if (!(e instanceof Deno.errors.NotFound)) return true;
+    mxFehlt = true;
+  }
+  if (!mxFehlt) return true;
+
+  try {
+    // Ohne MX gilt der A-Eintrag als Zustellziel (RFC 5321).
+    const a = await Deno.resolveDns(domain, "A");
+    return a.length > 0;
+  } catch (e) {
+    return !(e instanceof Deno.errors.NotFound);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -163,8 +206,20 @@ Deno.serve(async (req) => {
 
   const ok: string[] = [];
   const failed: { email: string; reason: string }[] = [];
+  // Die Domains EINMAL prüfen, nicht je Adresse neu: Bei einem Lehrgang
+  // stehen zwanzig Leute im selben Verein.
+  const domainOk = new Map<string, boolean>();
+  for (const r of liste) {
+    const d = r.out_email.split("@")[1]?.toLowerCase() ?? "";
+    if (!domainOk.has(d)) domainOk.set(d, await domainNimmtMail(r.out_email));
+  }
+
   for (const r of liste) {
     const link = `${SITE}/web?einladung=${encodeURIComponent(r.out_token)}`;
+    if (!domainOk.get(r.out_email.split("@")[1]?.toLowerCase() ?? "")) {
+      failed.push({ email: r.out_email, reason: "unbekannte-domain" });
+      continue;
+    }
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
