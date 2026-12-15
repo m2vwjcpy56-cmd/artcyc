@@ -772,6 +772,27 @@ export async function fetchOpenExerciseNames() {
   return data || [];
 }
 
+/// Ein paar echte Rückmeldungen zu einem offenen Namen — als Beleg beim
+/// Zuordnen. Ruben am 15.12.2026: „Das Übungszuordnen ist zu undurchsichtig."
+/// Der Hauptgrund: Man sah nur ein Wort wie „Steuerohrsteiger Dreh." und
+/// sollte daraus eine Übungsnummer wählen. Mit dem Fehlerbild daneben
+/// („Auslösen nicht effektiv …") ist meist sofort klar, welche gemeint ist.
+///
+/// Bewusst OHNE Join auf die Sportler: der Name hilft bei der Erkennung
+/// nicht, der Satz schon — und ein Join mehr ist ein Fehler mehr.
+export async function fetchFeedbackSamplesForName(name, grenze = 3) {
+  if (!name) return [];
+  const { data, error } = await supabase
+    .from('feedback_entries')
+    .select('id,fehlerbild,handlungsanweisung,given_on,created_at')
+    .eq('exercise_name', name)
+    .is('deleted_at', null)
+    .order('given_on', { ascending: false })
+    .limit(grenze);
+  if (error) { console.warn('Beispiele:', error.message); return []; }
+  return data || [];
+}
+
 /// Kandidaten zu einem geschriebenen Namen. `disziplin` null = alle.
 export async function suggestExerciseForName(name, disziplin = null) {
   const { data, error } = await supabase.rpc('suggest_exercise_for_name', {

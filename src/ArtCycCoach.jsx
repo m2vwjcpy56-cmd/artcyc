@@ -17,7 +17,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -13647,8 +13647,16 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   const [q, setQ] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
-  const [modus, setModus] = useState('chronik');
-  const [offen, setOffen] = useState({});   // welche Übungs-Blöcke aufgeklappt sind
+  // Vorbelegte Übung beim Anlegen: Wer in einer Übung auf „Neu" tippt, soll
+  // sie nicht noch einmal auswählen müssen.
+  const [editorExercise, setEditorExercise] = useState(null);
+  // Welche Übung gerade offen ist (ihr Block-Schlüssel) — null = die Liste.
+  // Vorher standen hier zwei Reiter („Zeitstrahl" / „Je Übung"). Ruben am
+  // 15.12.2026: „Da gibt's immer noch die 2 Reiter." Zwei Reiter heissen zwei
+  // Antworten auf dieselbe Frage, und keine davon ist die, die er stellt: Er
+  // will wissen, woran es BEI EINER ÜBUNG hakt. Also eine Liste der Übungen,
+  // und der Zeitstrahl sitzt dort, wo er hingehört — in der Übung.
+  const [uebungOffen, setUebungOffen] = useState(null);
 
   const load = useCallback(async () => {
     if (!athleteId) { setAlle([]); setLoading(false); return; }
@@ -13690,9 +13698,13 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   /// Nach Übung gruppiert. Geschlüsselt wird über die AUFGELÖSTE Übung, nicht
   /// über den gespeicherten Text: in den Altdaten stehen 68 Schreibweisen für
   /// ein paar Dutzend Übungen.
+  // Bewusst über ALLE Zeilen, nicht über die Suchtreffer: Die Übungsliste ist
+  // jetzt die Seite selbst. Eine Suche darf sie nicht zusammenschrumpfen —
+  // gesucht wird flach (siehe unten), und wer eine Übung offen hat, soll dort
+  // ihre ganze Geschichte sehen, nicht einen Ausschnitt.
   const bloecke = useMemo(() => {
     const buckets = new Map();
-    for (const f of treffer) {
+    for (const f of alle) {
       const u = fbUebung(f, exercises);
       const code = ((u && u.code) || '').trim();
       const name = ((u && u.name) || '').trim();
@@ -13719,15 +13731,20 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         schnitt: anzahl ? summe / anzahl : 0,
         noten,
         letzter: b.eintraege[0] ? fbTag(b.eintraege[0]) : null,
-        // Nummern zuerst aufsteigend, dann Benanntes, „ohne" zuletzt.
-        ord: b.key === '__ohne' ? [2, 0, ''] : (b.code ? [0, parseInt(b.code, 10) || 99999, b.name.toLowerCase()]
-                                                       : [1, 0, b.name.toLowerCase()]),
       };
     });
-    liste.sort((a, c) => (a.ord[0] - c.ord[0]) || (a.ord[1] - c.ord[1])
-      || (a.ord[2] < c.ord[2] ? -1 : a.ord[2] > c.ord[2] ? 1 : 0));
+    // Zuletzt Besprochenes nach oben. Das ist der Ersatz für den Zeitstrahl-
+    // Reiter: Wer nach dem Lehrgang nachsieht, findet die Übungen von Samstag
+    // ganz oben — ohne eine zweite Ansicht dafür. Vorher war nach Übungsnummer
+    // sortiert, was nur beim Reglement-Abhaken hilft. „Ohne Übung" bleibt
+    // unten: das ist ein Rest zum Aufräumen, kein Inhalt.
+    liste.sort((a, c) => {
+      const ao = a.key === '__ohne' ? 1 : 0, co = c.key === '__ohne' ? 1 : 0;
+      if (ao !== co) return ao - co;
+      return (c.letzter || '').localeCompare(a.letzter || '');
+    });
     return liste;
-  }, [treffer, exercises, t]);
+  }, [alle, exercises, t]);
 
   // ⚠️ HIER STAND EINE KI-ZUSAMMENFASSUNG ÜBER ALLE ÜBUNGEN HINWEG.
   // Ruben am 14.12.2026: „Das darf niemals übungsübergreifend sein. Das muss
@@ -13752,6 +13769,89 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   };
   const tagText = (k) => (k === heuteIso() ? t('date.today')
     : k === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(k));
+
+  // Die offene Übung wird über ihren Schlüssel GESUCHT, nicht gespeichert:
+  // So steht sie nach jeder Änderung (neue Rückmeldung, gelöschte Zeile)
+  // sofort richtig da, ohne dass irgendwo ein zweiter Stand nachgezogen
+  // werden muss.
+  const offeneUebung = uebungOffen ? bloecke.find(b => b.key === uebungOffen) : null;
+
+  // Der Zeitstrahl — derselbe wie früher im Reiter, nur auf EINE Übung
+  // eingegrenzt. Genau das war die Vorgabe: „Das muss immer auf die Übung
+  // bezogen sein."
+  const uebungsTage = useMemo(() => {
+    if (!offeneUebung) return [];
+    const m = new Map();
+    for (const f of offeneUebung.eintraege) {
+      const k = fbTag(f);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(f);
+    }
+    return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  }, [offeneUebung]);
+
+  // ---------------------------------------------------------------
+  // EINE ÜBUNG — alles, was je zu ihr gesagt wurde, auf einer Seite.
+  // ---------------------------------------------------------------
+  if (offeneUebung) {
+    const b = offeneUebung;
+    // Die passende Übungszeile für den Editor, damit „Neu" hier schon die
+    // richtige Übung trägt — sonst tippt man sie zum zweiten Mal.
+    const exZeile = b.code
+      ? (exercises || []).find(e => (e.uci_code || '').trim() === b.code) || null
+      : null;
+    return (
+      <div className="space-y-5">
+        <header className="pt-2 px-1">
+          <button onClick={() => setUebungOffen(null)}
+            className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('fb.title')}
+          </button>
+          <div className="flex items-end justify-between gap-3">
+            <h1 className="text-[28px] font-bold tracking-tight leading-tight">{b.titel}</h1>
+            {athleteId && (
+              <button onClick={() => { setEditEntry(null); setEditorExercise(exZeile); setEditorOpen(true); }}
+                className="text-[15px] text-[#FF9500] font-semibold active:opacity-60 flex items-center gap-1 shrink-0 pb-1">
+                <Plus size={16} /> {t('fb.new')}
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2 text-[13px] text-[#8E8E93] mt-1.5 flex-wrap">
+            {b.nummer && (
+              <span className="text-[11px] text-[#8E8E93] bg-slate-500/15 rounded-full px-1.5 py-0.5">{b.nummer}</span>
+            )}
+            <span className="tabular-nums">
+              {t(b.eintraege.length === 1 ? 'ov.entryCountOne' : 'ov.entryCount')
+                .replace('{n}', b.eintraege.length)}
+            </span>
+            {b.schnitt > 0 && (
+              <span className="text-[#FF9500] font-medium tabular-nums">Ø {b.schnitt.toFixed(1)}</span>
+            )}
+          </div>
+        </header>
+
+        {b.noten.length > 0 && (
+          <div className="card-surface rounded-2xl px-4 py-3 text-[13px] text-[#FF9500]">
+            {b.noten.map(n => `${n.label} Ø ${n.wert.toFixed(1)}`).join(' · ')}
+          </div>
+        )}
+
+        {uebungsTage.map(([k, liste]) => (
+          <IOSList key={k} header={tagText(k)}>
+            {liste.map(f => (
+              <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
+                zeigeDatum={false} zeigeUebung={false}
+                onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }} onDelete={del} />
+            ))}
+          </IOSList>
+        ))}
+
+        <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
+          group={group} exercises={exercises}
+          onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -13790,9 +13890,6 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         </div>
       </header>
 
-      <SegmentedControl value={modus} onChange={setModus}
-        options={[['chronik', t('ov.timeline')], ['uebungen', t('ov.byExercise')]]} />
-
       {/* Nur wenn es wirklich einen Fund gibt. Eine Box, die „kein Muster
           erkennbar" schreibt, ist keine Information — sie nimmt nur Platz
           weg und war genau der Grund, warum die KI-Fassung rausflog. */}
@@ -13826,26 +13923,30 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 
       {loading ? (
         <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('common.loadingShort')}</div>
-      ) : treffer.length === 0 ? (
-        <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">
-          {suche ? t('fb.noHits') : t('fb.listEmpty')}
-        </div>
-      ) : modus === 'chronik' ? tage.map(([k, liste]) => (
-        <IOSList key={k} header={tagText(k)}>
-          {liste.map(f => (
-            <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises} zeigeDatum={false}
-              onEdit={(x) => { setEditEntry(x); setEditorOpen(true); }} onDelete={del} />
-          ))}
-        </IOSList>
-      )) : (
-        // EINE Liste für alle Blöcke, nicht eine je Übung: mit einer Liste je
-        // Übung war die Seite dreimal so lang wie nötig — das Gegenteil von
-        // „alles auf einem Fleck".
+      ) : suche ? (
+        // Beim Suchen zählt der Satz, nicht die Übung: Wer „Lenker" tippt,
+        // will die Zeile sehen, in der das steht — nicht erst eine Übung
+        // aufmachen müssen. Deshalb hier flach und chronologisch.
+        treffer.length === 0 ? (
+          <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('fb.noHits')}</div>
+        ) : tage.map(([k, liste]) => (
+          <IOSList key={k} header={tagText(k)}>
+            {liste.map(f => (
+              <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises} zeigeDatum={false}
+                onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }} onDelete={del} />
+            ))}
+          </IOSList>
+        ))
+      ) : bloecke.length === 0 ? (
+        <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('fb.listEmpty')}</div>
+      ) : (
+        // Eine Zeile je Übung, zuletzt Besprochenes oben. Antippen öffnet die
+        // Übung mit ihrem eigenen Zeitstrahl.
         <IOSList header={t('ov.exerciseCount').replace('{n}', bloecke.length)}>
           {bloecke.map(b => (
-            <div key={b.key}>
-              <button onClick={() => setOffen(o => ({ ...o, [b.key]: !o[b.key] }))}
-                className="w-full text-left px-4 py-3 active:opacity-60">
+            <button key={b.key} onClick={() => setUebungOffen(b.key)}
+              className="w-full text-left px-4 py-3 active:opacity-60 flex items-center gap-3">
+              <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-[15px] font-semibold truncate">{b.titel}</span>
                   {b.nummer && (
@@ -13853,38 +13954,22 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
                       {b.nummer}
                     </span>
                   )}
-                  <span className="grow" />
-                  <ChevronRight size={16}
-                    className={`text-[#8E8E93] shrink-0 transition-transform ${offen[b.key] ? 'rotate-90' : ''}`} />
                 </div>
                 <div className="flex items-center gap-2 text-[12px] text-[#8E8E93] mt-0.5">
                   <span className="font-semibold tabular-nums">{b.eintraege.length}×</span>
-                  {b.letzter && <span>{formatDateShort(b.letzter)}</span>}
+                  {b.letzter && <span>{tagText(b.letzter)}</span>}
                   {b.schnitt > 0 && (
                     <span className="text-[#FF9500] font-medium tabular-nums">Ø {b.schnitt.toFixed(1)}</span>
                   )}
                 </div>
-              </button>
-              {offen[b.key] && (
-                <div className="border-t border-slate-500/10">
-                  {b.noten.length > 0 && (
-                    <div className="px-4 pt-2 text-[12px] text-[#FF9500]">
-                      {b.noten.map(n => `${n.label} Ø ${n.wert.toFixed(1)}`).join(' · ')}
-                    </div>
-                  )}
-                  {b.eintraege.map(f => (
-                    <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
-                      zeigeUebung={false}
-                      onEdit={(x) => { setEditEntry(x); setEditorOpen(true); }} onDelete={del} />
-                  ))}
-                </div>
-              )}
-            </div>
+              </div>
+              <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />
+            </button>
           ))}
         </IOSList>
       )}
 
-      <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={null} entry={editEntry}
+      <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
         group={group} exercises={exercises}
         onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
     </div>
@@ -13895,28 +13980,52 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 // GRUPPEN — Lehrgang, Kader, Verein. Ein Code für fünfzehn Leute statt
 // fünfzehn Einzel-Einladungen. Beitritt gibt NUR die Rückmeldungen frei.
 // =============================================================
-/// **Übungsnamen zuordnen — die Liste abarbeiten, Name für Name.**
+/// **Übungsnamen zuordnen — ein Name, zwei Schritte, nichts von selbst.**
 ///
-/// Ruben: „Sowas ist ja kein Zustand, das darf auch nicht später in der App
-/// passieren. Das muss irgendwie erkennen oder dich fragen, ist das die Übung
-/// oder sonst noch was?"
+/// Ruben am 14.12.2026 zu den 170 Rückmeldungen ohne Übungsnummer: „Sowas ist
+/// ja kein Zustand, das darf auch nicht später in der App passieren. Das muss
+/// irgendwie erkennen oder dich fragen, ist das die Übung oder sonst noch
+/// was?"
 ///
-/// Das „oder dich fragen" bestimmt den ganzen Aufbau: Die Datenbank legt
-/// Kandidaten vor, hier wird ausgewählt. Nichts passiert von selbst, und
-/// „Überspringen" ist immer eine gültige Antwort — bei „Übergang …
-/// Schultersitz" gegen „… Schulterstand" (zwei verschiedene Übungen, über
-/// 95 % Ähnlichkeit) ist sie sogar die richtige, wenn man es nicht weiß.
+/// Und am 15.12.2026 zur ersten Fassung: „Das Übungszuordnen gefällt mir auch
+/// noch nicht. Das ist zu undurchsichtig. Das muss so Schritt für Schritt
+/// durchlaufen. Das muss einfach sein. Das blicke ich selber noch nicht, wenn
+/// ich das mache."
+///
+/// Was daran undurchsichtig war — und was hier dagegen steht:
+///
+///  1. **Nirgends stand, was man hier eigentlich tut.** Jetzt beginnt der
+///     Ablauf mit drei Sätzen dazu.
+///  2. **Ein Tipp auf einen Vorschlag speicherte sofort.** 54 Rückmeldungen
+///     waren umgeschrieben, bevor man die Hand wegnahm. Jetzt wählt man erst
+///     aus, sieht dann im Klartext, was passieren wird, und bestätigt.
+///  3. **Man sah nur ein Wort.** „Steuerohrsteiger Dreh." — welche Übung soll
+///     das sein? Jetzt stehen echte Rückmeldungen daneben: das Fehlerbild
+///     verrät fast immer, was gemeint war.
+///  4. **Alle Vorschläge sahen gleich aus.** Jetzt steht an jedem, WARUM er
+///     vorgeschlagen wird: Name stimmt genau / beginnt genauso / nur ähnlich
+///     geschrieben. Das ist der Unterschied zwischen einem sicheren Treffer
+///     und einem Rateversuch.
+///  5. **Es ging nur vorwärts.** Jetzt gibt es einen Weg zurück.
 ///
 /// Ein Name steht für alle gleichnamigen Rückmeldungen: „Drehsprung" räumt 54
-/// Einträge auf einmal ab.
+/// Einträge auf einmal ab. Deshalb der Bestätigungsschritt — der Hebel ist
+/// lang.
 function NamenZuordnen({ onBack }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [namen, setNamen] = useState(null);     // null = lädt
   const [i, setI] = useState(0);
   const [vorschlaege, setVorschlaege] = useState(null);
+  const [beispiele, setBeispiele] = useState(null);
   const [busy, setBusy] = useState(false);
   const [erledigt, setErledigt] = useState(0);
   const [fehler, setFehler] = useState('');
+  // 'intro' → 'waehlen' → 'bestaetigen'. Der Ablauf selbst, als ein Wort.
+  const [schritt, setSchritt] = useState('intro');
+  const [gewaehlt, setGewaehlt] = useState(null);
+  // Was gerade gespeichert wurde — als grüne Bestätigung über dem nächsten
+  // Namen. Ohne sie fühlt sich das Weiterspringen an wie ein Verschlucken.
+  const [geschafft, setGeschafft] = useState(null);
 
   const laden = useCallback(async () => {
     setNamen(await fetchOpenExerciseNames());
@@ -13925,51 +14034,114 @@ function NamenZuordnen({ onBack }) {
 
   const aktuell = namen && namen[i];
 
-  // Vorschläge immer für den gerade sichtbaren Namen holen.
+  // Vorschläge UND Beispiele immer für den gerade sichtbaren Namen.
   useEffect(() => {
     let ab = false;
-    if (!aktuell) { setVorschlaege(null); return; }
-    setVorschlaege(null);
+    if (!aktuell) { setVorschlaege(null); setBeispiele(null); return undefined; }
+    setVorschlaege(null); setBeispiele(null); setGewaehlt(null);
     (async () => {
-      const v = await suggestExerciseForName(aktuell.name);
-      if (!ab) setVorschlaege(v);
+      const [v, b] = await Promise.all([
+        suggestExerciseForName(aktuell.name),
+        fetchFeedbackSamplesForName(aktuell.name, 3),
+      ]);
+      if (ab) return;
+      setVorschlaege(v);
+      setBeispiele(b);
     })();
     return () => { ab = true; };
   }, [aktuell]);
 
-  async function waehlen(v) {
-    if (busy || !aktuell) return;
+  async function zuordnen() {
+    if (busy || !aktuell || !gewaehlt) return;
     setBusy(true); setFehler('');
-    const { error, count } = await assignExerciseToName(aktuell.name, v.art, v.code);
+    const { error, count } = await assignExerciseToName(aktuell.name, gewaehlt.art, gewaehlt.code);
     setBusy(false);
     if (error) { setFehler(error.message); return; }
     setErledigt(e => e + (count || 0));
+    setGeschafft({ name: aktuell.name, uebung: gewaehlt.name, n: count || 0 });
     weiter();
   }
 
-  function weiter() { setI(n => n + 1); }
+  function weiter() { setGewaehlt(null); setSchritt('waehlen'); setI(n => n + 1); }
+  function zurueck() {
+    if (i === 0) return;
+    setGeschafft(null); setGewaehlt(null); setSchritt('waehlen'); setI(n => n - 1);
+  }
+
+  /// Warum dieser Vorschlag kommt. Die Datenbank liefert den Grund mit —
+  /// angezeigt wurde er bisher nicht, dabei ist er die halbe Entscheidung.
+  const trefferText = (v) => {
+    if (v.grund === 'exakt' || v.grund === 'grundexakt') return t('assign.matchExact');
+    if (v.grund === 'anfang') return t('assign.matchStart');
+    return t('assign.matchSimilar');
+  };
+  const trefferStark = (v) => v.grund === 'exakt' || v.grund === 'grundexakt' || v.grund === 'anfang';
+
+  const zusatz = (v) => [
+    v.art === 'uci' ? `${t('prog.noShort')} ${v.code}` : t('assign.baseHint'),
+    v.discipline || '',
+    v.punkte != null ? `${v.punkte} ${t('common.points')}` : '',
+  ].filter(Boolean).join(' · ');
 
   if (namen === null) {
     return <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">…</div>;
   }
 
   const fertig = !aktuell;
+  const anteil = namen.length ? Math.round((i / namen.length) * 100) : 100;
 
-  return (
-    <div className="space-y-5">
-      <header className="pt-2 px-1">
-        <button onClick={onBack} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
-          <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
-        </button>
-        <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('assign.title')}</h1>
-        {!fertig && (
-          <p className="text-[#8E8E93] text-[15px] mt-1">
+  const kopf = (
+    <header className="pt-2 px-1">
+      <button onClick={onBack} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+        <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+      </button>
+      <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('assign.title')}</h1>
+      {!fertig && schritt !== 'intro' && (
+        <>
+          {/* Ein Balken statt nur „3 von 17": Man sieht auf einen Blick, ob
+              noch ein Abend davor liegt oder drei Namen. */}
+          <div className="h-1.5 rounded-full bg-slate-500/20 mt-3 overflow-hidden">
+            <div className="h-full bg-[#FF9500] rounded-full transition-all"
+              style={{ width: `${Math.max(anteil, 2)}%` }} />
+          </div>
+          <p className="text-[#8E8E93] text-[13px] mt-1.5">
             {t('assign.progress').replace('{n}', i + 1).replace('{total}', namen.length)}
           </p>
-        )}
-      </header>
+        </>
+      )}
+    </header>
+  );
 
-      {fertig ? (
+  // ---------------------------------------------------------------
+  // Erklärung. Kostet einen Fingertipp und beantwortet die Frage, mit
+  // der Ruben hier stand: Was tue ich hier eigentlich?
+  // ---------------------------------------------------------------
+  if (schritt === 'intro' && !fertig) {
+    return (
+      <div className="space-y-5">
+        {kopf}
+        <div className="card-surface rounded-2xl px-4 py-4 space-y-3 text-[15px] leading-snug">
+          <p>{t('assign.intro1')}</p>
+          <p>{t('assign.intro2')}</p>
+          <p className="text-[#8E8E93] text-[14px]">{t('assign.intro3')}</p>
+        </div>
+        <div className="px-1">
+          <p className="text-[13px] text-[#8E8E93] mb-2">
+            {t(namen.length === 1 ? 'assign.openOne' : 'assign.open').replace('{n}', namen.length)}
+          </p>
+          <button onClick={() => setSchritt('waehlen')}
+            className="w-full bg-[#FF9500] text-white rounded-2xl py-3 text-[17px] font-semibold active:opacity-80">
+            {t('assign.introStart')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (fertig) {
+    return (
+      <div className="space-y-5">
+        {kopf}
         <div className="card-surface rounded-2xl px-4 py-5 text-center space-y-2">
           <Check size={28} className="text-[#34C759] mx-auto" />
           <p className="text-[15px] font-medium">{t('assign.done')}</p>
@@ -13978,64 +14150,183 @@ function NamenZuordnen({ onBack }) {
               {t('assign.doneCount').replace('{n}', erledigt)}
             </p>
           )}
-          <button onClick={() => { setI(0); setErledigt(0); laden(); }}
+          <button onClick={() => { setI(0); setErledigt(0); setGeschafft(null); setSchritt('waehlen'); laden(); }}
             className="text-[15px] text-[#FF9500] font-medium active:opacity-60 pt-1">
             {t('assign.again')}
           </button>
         </div>
-      ) : (
-        <>
-          <div className="card-surface rounded-2xl px-4 py-4">
-            <div className="text-[22px] font-semibold leading-tight">{aktuell.name}</div>
-            <div className="text-[13px] text-[#8E8E93] mt-1">
-              {t(aktuell.anzahl === 1 ? 'assign.countOne' : 'assign.count').replace('{n}', aktuell.anzahl)}
-            </div>
+      </div>
+    );
+  }
+
+  // Die Karte mit dem Namen — in beiden Schritten dieselbe, damit klar
+  // bleibt, worum es geht.
+  const nameKarte = (
+    <div className="card-surface rounded-2xl px-4 py-4">
+      <div className="text-[11px] uppercase tracking-wide text-[#8E8E93] font-semibold mb-1">
+        {t('assign.nameLabel')}
+      </div>
+      <div className="text-[22px] font-semibold leading-tight">„{aktuell.name}"</div>
+      <div className="text-[13px] text-[#8E8E93] mt-1">
+        {t(aktuell.anzahl === 1 ? 'assign.countOne' : 'assign.count').replace('{n}', aktuell.anzahl)}
+        {aktuell.letzter ? ` · ${t('assign.lastUsed').replace('{d}', kurzDatum(aktuell.letzter, lang))}` : ''}
+      </div>
+    </div>
+  );
+
+  // ---------------------------------------------------------------
+  // SCHRITT 2 — was passiert, bevor es passiert.
+  // ---------------------------------------------------------------
+  if (schritt === 'bestaetigen' && gewaehlt) {
+    return (
+      <div className="space-y-5">
+        {kopf}
+        <p className="text-[12px] uppercase tracking-wide text-[#FF9500] font-semibold px-1">
+          {t('assign.step2')}
+        </p>
+        {nameKarte}
+        <div className="flex justify-center text-[#8E8E93]">
+          <ChevronRight size={22} className="rotate-90" />
+        </div>
+        <div className="card-surface rounded-2xl px-4 py-4 border border-[#FF9500]/30">
+          <div className="text-[18px] font-semibold leading-tight flex items-center gap-2 flex-wrap">
+            {gewaehlt.name}
+            {gewaehlt.art === 'base' && (
+              <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#FF9500]/15 text-[#FF9500] font-medium">
+                {t('assign.baseTag')}
+              </span>
+            )}
           </div>
+          <div className="text-[13px] text-[#8E8E93] mt-1">{zusatz(gewaehlt)}</div>
+        </div>
 
-          {fehler && <p className="text-[13px] text-[#FF3B30] px-1">✗ {fehler}</p>}
+        <div className="px-1 space-y-1">
+          <p className="text-[14px]">
+            {t(aktuell.anzahl === 1 ? 'assign.willChangeOne' : 'assign.willChange')
+              .replace('{n}', aktuell.anzahl)}
+          </p>
+          <p className="text-[13px] text-[#8E8E93]">{t('assign.reversible')}</p>
+        </div>
 
-          {vorschlaege === null ? (
-            <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">…</div>
-          ) : vorschlaege.length === 0 ? (
-            <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">
-              {t('assign.noMatch')}
-            </div>
-          ) : (
-            <IOSList header={t('assign.suggestions')} footer={t('assign.hint')}>
-              {vorschlaege.map(v => (
-                <button key={v.art + v.code} disabled={busy} onClick={() => waehlen(v)}
-                  className="w-full px-4 py-3 text-left active:opacity-60 disabled:opacity-40 flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[15px] flex items-center gap-1.5 flex-wrap">
-                      {v.name}
-                      {/* Die Grundübung ist die ehrliche Antwort, wenn die
-                          Variante nicht feststeht — deshalb hervorgehoben. */}
-                      {v.art === 'base' && (
-                        <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#FF9500]/15 text-[#FF9500] font-medium">
-                          {t('assign.baseTag')}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[12px] text-[#8E8E93]">
-                      {v.art === 'uci' ? `${t('prog.noShort')} ${v.code}` : t('assign.baseHint')}
-                      {v.discipline ? ` · ${v.discipline}` : ''}
-                      {v.punkte != null ? ` · ${v.punkte} ${t('common.points')}` : ''}
-                    </div>
-                  </div>
-                  <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />
-                </button>
-              ))}
-            </IOSList>
-          )}
+        {fehler && <p className="text-[13px] text-[#FF3B30] px-1">✗ {fehler}</p>}
 
-          <IOSList>
-            <button onClick={weiter} disabled={busy}
-              className="w-full px-4 py-3 text-left text-[15px] text-[#8E8E93] active:opacity-60">
-              {t('assign.skip')}
-            </button>
-          </IOSList>
-        </>
+        <div className="space-y-2 px-1">
+          <button onClick={zuordnen} disabled={busy}
+            className="w-full bg-[#FF9500] text-white rounded-2xl py-3 text-[17px] font-semibold active:opacity-80 disabled:opacity-40">
+            {busy ? t('common.loadingShort') : t('assign.confirm')}
+          </button>
+          <button onClick={() => setSchritt('waehlen')} disabled={busy}
+            className="w-full rounded-2xl py-3 text-[15px] text-[#007AFF] active:opacity-60 disabled:opacity-40">
+            {t('assign.back')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // SCHRITT 1 — welche Übung ist das?
+  // ---------------------------------------------------------------
+  return (
+    <div className="space-y-5">
+      {kopf}
+
+      {geschafft && (
+        <div className="bg-[#34C759]/12 border border-[#34C759]/30 rounded-2xl px-4 py-2.5 flex items-start gap-2">
+          <Check size={16} className="text-[#34C759] mt-0.5 shrink-0" />
+          <p className="text-[13px] leading-snug">
+            {t(geschafft.n === 1 ? 'assign.savedOne' : 'assign.saved').replace('{n}', geschafft.n)}
+            <span className="text-[#8E8E93]"> — „{geschafft.name}" → {geschafft.uebung}</span>
+          </p>
+        </div>
       )}
+
+      <p className="text-[12px] uppercase tracking-wide text-[#FF9500] font-semibold px-1">
+        {t('assign.step1')}
+      </p>
+      {nameKarte}
+
+      {/* Die Belege. Ohne sie ist „Steuerohrsteiger Dreh." ein Rätsel. */}
+      {beispiele === null ? (
+        <div className="card-surface rounded-2xl px-4 py-3 text-[13px] text-[#8E8E93]">…</div>
+      ) : beispiele.length > 0 && (
+        <IOSList header={t('assign.samples')}>
+          {beispiele.map(b => (
+            <div key={b.id} className="px-4 py-2.5">
+              {b.fehlerbild && <div className="text-[14px] leading-snug">✗ {b.fehlerbild}</div>}
+              {b.handlungsanweisung && (
+                <div className="text-[13px] text-[#8E8E93] leading-snug mt-0.5">→ {b.handlungsanweisung}</div>
+              )}
+              <div className="text-[11px] text-[#8E8E93] mt-1">
+                {kurzDatum(b.given_on || (b.created_at || '').slice(0, 10), lang)}
+              </div>
+            </div>
+          ))}
+        </IOSList>
+      )}
+
+      {fehler && <p className="text-[13px] text-[#FF3B30] px-1">✗ {fehler}</p>}
+
+      {vorschlaege === null ? (
+        <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">…</div>
+      ) : vorschlaege.length === 0 ? (
+        <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">
+          {t('assign.noMatch')}
+        </div>
+      ) : (
+        <IOSList header={t('assign.pick')}>
+          {vorschlaege.map(v => {
+            const dran = gewaehlt && gewaehlt.art === v.art && gewaehlt.code === v.code;
+            return (
+              <button key={v.art + v.code} onClick={() => setGewaehlt(dran ? null : v)}
+                className="w-full px-4 py-3 text-left active:opacity-60 flex items-start gap-3">
+                {/* Auswählen, nicht auslösen: Der Kreis sagt, dass hier noch
+                    nichts gespeichert wird. */}
+                <span className={`mt-0.5 w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center
+                  ${dran ? 'bg-[#FF9500] border-[#FF9500]' : 'border-[#C7C7CC]'}`}>
+                  {dran && <Check size={13} className="text-white" strokeWidth={3} />}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[15px] flex items-center gap-1.5 flex-wrap">
+                    {v.name}
+                    {/* Die Grundübung ist die ehrliche Antwort, wenn die
+                        Variante nicht feststeht — deshalb hervorgehoben. */}
+                    {v.art === 'base' && (
+                      <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#FF9500]/15 text-[#FF9500] font-medium">
+                        {t('assign.baseTag')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[12px] text-[#8E8E93]">{zusatz(v)}</div>
+                  <div className={`text-[12px] mt-0.5 ${trefferStark(v) ? 'text-[#34C759]' : 'text-[#8E8E93]'}`}>
+                    {trefferText(v)}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </IOSList>
+      )}
+
+      <div className="space-y-2 px-1">
+        <button onClick={() => setSchritt('bestaetigen')} disabled={!gewaehlt || busy}
+          className="w-full bg-[#FF9500] text-white rounded-2xl py-3 text-[17px] font-semibold active:opacity-80 disabled:opacity-30">
+          {t('assign.next')}
+        </button>
+        <div className="flex gap-2">
+          {i > 0 && (
+            <button onClick={zurueck} disabled={busy}
+              className="flex-1 rounded-2xl py-3 text-[15px] text-[#007AFF] active:opacity-60 disabled:opacity-40">
+              {t('assign.prev')}
+            </button>
+          )}
+          <button onClick={() => { setGeschafft(null); weiter(); }} disabled={busy}
+            className="flex-1 rounded-2xl py-3 text-[15px] text-[#8E8E93] active:opacity-60 disabled:opacity-40">
+            {t('assign.skip')}
+          </button>
+        </div>
+        <p className="text-[12px] text-[#8E8E93] leading-snug pt-1">{t('assign.skipHint')}</p>
+      </div>
     </div>
   );
 }
