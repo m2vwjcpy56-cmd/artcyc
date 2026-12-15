@@ -5350,31 +5350,51 @@ function appBasis() {
   return /^\/app(\/|$)/.test(window.location.pathname) ? '/app' : '/web';
 }
 
-function viewAusAdresse() {
-  if (typeof window === 'undefined') return 'dashboard';
+/**
+ * Zerlegt den Pfad in Ansicht und Unterpunkt.
+ *
+ * `/web/uebungen/abc-123` → { view: 'uebungen', unter: 'abc-123' }
+ * Der Unterpunkt ist, was die geöffnete Ansicht darunter aufgeschlagen hat:
+ * eine Übung, ein Wettkampf, ein Sportler. Was er bedeutet, weiß nur die
+ * Ansicht selbst — hier ist er eine undurchsichtige Zeichenkette.
+ */
+function ortAusAdresse() {
+  if (typeof window === 'undefined') return { view: 'dashboard', unter: null };
   const m = window.location.pathname.match(/^\/(?:web|app)\/?(.*)$/);
-  if (!m) return 'dashboard';
-  const rest = (m[1] || '').replace(/\/+$/, '');
-  return PFAD_VIEWS[rest] || 'dashboard';
+  if (!m) return { view: 'dashboard', unter: null };
+  const teile = (m[1] || '').replace(/\/+$/, '').split('/').filter(Boolean);
+  const view = PFAD_VIEWS[teile[0] || ''] || 'dashboard';
+  // Ein Unterpunkt ohne bekannte Ansicht davor ergibt keinen Sinn.
+  const unter = (view !== 'dashboard' && teile.length > 1)
+    ? decodeURIComponent(teile.slice(1).join('/'))
+    : null;
+  return { view, unter };
 }
 
-function adresseFuerView(v) {
+function viewAusAdresse() { return ortAusAdresse().view; }
+
+function adresseFuerOrt(v, unter) {
   const p = VIEW_PFADE[v];
-  return appBasis() + (p ? '/' + p : '');
+  const basis = appBasis() + (p ? '/' + p : '');
+  if (!unter || !p) return basis;
+  return basis + '/' + encodeURIComponent(unter);
 }
 
 /**
- * `view` wie ein useState, aber an die Adresszeile gekoppelt.
+ * Ansicht und Unterpunkt wie ein useState, aber an die Adresszeile gekoppelt.
  *
- * Zwei Feinheiten, die beide einmal weh getan hätten:
+ * Drei Feinheiten, die alle einmal weh getan hätten:
  *  • Beim ERSTEN Rendern wird nichts in die Historie geschoben. Sonst würde
  *    ein Anmelde-Rücksprung (…/?code=…) sofort überschrieben und der Code
  *    wäre weg, bevor die App ihn einlösen kann.
  *  • Der Querystring bleibt stehen (`?demo`, Einladungs-Token). Geändert wird
  *    ausschließlich der Pfad.
+ *  • `setView` räumt den Unterpunkt weg. Wer eine Ansicht wechselt, will
+ *    deren Liste sehen, nicht ein Detail aus einer anderen Ansicht —
+ *    `setView('uebungen', id)` öffnet das Detail ausdrücklich mit.
  */
 function useAnsichtAdresse() {
-  const [view, setViewRoh] = useState(viewAusAdresse);
+  const [ort, setOrtRoh] = useState(ortAusAdresse);
   const ausHistorie = useRef(false);
   const erstesRendern = useRef(true);
 
@@ -5382,21 +5402,36 @@ function useAnsichtAdresse() {
     if (erstesRendern.current) { erstesRendern.current = false; return; }
     if (ausHistorie.current) { ausHistorie.current = false; return; }
     if (typeof window === 'undefined') return;
-    const ziel = adresseFuerView(view);
+    const ziel = adresseFuerOrt(ort.view, ort.unter);
     if (window.location.pathname !== ziel) {
       try {
-        window.history.pushState({ artcycView: view }, '', ziel + window.location.search + window.location.hash);
+        window.history.pushState({ artcycOrt: ort }, '', ziel + window.location.search + window.location.hash);
       } catch { /* z. B. about:blank — dann eben ohne Adresse */ }
     }
-  }, [view]);
+  }, [ort]);
 
   useEffect(() => {
-    const zurueck = () => { ausHistorie.current = true; setViewRoh(viewAusAdresse()); };
+    const zurueck = () => { ausHistorie.current = true; setOrtRoh(ortAusAdresse()); };
     window.addEventListener('popstate', zurueck);
     return () => window.removeEventListener('popstate', zurueck);
   }, []);
 
-  return [view, setViewRoh];
+  const setView = useCallback((v, unter = null) => {
+    setOrtRoh(alt => {
+      const neu = typeof v === 'function' ? v(alt.view) : v;
+      if (neu === alt.view && (unter ?? null) === alt.unter) return alt;
+      return { view: neu, unter: unter ?? null };
+    });
+  }, []);
+
+  const setUnter = useCallback((u) => {
+    setOrtRoh(alt => {
+      const neu = (typeof u === 'function' ? u(alt.unter) : u) ?? null;
+      return neu === alt.unter ? alt : { ...alt, unter: neu };
+    });
+  }, []);
+
+  return [ort.view, setView, ort.unter, setUnter];
 }
 
 /**
@@ -5453,7 +5488,7 @@ export default function App() {
   const { t, lang, langPref, setLangPref } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useAnsichtAdresse();
+  const [view, setView, unterpfad, setUnterpfad] = useAnsichtAdresse();
   // Übung, die nach einem Ansichtswechsel direkt im Detail geöffnet werden soll
   // (z. B. Tipp auf eine Übung im Trainings-Rückblick auf dem Dashboard).
   const [focusExerciseId, setFocusExerciseId] = useState(null);
@@ -6749,14 +6784,15 @@ export default function App() {
   else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
-  else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} />;
-  else if (view === 'wettkampf') viewEl = <WettkampfView data={effectiveData} setData={save} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} />;
+  else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
+  else if (view === 'wettkampf') viewEl = <WettkampfView data={effectiveData} setData={save} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView} />;
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
   else if (view === 'rueckmeldungen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
-    fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')} />;
+    fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')}
+    offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   // 'gruppen' bleibt als Einstieg bestehen: aus den Einstellungen und aus
   // älteren Verweisen führt der Weg weiter hierher — jetzt aber in denselben
   // zusammengelegten Punkt, mit dem Streifen auf der Gruppen-Seite.
@@ -13901,7 +13937,8 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
 /// `mitglieder` schaltet den Sportler-Wechsel frei: Der Lehrgangsleiter
 /// springt oben zwischen den Leuten seiner Gruppe, ohne zurückzugehen.
 function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null,
-                              mitglieder = [], onWechsel = null, fremd = false, onBack }) {
+                              mitglieder = [], onWechsel = null, fremd = false, onBack,
+                              offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [alle, setAlle] = useState([]);
   const [gruppen, setGruppen] = useState([]);
@@ -13919,7 +13956,21 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // Antworten auf dieselbe Frage, und keine davon ist die, die er stellt: Er
   // will wissen, woran es BEI EINER ÜBUNG hakt. Also eine Liste der Übungen,
   // und der Zeitstrahl sitzt dort, wo er hingehört — in der Übung.
-  const [uebungOffen, setUebungOffen] = useState(null);
+  // Welche Übung offen ist, steht in der Adresszeile (/web/feedback/<block>) —
+  // ausser wenn die Liste in der Gruppen-Ansicht steckt: die gehört einem
+  // anderen Sportler und teilt sich die Adresse nicht.
+  const [lokalOffen, setLokalOffen] = useState(null);
+  // Der Block-Schlüssel ist `nr:1186a` oder `nm:drehsprung`. In der Adresse
+  // wird aus dem Doppelpunkt ein Bindestrich — sonst steht dort `nr%3A1186a`,
+  // und ein Link, den man verschickt, sieht nach Fehler aus.
+  const uebungOffen = setOffeneId
+    ? (offeneId ? offeneId.replace(/^(nr|nm)-/, '$1:') : null)
+    : lokalOffen;
+  const setUebungOffen = useCallback((k) => {
+    const wert = typeof k === 'function' ? k(uebungOffen) : k;
+    if (setOffeneId) setOffeneId(wert ? wert.replace(/^(nr|nm):/, '$1-') : null);
+    else setLokalOffen(wert ?? null);
+  }, [setOffeneId, uebungOffen]);
 
   const load = useCallback(async () => {
     if (!athleteId) { setAlle([]); setLoading(false); return; }
@@ -14671,7 +14722,7 @@ function AppHinweis() {
 /// für den ändert sich nichts.
 function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
                         athleteId = null, fremd = false, onBack,
-                        startWahl = 'eigene' }) {
+                        startWahl = 'eigene', offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState([]);
   // 'eigene' | 'verwalten' | Gruppen-Id
@@ -14751,7 +14802,8 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
           </button>
         )}
         <RueckmeldungenView athleteId={athleteId} exercises={exercises}
-          fremd={fremd} onBack={onBack} />
+          fremd={fremd} onBack={onBack}
+          offeneId={offeneId} setOffeneId={setOffeneId} />
       </div>
     );
   }
@@ -16856,12 +16908,25 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
 // =============================================================
 // ÜBUNGEN VERWALTEN
 // =============================================================
-function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFocusConsumed, dbAthletes = [] }) {
+function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFocusConsumed, dbAthletes = [],
+                       offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(null);
   const [showNew, setShowNew] = useState(false);
-  const [selected, setSelected] = useState(null); // Übung in Detail-Ansicht
   const [pendingDelete, setPendingDelete] = useState(null);
+
+  // Die geöffnete Übung steht in der Adresszeile (/web/uebungen/<id>), damit
+  // die Zurück-Taste sie schließt und man sie verlinken kann. Abgeleitet,
+  // nicht kopiert: Wer die Übung bearbeitet, sieht hier sofort den neuen
+  // Stand, statt den alten aus einem eigenen Zustand.
+  const [lokalOffen, setLokalOffen] = useState(null);
+  const offen = setOffeneId ? offeneId : lokalOffen;
+  const setOffen = setOffeneId || setLokalOffen;
+  const selected = useMemo(
+    () => (offen ? (data.exercises || []).find(e => e.id === offen) || null : null),
+    [offen, data.exercises]
+  );
+  const setSelected = useCallback((ex) => setOffen(ex ? ex.id : null), [setOffen]);
 
   // Von außen vorgemerkte Übung (z. B. Tipp im Trainings-Rückblick) direkt öffnen.
   useEffect(() => {
@@ -19528,7 +19593,8 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
   );
 }
 
-function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = null }) {
+function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = null,
+                        offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [tab, setTab] = useState('wettkaempfe'); // 'wettkaempfe' | 'programme'
   const [showAllDeductions, setShowAllDeductions] = useState(false); // „Höchste Abzüge" ausgeklappt?
@@ -19546,7 +19612,10 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
   const [editId, setEditId] = useState(initView.editId);
   const [showNew, setShowNew] = useState(initView.showNew);
   const [showBulkImport, setShowBulkImport] = useState(false);
-  const [viewId, setViewId] = useState(null);
+  // Der geöffnete Wettkampf steht in der Adresszeile (/web/wettkampf/<id>).
+  const [lokalViewId, setLokalViewId] = useState(null);
+  const viewId = setOffeneId ? offeneId : lokalViewId;
+  const setViewId = setOffeneId || setLokalViewId;
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [chooser, setChooser] = useState(false);   // „+": Erfassungsart wählen (Parität iOS)
   // PDF wird SCHON IM CHOOSER gewählt (echte Nutzer-Aktion) und dann an den Editor
