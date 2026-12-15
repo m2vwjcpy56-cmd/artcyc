@@ -15175,6 +15175,20 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // Rückmelde-Links (QR). NICHT derselbe Code wie oben: der Beitritts-Code gibt
   // Einblick, dieser nur Schreibrecht. Siehe 20261213_feedback_ohne_konto.sql.
   const [fbLinks, setFbLinks] = useState([]);
+
+  /// Den Rückmelde-Link der offenen Gruppe holen — oder anlegen, wenn es
+  /// noch keinen gibt. Beide Aktionen im Blatt brauchen ihn; wer den QR will,
+  /// soll nicht erst einen Link „erzeugen" müssen.
+  const linkHolen = useCallback(async () => {
+    const g = gruppen.find(x => x.id === offen);
+    if (!g) return null;
+    const vorhanden = fbLinks.find(l => !l.revoked_at);
+    if (vorhanden) return feedbackLinkUrl(vorhanden.code);
+    const r = await createFeedbackLink({ groupId: g.id });
+    if (r.error) { setFehler(r.error.message); return null; }
+    setFbLinks(await fetchFeedbackLinks({ groupId: g.id }));
+    return r.code ? feedbackLinkUrl(r.code) : null;
+  }, [gruppen, offen, fbLinks]);
   const [qrOffen, setQrOffen] = useState(null);     // { url, titel }
   const [aushang, setAushang] = useState(null);     // { url, titel } — A4 zum Aufhängen
   const [kopiert, setKopiert] = useState('');
@@ -15909,15 +15923,22 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
               icon: QrIcon,
               onClick: async () => {
                 setAktionenOffen(false); setFehler('');
-                const vorhanden = fbLinks.find(l => !l.revoked_at);
-                if (vorhanden) {
-                  setQrOffen({ url: feedbackLinkUrl(vorhanden.code), titel: detail.name });
-                  return;
-                }
-                const r = await createFeedbackLink({ groupId: detail.id });
-                if (r.error) { setFehler(r.error.message); return; }
-                setFbLinks(await fetchFeedbackLinks({ groupId: detail.id }));
-                if (r.code) setQrOffen({ url: feedbackLinkUrl(r.code), titel: detail.name });
+                const url = await linkHolen();
+                if (url) setQrOffen({ url, titel: detail.name });
+              },
+            }, {
+              // Eigener Eintrag statt drei Klicks tief im QR-Fenster. Ruben
+              // am 16.12.2026: „habe ich dir nicht auch mal gesagt, dass du
+              // auch wie so eine PDF zum Ausdrucken erstellen sollst? Das
+              // hast du ja ganz vergessen." Hatte ich nicht — nur so
+              // versteckt, dass es aufs selbe hinauslief.
+              label: t('fblink.printAction'),
+              sublabel: t('fblink.printActionHint'),
+              icon: FileText,
+              onClick: async () => {
+                setAktionenOffen(false); setFehler('');
+                const url = await linkHolen();
+                if (url) setAushang({ url, titel: detail.name });
               },
             }] : []),
             // Hier OHNE `nurAnzeige`: Ruben wollte die Mitgliederliste sauber
