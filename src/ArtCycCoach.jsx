@@ -7466,9 +7466,18 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
 }
 
 function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {}) {
+  // Wer über einen Einladungs-Link kommt, hat meistens NOCH KEIN Konto —
+  // sonst wäre er in der App und bräuchte die Mail nicht. Der Schirm stand
+  // trotzdem auf „Anmelden": Dieter Maute hätte seine Adresse eingetippt,
+  // „falsches Passwort" bekommen und wäre raus gewesen.
+  //
+  // Erzwungen wird nichts: Wer schon ein Konto hat, schaltet mit einem Tipp
+  // zurück. Ob eine Adresse bereits ein Konto hat, darf die App NICHT
+  // verraten — das wäre eine Auskunft darüber, wer hier Kunde ist.
+  const hatOffeneEinladung = !!(einladung?.group && einladung.status === 'offen');
   const { t, langPref, setLangPref } = useI18n();
-  const [mode, setMode] = useState('login'); // 'login' | 'signup'
-  const [email, setEmail] = useState('');
+  const [mode, setMode] = useState(hatOffeneEinladung ? 'signup' : 'login'); // 'login' | 'signup'
+  const [email, setEmail] = useState(einladung?.email || '');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -7477,6 +7486,18 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
   const [langPickerOpen, setLangPickerOpen] = useState(false);
+  // Die Einladung wird nachgeladen — beim ersten Rendern ist sie noch null.
+  // Deshalb hier nachziehen, aber NUR solange nichts eingetippt ist: Wer
+  // schon auf „Anmelden" gewechselt hat oder seine Adresse tippt, soll nicht
+  // mitten im Satz umgeschaltet bekommen.
+  const einladungAngewandt = useRef(false);
+  useEffect(() => {
+    if (einladungAngewandt.current) return;
+    if (!(einladung?.group && einladung.status === 'offen')) return;
+    einladungAngewandt.current = true;
+    setMode('signup');
+    setEmail(e => e || einladung.email || '');
+  }, [einladung]);
   // Bestätigung per Code: nötig, wenn der Link aus der Mail nicht funktioniert
   // (manche Anbieter schreiben Links um oder rufen sie vorab ab) oder die Mail auf
   // einem anderen Gerät liegt. Der Code steht in derselben Mail wie der Link.
