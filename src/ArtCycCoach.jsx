@@ -14074,8 +14074,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             <h1 className="text-[28px] font-bold tracking-tight leading-tight">{b.titel}</h1>
             {athleteId && (
               <button onClick={() => { setEditEntry(null); setEditorExercise(exZeile); setEditorOpen(true); }}
-                className="text-[15px] text-[#FF9500] font-semibold active:opacity-60 flex items-center gap-1 shrink-0 pb-1">
-                <Plus size={16} /> {t('fb.new')}
+                className="px-3.5 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold flex items-center gap-1 active:scale-95 transition shrink-0 mb-0.5">
+                <Plus size={15} strokeWidth={2.6} /> {t('fb.new')}
               </button>
             )}
           </div>
@@ -14145,9 +14145,13 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel || t('fb.title')}</h1>
           )}
           {athleteId && (
+            // Dieselbe orange Pille wie „Erfassen" im Training und im
+            // Wettkampf. Vorher stand hier ein dünner Textlink — Ruben
+            // (15.12.) fand die Stelle schlicht nicht: „muss es auch direkt
+            // irgendwo ne Funktion geben … genau wie an anderen Stellen".
             <button onClick={() => { setEditEntry(null); setEditorOpen(true); }}
-              className="text-[15px] text-[#FF9500] font-semibold active:opacity-60 flex items-center gap-1 shrink-0">
-              <Plus size={16} /> {t('fb.new')}
+              className="px-3.5 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold flex items-center gap-1 active:scale-95 transition shrink-0">
+              <Plus size={15} strokeWidth={2.6} /> {t('fb.new')}
             </button>
           )}
         </div>
