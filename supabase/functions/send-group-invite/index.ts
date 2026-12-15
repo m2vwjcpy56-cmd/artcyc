@@ -11,15 +11,25 @@
 // und niemand soll sehen, wer sonst noch eingeladen wurde.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// Farben wie in der App. Die Mail war bis zum 15.12.2026 hell (#F2F2F7 mit
-// weisser Karte) — ein Stand von vor dem 10.12., als die App Hell und Dunkel
-// noch nebeneinander hatte. Seitdem gibt es nur noch die dunkle Flaeche, und
-// die Mail sah daneben aus wie aus einem anderen Programm.
+// Farben wie in der App — und zwar die GANZE Fläche, nicht nur der Grundton.
+//
+// Die App ist seit dem 10.12.2026 eine einzige dunkle Fläche mit zwei sehr
+// weiten Lichtern darauf: warm oben links, blau unten rechts. Genau die
+// machen aus „fast schwarz" das Blaue, das Ruben meint. Eine Mail nur in
+// #0B0F17 sieht daneben tot aus — Ruben am 15.12.2026: „das muss vom Design
+// her angepasster sein, zum Beispiel so blau wie die App".
+//
+// Werte 1:1 aus src/index.css (--ac-page-d, --ac-card-d, --ac-warm/cool im
+// Dunkelzweig). Wer sie dort ändert, muss sie hier nachziehen.
 const ACCENT = "#FF9500";   // Orange heisst: hier ist etwas zu tun
-const GRUND  = "#0B0F17";   // Seitengrund, wie theme-color der App
-const KARTE  = "#151C28";   // die Flaeche darauf
+const GRUND  = "#0B0F17";   // Seitengrund
+const KARTE  = "#161C27";   // die Flaeche darauf
+const KANTE  = "rgba(255,255,255,0.07)";
 const TEXT   = "#E8EAED";
 const MATT   = "#8E949E";
+// Mail-Clients, die kein background-image koennen (Outlook), zeigen GRUND.
+const LICHT  = "radial-gradient(760px 540px at 0% 0%, rgba(245,140,33,0.16), transparent 68%),"
+             + "radial-gradient(900px 640px at 100% 100%, rgba(59,130,246,0.20), transparent 68%)";
 const FROM = Deno.env.get("RESEND_FROM") ?? "ArtCyc Coach <no-reply@artcyc.app>";
 const SITE = Deno.env.get("SITE_URL") ?? "https://artcyc.app";
 
@@ -43,39 +53,40 @@ function rollenWort(rolle: string) {
 
 function html(gruppe: string, einlader: string, rolle: string, link: string) {
   const alsWas = rollenWort(rolle);
-  // Kein Logo-Block mehr. Oben stand ein 56 Pixel grosser Kasten mit einem
+  // Kein Logo-Block. Oben stand ein 56 Pixel grosser Kasten mit einem
   // Pokal-Emoji darin — Ruben am 15.12.2026: „vor allem das Logo mit dem
   // Pokal stoert mich voll" und „muss ja nichtmal unbedingt das Logo da so
   // fett hin". Jetzt traegt nur noch eine kleine Zeile den Namen.
+  const grund = `background-color:${GRUND};background-image:${LICHT}`;
   return `<!DOCTYPE html>
 <html lang="de">
-<body style="margin:0;padding:0;background:${GRUND};font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',Helvetica,Arial,sans-serif">
-  <table cellspacing="0" cellpadding="0" border="0" width="100%" style="background:${GRUND};padding:40px 12px">
+<body style="margin:0;padding:0;${grund};font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',Helvetica,Arial,sans-serif">
+  <table cellspacing="0" cellpadding="0" border="0" width="100%" style="${grund};padding:44px 12px">
     <tr><td align="center">
-      <table cellspacing="0" cellpadding="0" border="0" width="480" style="max-width:480px;width:100%;background:${KARTE};border-radius:20px">
-        <tr><td style="padding:28px 28px 26px">
-          <div style="color:${MATT};font-size:12px;letter-spacing:0.6px;text-transform:uppercase;font-weight:600">ArtCyc</div>
-          <h1 style="margin:14px 0 10px;font-size:20px;line-height:1.35;color:${TEXT};font-weight:700">Einladung zu „${esc(gruppe)}“</h1>
-          <p style="color:${TEXT};font-size:15px;line-height:1.6;margin:0;opacity:0.85">
+      <table cellspacing="0" cellpadding="0" border="0" width="480" style="max-width:480px;width:100%;background:${KARTE};border-radius:20px;border:1px solid ${KANTE}">
+        <tr><td style="padding:26px 28px 24px">
+          <div style="color:${MATT};font-size:11px;letter-spacing:1.4px;text-transform:uppercase;font-weight:700">ArtCyc</div>
+          <h1 style="margin:16px 0 10px;font-size:21px;line-height:1.3;color:${TEXT};font-weight:700;letter-spacing:-0.2px">Einladung zu „${esc(gruppe)}“</h1>
+          <p style="color:${TEXT};font-size:15px;line-height:1.6;margin:0;opacity:0.82">
             ${einlader
               ? esc(einlader) + " lädt dich " + alsWas + " in diese Gruppe ein."
               : "Du wurdest " + alsWas + " in diese Gruppe eingeladen."}
           </p>
-          <table cellspacing="0" cellpadding="0" border="0" style="margin:22px 0 0">
+          <table cellspacing="0" cellpadding="0" border="0" style="margin:24px 0 0">
             <tr><td style="border-radius:12px;background:${ACCENT}">
               <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:13px 26px;color:#fff;text-decoration:none;font-weight:600;font-size:15px;border-radius:12px">
                 Einladung ansehen
               </a>
             </td></tr>
           </table>
-          <p style="color:${MATT};font-size:13px;line-height:1.55;margin:20px 0 0">
+          <p style="color:${MATT};font-size:13px;line-height:1.55;margin:22px 0 0">
             Der Link gilt 14 Tage. Dein Konto darf auch auf einer anderen
             Adresse laufen.
           </p>
-          <p style="color:${MATT};font-size:12px;line-height:1.5;margin:18px 0 0;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08)">
+          <p style="color:${MATT};font-size:12px;line-height:1.5;margin:18px 0 0;padding-top:16px;border-top:1px solid ${KANTE}">
             Du kennst die Gruppe nicht? Dann ignorier die Mail.
           </p>
-          <p style="color:${MATT};font-size:11px;line-height:1.5;margin:12px 0 0;word-break:break-all;opacity:0.65">
+          <p style="color:${MATT};font-size:11px;line-height:1.5;margin:12px 0 0;word-break:break-all;opacity:0.6">
             ${esc(link)}
           </p>
         </td></tr>
