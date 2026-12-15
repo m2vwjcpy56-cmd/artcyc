@@ -10,7 +10,7 @@ import {
   Globe, Paperclip, Image as ImageIcon,
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
-  UserPlus, MoreHorizontal
+  UserPlus, MoreHorizontal, QrCode as QrIcon
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
@@ -15139,6 +15139,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // Stimmte — eingebaut war er nur in der eigenen Liste, die Gruppenseite
   // ist eine andere Ansicht.
   const [gruppeAlleZeigen, setGruppeAlleZeigen] = useState(false);
+  // Die Werkzeuge der Gruppe als ein Knopf oben, statt verstreut am Seitenende.
+  // Ruben am 16.12.2026: „Das ist mir alles zu versteckt. Das muss weiter hoch
+  // auch. Auch dieses Gruppen bearbeiten und Gruppe löschen. […] Irgendwie so
+  // ein Aktionen-Button."
+  const [aktionenOffen, setAktionenOffen] = useState(false);
   const [feedQ, setFeedQ] = useState('');
   const [editEntry, setEditEntry] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -15448,12 +15453,25 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
               <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('group.title')}
             </button>
           )}
-          <h1 className="text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
-          {/* Hier stand bis 10.12.2026 die Gruppen-Art („Lehrgang"). Die Zahl
-              der Mitglieder sagt mehr über die Gruppe als ihre Sorte. */}
-          <p className="text-[#8E8E93] text-[15px] mt-1">
-            {t(ms.length === 1 ? 'group.countOne' : 'group.count').replace('{n}', ms.length)}
-          </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
+              {/* Hier stand bis 10.12.2026 die Gruppen-Art („Lehrgang"). Die
+                  Zahl der Mitglieder sagt mehr über die Gruppe als ihre Sorte. */}
+              <p className="text-[#8E8E93] text-[15px] mt-1">
+                {t(ms.length === 1 ? 'group.countOne' : 'group.count').replace('{n}', ms.length)}
+              </p>
+            </div>
+            {/* Alles, was man mit der Gruppe TUN kann, an einer Stelle — und
+                oben, nicht nach zwei Bildschirmen Scrollen. */}
+            {(leitet(detail) || verwaltet(detail)) && (
+              <button onClick={() => setAktionenOffen(true)}
+                aria-label={t('group.actions')}
+                className="shrink-0 mt-1 w-10 h-10 rounded-full card-surface flex items-center justify-center active:opacity-60">
+                <MoreHorizontal size={20} className="text-[#FF9500]" />
+              </button>
+            )}
+          </div>
         </header>
 
         {leitet(detail) && (() => {
@@ -15698,7 +15716,10 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             15.12.2026, nachdem ich ihn mit weggesperrt hatte: „wo ist diese
             QR-Code-Funktion integriert? Das muss ja der Lehrgangsleiter auch
             sehen." */}
-        {leitet(detail) && (
+        {/* Nur noch die LISTE schon erzeugter Links — ansehen, widerrufen.
+            Erzeugt wird über den Aktionen-Knopf oben; ohne Link gibt es
+            hier nichts zu verwalten. */}
+        {leitet(detail) && fbLinks.some(l => !l.revoked_at) && (
           <IOSList header={t('fblink.manage')} footer={t('fblink.manageHint')}>
             {fbLinks.length === 0 && (
               <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('fblink.none')}</div>
@@ -15869,6 +15890,63 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             </div>
           </div>
         )}
+
+        {/* Alles, was man mit der Gruppe tun kann — an einer Stelle, oben.
+            Vorher lag jedes Werkzeug in einem eigenen Abschnitt am Seitenende;
+            bei fünfzehn Mitgliedern und einem Zeitstrahl darüber hat sie
+            niemand mehr gefunden. */}
+        <ActionSheet
+          open={aktionenOffen}
+          onClose={() => setAktionenOffen(false)}
+          title={detail.name}
+          cancelLabel={t('common.cancel')}
+          actions={[
+            // Der QR-Code steht OBEN: Er ist das Werkzeug, das in der Halle
+            // gebraucht wird, während jemand daneben steht und scannen will.
+            ...(leitet(detail) ? [{
+              label: t('fblink.qrAction'),
+              sublabel: t('fblink.qrActionHint'),
+              icon: QrIcon,
+              onClick: async () => {
+                setAktionenOffen(false); setFehler('');
+                const vorhanden = fbLinks.find(l => !l.revoked_at);
+                if (vorhanden) {
+                  setQrOffen({ url: feedbackLinkUrl(vorhanden.code), titel: detail.name });
+                  return;
+                }
+                const r = await createFeedbackLink({ groupId: detail.id });
+                if (r.error) { setFehler(r.error.message); return; }
+                setFbLinks(await fetchFeedbackLinks({ groupId: detail.id }));
+                if (r.code) setQrOffen({ url: feedbackLinkUrl(r.code), titel: detail.name });
+              },
+            }] : []),
+            // Hier OHNE `nurAnzeige`: Ruben wollte die Mitgliederliste sauber
+            // haben („da wirklich nur REIN Anzeige") — gemeint waren die
+            // Symbole, die an jedem Namen klebten. Hinter einem Aktionen-Knopf
+            // stört nichts, und am 16.12. kam der Wunsch ausdrücklich:
+            // „Auch dieses Gruppen bearbeiten und Gruppe löschen. Das muss
+            // irgendwie weiter oben mit integriert werden."
+            ...(verwaltet(detail) ? [
+              { label: t('group.invite'), icon: Mail,
+                onClick: () => { setAktionenOffen(false); setEinladenOffen(true); setFehler(''); setEinladeInfo(''); } },
+              { label: t('group.rename'), icon: Edit2,
+                onClick: async () => {
+                  setAktionenOffen(false);
+                  const n = prompt(t('group.namePlaceholder'), detail.name);
+                  if (n === null) return;
+                  const name = n.trim();
+                  if (!name || name === detail.name) return;
+                  await updateGroup(detail.id, { name });
+                  await load();
+                } },
+              { label: t('group.delete'), icon: Trash2, destructive: true,
+                onClick: async () => {
+                  setAktionenOffen(false);
+                  if (!confirm(t('group.deleteTitle') + '\n' + t('group.deleteMessage'))) return;
+                  await deleteGroup(detail.id); setOffen(null); await load();
+                } },
+            ] : []),
+          ]} />
 
         {/* Verwaltung EINES Mitglieds. Alles, was vorher als Reihe kleiner
             Symbole neben dem Namen stand, liegt jetzt hinter einem Knopf —
