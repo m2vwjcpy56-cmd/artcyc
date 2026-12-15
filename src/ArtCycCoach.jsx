@@ -15689,8 +15689,16 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
 
         {/* Rückmelde-Links. Bewusst UNTER dem Beitritts-Code und mit eigenem
             Fuß-Text: die beiden sehen gleich aus, tun aber Gegenteiliges. Wer
-            sie verwechselt, gibt Einblick statt Schreibrecht. */}
-        {!nurAnzeige && leitet(detail) && (
+            sie verwechselt, gibt Einblick statt Schreibrecht.
+
+            Steht AUCH in der reinen Anzeige — anders als Einladen, Code und
+            Mitgliederverwaltung. Der QR-Code ändert niemandes Mitgliedschaft,
+            er ist das Arbeitsmittel des Lehrgangsleiters: Er hängt in der
+            Halle, und wer ihn braucht, sucht ihn bei SEINER Gruppe. Ruben am
+            15.12.2026, nachdem ich ihn mit weggesperrt hatte: „wo ist diese
+            QR-Code-Funktion integriert? Das muss ja der Lehrgangsleiter auch
+            sehen." */}
+        {leitet(detail) && (
           <IOSList header={t('fblink.manage')} footer={t('fblink.manageHint')}>
             {fbLinks.length === 0 && (
               <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('fblink.none')}</div>
