@@ -7490,11 +7490,18 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
   // Deshalb hier nachziehen, aber NUR solange nichts eingetippt ist: Wer
   // schon auf „Anmelden" gewechselt hat oder seine Adresse tippt, soll nicht
   // mitten im Satz umgeschaltet bekommen.
+  // Die Weiche vor dem Formular. Ruben am 15.12.2026: „Ich möchte einfach,
+  // dass da eine Abfrage ist, ob man sich erst registrieren will oder schon
+  // einen Account hat. So wie es halt bei jeder Standard-Webseite auch ist."
+  // Ein segmentierter Regler über zwei Feldern ist zwar auch eine Wahl, aber
+  // man sieht sie nicht — man sieht ein Formular und fängt an zu tippen.
+  const [weicheOffen, setWeicheOffen] = useState(false);
   const einladungAngewandt = useRef(false);
   useEffect(() => {
     if (einladungAngewandt.current) return;
     if (!(einladung?.group && einladung.status === 'offen')) return;
     einladungAngewandt.current = true;
+    setWeicheOffen(true);
     setMode('signup');
     setEmail(e => e || einladung.email || '');
   }, [einladung]);
@@ -7718,12 +7725,38 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
             <div className="font-semibold text-[#FF9500]">
               {t('invite.bannerTitle').replace('{group}', einladung.group)}
             </div>
-            <div className="text-[#8E8E93] mt-0.5">{t('invite.signInFirst')}</div>
+            <div className="text-[#8E8E93] mt-0.5">
+              {einladung.inviter
+                ? t('invite.byWhom').replace('{name}', einladung.inviter)
+                : t('invite.signInFirst')}
+            </div>
           </div>
         )}
 
-        {/* Mode-Tabs — iOS Segmented Control */}
-        <div className="bg-[#E5E5EA] dark:bg-white/10 rounded-2xl p-1 flex gap-1 mb-6">
+        {/* Die Weiche: erst fragen, dann tippen lassen. */}
+        {weicheOffen && (
+          <div className="space-y-2.5 mb-2">
+            <button type="button"
+              onClick={() => { setWeicheOffen(false); setMode('signup'); setErr(''); setInfo(''); }}
+              className="w-full py-3.5 rounded-2xl bg-[#FF9500] text-white font-semibold text-[16px] active:scale-[0.99] transition">
+              {t('invite.chooseNew')}
+            </button>
+            <button type="button"
+              onClick={() => { setWeicheOffen(false); setMode('login'); setErr(''); setInfo(''); }}
+              className="w-full py-3.5 rounded-2xl card-surface font-medium text-[16px] active:opacity-60 transition">
+              {t('invite.chooseExisting')}
+            </button>
+            <p className="text-[12px] text-[#8E8E93] leading-snug text-center px-2 pt-1">
+              {t('invite.chooseHint')}
+            </p>
+          </div>
+        )}
+
+        {/* Mode-Tabs — iOS Segmented Control. Bei offener Weiche unsichtbar:
+            Die Frage steht sonst über genau dem Formular, das sie erst
+            beantworten soll. */}
+        <div className={'bg-[#E5E5EA] dark:bg-white/10 rounded-2xl p-1 flex gap-1 mb-6 '
+          + (weicheOffen ? 'hidden' : '')}>
           <button type="button" onClick={() => { setMode('login'); setErr(''); setInfo(''); }}
             className={'flex-1 py-2 rounded-xl text-[14px] font-semibold transition ' +
               (mode === 'login' ? 'ios-seg-active' : 'text-[#3C3C43] dark:text-slate-300 active:opacity-70')}>
@@ -7756,7 +7789,7 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
           </div>
         )}
 
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={submit} className={'space-y-3 ' + (weicheOffen ? 'hidden' : '')}>
           {mode === 'signup' && (
             <>
               <div>
