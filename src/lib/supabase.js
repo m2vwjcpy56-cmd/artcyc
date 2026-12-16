@@ -44,30 +44,72 @@ export const MAGIC_TOKEN_HASH = (() => {
   } catch { return null; }
 })();
 
-// Token einer Gruppen-Einladung (?einladung=…). Beim Modulladen gelesen, weil
-// der Link auch bei NICHT angemeldeten Leuten ankommt: die Anmeldung läuft
-// dazwischen, und danach muss der Token noch da sein. Deshalb wandert er beim
-// Lesen zusätzlich in den sessionStorage — ein Anmelde-Umweg über die Mail
-// (Bestätigungslink) bringt den Browser sonst ohne ihn zurück.
-export const INVITE_TOKEN = (() => {
+// Einen Code aus der Adresszeile merken, bis er eingelöst ist.
+//
+// ⚠️ Das lag bis zum 16.12.2026 im sessionStorage — und sessionStorage gehört
+// EINEM Tab. Genau daran ist Dieter Maute am 15.12. gescheitert:
+//
+//   1. Einladungs-Mail → Link geklickt → Tab A kennt den Token
+//   2. Konto angelegt → Supabase schickt eine Bestätigungsmail
+//   3. Bestätigungslink im Mailprogramm geklickt → NEUER Tab B
+//   4. Tab B ist angemeldet, weiß aber nichts vom Token aus Tab A
+//
+// Er landete in einer leeren App, fand die Einladung nicht und hat sich fünf
+// Minuten später selbst eine Gruppe „OptF" angelegt. Der alte Kommentar hier
+// nannte den Bestätigungslink sogar als Grund — nur hilft sessionStorage
+// dagegen eben nicht.
+//
+// localStorage überlebt den Tabwechsel. Damit kein uralter Code ewig liegen
+// bleibt (einer, der nie eingelöst wurde), steht das Datum dabei: nach zwei
+// Wochen ist er weg. Das ist dieselbe Frist, die eine Einladung hat.
+const CODE_HALTBAR_MS = 14 * 24 * 60 * 60 * 1000;
+
+function codeMerken(schluessel, wert) {
+  try { localStorage.setItem(schluessel, JSON.stringify({ wert, am: Date.now() })); } catch { /* egal */ }
+}
+
+function codeHolen(schluessel) {
+  try {
+    const roh = localStorage.getItem(schluessel);
+    if (!roh) return null;
+    // Bis 16.12.2026 stand hier der nackte Code (und im sessionStorage). Beides
+    // weiter lesen können, sonst verliert jemand mitten im Vorgang seinen Link.
+    let o;
+    try { o = JSON.parse(roh); } catch { o = { wert: roh, am: Date.now() }; }
+    if (!o || typeof o !== 'object' || !o.wert) return null;
+    if (Date.now() - (o.am || 0) > CODE_HALTBAR_MS) { codeVergessen(schluessel); return null; }
+    return o.wert;
+  } catch { return null; }
+}
+
+function codeVergessen(schluessel) {
+  try { localStorage.removeItem(schluessel); } catch { /* egal */ }
+  try { sessionStorage.removeItem(schluessel); } catch { /* egal */ }
+}
+
+function codeAusAdresse(param, schluessel) {
   try {
     if (typeof window === 'undefined') return null;
-    const aus = new URLSearchParams(window.location.search || '').get('einladung');
-    if (aus) { try { sessionStorage.setItem('artcyc:einladung', aus); } catch { /* egal */ } return aus; }
-    try { return sessionStorage.getItem('artcyc:einladung'); } catch { return null; }
+    const aus = new URLSearchParams(window.location.search || '').get(param);
+    if (aus) { codeMerken(schluessel, aus); return aus; }
+    // Der alte Platz zuerst: wer den Vorgang gerade offen hat, soll ihn
+    // zu Ende bringen können, auch wenn diese Fassung frisch geladen ist.
+    try {
+      const alt = sessionStorage.getItem(schluessel);
+      if (alt) { codeMerken(schluessel, alt); return alt; }
+    } catch { /* egal */ }
+    return codeHolen(schluessel);
   } catch { return null; }
-})();
+}
+
+// Token einer Gruppen-Einladung (?einladung=…). Beim Modulladen gelesen, weil
+// der Link auch bei NICHT angemeldeten Leuten ankommt: die Anmeldung läuft
+// dazwischen, und danach muss der Token noch da sein.
+export const INVITE_TOKEN = codeAusAdresse('einladung', 'artcyc:einladung');
 
 // Code aus einem Gruppen-Link (?gruppe=…). Derselbe Mechanismus wie beim
 // Einladungs-Token: Er muss eine Anmeldung überstehen, die dazwischen liegt.
-export const GROUP_LINK_CODE = (() => {
-  try {
-    if (typeof window === 'undefined') return null;
-    const aus = new URLSearchParams(window.location.search || '').get('gruppe');
-    if (aus) { try { sessionStorage.setItem('artcyc:gruppenlink', aus); } catch { /* egal */ } return aus; }
-    try { return sessionStorage.getItem('artcyc:gruppenlink'); } catch { return null; }
-  } catch { return null; }
-})();
+export const GROUP_LINK_CODE = codeAusAdresse('gruppe', 'artcyc:gruppenlink');
 
 // Code aus einem Sportler-Link (?sportler=…). Damit gibt ein Trainer die
 // Daten eines Sportlers an dessen eigenes Konto weiter.
@@ -81,19 +123,12 @@ export const GROUP_LINK_CODE = (() => {
 // bekommt den Link und gibt ihn selbst weiter — über den Weg, den er mit
 // diesem Sportler ohnehin nutzt.
 //
-// Wie die beiden oben in den sessionStorage, weil eine Anmeldung dazwischen
-// liegt: Wer den Link bekommt, hat oft noch kein Konto.
-export const ATHLETE_LINK_CODE = (() => {
-  try {
-    if (typeof window === 'undefined') return null;
-    const aus = new URLSearchParams(window.location.search || '').get('sportler');
-    if (aus) { try { sessionStorage.setItem('artcyc:sportlerlink', aus); } catch { /* egal */ } return aus; }
-    try { return sessionStorage.getItem('artcyc:sportlerlink'); } catch { return null; }
-  } catch { return null; }
-})();
+// Wie die beiden oben gemerkt, weil eine Anmeldung dazwischen liegt: Wer den
+// Link bekommt, hat oft noch kein Konto.
+export const ATHLETE_LINK_CODE = codeAusAdresse('sportler', 'artcyc:sportlerlink');
 
 export function clearAthleteLinkCode() {
-  try { sessionStorage.removeItem('artcyc:sportlerlink'); } catch { /* egal */ }
+  codeVergessen('artcyc:sportlerlink');
 }
 
 /// Der Link, den der Trainer weitergibt. Zeigt auf dieselbe Adresse wie die
@@ -117,7 +152,7 @@ export const FEEDBACK_LINK_CODE = (() => {
 })();
 
 export function clearGroupLinkCode() {
-  try { sessionStorage.removeItem('artcyc:gruppenlink'); } catch { /* egal */ }
+  codeVergessen('artcyc:gruppenlink');
   try {
     const u = new URL(window.location.href);
     if (u.searchParams.has('gruppe')) {
@@ -128,7 +163,7 @@ export function clearGroupLinkCode() {
 }
 
 export function clearInviteToken() {
-  try { sessionStorage.removeItem('artcyc:einladung'); } catch { /* egal */ }
+  codeVergessen('artcyc:einladung');
   try {
     const u = new URL(window.location.href);
     if (u.searchParams.has('einladung')) {
@@ -1548,13 +1583,16 @@ export async function feedbackLinkExercises(code, athleteId) {
 /** Rückmeldung abgeben. Ohne Anmeldung. */
 export async function feedbackLinkSubmit({
   code, athleteId, author, fehlerbild, handlungsanweisung,
-  uebungCode = null, uebungName = null, wo = null, datum = null,
+  uebungCode = null, uebungName = null, wo = null, datum = null, video = null,
 }) {
   const { data, error } = await supabase.rpc('feedback_link_submit', {
     input_code: code, aid: athleteId, autor: author,
     fehler: fehlerbild, anweisung: handlungsanweisung,
     uebung_code: uebungCode, uebung_name: uebungName,
     wo, datum,
+    // Die Datenbank prüft den Link (nur http/s, höchstens 500 Zeichen) — hier
+    // schreibt jemand ohne Konto, und angeklickt wird er später von anderen.
+    video: video || null,
   });
   if (error) return { error: error.message };
   return { id: data };

@@ -50,6 +50,8 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
   const [fehler, setFehler] = useState('');
   const [info, setInfo] = useState(null);           // { art, titel, athleten }
   const [sportler, setSportler] = useState('');
+  const [sportlerOffen, setSportlerOffen] = useState(false);
+  const [sportlerSuche, setSportlerSuche] = useState('');
   const [vorschlaege, setVorschlaege] = useState([]);
 
   const [uebungName, setUebungName] = useState('');
@@ -65,6 +67,10 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
   });
   const [wo, setWo] = useState('');
   const [datum, setDatum] = useState(() => heuteOertlich());
+  // Der Link zur Videoanalyse. In der App gibt es das Feld seit jeher — hier
+  // fehlte es, obwohl das Video genau hier entsteht: am Hallenrand, direkt
+  // nach der Übung. Ruben am 16.12.2026.
+  const [video, setVideo] = useState('');
 
   const [senden, setSenden] = useState(false);
   const [fertig, setFertig] = useState(false);
@@ -133,6 +139,7 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
       uebungName: uebungCode ? null : (uebungName.trim() || null),
       wo: wo.trim() || null,
       datum,
+      video: video.trim() || null,
     });
     setSenden(false);
     if (r.error) { setSendFehler(r.error); return; }
@@ -144,7 +151,7 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
   // lassen — wer auf einem Lehrgang zehn Rückmeldungen abgibt, tippt seinen
   // Namen nicht zehnmal.
   const nochEine = () => {
-    setFehlerbild(''); setHandlung('');
+    setFehlerbild(''); setHandlung(''); setVideo('');
     setUebungName(''); setUebungCode('');
     setFertig(false); setSendFehler('');
   };
@@ -204,22 +211,28 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
   }
 
   const mehrereSportler = info.art === 'gruppe' && info.athleten.length > 1;
+  const sportlerName = info.athleten.find(a => a.id === sportler)?.name || '';
 
   return (
     <Rahmen titel={info.titel} untertitel={t(info.art === 'gruppe' ? 'fblink.forGroup' : 'fblink.forAthlete')}>
       <form onSubmit={abschicken} className="space-y-4">
 
-        {/* Für wen */}
+        {/* Für wen.
+            Bis 16.12.2026 stand hier ein natives <select>. Bei einem Lehrgang
+            mit zwölf Namen hat Ruben daraus den richtigen gesucht: „Hier muss
+            eine Suchfunktion rein. Ich möchte nicht aus einer ewig langen
+            Liste die Sportler aussuchen." Jetzt öffnet der Knopf dasselbe
+            Blatt wie die Übungswahl — mit Suchfeld, sobald es sich lohnt. */}
         {mehrereSportler && (
           <Feld label={t('fblink.whom')}>
-            <div className="relative">
-              <select value={sportler} onChange={e => setSportler(e.target.value)}
-                className="w-full appearance-none bg-transparent py-3 pr-8 text-[16px] outline-none">
-                <option value="">{t('fblink.whomPlaceholder')}</option>
-                {info.athleten.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-              <ChevronDown size={16} className="absolute right-0 top-1/2 -translate-y-1/2 text-[#C7C7CC] pointer-events-none" />
-            </div>
+            <button type="button"
+              onClick={() => { setSportlerOffen(true); setSportlerSuche(''); }}
+              className="w-full flex items-center gap-2 py-3 text-left active:opacity-60">
+              <span className={`flex-1 text-[16px] ${sportlerName ? '' : 'text-[#8E8E93]'}`}>
+                {sportlerName || t('fblink.whomPlaceholder')}
+              </span>
+              <ChevronDown size={16} className="text-[#C7C7CC] shrink-0" />
+            </button>
           </Feld>
         )}
         {info.athleten.length === 0 && (
@@ -286,6 +299,12 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
           </Feld>
         </div>
 
+        <Feld label={t('fblink.video')} hinweis={t('fblink.videoHint')}>
+          <input value={video} onChange={e => setVideo(e.target.value)}
+            inputMode="url" type="url" placeholder="https://…"
+            className="w-full bg-transparent py-3 text-[16px] outline-none placeholder:text-[#C7C7CC]" />
+        </Feld>
+
         {sendFehler && (
           <div className="rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200
                           dark:border-red-900/40 text-red-700 dark:text-red-300 p-3 text-[13px]">
@@ -305,6 +324,18 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
           {t('fblink.privacy')}
         </p>
       </form>
+
+      {/* Sportlerwahl */}
+      {sportlerOffen && (
+        <Sportlerwahl
+          t={t}
+          athleten={info.athleten}
+          gewaehlt={sportler}
+          suche={sportlerSuche} setSuche={setSportlerSuche}
+          onWahl={id => { setSportler(id); setSportlerOffen(false); setSportlerSuche(''); }}
+          onZu={() => { setSportlerOffen(false); setSportlerSuche(''); }}
+        />
+      )}
 
       {/* Übungswahl */}
       {wahlOffen && (
@@ -355,6 +386,74 @@ function Feld({ label, children, hinweis = null, ton = null }) {
       <div className={`text-[12px] font-semibold uppercase tracking-wide mb-1.5 ${farbe}`}>{label}</div>
       <div className="card-surface rounded-2xl px-4">{children}</div>
       {hinweis && <div className="text-[12px] text-[#8E8E93] mt-1.5 px-1">{hinweis}</div>}
+    </div>
+  );
+}
+
+// Namen vergleichbar machen: ohne Groß/Klein, ohne Akzente. Wer „Ohler"
+// tippt, soll „Öhler" finden — und „sandra öh" soll genauso treffen wie
+// „öhler sandra". Darum: jedes getippte Wort muss irgendwo im Namen stehen.
+function nameNorm(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+function Sportlerwahl({ t, athleten, gewaehlt, suche, setSuche, onWahl, onZu }) {
+  const woerter = nameNorm(suche).split(/\s+/).filter(Boolean);
+  const liste = woerter.length
+    ? athleten.filter(a => { const n = nameNorm(a.name); return woerter.every(w => n.includes(w)); })
+    : athleten;
+  // Unter sieben Namen findet man schneller mit dem Auge als mit der Tastatur
+  // — und auf dem Handy nimmt die eingeblendete Tastatur die halbe Liste weg.
+  const mitSuche = athleten.length > 6;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-5"
+      onClick={onZu}>
+      <div className="w-full max-w-[460px] max-h-[82vh] rounded-t-3xl sm:rounded-3xl overflow-hidden
+                      bg-[#F2F2F7] dark:bg-[#1C1C1E] flex flex-col"
+        onClick={e => e.stopPropagation()}>
+
+        <div className="px-5 pt-4 pb-3 flex items-center gap-3">
+          <h3 className="flex-1 text-[17px] font-semibold">{t('fblink.whomPick')}</h3>
+          <button onClick={onZu} className="p-1.5 text-[#8E8E93] active:opacity-60" aria-label={t('common.close')}>
+            <X size={20} />
+          </button>
+        </div>
+
+        {mitSuche && (
+          <div className="px-5 pb-3">
+            <div className="card-surface rounded-2xl px-3.5 flex items-center gap-2">
+              <Search size={16} className="text-[#C7C7CC] shrink-0" />
+              <input value={suche} onChange={e => setSuche(e.target.value)} autoFocus
+                placeholder={t('fblink.whomSearch')}
+                className="flex-1 bg-transparent py-3 text-[16px] outline-none placeholder:text-[#C7C7CC]" />
+              {suche && (
+                <button type="button" onClick={() => setSuche('')}
+                  className="p-1 text-[#8E8E93] active:opacity-60" aria-label={t('common.remove')}>
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto px-5 pb-6">
+          {liste.length ? (
+            <Liste>
+              {liste.map(a => (
+                <button type="button" key={a.id} onClick={() => onWahl(a.id)}
+                  className="w-full text-left px-4 py-3 active:bg-black/5 dark:active:bg-white/5
+                             flex items-center gap-3">
+                  <span className="flex-1 text-[16px] leading-snug">{a.name}</span>
+                  {a.id === gewaehlt && <Check size={17} className="text-[#FF9500] shrink-0" />}
+                </button>
+              ))}
+            </Liste>
+          ) : (
+            <div className="text-center text-[14px] text-[#8E8E93] py-8">{t('fblink.whomNoHits')}</div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

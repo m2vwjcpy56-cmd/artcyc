@@ -438,14 +438,34 @@ def schwund_pruefen(bericht, ziel, ordner):
 
 
 def main():
-    arg = [a for a in sys.argv[1:] if not a.startswith("--")]
     # --vor "wofür": Sicherung vor einem Eingriff, mit sprechendem Namen.
+    #
+    # ⚠️ Der Text hinter --vor ist KEIN Zielordner. Bis zum 16.12.2026 wurde er
+    # trotzdem als einer genommen: `arg` sammelte alles ohne „--" ein, und der
+    # Vergleich lief gegen den schon umgeschriebenen Namen (Leerzeichen →
+    # Bindestriche), traf also nie. Ergebnis: ein Ordner „Einladung Dieter
+    # Maute: Rolle sportler → leiter" mitten im Projekt — und die Sicherung
+    # lag nicht dort, wo sie jemand sucht. Deshalb wird der Wert hier
+    # ausdrücklich aus der Liste der freien Argumente entfernt.
     vor = None
-    for i, a in enumerate(sys.argv):
-        if a == "--vor" and i + 1 < len(sys.argv):
-            vor = sys.argv[i + 1].strip().replace(" ", "-").replace("/", "-")
+    roh = None
+    frei = []
+    ueberspringen = False
+    for i, a in enumerate(sys.argv[1:]):
+        if ueberspringen:
+            ueberspringen = False
+            continue
+        if a == "--vor":
+            if i + 2 <= len(sys.argv) - 1:
+                roh = sys.argv[i + 2]
+                vor = roh.strip().replace(" ", "-").replace("/", "-")
+                ueberspringen = True
+            continue
+        if a.startswith("--"):
+            continue
+        frei.append(a)
 
-    ziel = pathlib.Path(arg[0]) if arg and arg[0] != vor else STANDARD_ZIEL
+    ziel = pathlib.Path(frei[0]) if frei else STANDARD_ZIEL
     stempel = datetime.now().strftime("%Y-%m-%d_%H%M")
     if vor:
         stempel += "-vor-" + vor

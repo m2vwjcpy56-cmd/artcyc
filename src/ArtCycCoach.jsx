@@ -6988,7 +6988,10 @@ export default function App() {
       {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
       {/* Rückmeldung schreiben — ohne Umweg über drei Bildschirme. Genau dieser
           Weg fehlte: in 173 Zeilen entstanden nur drei wirklich in der App. */}
+      {/* Der Sportler ist vorbelegt, aber nicht festgenagelt: wer oben einen
+          anderen ausgewählt hat, muss nicht erst zurück und umschalten. */}
       <FeedbackEditor open={fbEditorOpen} athleteId={selectedAthleteId || myAthleteId || null}
+        athleten={(availableAthletes || []).map(a => ({ id: a.id, name: a.name }))}
         exercises={dbExercises} entry={null}
         onClose={() => setFbEditorOpen(false)} onSaved={() => setFbEditorOpen(false)} />
 
@@ -13701,8 +13704,16 @@ function RatingPicker({ value, onChange }) {
 
 // Pflicht ist ein Satz. Alles andere ist ein Antipper. Vorher hatte das
 // Formular zehn Felder — ausgefüllt wurden zwei.
-function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, onClose, onSaved }) {
+// `athleten` (optional): wenn gesetzt, darf der Sportler hier gewählt werden.
+// Gebraucht auf der Gruppenseite — Ruben am 16.12.2026: „Wenn der
+// Lehrgangsleiter jetzt Optimierte Förderung aufruft, gibt es da kein Plus
+// neues Feedback eintragen. Das ist nur für mein eigenes Feedback. Ich meine
+// das schon allgemein." Ohne die Liste bleibt alles wie vorher: ein fester
+// Sportler kommt von außen, und es gibt kein Feld dafür.
+function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, group, exercises, onClose, onSaved }) {
   const { t } = useI18n();
+  const [athlet, setAthlet] = useState(athleteId || '');
+  const [athletWahl, setAthletWahl] = useState(false);
   const [fehlerbild, setFehlerbild] = useState('');
   const [handlung, setHandlung] = useState('');
   const [datum, setDatum] = useState(heuteIso());
@@ -13727,6 +13738,14 @@ function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, on
     return () => { ab = true; };
   }, [open]);
 
+  // Beim Öffnen steht der Sportler auf dem, der von außen kommt — beim
+  // Bearbeiten auf dem der Rückmeldung. Danach darf das Feld ihn ändern.
+  useEffect(() => {
+    if (!open) return;
+    setAthlet(entry?.athlete_id || athleteId || '');
+    setAthletWahl(false);
+  }, [open, entry?.id, athleteId]);
+
   useEffect(() => {
     if (entry) {
       setFehlerbild(entry.fehlerbild || ''); setHandlung(entry.handlungsanweisung || '');
@@ -13748,7 +13767,8 @@ function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, on
   }, [entry, open, exercise?.id, group?.id]);
 
   if (!open) return null;
-  const canSave = (fehlerbild.trim() || handlung.trim()) && !busy && !!athleteId;
+  const canSave = (fehlerbild.trim() || handlung.trim()) && !busy && !!athlet;
+  const athletName = (athleten || []).find(a => a.id === athlet)?.name || '';
   // Übung: fest vorgegeben (Aufruf aus der Übung) oder hier wählbar.
   const wahl = exercise || (exercises || []).find(e => e.id === exRef) || null;
 
@@ -13757,7 +13777,7 @@ function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, on
     setBusy(true); setErr('');
     const { data: { user } } = await supabase.auth.getUser();
     const payload = {
-      athlete_id: athleteId,
+      athlete_id: athlet,
       exercise_ref: wahl?.id || null,
       exercise_name: wahl?.name || '',
       exercise_code: wahl?.uci_code || '',
@@ -13795,6 +13815,19 @@ function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, on
         </div>
 
         <div className="px-3 py-4 space-y-5">
+          {/* Für wen — nur, wenn es hier etwas zu wählen gibt. */}
+          {athleten && athleten.length > 0 && (
+            <IOSList header={t('fb.forWhom')}>
+              <button onClick={() => setAthletWahl(true)}
+                className="w-full px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
+                <span className={'flex-1 text-[15px] ' + (athletName ? '' : 'text-[#8E8E93]')}>
+                  {athletName || t('fb.forWhomPick')}
+                </span>
+                <ChevronRight size={16} className="text-[#C7C7CC]" />
+              </button>
+            </IOSList>
+          )}
+
           {!exercise && (
             <IOSList header={t('log.exercise')} footer={t('fb.noExerciseFooter')}>
               <div className="px-4 py-3">
@@ -13878,6 +13911,75 @@ function FeedbackEditor({ open, athleteId, exercise, entry, group, exercises, on
           </IOSList>
 
           {err && <div className="text-[13px] text-[#FF3B30] px-4">✗ {err}</div>}
+        </div>
+      </div>
+
+      {athletWahl && (
+        <NamenWahl
+          titel={t('fb.forWhomPick')}
+          leute={athleten || []}
+          gewaehlt={athlet}
+          onWahl={id => { setAthlet(id); setAthletWahl(false); }}
+          onZu={() => setAthletWahl(false)} />
+      )}
+    </div>
+  );
+}
+
+// Einen Namen aus einer Liste wählen — mit Suchfeld, sobald die Liste lang
+// genug ist, dass Suchen schneller geht als Scrollen. Ruben am 16.12.2026:
+// „Hier muss eine Suchfunktion rein. Ich möchte nicht aus einer ewig langen
+// Liste die Sportler aussuchen."
+function NamenWahl({ titel, leute, gewaehlt, onWahl, onZu }) {
+  const { t } = useI18n();
+  const [suche, setSuche] = useState('');
+  // Ohne Groß/Klein und ohne Akzente: wer „Ohler" tippt, soll „Öhler" finden.
+  // Jedes getippte Wort muss irgendwo im Namen stehen, in beliebiger Reihenfolge.
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const woerter = norm(suche).split(/\s+/).filter(Boolean);
+  const liste = woerter.length
+    ? leute.filter(p => { const n = norm(p.name); return woerter.every(w => n.includes(w)); })
+    : leute;
+  const mitSuche = leute.length > 6;
+
+  return (
+    <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onZu}>
+      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md max-h-[80vh] flex flex-col"
+        onClick={e => e.stopPropagation()}>
+        <div className="px-4 py-3 flex items-center justify-between">
+          <h3 className="font-semibold text-[17px]">{titel}</h3>
+          <button onClick={onZu} className="p-1 text-[#8E8E93] active:opacity-60" aria-label={t('common.close')}>
+            <X size={20} />
+          </button>
+        </div>
+
+        {mitSuche && (
+          <div className="px-4 pb-3">
+            <div className="rounded-2xl bg-black/5 dark:bg-white/10 px-3.5 flex items-center gap-2">
+              <Search size={16} className="text-[#8E8E93] shrink-0" />
+              <input value={suche} onChange={e => setSuche(e.target.value)} autoFocus
+                placeholder={t('fb.forWhomSearch')}
+                className="flex-1 bg-transparent py-2.5 text-[16px] outline-none placeholder:text-[#8E8E93]" />
+              {suche && (
+                <button onClick={() => setSuche('')} className="p-1 text-[#8E8E93] active:opacity-60"
+                  aria-label={t('common.remove')}><X size={15} /></button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto px-2 pb-4">
+          {liste.length ? liste.map(p => (
+            <button key={p.id} onClick={() => onWahl(p.id)}
+              className={'w-full text-left px-4 py-3 rounded-xl flex items-center gap-3 active:bg-[#D1D1D6]/40 '
+                + (p.id === gewaehlt ? 'bg-[#FF9500]/10' : '')}>
+              <span className="flex-1 text-[15px] truncate">{p.name}</span>
+              {p.id === gewaehlt && <Check size={18} className="text-[#FF9500] shrink-0" />}
+            </button>
+          )) : (
+            <div className="text-center text-[14px] text-[#8E8E93] py-8">{t('fb.forWhomNoHits')}</div>
+          )}
         </div>
       </div>
     </div>
@@ -15147,6 +15249,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const [feedQ, setFeedQ] = useState('');
   const [editEntry, setEditEntry] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  // Neue Rückmeldung für ein Mitglied — der Plus-Knopf auf der Gruppenseite.
+  // (`neuOffen` weiter oben gehört der neuen GRUPPE, nicht der Rückmeldung.)
+  const [fbNeuOffen, setFbNeuOffen] = useState(false);
   // Einladungen per E-Mail — das Gegenstück zum Code: gezielt an eine Adresse,
   // einmal einlösbar, mit Rolle schon vorab.
   const [einladungen, setEinladungen] = useState([]);
@@ -15476,15 +15581,28 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                 {t(ms.length === 1 ? 'group.countOne' : 'group.count').replace('{n}', ms.length)}
               </p>
             </div>
-            {/* Alles, was man mit der Gruppe TUN kann, an einer Stelle — und
-                oben, nicht nach zwei Bildschirmen Scrollen. */}
-            {(leitet(detail) || verwaltet(detail)) && (
-              <button onClick={() => setAktionenOffen(true)}
-                aria-label={t('group.actions')}
-                className="shrink-0 mt-1 w-10 h-10 rounded-full card-surface flex items-center justify-center active:opacity-60">
-                <MoreHorizontal size={20} className="text-[#FF9500]" />
-              </button>
-            )}
+            <div className="flex items-center gap-2 shrink-0 mt-1">
+              {/* Rückmeldung für ein Mitglied eintragen. Ruben am 16.12.2026:
+                  „Wenn der Lehrgangsleiter jetzt Optimierte Förderung aufruft,
+                  gibt es da kein Plus neues Feedback eintragen. Das ist nur für
+                  mein eigenes Feedback." Für wen, wird im Editor gewählt. */}
+              {leitet(detail) && ms.some(m => m.athlete_id) && (
+                <button onClick={() => { setEditEntry(null); setFbNeuOffen(true); }}
+                  aria-label={t('fb.new')}
+                  className="w-10 h-10 rounded-full bg-[#FF9500] flex items-center justify-center active:opacity-80">
+                  <Plus size={21} strokeWidth={2.6} className="text-white" />
+                </button>
+              )}
+              {/* Alles, was man mit der Gruppe TUN kann, an einer Stelle — und
+                  oben, nicht nach zwei Bildschirmen Scrollen. */}
+              {(leitet(detail) || verwaltet(detail)) && (
+                <button onClick={() => setAktionenOffen(true)}
+                  aria-label={t('group.actions')}
+                  className="w-10 h-10 rounded-full card-surface flex items-center justify-center active:opacity-60">
+                  <MoreHorizontal size={20} className="text-[#FF9500]" />
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
@@ -15905,6 +16023,15 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           </div>
         )}
 
+        {/* Neue Rückmeldung für irgendjemanden aus dieser Gruppe. Die Gruppe
+            steht dabei schon fest — gewählt wird nur noch der Sportler. */}
+        <FeedbackEditor open={fbNeuOffen} athleteId={null} exercise={null} entry={null}
+          athleten={ms.filter(m => m.athlete_id)
+            .map(m => ({ id: m.athlete_id, name: mitgliedName(m) }))}
+          group={detail} exercises={exercises}
+          onClose={() => setFbNeuOffen(false)}
+          onSaved={() => { setFbNeuOffen(false); ladeRueck(offen, mitglieder); }} />
+
         {/* Alles, was man mit der Gruppe tun kann — an einer Stelle, oben.
             Vorher lag jedes Werkzeug in einem eigenen Abschnitt am Seitenende;
             bei fünfzehn Mitgliedern und einem Zeitstrahl darüber hat sie
@@ -15948,7 +16075,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             // „Auch dieses Gruppen bearbeiten und Gruppe löschen. Das muss
             // irgendwie weiter oben mit integriert werden."
             ...(verwaltet(detail) ? [
-              { label: t('group.invite'), icon: Mail,
+              { label: t('group.invite'), sublabel: t('group.inviteHint'), icon: Mail,
                 onClick: () => { setAktionenOffen(false); setEinladenOffen(true); setFehler(''); setEinladeInfo(''); } },
               { label: t('group.rename'), icon: Edit2,
                 onClick: async () => {
