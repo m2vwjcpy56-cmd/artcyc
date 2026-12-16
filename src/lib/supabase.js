@@ -131,6 +131,56 @@ export function clearAthleteLinkCode() {
   codeVergessen('artcyc:sportlerlink');
 }
 
+// Code aus einer Trainer-Einladung (?trainer=…). Gibt VOLLEN Zugriff auf
+// einen Sportler — Trainings, Quoten, Ziele, Wettkämpfe —, nicht nur die
+// Rückmeldungen wie eine Gruppe. Deshalb geht er an eine Adresse und gilt
+// für einen Sportler.
+//
+// Technisch derselbe Code, den man auch abtippen kann; der Link spart nur
+// das Abtippen. Eingelöst wird er über `redeem_athlete_code`, das die
+// coach_invites kennt.
+export const COACH_LINK_CODE = codeAusAdresse('trainer', 'artcyc:trainerlink');
+
+export function clearCoachLinkCode() {
+  codeVergessen('artcyc:trainerlink');
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.has('trainer')) {
+      u.searchParams.delete('trainer');
+      window.history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
+    }
+  } catch { /* egal */ }
+}
+
+/// Worum geht es — schon VOR der Anmeldung. Gibt nur den Namen des Sportlers
+/// und den des Einladenden heraus, keine Daten.
+export async function coachInviteInfo(code) {
+  const { data, error } = await supabase.rpc('coach_invite_info', { input_code: code });
+  if (error) return { data: null, error: { message: error.message } };
+  return { data, error: null };
+}
+
+/// Trainer-Einladung per E-Mail verschicken.
+export async function sendCoachInvite(athleteId, email, { label = null, dry = false } = {}) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return { error: { message: 'Nicht angemeldet' } };
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/send-coach-invite`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ athleteId, email, label, dry }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: { message: j.error || `Fehler ${res.status}` } };
+    return { data: j };
+  } catch (e) {
+    return { error: { message: String(e.message || e) } };
+  }
+}
+
 /// Der Link, den der Trainer weitergibt. Zeigt auf dieselbe Adresse wie die
 /// App selbst — ein Universal Link, der die iPhone-App öffnet, wenn sie da ist.
 export function athleteLinkUrl(code) {

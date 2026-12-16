@@ -17,7 +17,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -5517,6 +5517,9 @@ export default function App() {
   // auch von Hand eintippen kann — der Link spart nur das Abtippen.
   const [sportlerLink, setSportlerLink] = useState(ATHLETE_LINK_CODE);
   const [sportlerLinkInfo, setSportlerLinkInfo] = useState(null);
+  // Trainer-Link (?trainer=CODE): gibt VOLLEN Zugriff auf einen Sportler,
+  // nicht nur die Rückmeldungen wie eine Gruppe.
+  const [trainerLink, setTrainerLink] = useState(COACH_LINK_CODE);
   // Worum es geht — schon VOR der Anmeldung, damit der Login-Screen nicht nur
   // ein Login-Screen ist, auf dem man sich fragt, warum man hier gelandet ist.
   const [inviteInfo, setInviteInfo] = useState(null);
@@ -5555,6 +5558,28 @@ export default function App() {
     return () => { weg = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sportlerLink, session]);
+
+  // Trainer-Link einlösen (?trainer=…). Derselbe Weg wie oben, nur die andere
+  // Richtung: hier bekommt der Angemeldete Zugriff auf einen fremden
+  // Sportler, statt einen eigenen abzugeben. Eingelöst wird über dieselbe
+  // Datenbank-Funktion — sie kennt beide Code-Arten.
+  useEffect(() => {
+    if (!trainerLink || !session) return;
+    let weg = false;
+    (async () => {
+      const code = trainerLink.toUpperCase().replace(/[\s-]/g, '');
+      const { data, error } = await redeemAthleteCode(code);
+      clearCoachLinkCode();
+      if (weg) return;
+      setTrainerLink(null);
+      setSportlerLinkInfo(error
+        ? { ok: false, text: error.message }
+        : { ok: true, text: data?.athlete_name || '' });
+      if (!error) await refreshAthletes();
+    })();
+    return () => { weg = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trainerLink, session]);
 
   // Systemweit: bei jedem Seitenwechsel (Tab/Unterseite) nach ganz oben scrollen,
   // damit eine neu geöffnete Seite nicht die Scroll-Position der vorigen erbt
@@ -6852,15 +6877,29 @@ export default function App() {
         }}>
         <Brand size="sm" />
         <div className="flex items-center gap-1.5 min-w-0">
-          {/* Daten-Switcher — klein in der Utility-Zone (statt eigener Zeile) */}
+          {/* Daten-Switcher — klein in der Utility-Zone (statt eigener Zeile).
+
+              Schlank und ohne Hellmodus-Reste: hier standen bis zum 16.12.2026
+              `bg-slate-100` und `bg-amber-100` — zwei helle Flecken in einem
+              Kopf, der seit dem 10.12. nur noch dunkel ist. Ruben: „die ganze
+              UI mit den Sportlerauswahlen und so ist alles noch voll fett."
+
+              Das Symbol bleibt nur, wenn es etwas sagt, das der Name nicht
+              sagt: fremde Daten oder ein Team. Beim eigenen Profil ist es
+              überflüssig. */}
           {selectedAthlete && (availableAthletes.length > 1 || !isOwnAthlete) && (
             <button onClick={() => availableAthletes.length > 1 && setShowAthletePicker(true)} disabled={availableAthletes.length <= 1}
-              className={'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium max-w-[34vw] active:opacity-70 ' +
-                (isOwnAthlete ? 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200')}
-              aria-label="Datenquelle wechseln">
-              {selectedAthlete.type === 'team' ? <Users size={13} strokeWidth={2.4} className="shrink-0" /> : isOwnAthlete ? <User size={13} strokeWidth={2.4} className="shrink-0" /> : <Crown size={13} strokeWidth={2.4} className="shrink-0" />}
+              className={'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] max-w-[34vw] active:opacity-70 ' +
+                (isOwnAthlete
+                  ? 'text-[#8E8E93]'
+                  : 'bg-[#FF9500]/12 text-[#FF9500] font-medium')}
+              aria-label={t('athletes.choose')}>
+              {selectedAthlete.type === 'team'
+                ? <Users size={12} strokeWidth={2.2} className="shrink-0" />
+                : isOwnAthlete ? null
+                : <Crown size={12} strokeWidth={2.2} className="shrink-0" />}
               <span className="truncate">{selectedAthlete.name}</span>
-              {availableAthletes.length > 1 && <ChevronRight size={12} strokeWidth={2.6} className="rotate-90 opacity-60 shrink-0" />}
+              {availableAthletes.length > 1 && <ChevronRight size={11} strokeWidth={2.6} className="rotate-90 opacity-50 shrink-0" />}
             </button>
           )}
           <button onClick={() => setView('einstellungen')}
@@ -6885,9 +6924,9 @@ export default function App() {
         {/* Daten-Switcher — kompakt in der Sidebar */}
         {selectedAthlete && (availableAthletes.length > 1 || !isOwnAthlete) && (
           <button onClick={() => availableAthletes.length > 1 && setShowAthletePicker(true)} disabled={availableAthletes.length <= 1}
-            className={'mx-2 mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] font-medium self-start active:opacity-70 ' +
-              (isOwnAthlete ? 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200')}>
-            {selectedAthlete.type === 'team' ? <Users size={13} strokeWidth={2.4} /> : isOwnAthlete ? <User size={13} strokeWidth={2.4} /> : <Crown size={13} strokeWidth={2.4} />}
+            className={'mx-2 mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] self-start active:opacity-70 ' +
+              (isOwnAthlete ? 'text-[#8E8E93]' : 'bg-[#FF9500]/12 text-[#FF9500] font-medium')}>
+            {selectedAthlete.type === 'team' ? <Users size={12} strokeWidth={2.2} /> : isOwnAthlete ? null : <Crown size={12} strokeWidth={2.2} />}
             <span className="truncate max-w-[150px]">{selectedAthlete.type === 'team' ? selectedAthlete.name : isOwnAthlete ? selectedAthlete.name : 'Trainer: ' + selectedAthlete.name}</span>
             {availableAthletes.length > 1 && <ChevronRight size={12} strokeWidth={2.6} className="rotate-90 opacity-60" />}
           </button>
@@ -10722,6 +10761,8 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
   // Trainer, der entfernt werden soll — erst nach Rückfrage. Vorher lief das über
   // das Browser-`confirm`; der Rest der App fragt über das eigene Blatt.
   const [pendingRemove, setPendingRemove] = useState(null);
+  // Adresse für die Einladung per Mail.
+  const [mailAdresse, setMailAdresse] = useState('');
 
   const reload = useCallback(async () => {
     const [c, i] = await Promise.all([
@@ -10748,6 +10789,27 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
     const { error } = await generateCoachInvite(athlete.id, null);
     if (error) setErr(error.message);
     else setInfo(t('coaches.codeGenerated'));
+    await reload();
+    setBusy(false);
+  };
+
+  // Einladung per E-Mail. Legt dieselbe Einladung an wie der Knopf darunter
+  // — nur geht der Link raus, statt dass jemand sechs Zeichen abtippt.
+  const onMailEinladen = async () => {
+    const adresse = mailAdresse.trim();
+    if (!adresse) return;
+    setBusy(true); setErr(''); setInfo('');
+    const { data, error } = await sendCoachInvite(athlete.id, adresse);
+    if (error) setErr(error.message);
+    else if (data?.sent) { setInfo(t('coaches.inviteSent', { email: adresse })); setMailAdresse(''); }
+    else {
+      // Die Einladung steht trotzdem in der Liste — der Code lässt sich von
+      // Hand weitergeben. Das sagen wir auch, statt nur „fehlgeschlagen".
+      const grund = data?.failed?.[0]?.reason;
+      setErr(grund === 'unbekannte-domain'
+        ? t('group.inviteBadDomain').replace('{list}', adresse)
+        : t('coaches.inviteFailedUseCode'));
+    }
     await reload();
     setBusy(false);
   };
@@ -10842,6 +10904,23 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
           </button>
         </div>
       ))}
+      {/* Per E-Mail einladen. Ruben am 16.12.2026: „dass ich jetzt Dieter
+          auch als Trainer hinzufügen kann. Das soll in Zukunft auch per
+          E-Mail-Einladung gehen." Der Code darunter bleibt — für den, der
+          im Raum steht und ihn vorgelesen bekommt. */}
+      <div className="px-4 py-3 flex items-center gap-2">
+        <Mail size={16} className="text-[#8E8E93] shrink-0" />
+        <input value={mailAdresse} onChange={e => setMailAdresse(e.target.value)}
+          type="email" inputMode="email" autoCapitalize="off" autoCorrect="off"
+          placeholder={t('coaches.invitePlaceholder')}
+          onKeyDown={e => { if (e.key === 'Enter') onMailEinladen(); }}
+          className="flex-1 bg-transparent text-[15px] outline-none placeholder:text-[#C7C7CC]" />
+        <button onClick={onMailEinladen} disabled={busy || !mailAdresse.trim()}
+          className="text-[15px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 shrink-0">
+          {busy ? '…' : t('coaches.inviteSendButton')}
+        </button>
+      </div>
+
       <button onClick={onGenerate} disabled={busy}
         className="w-full px-4 py-3 flex items-center gap-3 text-left active:bg-[#D1D1D6]/40 disabled:opacity-50">
         <Plus size={18} className="text-[#FF9500]" />
