@@ -5450,15 +5450,63 @@ function useAnsichtAdresse() {
 }
 
 /**
- * Ein Vollbild-Overlay an die Zurück-Taste hängen.
+ * Wie viele Overlays gerade offen sind. Zwei übereinander (Mitglied
+ * verwalten → Rolle wählen) dürfen die Sperre nicht gegenseitig aufheben,
+ * deshalb ein Zähler statt eines Schalters.
+ */
+let offeneOverlays = 0;
+
+/** Seite hinter einem Overlay festhalten — und wieder freigeben. */
+function hintergrundSperren() {
+  if (typeof document === 'undefined') return;
+  offeneOverlays += 1;
+  if (offeneOverlays > 1) return;
+  const el = document.documentElement;
+  // Die Breite der Scrollleiste ausgleichen, sonst ruckt die ganze Seite
+  // um ein paar Pixel nach rechts, sobald sie verschwindet.
+  const luecke = window.innerWidth - el.clientWidth;
+  el.dataset.artcycScrollLock = String(window.scrollY);
+  // ⚠️ BEIDE Elemente. Nur `body` reicht nicht: gescrollt wird je nach
+  // Seitenaufbau am <html>, und dann lief die Seite hinter dem Blatt
+  // weiter (beim Messen aufgefallen — 0 → 131 Pixel trotz Sperre).
+  el.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+  if (luecke > 0) document.body.style.paddingRight = luecke + 'px';
+}
+
+function hintergrundFreigeben() {
+  if (typeof document === 'undefined') return;
+  offeneOverlays = Math.max(0, offeneOverlays - 1);
+  if (offeneOverlays > 0) return;
+  document.documentElement.style.overflow = '';
+  document.body.style.overflow = '';
+  document.body.style.paddingRight = '';
+  delete document.documentElement.dataset.artcycScrollLock;
+}
+
+/**
+ * Ein Vollbild-Overlay an die Zurück-Taste hängen — und die Seite
+ * darunter stilllegen.
  *
  * Solange es offen ist, liegt ein zusätzlicher Eintrag in der Historie.
  * Zurück schließt dann das Overlay, statt die Ansicht darunter zu verlassen
  * — am Handy die Geste, die jeder erwartet. Wird das Overlay stattdessen
  * über sein eigenes X geschlossen, räumen wir den Eintrag wieder ab; sonst
  * müsste man hinterher zweimal Zurück drücken, bis etwas passiert.
+ *
+ * Zweitens sperrt der Hook das Scrollen dahinter. Ruben am 16.12.2026:
+ * „Wenn ich hier jetzt scrolle und aus Versehen im Hintergrund scrolle, dann
+ * scrollt es auch im Hintergrund, obwohl ich ja diese Liste gerade im
+ * Vordergrund habe. Das ist an vielen Punkten im System so." — Beides hängt
+ * an derselben Bedingung („ein Overlay ist offen"), deshalb an derselben
+ * Stelle: sonst laufen die zwei Listen auseinander.
  */
 function useZurueckSchliesst(offen, schliessen) {
+  useEffect(() => {
+    if (!offen) return undefined;
+    hintergrundSperren();
+    return hintergrundFreigeben;
+  }, [offen]);
   const zuRef = useRef(schliessen);
   zuRef.current = schliessen;
   useEffect(() => {
@@ -6990,7 +7038,10 @@ export default function App() {
         setView={setView}
         visibleNav={nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}>
         <div className="max-w-5xl mx-auto p-4 sm:p-8">
-          {viewEl}
+          {/* `key` auf der Ansicht: React baut den Block beim Wechsel neu auf,
+              dadurch läuft die Einblend-Animation jedes Mal erneut. Ohne den
+              Schlüssel spielte sie nur beim allerersten Rendern. */}
+          <div key={view} className="artcyc-seite">{viewEl}</div>
         </div>
 
         {/* Athleten-Picker-Sheet — zeigt alle wählbaren Sportler */}
@@ -14238,6 +14289,10 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   const [q, setQ] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
+  // Sportler-Wechsel in der Überschrift (löste früher Safaris eigenes
+  // <select>-Fenster aus).
+  const [wechselOffen, setWechselOffen] = useState(false);
+  useZurueckSchliesst(wechselOffen, () => setWechselOffen(false));
   // Vorbelegte Übung beim Anlegen: Wer in einer Übung auf „Neu" tippt, soll
   // sie nicht noch einmal auswählen müssen.
   const [editorExercise, setEditorExercise] = useState(null);
@@ -14533,19 +14588,20 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           {/* Der Sportler-Wechsel sitzt in der Überschrift, nicht in einer
               Leiste darüber: So bleibt der Platz für Inhalt. Bei fünfzehn
               Leuten im Kader hiess das vorher fünfzehnmal Zurück. */}
+          {/* Kein <select>: Safari zeichnet das Aufklappmenü selbst, und bei
+              34-px-Schrift wird daraus ein riesiges Systemfenster, das mit dem
+              Rest der App nichts zu tun hat. Ruben am 16.12.2026: „Warum ist
+              das so riesig und passt überhaupt nicht zum Design?" Jetzt die
+              Überschrift als Knopf, der dasselbe Auswahlblatt öffnet wie
+              überall sonst — mit Suche, sobald es viele Namen sind. */}
           {mitglieder.length > 1 && onWechsel ? (
-            <select value={athleteId}
-              onChange={e => {
-                const m = mitglieder.find(x => x.athleteId === e.target.value);
-                if (m) onWechsel(m);
-              }}
-              className="text-[34px] font-bold tracking-tight leading-none bg-transparent outline-none -ml-1 max-w-full truncate">
-              {mitglieder.map(m => (
-                <option key={m.athleteId} value={m.athleteId}>
-                  {m.anzahl ? `${m.name} (${m.anzahl})` : m.name}
-                </option>
-              ))}
-            </select>
+            <button onClick={() => setWechselOffen(true)}
+              className="flex items-center gap-1.5 -ml-0.5 max-w-full artcyc-tipp text-left">
+              <span className="text-[34px] font-bold tracking-tight leading-none truncate">
+                {mitglieder.find(m => m.athleteId === athleteId)?.name || titel || t('fb.title')}
+              </span>
+              <ChevronDown size={22} strokeWidth={2.6} className="text-[#8E8E93] shrink-0 mt-1" />
+            </button>
           ) : (
             <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel || t('fb.title')}</h1>
           )}
@@ -14700,6 +14756,22 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
         group={group} exercises={exercises}
         onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
+
+      {wechselOffen && (
+        <NamenWahl
+          titel={t('fb.chooseAthlete')}
+          leute={mitglieder.map(m => ({
+            id: m.athleteId,
+            name: m.anzahl ? `${m.name} (${m.anzahl})` : m.name,
+          }))}
+          gewaehlt={athleteId}
+          onWahl={(id) => {
+            const m = mitglieder.find(x => x.athleteId === id);
+            setWechselOffen(false);
+            if (m) onWechsel(m);
+          }}
+          onZu={() => setWechselOffen(false)} />
+      )}
     </div>
   );
 }
@@ -23693,6 +23765,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   // findet. Jedes getippte Wort muss irgendwo vorkommen, Reihenfolge egal.
   const [profilSuche, setProfilSuche] = useState('');
   const [aktionenFuer, setAktionenFuer] = useState(null);   // Sportler, dessen Aktionen offen sind
+  const [aktionenAnker, setAktionenAnker] = useState(null); // Position des ⋯-Knopfes
   const normProfil = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const suchWorte = normProfil(profilSuche).split(/\s+/).filter(Boolean);
   const passtZurSuche = useCallback((a) => {
@@ -24094,7 +24167,13 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
             )}
           </div>
           {aktionen.length > 0 && (
-            <button onClick={(e) => { e.stopPropagation(); setAktionenFuer(a); }}
+            <button onClick={(e) => {
+                e.stopPropagation();
+                // Position des Knopfes mitgeben, damit das Menü dort aufgeht
+                // statt in der Bildschirmmitte.
+                setAktionenAnker(e.currentTarget.getBoundingClientRect());
+                setAktionenFuer(a);
+              }}
               className="p-2 -mr-1 text-[#8E8E93] active:bg-[#D1D1D6]/40 rounded-full shrink-0"
               aria-label={t('athletes.actions')} title={t('athletes.actions')}>
               <MoreHorizontal size={20} />
@@ -24299,7 +24378,8 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
         onClose={() => setAktionenFuer(null)}
         title={aktionenFuer?.name}
         message={aktionenFuer?.notes || aktionenFuer?.email || null}
-        actions={athletAktionen(aktionenFuer)} />
+        actions={athletAktionen(aktionenFuer)}
+        anker={aktionenAnker} />
 
       {showJoinTeam && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40"
@@ -24508,8 +24588,31 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
 // Aufrufer übergibt etwas. In einer App mit acht Sprachen hieß das: mal
 // übersetzt, mal nicht, je nach Aufrufstelle. Jetzt holt die Komponente den
 // Text selbst, wenn keiner kommt.
-function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel = null }) {
+function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel = null, anker = null }) {
   const { t } = useI18n();
+  // Wo das Menü herkommen soll. Ruben am 16.12.2026: „Warum öffnet es dieses
+  // Fenster mittig, obwohl oben rechts die Punkte sind?" — Am Schreibtisch
+  // wächst es jetzt aus dem Knopf, der es geöffnet hat; am Handy bleibt es
+  // ein Blatt von unten, weil dort oben nichts zu greifen ist.
+  //
+  // `anker` ist das DOMRect des Knopfes (aus getBoundingClientRect), das die
+  // aufrufende Stelle beim Öffnen mitgibt.
+  const platz = useMemo(() => {
+    if (!anker || typeof window === 'undefined') return null;
+    const breite = 320;          // sm:max-w-sm
+    const rand = 12;
+    // Rechtsbündig unter dem Knopf, aber nie aus dem Fenster heraus.
+    let links = Math.min(anker.right - breite, window.innerWidth - breite - rand);
+    links = Math.max(rand, links);
+    const oben = anker.bottom + 8;
+    return {
+      links, oben, breite,
+      // Ursprung der Skalierung in Prozent der Menübreite/-höhe: dort, wo
+      // der Knopf sitzt — sonst wüchse es aus der eigenen Mitte.
+      ox: Math.round(((anker.left + anker.width / 2) - links) / breite * 100),
+      maxHoehe: Math.max(200, window.innerHeight - oben - rand),
+    };
+  }, [anker, open]);
   // Die Zurück-Taste schließt das Blatt, statt die Seite zu verlassen. Ruben
   // am 15.12.2026: „Was mich an der App auch stört, ist, dass ich den
   // Zurück-Button im Browser nicht nutzen kann." Hier an der gemeinsamen
@@ -24521,11 +24624,23 @@ function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel 
   if (!open) return null;
   const glass = { backdropFilter: 'blur(40px) saturate(180%)', WebkitBackdropFilter: 'blur(40px) saturate(180%)' };
   const hasIcons = actions.some(a => a.icon);
+  // Am Knopf verankert — aber nur dort, wo auch Platz dafür ist. Unter 640 px
+  // bleibt es das Blatt von unten, sonst stünde das Menü am Handy irgendwo
+  // halb über dem Rand.
+  const amKnopf = platz && typeof window !== 'undefined' && window.innerWidth >= 640;
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center px-2"
+    <div className={'fixed inset-0 z-[70] px-2 artcyc-hintergrund '
+        + (amKnopf ? '' : 'flex items-end sm:items-center justify-center')}
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)', background: 'rgba(0,0,0,0.28)' }}
       onClick={onClose}>
-      <div className="w-full sm:max-w-sm space-y-2" onClick={e => e.stopPropagation()}>
+      <div
+        className={'space-y-2 ' + (amKnopf ? 'artcyc-menue fixed' : 'w-full sm:max-w-sm artcyc-blatt')}
+        style={amKnopf ? {
+          left: platz.links, top: platz.oben, width: platz.breite,
+          maxHeight: platz.maxHoehe, overflowY: 'auto',
+          '--ox': platz.ox + '%', '--oy': '0%',
+        } : undefined}
+        onClick={e => e.stopPropagation()}>
         <div className="ios-sheet rounded-[22px] overflow-hidden" style={glass}>
           {(title || message) && (
             <div className="px-5 py-3 text-center border-b border-black/10 dark:border-white/10">
@@ -24586,10 +24701,14 @@ function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel 
             );
           })}
         </div>
-        <button onClick={onClose} style={glass}
-          className="ios-sheet w-full rounded-[22px] py-3.5 text-[17px] font-semibold text-[#007AFF] transition active:bg-black/[0.06] dark:active:bg-white/10">
-          {cancelLabel || t('common.cancel')}
-        </button>
+        {/* Ein Menü am Knopf braucht kein „Abbrechen" — man klickt daneben.
+            Das Blatt am Handy schon, dort ist daneben oft kein Platz. */}
+        {!amKnopf && (
+          <button onClick={onClose} style={glass}
+            className="ios-sheet w-full rounded-[22px] py-3.5 text-[17px] font-semibold text-[#007AFF] transition active:bg-black/[0.06] dark:active:bg-white/10">
+            {cancelLabel || t('common.cancel')}
+          </button>
+        )}
       </div>
     </div>
   );

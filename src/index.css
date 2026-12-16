@@ -623,3 +623,68 @@ html[data-theme="dark"] .auth-field:focus-within {
   border-color: rgba(255, 159, 10, 0.6);
   background: rgba(255, 255, 255, 0.08);
 }
+
+/* ============================================================
+   BEWEGUNG — damit sich das Bedienen nicht hart anfühlt
+   ============================================================
+   Ruben am 16.12.2026: „In der Web-App fehlen mir Animationen. Das geht
+   irgendwie so schnell, der Übergang und alles. Das muss sich besser
+   anfühlen beim Bedienen. Ich brauche keine riesen Animationen, aber
+   irgendwie muss das Feedback geben."
+
+   Deshalb kurz (150–220 ms) und zurückhaltend. Die native App bekommt
+   das von iOS geschenkt; im Web muss es hier stehen.
+
+   Alles respektiert `prefers-reduced-motion` — ganz unten in einem Block,
+   damit keine Regel vergessen wird. */
+
+@keyframes artcyc-einblenden {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Blatt am Handy: fährt von unten herein. */
+@keyframes artcyc-blatt-hoch {
+  from { opacity: 0; transform: translateY(14%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Menü am Schreibtisch: wächst aus dem Knopf heraus, der es geöffnet hat.
+   Der Ursprung kommt per --ox/--oy aus dem JS (Position des Knopfes) —
+   ohne das sprang das Fenster in die Bildschirmmitte, obwohl oben rechts
+   geklickt wurde. */
+@keyframes artcyc-aufpoppen {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Seitenwechsel: ein Hauch Versatz, mehr nicht. */
+@keyframes artcyc-seite {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Neue Zeile in einer Liste (Rückmeldung, Mitglied). */
+@keyframes artcyc-zeile-rein {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.artcyc-hintergrund { animation: artcyc-einblenden 180ms ease-out; }
+.artcyc-blatt       { animation: artcyc-blatt-hoch 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+.artcyc-menue       { animation: artcyc-aufpoppen 160ms cubic-bezier(0.32, 0.72, 0, 1);
+                      transform-origin: var(--ox, 50%) var(--oy, 50%); }
+.artcyc-seite       { animation: artcyc-seite 190ms ease-out; }
+.artcyc-zeile       { animation: artcyc-zeile-rein 200ms ease-out; }
+
+/* Einheitliche Tipp-Rückmeldung. Vorher hatte mal ein Knopf
+   `active:opacity-60`, der nächste `active:scale-95`, der dritte nichts. */
+.artcyc-tipp { transition: transform 120ms ease, opacity 120ms ease; }
+.artcyc-tipp:active { transform: scale(0.97); opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .artcyc-hintergrund, .artcyc-blatt, .artcyc-menue,
+  .artcyc-seite, .artcyc-zeile { animation: none; }
+  .artcyc-tipp { transition: none; }
+  .artcyc-tipp:active { transform: none; opacity: 0.7; }
+}
