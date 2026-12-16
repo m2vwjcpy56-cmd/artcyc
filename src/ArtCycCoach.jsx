@@ -3923,8 +3923,8 @@ function TrainingRecapCard({ data, onOpenExercise }) {
       </div>
       <div className="flex items-baseline gap-7">
         <div><div className="text-xl font-bold">{recap.sessionCount}</div><div className="text-[11px] text-[#8E8E93]">{t('common.seriesPlural')}</div></div>
-        <div><div className="text-xl font-bold">{recap.exercises.length}</div><div className="text-[11px] text-[#8E8E93]">Übungen</div></div>
-        <div><div className="text-xl font-bold">{recap.totalReps}</div><div className="text-[11px] text-[#8E8E93]">Versuche</div></div>
+        <div><div className="text-xl font-bold">{recap.exercises.length}</div><div className="text-[11px] text-[#8E8E93]">{t('nav.uebungen')}</div></div>
+        <div><div className="text-xl font-bold">{recap.totalReps}</div><div className="text-[11px] text-[#8E8E93]">{t('detail.attempts')}</div></div>
       </div>
       <div className="space-y-3 pt-2 border-t border-slate-100">
         {recap.exercises.slice(0, 6).map(r => {
@@ -4460,17 +4460,21 @@ function ChatMarkdown({ text, isUser }) {
 
 // Tool-Namen → menschenlesbare Aktions-Bezeichnung (statt rohem
 // "propose_update_session" im UI-Confirm-Card).
-function toolLabel(toolName) {
+// Was der Coach vorschlägt, in der Sprache des Nutzers. Die Texte standen
+// hier bis zum 16.12.2026 fest auf Deutsch — in einer App, die es in acht
+// Sprachen gibt. Die native App hatte die Schlüssel längst und nennt die
+// Dinge dazu besser: „Training eintragen" statt „Neue Session anlegen".
+function toolLabelKey(toolName) {
   switch (toolName) {
-    case 'propose_create_session':       return 'Neue Session anlegen';
-    case 'propose_update_session':       return 'Session ändern';
-    case 'propose_bulk_update_sessions': return 'Mehrere Sessions ändern';
-    case 'propose_delete_session':       return 'Session löschen';
-    case 'propose_create_exercise':      return 'Übung anlegen';
-    case 'propose_update_exercise':      return 'Übung ändern';
-    case 'propose_set_goal':             return 'Ziel setzen';
-    case 'propose_create_feedback':      return 'Rückmeldung notieren';
-    default: return 'Aktion ausführen';
+    case 'propose_create_session':       return 'chat.actSession';
+    case 'propose_update_session':       return 'chat.actChange';
+    case 'propose_bulk_update_sessions': return 'chat.actBulk';
+    case 'propose_delete_session':       return 'chat.actDelete';
+    case 'propose_create_exercise':      return 'chat.actExercise';
+    case 'propose_update_exercise':      return 'chat.actExerciseEdit';
+    case 'propose_set_goal':             return 'chat.actGoal';
+    case 'propose_create_feedback':      return 'chat.actFeedback';
+    default: return 'chat.actOther';
   }
 }
 
@@ -4958,20 +4962,30 @@ function FloatingChat({ data, setData, profile, refreshers, open, onClose, athle
                 </div>
               )}
 
-              {/* Pending Action — saubere iOS-Karte mit lesbarem Tool-Label */}
+              {/* Was der Coach vorschlägt, bevor es passiert.
+
+                  Die Knöpfe standen bis zum 16.12.2026 fest auf Deutsch, in
+                  einer App, die es in acht Sprachen gibt.
+
+                  Die Farben liefen über die globale Umschreibung in index.css
+                  (`html[data-theme="dark"] .bg-amber-50 { … }`) — sichtbar
+                  falsch war also nichts. Direkt hingeschrieben ist trotzdem
+                  besser: Wer diese Zeilen liest, soll sehen, was herauskommt,
+                  statt es in einer 600 Zeilen langen CSS-Datei nachschlagen
+                  zu müssen. */}
               {pendingAction && (
-                <div className="bg-amber-50 border border-amber-300/70 rounded-2xl p-4 space-y-3">
+                <div className="bg-[#FF9500]/10 border border-[#FF9500]/30 rounded-2xl p-4 space-y-3">
                   <div className="flex items-start gap-2.5">
-                    <div className="w-7 h-7 rounded-full bg-amber-500/15 flex items-center justify-center shrink-0">
-                      <AlertTriangle size={16} className="text-amber-700" />
+                    <div className="w-7 h-7 rounded-full bg-[#FF9500]/20 flex items-center justify-center shrink-0">
+                      <AlertTriangle size={16} className="text-[#FF9500]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-[11px] font-semibold text-amber-800 uppercase tracking-wide mb-0.5">{t('common.confirmNeeded')}</div>
-                      <div className="text-[15px] text-slate-900 font-semibold leading-tight">
-                        {toolLabel(pendingAction.action.tool)}
+                      <div className="text-[11px] font-semibold text-[#FF9500] uppercase tracking-wide mb-0.5">{t('common.confirmNeeded')}</div>
+                      <div className="text-[15px] font-semibold leading-tight">
+                        {t(toolLabelKey(pendingAction.action.tool))}
                       </div>
                       {pendingAction.action.summary && (
-                        <div className="text-[13px] text-slate-700 mt-1 leading-snug">
+                        <div className="text-[13px] text-[#8E8E93] mt-1 leading-snug">
                           {pendingAction.action.summary}
                         </div>
                       )}
@@ -4979,12 +4993,12 @@ function FloatingChat({ data, setData, profile, refreshers, open, onClose, athle
                   </div>
                   <div className="flex gap-2">
                     <button onClick={denyAction}
-                      className="flex-1 py-2.5 rounded-xl bg-white border border-slate-300 font-medium text-[14px] active:opacity-60">
-                      Abbrechen
+                      className="flex-1 py-2.5 rounded-xl bg-[#78788014] font-medium text-[14px] active:opacity-60">
+                      {t('common.cancel')}
                     </button>
                     <button onClick={approveAction}
                       className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[14px] flex items-center justify-center gap-1.5 active:scale-95 transition shadow-[0_2px_8px_rgba(255,149,0,0.3)]">
-                      <Check size={14} strokeWidth={2.6} /> Bestätigen
+                      <Check size={14} strokeWidth={2.6} /> {t('common.confirm')}
                     </button>
                   </div>
                 </div>
@@ -6879,14 +6893,16 @@ export default function App() {
         <div className="flex items-center gap-1.5 min-w-0">
           {/* Daten-Switcher — klein in der Utility-Zone (statt eigener Zeile).
 
-              Schlank und ohne Hellmodus-Reste: hier standen bis zum 16.12.2026
-              `bg-slate-100` und `bg-amber-100` — zwei helle Flecken in einem
-              Kopf, der seit dem 10.12. nur noch dunkel ist. Ruben: „die ganze
-              UI mit den Sportlerauswahlen und so ist alles noch voll fett."
+              Ruben am 16.12.2026: „die ganze UI mit den Sportlerauswahlen und
+              so ist alles noch voll fett." Deshalb: beim eigenen Profil gar
+              kein Hintergrund und kein Symbol — der Name allein genügt. Ein
+              Symbol steht nur noch dort, wo es etwas sagt, das der Name nicht
+              sagt: fremde Daten (Krone) oder ein Team.
 
-              Das Symbol bleibt nur, wenn es etwas sagt, das der Name nicht
-              sagt: fremde Daten oder ein Team. Beim eigenen Profil ist es
-              überflüssig. */}
+              `bg-slate-100` / `bg-amber-100` standen hier als Altlast aus der
+              Zeit mit Hellmodus. Sichtbar falsch waren sie nicht — index.css
+              schreibt sie unter `html[data-theme="dark"]` um —, aber der
+              Umweg ist weg. */}
           {selectedAthlete && (availableAthletes.length > 1 || !isOwnAthlete) && (
             <button onClick={() => availableAthletes.length > 1 && setShowAthletePicker(true)} disabled={availableAthletes.length <= 1}
               className={'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] max-w-[34vw] active:opacity-70 ' +
@@ -7178,8 +7194,13 @@ function IOSList({ children, header, footer }) {
 
 // iOS Listenelement mit Pfeil rechts
 function IOSListRow({ onClick, children, trailing, leading, className = '' }) {
-  // <div role="button"> {t('common.insteadOf')} <button>: manche Zeilen tragen eigene Knöpfe
+  // <div role="button"> statt <button>: manche Zeilen tragen eigene Knöpfe
   // (Kopieren/Löschen) — Knopf-in-Knopf ist ungültiges HTML.
+  //
+  // (Hier stand bis zum 16.12.2026 ein `t('common.insteadOf')` MITTEN IM
+  //  KOMMENTAR — ein früherer Übersetzungslauf hatte das Wort „statt"
+  //  erwischt. Folgenlos, weil Kommentar, aber der Schlüssel dazu liegt in
+  //  acht Sprachen in i18n.jsx und gehört dort raus.)
   return (
     <div
       role={onClick ? 'button' : undefined}
@@ -10393,8 +10414,8 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
                 <div><h3 className="font-semibold">Session löschen?</h3><p className="text-xs text-slate-500">{t('common.cannotUndo')}</p></div>
               </div>
               <div className="flex gap-2 mt-4">
-                <button onClick={() => setConfirmDelete(null)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">Abbrechen</button>
-                <button onClick={() => doDelete(confirmDelete)} className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-medium text-sm">Löschen</button>
+                <button onClick={() => setConfirmDelete(null)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">{t('common.cancel')}</button>
+                <button onClick={() => doDelete(confirmDelete)} className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-medium text-sm">{t('common.delete')}</button>
               </div>
             </div>
           </div>
@@ -10603,8 +10624,8 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
               </div>
             </div>
             <div className="flex gap-2 mt-4">
-              <button onClick={() => setConfirmDelete(null)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">Abbrechen</button>
-              <button onClick={() => doDelete(confirmDelete)} className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-medium text-sm">Löschen</button>
+              <button onClick={() => setConfirmDelete(null)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">{t('common.cancel')}</button>
+              <button onClick={() => doDelete(confirmDelete)} className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-medium text-sm">{t('common.delete')}</button>
             </div>
           </div>
         </div>
@@ -10647,21 +10668,21 @@ function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
         onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="sticky top-0 bg-white/90 backdrop-blur-xl border-b border-slate-200/60 px-5 py-3 flex items-center justify-between">
-          <button onClick={onClose} className="text-amber-500 font-medium text-[15px]">Abbrechen</button>
+          <button onClick={onClose} className="text-amber-500 font-medium text-[15px]">{t('common.cancel')}</button>
           <h3 className="font-semibold text-[15px]">{t('log.editSession')}</h3>
-          <button onClick={handleSave} className="text-amber-500 font-semibold text-[15px]">Speichern</button>
+          <button onClick={handleSave} className="text-amber-500 font-semibold text-[15px]">{t('common.save')}</button>
         </div>
 
         <div className="p-5 space-y-4">
           {/* Übung (read-only Info) */}
           <div className="bg-slate-50 rounded-xl p-3">
-            <div className="text-xs text-slate-500">Übung</div>
+            <div className="text-xs text-slate-500">{t('log.exercise')}</div>
             <div className="font-medium">{exercise ? exercise.name : (session.exerciseName || '—')}</div>
           </div>
 
           {/* Datum */}
           <div>
-            <label className="text-sm font-medium block mb-1.5">Datum</label>
+            <label className="text-sm font-medium block mb-1.5">{t('log.date')}</label>
             <input type="date" value={date} onChange={e => setDate(e.target.value)}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
@@ -11588,7 +11609,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
               <Plus size={16} strokeWidth={2.6} /> {t('plan.addEntry')}
             </button>
             <div className="flex gap-2">
-              <button onClick={finishEdit} className="flex-1 bg-[#FF9500] text-white py-3 rounded-full font-semibold active:scale-95 transition">Fertig</button>
+              <button onClick={finishEdit} className="flex-1 bg-[#FF9500] text-white py-3 rounded-full font-semibold active:scale-95 transition">{t('common.done')}</button>
               <button onClick={() => { if (confirm('Plan „' + draft.name + '" löschen?')) deletePlan(draft.id); }}
                 className="px-4 py-3 rounded-full text-rose-600 font-medium border border-rose-200 bg-rose-50 active:bg-rose-100"><Trash2 size={16} /></button>
             </div>
@@ -11769,7 +11790,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
                     <div className="flex items-center gap-5">
                       <div>
                         <div className="text-[17px] font-bold tabular-nums text-slate-800 dark:text-slate-100">{r.succ}/{r.total}</div>
-                        <div className="text-[11px] text-slate-400">Versuche</div>
+                        <div className="text-[11px] text-slate-400">{t('detail.attempts')}</div>
                       </div>
                       {r.checks > 0 && (
                         <div>
@@ -13976,7 +13997,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
               </div>
             )}
             <div className="px-4 py-3 flex items-center gap-3">
-              <label className="text-[15px] w-32 shrink-0">Video</label>
+              <label className="text-[15px] w-32 shrink-0">{t('feedback.video')}</label>
               <input value={dartfish} onChange={e => setDartfish(e.target.value)} inputMode="url"
                 placeholder="https://…"
                 className="flex-1 bg-transparent text-[15px] outline-none text-right placeholder:text-[#C7C7CC]" />
@@ -14145,8 +14166,11 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
           {sportler && meta ? ' · ' : ''}{meta}
         </div>
       )}
+      {/* Nicht orange. Orange heißt in dieser App „hier ist etwas zu tun" —
+          eine Einschätzung ist aber eine Angabe, keine Aufgabe. Auf einer Zahl
+          trägt Orange nur als Ampelmitte, und eine Ampel gibt es hier nicht. */}
       {noten.length > 0 && (
-        <div className="text-[12px] text-[#FF9500] font-medium mt-1">
+        <div className="text-[12px] text-[#8E8E93] font-medium mt-1">
           {noten.map(r => `${t(r.label)} ${f[r.key]}/4`).join(' · ')}
         </div>
       )}
@@ -14456,7 +14480,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         </header>
 
         {b.noten.length > 0 && (
-          <div className="card-surface rounded-2xl px-4 py-3 text-[13px] text-[#FF9500]">
+          <div className="card-surface rounded-2xl px-4 py-3 text-[13px] text-[#8E8E93]">
             {b.noten.map(n => `${n.label} Ø ${n.wert.toFixed(1)}`).join(' · ')}
           </div>
         )}
@@ -16955,7 +16979,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
 
         {/* 07b — Übung (Stammdaten-Infozeile, Parität zu iOS) */}
         <div className="pt-2 space-y-2">
-          <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">Übung</div>
+          <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('log.exercise')}</div>
           <IOSList>
             {exercise.uci_code && <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{exercise.uci_code}</span>}>{t('exercises.number')}</IOSListRow>}
             {exercise.points != null && <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{Number(exercise.points).toFixed(1).replace('.', ',')}</span>}>{t('common.points')}</IOSListRow>}
@@ -17051,8 +17075,8 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                       const newSessions = importPreview.sessions.map((s, idx) => ({ id: 'imp_' + exercise.id + '_' + idx + '_' + Date.now(), exerciseId: exercise.id, athleteId: data._viewingAthleteId || null, date: s.date, entries: s.entries }));
                       setData({ ...data, sessions: [...(data.sessions || []), ...newSessions] });
                       setImportStatus(null); setImportPreview(null);
-                    }} className="bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium">Hinzufügen</button>
-                    <button onClick={() => { setImportStatus(null); setImportPreview(null); }} className="bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium">Verwerfen</button>
+                    }} className="bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium">{t('common.add')}</button>
+                    <button onClick={() => { setImportStatus(null); setImportPreview(null); }} className="bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium">{t('pdfImport.discard')}</button>
                   </div>
                 </div>
               )}
@@ -17242,7 +17266,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
             {/* 02 — HERO: Erfolgsquote (einzige dominante Fläche) */}
             <div className="card-surface rounded-[22px] p-5">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[12px] font-semibold uppercase tracking-wider text-emerald-600">Erfolgsquote</span>
+                <span className="text-[12px] font-semibold uppercase tracking-wider text-emerald-600">{t('detail.successRate')}</span>
                 {chip && (
                   <span className={'text-[12px] font-semibold px-2 py-1 rounded-full tabular-nums ' + chip.cls}>
                     {chip.arrow} {Math.abs(delta)} % · 4 Wochen
@@ -17566,8 +17590,8 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
                       const newSessions = importPreview.sessions.map((s, idx) => ({ id: 'imp_' + exercise.id + '_' + idx + '_' + Date.now(), exerciseId: exercise.id, athleteId: null, date: s.date, entries: s.entries }));
                       setData({ ...data, sessions: [...(data.sessions || []), ...newSessions] });
                       setImportStatus(null); setImportPreview(null);
-                    }} className="bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium">Hinzufügen</button>
-                    <button onClick={() => { setImportStatus(null); setImportPreview(null); }} className="bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium">Verwerfen</button>
+                    }} className="bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium">{t('common.add')}</button>
+                    <button onClick={() => { setImportStatus(null); setImportPreview(null); }} className="bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium">{t('pdfImport.discard')}</button>
                   </div>
                 </div>
               )}
@@ -17931,7 +17955,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
                 <option value="m6">6 Monate</option>
                 <option value="m12">12 Monate</option>
                 <option value="ytd">Dieses Jahr</option>
-                <option value="all">Alle</option>
+                <option value="all">{t('range.all')}</option>
               </select>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -17985,7 +18009,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
                 <IOSListRow onClick={() => onOpenView && onOpenView('wettkampf')}>
                   <div className="flex items-center gap-3">
                     <Trophy size={17} className="text-[#FF9500] shrink-0" />
-                    <span className="text-[15px] font-medium flex-1">Wettkämpfe</span>
+                    <span className="text-[15px] font-medium flex-1">{t('competition.competitions')}</span>
                     <span className="text-[15px] font-semibold text-[#8E8E93] tabular-nums">{statEvents.wk}</span>
                   </div>
                 </IOSListRow>
@@ -18186,7 +18210,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
         {mode === 'uci' && (
           <IOSList header="UCI-Übung">
             <div className="px-4 py-3 flex items-center gap-3">
-              <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">Disziplin</label>
+              <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">{t('pdfImport.discipline')}</label>
               <select value={uciDisc} onChange={e => { setUciDisc(e.target.value); setUciCode(''); setName(''); }}
                 className="flex-1 bg-transparent text-[15px] outline-none appearance-none text-right">
                 {DISCIPLINES.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
@@ -18264,7 +18288,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
                   </div>
                 </div>
                 <button onClick={() => { setUciCode(''); setUciDisc(null); setUciPoints(null); }}
-                  className="text-[13px] text-[#FF3B30] font-medium active:opacity-60 shrink-0">Entfernen</button>
+                  className="text-[13px] text-[#FF3B30] font-medium active:opacity-60 shrink-0">{t('common.remove')}</button>
               </div>
             ) : (
               <div className="px-4 py-3 space-y-2">
@@ -19770,7 +19794,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
         {/* Basis-Infos */}
         <IOSList header="Programm">
           <div className="px-4 py-3 flex items-center gap-3">
-            <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">Name</label>
+            <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">{t('common.name')}</label>
             <input value={name} onChange={e => setName(e.target.value)}
               placeholder={t('programs.namePlaceholder')}
               className="flex-1 bg-transparent text-[15px] outline-none placeholder:text-[#C7C7CC] text-right" />
@@ -19783,7 +19807,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
             </div>
           )}
           <div className="px-4 py-3 flex items-center gap-3">
-            <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">Disziplin</label>
+            <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">{t('pdfImport.discipline')}</label>
             <select value={discipline} onChange={e => setDiscipline(e.target.value)}
               className="flex-1 bg-transparent text-[15px] outline-none appearance-none text-right">
               {DISCIPLINES.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
@@ -19793,7 +19817,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
           {/* Jedes Programm gehoert GENAU EINEM Sportler (Entscheidung 05.10.2026) —
               ohne Zuordnung sahen alle Sportler eines Besitzers dieselben Programme. */}
           <div className="px-4 py-3 flex items-center gap-3">
-            <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">Sportler</label>
+            <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">{t('group.statAthletes')}</label>
             <select value={athleteId || ''} onChange={e => setAthleteId(e.target.value || null)}
               className={'flex-1 bg-transparent text-[15px] outline-none appearance-none text-right ' + (athleteId ? '' : 'text-[#FF3B30]')}>
               <option value="">{t('common.pleaseChoose')}</option>
@@ -20056,6 +20080,12 @@ const WK_VIEW_STATE_KEY = 'artcyc:wk-view:v1';
 // BULK-IMPORT — mehrere PDFs auf einmal als Wettkämpfe übernehmen
 // =============================================================
 function BulkImportModal({ data, athletes, onApply, onClose }) {
+  // ⚠️ Fehlte bis zum 16.12.2026 — die Komponente rief `t(…)` auf, ohne es zu
+  // holen. Beim Öffnen des Mehrfach-PDF-Imports wäre sie mit „t is not
+  // defined" abgestürzt (weiße Seite). Gefunden beim Aufräumen der fest
+  // deutschen Texte, nicht durch den Build: JavaScript merkt so etwas erst
+  // beim Rendern.
+  const { t } = useI18n();
   const [items, setItems] = useState([]); // { filename, parsed, duplicate, error, selected, athleteId }
   const [busy, setBusy] = useState(false);
   // Fest der oben gewählte Sportler (wie Editor/Erfassen): gespeichert wird nur dessen
@@ -20218,11 +20248,11 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
       <div className="bg-white dark:bg-[#1c1c1e] rounded-t-3xl sm:rounded-3xl w-full max-w-2xl max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}>
         <div className="px-4 py-3 flex items-center justify-between border-b border-slate-200/60 dark:border-slate-800">
-          <button onClick={onClose} className="text-[#007AFF] font-medium text-[15px]">Abbrechen</button>
+          <button onClick={onClose} className="text-[#007AFF] font-medium text-[15px]">{t('common.cancel')}</button>
           <span className="font-semibold text-[15px]">{t('pdfImport.severalPdfs')}</span>
           <button onClick={apply} disabled={selectedCount === 0}
             className="text-[#FF9500] font-semibold text-[15px] disabled:opacity-30">
-            {selectedCount > 0 ? selectedCount + ' anlegen' : 'Anlegen'}
+            {selectedCount > 0 ? `${selectedCount} ${t('common.add')}` : t('common.add')}
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
@@ -20559,7 +20589,7 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
                 <Trophy size={18} className="text-[#FF9500] shrink-0" />
                 <span><span className="block text-[15px] font-medium">{t('competition.scoreOnly')}</span><span className="block text-[12px] text-slate-500">{t('competition.scoreOnlyHint')}</span></span>
               </button>
-              <button onClick={() => setChooser(false)} className="w-full py-2.5 rounded-xl text-[15px] font-medium text-slate-500 active:opacity-60">Abbrechen</button>
+              <button onClick={() => setChooser(false)} className="w-full py-2.5 rounded-xl text-[15px] font-medium text-slate-500 active:opacity-60">{t('common.cancel')}</button>
             </div>
           </div>
         )}
@@ -20575,7 +20605,7 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-medium text-slate-500 block mb-1">Datum</label>
+                  <label className="text-xs font-medium text-slate-500 block mb-1">{t('log.date')}</label>
                   <input type="date" value={endForm.date} onChange={e => setEndForm({ ...endForm, date: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
                 <div>
@@ -20584,11 +20614,11 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
                 </div>
               </div>
               <div>
-                <label className="text-xs font-medium text-slate-500 block mb-1">Ort</label>
+                <label className="text-xs font-medium text-slate-500 block mb-1">{t('pdfImport.location')}</label>
                 <input value={endForm.location} onChange={e => setEndForm({ ...endForm, location: e.target.value })} placeholder={t('competition.locationPlaceholder')} className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
               <div className="flex gap-2 pt-1">
-                <button onClick={() => setEndForm(null)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">Abbrechen</button>
+                <button onClick={() => setEndForm(null)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">{t('common.cancel')}</button>
                 <button
                   disabled={!endForm.name.trim() || !endForm.endergebnis.trim()}
                   onClick={() => {
@@ -20598,7 +20628,7 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
                     setData({ ...data, competitions: [...(data.competitions || []), comp] });
                     setEndForm(null);
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-medium text-sm disabled:opacity-40">Speichern</button>
+                  className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-medium text-sm disabled:opacity-40">{t('common.save')}</button>
               </div>
             </div>
           </div>
@@ -21133,7 +21163,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
         <div className="font-semibold text-[17px] text-slate-900 dark:text-white tabular-nums">
           {edge ? 'Abzüge erfassen' : `Übung ${idx} / ${exs.length}`}
         </div>
-        <button onClick={onClose} className="text-[#FF9500] text-[17px] font-semibold active:opacity-60 px-1">Fertig</button>
+        <button onClick={onClose} className="text-[#FF9500] text-[17px] font-semibold active:opacity-60 px-1">{t('common.done')}</button>
       </div>
       {/* Übungs-Kopf */}
       <div className="text-center px-4 pt-3 shrink-0">
@@ -21189,7 +21219,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
       <div className={'px-4 space-y-2.5 shrink-0 ' + (edge ? 'hidden' : '')}>
         <div className="bg-white dark:bg-white/5 ring-1 ring-black/5 dark:ring-white/10 rounded-2xl p-3">
           <div className="flex justify-between items-center mb-2">
-            <span className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wide">Schwierigkeit</span>
+            <span className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wide">{t('detail.difficulty')}</span>
             {schw > 0 && <span className="text-slate-900 dark:text-white text-xs font-semibold tabular-nums">−{schw.toFixed(1).replace('.', ',')} Pkt</span>}
           </div>
           {gesamt ? (
@@ -21956,7 +21986,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
             <div className="space-y-2">
               <button onClick={applyAsReplacement} className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-medium text-sm">{t('common.replace')}</button>
               <button onClick={applyAsAdditional} className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 dark:text-slate-100 font-medium text-sm">{t('editor.addAnyway')}</button>
-              <button onClick={() => setDupModal(null)} className="w-full py-2.5 rounded-xl text-slate-500 dark:text-slate-400 font-medium text-sm">Verwerfen</button>
+              <button onClick={() => setDupModal(null)} className="w-full py-2.5 rounded-xl text-slate-500 dark:text-slate-400 font-medium text-sm">{t('pdfImport.discard')}</button>
             </div>
           </div>
         </div>
@@ -22177,7 +22207,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
           </div>
           {!istDurchlauf && (<>
           <div>
-            <label className="text-xs font-medium text-slate-500 block mb-1">Ort</label>
+            <label className="text-xs font-medium text-slate-500 block mb-1">{t('pdfImport.location')}</label>
             <input value={location} onChange={e => setLocation(e.target.value)}
               placeholder={t('competition.locationPlaceholder')}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
@@ -22189,7 +22219,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
               className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
           <div>
-            <label className="text-xs font-medium text-slate-500 block mb-1">Startnummer</label>
+            <label className="text-xs font-medium text-slate-500 block mb-1">{t('detail.startNumber')}</label>
             <input value={startNr} onChange={e => setStartNr(e.target.value)}
               placeholder={t('field.startNrPlaceholder')}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
@@ -22214,7 +22244,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
             </div>
           ))}
           <div>
-            <label className="text-xs font-medium text-slate-500 block mb-1">Programm</label>
+            <label className="text-xs font-medium text-slate-500 block mb-1">{t('detail.program')}</label>
             {pendingNewProgram ? (
               <div className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 text-sm text-slate-700">
                 <span><strong>{pendingNewProgram.name}</strong> · {(pendingNewProgram.exercises || []).length} Übungen</span>
@@ -22732,7 +22762,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
           <thead>
             <tr className="border-b border-slate-200 text-slate-500">
               <th className="text-left py-2 px-1 font-medium w-7">#</th>
-              <th className="text-left py-2 px-1 font-medium">Übung</th>
+              <th className="text-left py-2 px-1 font-medium">{t('log.exercise')}</th>
               <th className="py-2 px-1 font-medium w-12">{t('common.pts')}</th>
               <th className="py-2 px-1 font-medium w-10" title="Kreuz (0,2)">x</th>
               <th className="py-2 px-1 font-medium w-10" title="Welle (0,5)">~</th>
@@ -22837,7 +22867,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
             <div className="font-semibold text-slate-900">-{result.abzugAusfuehrung.toFixed(2)}</div>
           </div>
           <div>
-            <div className="text-slate-500">Schwierigkeit</div>
+            <div className="text-slate-500">{t('detail.difficulty')}</div>
             <div className="font-semibold text-slate-900">-{result.abzugSchwierigkeit.toFixed(2)}</div>
           </div>
           <div>
@@ -23231,7 +23261,7 @@ function AdminUserPanel({ open, user, onClose, onMutated }) {
               )}
             </div>
             <div className="px-4 py-3 flex items-center justify-between gap-3">
-              <span className="text-[15px] text-[#3C3C43]">Name</span>
+              <span className="text-[15px] text-[#3C3C43]">{t('common.name')}</span>
               {editName ? (
                 <div className="flex items-center gap-2 flex-1 ml-3">
                   <input value={newName} onChange={e => setNewName(e.target.value)}
@@ -23246,7 +23276,7 @@ function AdminUserPanel({ open, user, onClose, onMutated }) {
               )}
             </div>
             <div className="px-4 py-3 flex items-center justify-between gap-3">
-              <span className="text-[15px] text-[#3C3C43]">Rolle</span>
+              <span className="text-[15px] text-[#3C3C43]">{t('settings.role')}</span>
               <div className="flex gap-1">
                 {['athlete', 'coach', 'admin'].map(r => (
                   <button key={r} onClick={() => run('Rolle gesetzt: ' + r, () => adminSetRole(user.id, r))}
@@ -23385,9 +23415,9 @@ function AdminUserPanel({ open, user, onClose, onMutated }) {
               </p>
               <div className="flex gap-2">
                 <button onClick={() => setConfirmDelete(false)}
-                  className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">Abbrechen</button>
+                  className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">{t('common.cancel')}</button>
                 <button onClick={() => { setConfirmDelete(false); doDelete(); }}
-                  className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-medium text-sm">Löschen</button>
+                  className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-medium text-sm">{t('common.delete')}</button>
               </div>
             </div>
           </div>
@@ -24351,7 +24381,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                     <input type="checkbox" checked={moveSessions} onChange={e => setMoveSessions(e.target.checked)} className="w-5 h-5 accent-[#FF9500]" />
                   </label>
                   <label className="flex items-center justify-between px-4 py-3 border-t border-[#C6C6C8]/40 cursor-pointer">
-                    <span className="text-[15px]">Wettkämpfe</span>
+                    <span className="text-[15px]">{t('competition.competitions')}</span>
                     <input type="checkbox" checked={moveComps} onChange={e => setMoveComps(e.target.checked)} className="w-5 h-5 accent-[#FF9500]" />
                   </label>
                 </div>
@@ -24839,7 +24869,7 @@ function TeamInviteModal({ team, onClose }) {
         <div className="px-4 py-3 border-b border-[#C6C6C8]/40 flex items-center justify-between">
           <span className="w-12" />
           <h3 className="font-semibold text-[17px]">{t('teams.inviteTitle')}</h3>
-          <button onClick={onClose} className="text-[#FF9500] font-semibold text-[15px] w-12 text-right">Fertig</button>
+          <button onClick={onClose} className="text-[#FF9500] font-semibold text-[15px] w-12 text-right">{t('common.done')}</button>
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-4">
           <p className="text-[15px] px-2">Team „{team.name}" ist angelegt. Wer soll dazu?</p>
@@ -25143,7 +25173,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
                         </span>
                       </button>
                       <div className="flex items-center gap-2 mt-2 pl-8">
-                        <span className="text-[12px] text-[#8E8E93]">Datum</span>
+                        <span className="text-[12px] text-[#8E8E93]">{t('log.date')}</span>
                         <input type="date" value={dates[c.id] || ''}
                           onChange={e => setDates({ ...dates, [c.id]: e.target.value })}
                           className="text-[13px] bg-transparent outline-none border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1" />
@@ -25529,7 +25559,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
           <label className="text-xs font-medium text-slate-500">Wettkämpfe auswählen ({selected.length}/{filtered.length})</label>
           {filtered.length > 0 && (
             <div className="flex gap-2 text-[13px] font-medium">
-              <button onClick={() => setChosen(new Set(filtered.map(c => c.id)))} className="text-[#007AFF] active:opacity-60">Alle</button>
+              <button onClick={() => setChosen(new Set(filtered.map(c => c.id)))} className="text-[#007AFF] active:opacity-60">{t('range.all')}</button>
               <span className="text-slate-300">·</span>
               <button onClick={() => setChosen(new Set())} className="text-[#007AFF] active:opacity-60">{t('common.none')}</button>
             </div>
@@ -26151,7 +26181,7 @@ function WettkampfDetail({ competition, program, athlete, competitions = [], pro
           {/* Übungs-Liste read-only */}
           <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold">Übungen</h3>
+              <h3 className="font-semibold">{t('nav.uebungen')}</h3>
               {(() => {
                 // Stand vorher über der zweiten, nach Abzug sortierten Liste — die ist
                 // weg (dieselben Übungen doppelt), die Kennzahl bleibt.
