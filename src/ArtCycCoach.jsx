@@ -9193,6 +9193,82 @@ function TrainingHeatmap({ sessions }) {
   );
 }
 
+/**
+ * Ein Fehlerzeichen als gezeichnetes Symbol — ✕ ∿ | ○.
+ *
+ * Ruben am 16.12.2026 über die Wettkampf-Abzüge im Web: „Die Anzahl der Wellen
+ * und so, das ist Wellen und X zusammengefasst und keine Ahnung was. Das ist
+ * voll unübersichtlich. Da muss es eher so sein wie in der App."
+ *
+ * Vorher stand dort schlichter Text („x×1 ~×1"), bei dem Zeichen und Zahl
+ * ineinanderliefen. Die native App zeichnet die Zeichen (MarkShape in
+ * WettkampfEditorView.swift:1439) — dieselben Formen und Proportionen hier,
+ * damit beide Apps dasselbe Bild ergeben.
+ */
+function Fehlerzeichen({ art, groesse = 12 }) {
+  const s = groesse;
+  const strich = { stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round',
+                   strokeLinejoin: 'round', fill: 'none' };
+  // Die Pfade spiegeln MarkShape: Kreuz um 10 % eingerückt, Welle auf 56 %
+  // Höhe gestaucht, Strich mittig senkrecht, Kreis um 6 % eingerückt.
+  const r = s * 0.10, m = s / 2, e = s - r;
+  return (
+    <svg width={s} height={s} viewBox={`0 0 ${s} ${s}`} aria-hidden="true" className="shrink-0">
+      {art === 'cross' && <>
+        <path d={`M${r} ${r} L${e} ${e}`} {...strich} />
+        <path d={`M${e} ${r} L${r} ${e}`} {...strich} />
+      </>}
+      {art === 'wave' && (
+        <path d={`M0 ${m} C${s * 0.25} ${s * 0.22}, ${m - s * 0.25} ${s * 0.22}, ${m} ${m}`
+                 + ` C${m + s * 0.25} ${s * 0.78}, ${s - s * 0.25} ${s * 0.78}, ${s} ${m}`}
+          {...strich} />
+      )}
+      {art === 'bar' && <path d={`M${m} 0 L${m} ${s}`} {...strich} />}
+      {art === 'circle' && (
+        <circle cx={m} cy={m} r={m - s * 0.06} {...strich} />
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Die getippten Fehlerzeichen einer Übung, je Kampfgericht gruppiert.
+ * Spiegel von `MarkLine` (WettkampfEditorView.swift:1526).
+ */
+function Zeichenzeile({ gruppen = [], klein = false }) {
+  const hatWas = gruppen.some(g => g && (g.cross || g.wave || g.bar || g.circle
+    || g.schwPct || g.taktischePunkte));
+  if (!hatWas) return null;
+  const gr = klein ? 11 : 13;
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+      {gruppen.map((g, i) => {
+        const e = g || {};
+        const teile = [
+          ['cross', e.cross], ['wave', e.wave], ['bar', e.bar], ['circle', e.circle],
+        ].filter(([, n]) => Number(n) > 0);
+        const leer = teile.length === 0 && !e.schwPct && !e.taktischePunkte;
+        return (
+          <span key={i} className="flex items-center gap-2">
+            {/* Trenner zwischen den Kampfgerichten — sonst verschmelzen sie. */}
+            {i > 0 && <span className="text-[#C7C7CC] select-none">·</span>}
+            {leer ? <span className="text-[12px] text-[#C7C7CC]">–</span> : null}
+            {teile.map(([art, n]) => (
+              <span key={art} className="flex items-center gap-1 text-[#FF9500]">
+                <Fehlerzeichen art={art} groesse={gr} />
+                <span className="text-[12px] font-medium tabular-nums text-[#8E8E93]">{n}</span>
+              </span>
+            ))}
+            {Number(e.schwPct) > 0 && (
+              <span className="text-[12px] font-semibold tabular-nums">{e.schwPct} %</span>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 function StatCard({ icon: Icon, label, value, sub, color = 'sky', size = 'normal' }) {
   // Farb-Map: jede Farbe deckt Hintergrund, Akzent (Icon + Label) und Border ab.
   // Bei dunklen Modi greift dark:* damit die Cards auf dem dunklen Dashboard
@@ -26424,45 +26500,58 @@ function WettkampfDetail({ competition, program, athlete, competitions = [], pro
             </div>
             <div className="space-y-1.5">
               {effProgram.exercises.map((ex, idx) => {
-                const e = entries[idx] || {};
-                const exec = calcExerciseDeduction(e);
-                const schw = calcExerciseSchwierigkeit(e, ex);
-                const total = exec + schw;
+                // Alle gewerteten Kampfgerichte nebeneinander, wie in der nativen
+                // App (WettkampfView.swift:659). Vorher zeigte diese Liste nur das
+                // oben umgeschaltete — man musste hin und her springen, um zu
+                // sehen, wo die Abzüge herkamen.
+                const zeigTabellen = gesamt ? [kgTables[gesamtIdx]] : kgTables.slice(0, kgN);
+                const proKg = zeigTabellen.map(tb => (tb || [])[idx] || {});
+                const abzugProKg = proKg.map((w, i) =>
+                  calcExerciseDeduction(w) + calcExerciseSchwierigkeit(w, ex));
+                const total = abzugProKg.reduce((s, x) => s + x, 0);
                 // Boolesch — sonst rendert React bei lauter Nullen eine einzelne „0".
-                const hasAnyValue = !!(e.cross || e.wave || e.bar || e.circle || e.schwPct);
-                const isTaktisch = Number(e.taktischePunkte || 0) > 0 && Number(e.taktischePunkte) !== Number(ex.points);
+                const hasAnyValue = proKg.some(w =>
+                  !!(w.cross || w.wave || w.bar || w.circle || w.schwPct));
+                const takt = proKg.find(w => Number(w.taktischePunkte || 0) > 0
+                  && Number(w.taktischePunkte) !== Number(ex.points));
                 return (
                   <div key={ex.id || idx}
                     className={'rounded-lg p-2.5 ' + (hasAnyValue ? 'bg-rose-50' : 'bg-slate-50')}>
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-3">
+                      {/* Die laufende Nummer als eigene Spalte. Ruben am
+                          16.12.2026: „Übung 8 und so, das ist so ganz klein und
+                          versteckt." In der nativen App steht sie halbfett in
+                          fester Breite links — hier genauso. */}
+                      <span className="text-[15px] font-semibold tabular-nums text-[#8E8E93] w-7 shrink-0 pt-0.5">
+                        {ex.nr || idx + 1}
+                      </span>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 text-xs flex-wrap">
-                          <span className="text-slate-500">#{ex.nr || idx + 1}</span>
-                          {ex.code && <span className="text-[10px] text-slate-400">{ex.code}</span>}
-                          <span className="text-slate-500">·</span>
-                          {isTaktisch ? (
+                        <div className="text-[15px] font-medium leading-tight">{localizedExerciseName(ex)}</div>
+                        <div className="flex items-center gap-1.5 text-[12px] text-[#8E8E93] mt-0.5 flex-wrap">
+                          {ex.code && <span className="tabular-nums">{ex.code}</span>}
+                          {ex.code && <span>·</span>}
+                          {takt ? (
                             <span>
-                              <span className="text-slate-400 line-through">{Number(ex.points).toFixed(1)}</span>
-                              <span className="text-slate-900 dark:text-white font-semibold ml-1">→ {Number(e.taktischePunkte).toFixed(1)} Pkt</span>
+                              <span className="line-through">{Number(ex.points).toFixed(1)}</span>
+                              <span className="text-slate-900 dark:text-white font-semibold ml-1">
+                                → {Number(takt.taktischePunkte).toFixed(1)} {t('common.pts')}
+                              </span>
                               <span className="ml-1 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase font-bold tracking-wide">T</span>
                             </span>
                           ) : (
-                            <span className="text-slate-700 font-medium">{Number(ex.points).toFixed(1)} Pkt</span>
+                            <span className="tabular-nums">{Number(ex.points).toFixed(1)} {t('common.pts')}</span>
                           )}
                         </div>
-                        <div className="text-sm font-medium leading-tight mt-0.5">{localizedExerciseName(ex)}</div>
-                        {hasAnyValue && (
-                          <div className="flex flex-wrap gap-2 mt-1.5 text-xs">
-                            {e.cross > 0 && <span className="text-slate-700"><strong>x</strong>×{e.cross}</span>}
-                            {e.wave > 0 && <span className="text-slate-700"><strong>~</strong>×{e.wave}</span>}
-                            {e.bar > 0 && <span className="text-slate-700"><strong>|</strong>×{e.bar}</span>}
-                            {e.circle > 0 && <span className="text-rose-700"><strong>○</strong>×{e.circle}</span>}
-                            {e.schwPct > 0 && <span className="text-amber-700"><strong>{t('common.diffShort')}</strong> {e.schwPct}%</span>}
-                          </div>
-                        )}
+                        <Zeichenzeile gruppen={proKg} />
                       </div>
-                      <div className={'text-sm font-bold shrink-0 ' + (total > 0 ? 'text-rose-600' : 'text-slate-300')}>
-                        {total > 0 ? '-' + total.toFixed(2) : '0'}
+                      {/* Ein Wert je Kampfgericht, wie auf dem Papierbogen. */}
+                      <div className="text-right shrink-0 tabular-nums">
+                        {abzugProKg.map((d, i) => (
+                          <div key={i}
+                            className={'text-[14px] ' + (d > 0 ? 'font-semibold text-rose-600' : 'text-[#C7C7CC]')}>
+                            {d > 0 ? '−' + d.toFixed(2) : '0'}
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
