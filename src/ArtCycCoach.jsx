@@ -23686,6 +23686,27 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
       ))
     : [];
 
+  // ---- Suche in den Profilen ----
+  // Als Admin stehen hier alle Konten: die Liste wird schnell zu lang, um
+  // jemanden mit dem Auge zu finden. Gesucht wird über Vor-/Nachname, Verein
+  // und E-Mail; ohne Groß/Klein und ohne Akzente, damit „Muller" auch „Müller"
+  // findet. Jedes getippte Wort muss irgendwo vorkommen, Reihenfolge egal.
+  const [profilSuche, setProfilSuche] = useState('');
+  const [aktionenFuer, setAktionenFuer] = useState(null);   // Sportler, dessen Aktionen offen sind
+  const normProfil = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const suchWorte = normProfil(profilSuche).split(/\s+/).filter(Boolean);
+  const passtZurSuche = useCallback((a) => {
+    if (!suchWorte.length) return true;
+    const heuhaufen = normProfil([a?.name, a?.last_name, a?.email, a?.notes].filter(Boolean).join(' '));
+    return suchWorte.every(w => heuhaufen.includes(w));
+  }, [suchWorte.join(' ')]);
+  const sucheAktiv = suchWorte.length > 0;
+  const gefilterteManaged = managedAthletes.filter(passtZurSuche);
+  const gefilterteAndere = otherAthletesAdminView.filter(passtZurSuche);
+  const gesamtZahl = (myAthlete ? 1 : 0) + managedAthletes.length + otherAthletesAdminView.length;
+  const trefferGesamt = (myAthlete && passtZurSuche(myAthlete) ? 1 : 0)
+    + gefilterteManaged.length + gefilterteAndere.length;
+
   // ---- Teams (Formationen) ----
   const [teamMembers, setTeamMembers] = useState([]);
   const [teamEditing, setTeamEditing] = useState(null);   // Team-Objekt oder null
@@ -23941,7 +23962,13 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     window.location.reload();
   };
 
-  const renderAthleteCard = (a, badges) => {
+  // Alle Aktionen eines Sportlers an einer Stelle. Früher hing jede davon als
+  // eigener Knopf an der Zeile — bis zu acht Stück, zwei Reihen hoch. Ruben am
+  // 16.12.2026: „Ich brauche hier nicht 1000 Knöpfe. Das kannst du auch alles
+  // zusammenfassen in Aktionen, dann ploppt es auf. Viel zu unübersichtlich."
+  // Jetzt baut diese Funktion die Liste, die Zeile zeigt nur noch „⋯".
+  const athletAktionen = (a) => {
+    if (!a) return [];
     const isMine = a.auth_user_id === myUserId;
     const isManagedByMe = a.created_by_coach_id === myUserId || myCoachAthleteIds.has(a.id);
     const linkedToUser = !!a.auth_user_id;
@@ -23951,11 +23978,67 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     // Wer kann Code generieren?
     // - Trainer/Admin auf einem managed Athleten ohne Account → für Sportler-Claim
     // - Sportler auf seinem eigenen Eintrag ohne Coach → um Trainer einzuladen
-    const canGenerateCode =
-      (isManagedByMe && !linkedToUser) ||
-      (isMine && !linkedToCoach);
+    const canGenerateCode = (isManagedByMe && !linkedToUser) || (isMine && !linkedToCoach);
+    const liste = [];
+
+    if (!isMine && (isManagedByMe || isAdmin) && onPickAthlete) {
+      liste.push({ label: t('athletes.viewData'), icon: BarChart3, onClick: () => onPickAthlete(a.id) });
+    }
+    if (canEdit) {
+      liste.push({ label: t('common.edit'), icon: Edit2, onClick: () => setEditing(a) });
+    }
+    if (canGenerateCode) {
+      liste.push(a.claim_code
+        ? { label: t('athletes.revokeCode'), icon: KeyRound, destructive: true, onClick: () => onClearCode(a.id) }
+        : { label: !linkedToUser ? t('athletes.generateCodeForAthlete') : t('athletes.inviteCoach'),
+            icon: KeyRound, onClick: () => onGenerateCode(a.id) });
+    }
+    // Platzhalter (ohne Login) in ein echtes Konto zusammenführen.
+    if ((isManagedByMe || isAdmin) && !linkedToUser && a.type !== 'team') {
+      liste.push({ label: t('athletes.mergeWithAccount'), icon: Users, onClick: () => setMergeSource(a) });
+    }
+    // Trainings/Wettkämpfe auf einen anderen Sportler/ein Team verschieben —
+    // Quelle bleibt bestehen (Simon-Fall: Daten importiert, dann Team angelegt).
+    if (canEdit) {
+      liste.push({ label: t('athletes.moveData'), icon: Send,
+        onClick: () => { setMoveSource(a); setMoveSessions(true); setMoveComps(true); } });
+    }
+    // Eigener Sportler-Eintrag: „Trainer verwalten" springt in Einstellungen
+    // UND scrollt direkt zur „Meine Trainer"-Sektion.
+    if (isMine && setView) {
+      liste.push({ label: t('athletes.manageCoaches'), icon: UserCog, onClick: () => {
+        setView('einstellungen');
+        // requestAnimationFrame zweimal, damit React den View gemountet hat,
+        // bevor wir das DOM-Element suchen.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const el = document.getElementById('settings-coaches');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }));
+      } });
+    }
+    if (isOwner && (linkedToUser || a.email)) {
+      liste.push({ label: t('admin.manageAccount'), icon: Crown, onClick: () => openAdminFor(a) });
+    }
+    if (canDelete) {
+      liste.push({ label: t('common.delete'), icon: Trash2, destructive: true, onClick: () => onDeleteAthlete(a) });
+    }
+    return liste;
+  };
+
+  const renderAthleteCard = (a, badges) => {
+    const isMine = a.auth_user_id === myUserId;
+    const isManagedByMe = a.created_by_coach_id === myUserId || myCoachAthleteIds.has(a.id);
+    const linkedToUser = !!a.auth_user_id;
+    const linkedToCoach = !!a.created_by_coach_id;
+    const aktionen = athletAktionen(a);
+    // Tippen auf die Zeile öffnet die Daten — die Aktion, die man am
+    // häufigsten will. Alles andere liegt hinter „⋯".
+    const zeileOeffnet = !isMine && (isManagedByMe || isAdmin) && onPickAthlete
+      ? () => onPickAthlete(a.id) : null;
     return (
-      <div key={a.id} className="px-4 py-3.5">
+      <div key={a.id}
+        onClick={zeileOeffnet || undefined}
+        className={'px-4 py-3.5' + (zeileOeffnet ? ' cursor-pointer active:bg-black/[0.04] dark:active:bg-white/[0.06] transition' : '')}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -24010,81 +24093,11 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
               </div>
             )}
           </div>
-          {(canEdit || isOwner) && (
-            <div className="flex gap-1">
-              {isOwner && (linkedToUser || a.email) && (
-                <button onClick={() => openAdminFor(a)}
-                  className="p-2 text-[#FF9500] active:bg-[#D1D1D6]/40 rounded-full"
-                  title={t('admin.manageAccount')}>
-                  <Crown size={16} />
-                </button>
-              )}
-              {canEdit && (
-                <button onClick={() => setEditing(a)}
-                  className="p-2 text-[#007AFF] active:bg-[#D1D1D6]/40 rounded-full">
-                  <Edit2 size={16} />
-                </button>
-              )}
-              {canDelete && (
-                <button onClick={() => onDeleteAthlete(a)}
-                  className="p-2 text-[#FF3B30] active:bg-[#D1D1D6]/40 rounded-full">
-                  <Trash2 size={16} />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="mt-2 flex gap-2 flex-wrap items-center">
-          {/* "Daten ansehen / verwalten" → wechselt die ganze App in die
-              Sicht dieses Athleten (Trainer arbeitet dann FÜR ihn). */}
-          {!isMine && (isManagedByMe || isAdmin) && onPickAthlete && (
-            <button onClick={() => onPickAthlete(a.id)}
-              className="text-[13px] bg-slate-100 text-slate-800 px-3 py-1.5 rounded-full font-medium active:opacity-70 flex items-center gap-1.5">
-              <BarChart3 size={13} /> {t('athletes.viewData')}
-            </button>
-          )}
-          {canGenerateCode && (
-            a.claim_code ? (
-              <button onClick={() => onClearCode(a.id)} disabled={busy}
-                className="text-[13px] text-[#FF3B30] px-2 py-1 active:opacity-70 font-medium">
-                {t('athletes.revokeCode')}
-              </button>
-            ) : (
-              <button onClick={() => onGenerateCode(a.id)} disabled={busy}
-                className="text-[13px] bg-amber-100 text-amber-900 px-3 py-1.5 rounded-full font-medium active:opacity-70 flex items-center gap-1.5">
-                <KeyRound size={13} /> {!linkedToUser ? t('athletes.generateCodeForAthlete') : t('athletes.inviteCoach')}
-              </button>
-            )
-          )}
-          {/* Platzhalter (ohne Login) in ein echtes Konto zusammenführen. */}
-          {(isManagedByMe || isAdmin) && !linkedToUser && a.type !== 'team' && (
-            <button onClick={() => setMergeSource(a)} disabled={busy}
-              className="text-[13px] bg-slate-100 text-slate-800 px-3 py-1.5 rounded-full font-medium active:opacity-70 flex items-center gap-1.5">
-              <Users size={13} /> {t('athletes.mergeWithAccount')}
-            </button>
-          )}
-          {/* Trainings/Wettkämpfe auf einen anderen Sportler/ein Team verschieben —
-              Quelle bleibt bestehen (Simon-Fall: Daten importiert, dann Team angelegt). */}
-          {canEdit && (
-            <button onClick={() => { setMoveSource(a); setMoveSessions(true); setMoveComps(true); }} disabled={busy}
-              className="text-[13px] bg-slate-100 text-slate-800 px-3 py-1.5 rounded-full font-medium active:opacity-70 flex items-center gap-1.5">
-              <Send size={13} /> {t('athletes.moveData')}
-            </button>
-          )}
-          {/* Eigener Sportler-Eintrag: „Trainer verwalten" springt in
-              Einstellungen UND scrollt direkt zur „Meine Trainer"-Sektion. */}
-          {isMine && setView && (
-            <button onClick={() => {
-              setView('einstellungen');
-              // requestAnimationFrame zweimal, damit React den View
-              // gemountet hat, bevor wir das DOM-Element suchen.
-              requestAnimationFrame(() => requestAnimationFrame(() => {
-                const el = document.getElementById('settings-coaches');
-                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }));
-            }}
-              className="text-[13px] bg-amber-100 text-amber-900 px-3 py-1.5 rounded-full font-medium active:opacity-70 flex items-center gap-1.5">
-              <UserCog size={13} /> {t('athletes.manageCoaches')}
+          {aktionen.length > 0 && (
+            <button onClick={(e) => { e.stopPropagation(); setAktionenFuer(a); }}
+              className="p-2 -mr-1 text-[#8E8E93] active:bg-[#D1D1D6]/40 rounded-full shrink-0"
+              aria-label={t('athletes.actions')} title={t('athletes.actions')}>
+              <MoreHorizontal size={20} />
             </button>
           )}
         </div>
@@ -24136,25 +24149,52 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
         </div>
       )}
 
+      {/* Suchfeld — erst ab einer Liste, die man nicht mehr überblickt. */}
+      {gesamtZahl >= 8 && (
+        <div className="relative px-1">
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8E8E93] pointer-events-none" />
+          <input
+            value={profilSuche}
+            onChange={e => setProfilSuche(e.target.value)}
+            placeholder={t('athletes.searchPlaceholder')}
+            className="w-full bg-black/[0.04] dark:bg-white/[0.06] rounded-xl pl-10 pr-9 py-2.5 text-[15px] outline-none focus:ring-2 focus:ring-[#FF9500]/40" />
+          {profilSuche && (
+            <button onClick={() => setProfilSuche('')}
+              aria-label={t('common.cancel')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#8E8E93] active:opacity-60">
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Eigener Sportler-Eintrag */}
-      {myAthlete && (
+      {myAthlete && passtZurSuche(myAthlete) && (
         <IOSList header={t('athletes.sectionMyProfile')}>
           {renderAthleteCard(myAthlete, <IOSTag color="blue">{t('athletes.tagMe')}</IOSTag>)}
         </IOSList>
       )}
 
       {/* Vom User verwaltete Sportler */}
-      {managedAthletes.length > 0 && (
+      {gefilterteManaged.length > 0 && (
         <IOSList header={t('athletes.sectionManagedByMe')}>
-          {managedAthletes.map(a => renderAthleteCard(a, null))}
+          {gefilterteManaged.map(a => renderAthleteCard(a, null))}
         </IOSList>
       )}
 
       {/* Admin-Sicht: alle anderen */}
-      {isAdmin && otherAthletesAdminView.length > 0 && (
+      {isAdmin && gefilterteAndere.length > 0 && (
         <IOSList header={t('athletes.sectionAdminOthers')}>
-          {otherAthletesAdminView.map(a => renderAthleteCard(a, null))}
+          {gefilterteAndere.map(a => renderAthleteCard(a, null))}
         </IOSList>
+      )}
+
+      {/* Nichts gefunden — sonst steht man vor einer leeren Seite und
+          weiß nicht, ob die Suche greift oder die Daten fehlen. */}
+      {sucheAktiv && trefferGesamt === 0 && (
+        <div className="text-center text-[15px] text-[#8E8E93] py-8">
+          {t('athletes.searchNoHits', { q: profilSuche })}
+        </div>
       )}
 
       {/* Teams (Formationen 2er/4er/6er) */}
@@ -24251,6 +24291,15 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
       {inviteTeam && (
         <TeamInviteModal team={inviteTeam} onClose={async () => { setInviteTeam(null); await refreshAthletes(); }} />
       )}
+
+      {/* Alle Aktionen eines Sportlers in einem Blatt statt acht Knöpfen
+          an der Zeile. */}
+      <ActionSheet
+        open={!!aktionenFuer}
+        onClose={() => setAktionenFuer(null)}
+        title={aktionenFuer?.name}
+        message={aktionenFuer?.notes || aktionenFuer?.email || null}
+        actions={athletAktionen(aktionenFuer)} />
 
       {showJoinTeam && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40"
