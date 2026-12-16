@@ -15534,8 +15534,15 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // Einladungen per E-Mail — das Gegenstück zum Code: gezielt an eine Adresse,
   // einmal einlösbar, mit Rolle schon vorab.
   const [einladungen, setEinladungen] = useState([]);
-  const [einladenOffen, setEinladenOffen] = useState(false);
-  useZurueckSchliesst(einladenOffen, () => setEinladenOffen(false));
+  // Vor dem E-Mail-Feld steht seit 16.12.2026 die Frage, WIE eingeladen wird.
+  // Vorher lagen die drei Wege als drei Abschnitte untereinander auf der Seite:
+  // Wer einladen wollte, tippte oben und musste dann suchen, wohin es ihn
+  // geschoben hatte. Ruben: „dann springt es nur hier so komisch runter.
+  // Ich möchte richtig angeleitet werden." Jetzt: ein Knopf, ein Fenster,
+  // drei Wege mit je einem Satz — und der gewählte Weg sagt den nächsten
+  // Schritt. 'wahl' | 'link' | 'code' | null
+  const [wegOffen, setWegOffen] = useState(null);
+  useZurueckSchliesst(!!wegOffen, () => setWegOffen(null));
   // Eine Adresse je Eintrag, nicht ein Text mit Trennzeichen (15.12.2026).
   const [adressen, setAdressen] = useState([]);
   const [einladeRolle, setEinladeRolle] = useState('sportler');
@@ -16044,9 +16051,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             ist: der Code ist für den Raum, in dem alle sitzen. */}
         {!nurAnzeige && verwaltet(detail) && (
           <IOSList header={t('group.inviteSection')} footer={t('group.inviteFooter')}>
-            <IOSListRow onClick={() => { setEinladenOffen(true); setFehler(''); setEinladeInfo(''); }}>
+            <IOSListRow onClick={() => { setWegOffen('wahl'); setFehler(''); setEinladeInfo(''); }}>
               <span className="flex items-center gap-3">
-                <Mail size={18} className="text-[#FF9500] shrink-0" />
+                <UserPlus size={18} className="text-[#FF9500] shrink-0" />
                 <span className="text-[15px] text-[#FF9500] font-medium">{t('group.invite')}</span>
               </span>
             </IOSListRow>
@@ -16084,37 +16091,14 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           </IOSList>
         )}
 
-        {!nurAnzeige && verwaltet(detail) && (
-          <IOSList header={t('group.code')} footer={t('group.codeFooter')}>
-            {/* Der Link ist der Hauptweg: man schickt ihn in die Lehrgangs-
-                Gruppe, und wer ihn öffnet, bekommt dieselbe Seite wie bei einer
-                Einladung — Gruppenname, Profilwahl, ein Knopf. Der Code darunter
-                ist die Rückfallebene für den, der im Raum steht und ihn
-                vorgelesen bekommt.
-                Der Code steht nicht mehr in der Gruppenzeile; die Datenbank gibt
-                die Spalte nicht mehr breit heraus. Die Leitung holt ihn einzeln. */}
-            <div className="px-4 py-3 flex items-center gap-3">
-              <span className="flex-1 min-w-0 text-[13px] text-[#8E8E93] truncate font-mono">
-                {joinCode ? `${window.location.origin}/web?gruppe=${joinCode}` : '—'}
-              </span>
-              {joinCode && (
-                <button onClick={() => navigator.clipboard?.writeText(
-                  `${window.location.origin}/web?gruppe=${joinCode}`)}
-                  className="text-[13px] text-[#007AFF] active:opacity-60 shrink-0 font-medium">
-                  {t('group.copyLink')}
-                </button>
-              )}
-            </div>
-            <div className="px-4 py-3 flex items-center justify-between gap-3">
-              <span className="flex flex-col min-w-0">
-                <span className="text-[11px] uppercase tracking-wide text-[#8E8E93]">{t('group.orCode')}</span>
-                <span className="text-[20px] font-semibold tracking-[3px]">{joinCode || '—'}</span>
-              </span>
-              {joinCode && (
-                <button onClick={() => navigator.clipboard?.writeText(joinCode)}
-                  className="text-[13px] text-[#007AFF] active:opacity-60 shrink-0">{t('common.copy')}</button>
-              )}
-            </div>
+        {/* Link und Code standen bis zum 16.12.2026 hier als eigener Abschnitt
+            unter dem Einladen. Drei Wege, drei Kästen, keiner sagte, wofür er
+            gut ist — und wer oben auf „Einladen" tippte, wurde wortlos hierher
+            geschoben. Beides liegt jetzt im Einladungs-Fenster, wo die Frage
+            gestellt wird, zu der es die Antwort ist. Hier bleibt nur, was dort
+            nicht hingehört: den Code zurückziehen, wenn er herumgereicht wurde. */}
+        {!nurAnzeige && verwaltet(detail) && joinCode && (
+          <IOSList footer={t('group.newCodeMessage')}>
             <button onClick={async () => {
               if (!confirm(t('group.newCodeTitle') + '\n' + t('group.newCodeMessage'))) return;
               const r = await regenerateGroupCode(detail.id);
@@ -16365,7 +16349,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             // irgendwie weiter oben mit integriert werden."
             ...(verwaltet(detail) ? [
               { label: t('group.invite'), sublabel: t('group.inviteHint'), icon: Mail,
-                onClick: () => { setAktionenOffen(false); setEinladenOffen(true); setFehler(''); setEinladeInfo(''); } },
+                onClick: () => { setAktionenOffen(false); setWegOffen('wahl'); setFehler(''); setEinladeInfo(''); } },
               { label: t('group.rename'), icon: Edit2,
                 onClick: async () => {
                   setAktionenOffen(false);
@@ -16533,63 +16517,145 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           </div>
         )}
 
-        {/* Einladen: eine Pille je Adresse (siehe AdressFelder). Eine Liste
-            aus einer Mail darf man weiterhin am Stück hineinkopieren — sie
-            wird beim Einfügen selbst zerlegt. */}
-        {einladenOffen && (
-          <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
-               onClick={() => setEinladenOffen(false)}>
-            <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-4 space-y-4"
+        {/* Die Frage vor der Einladung: WIE soll sie ankommen? Drei Wege,
+            je ein Satz, und der gewählte Weg sagt gleich, was als Nächstes
+            zu tun ist. Vorher standen dieselben drei Dinge als drei
+            Abschnitte auf der Seite und man musste sich selbst
+            zusammenreimen, welcher wofür gut ist. */}
+        {wegOffen && (
+          <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm artcyc-einblenden"
+               onClick={() => setWegOffen(null)}>
+            <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-4 space-y-3 artcyc-blatt-hoch"
                  onClick={e => e.stopPropagation()}>
-              <h3 className="font-semibold text-[17px]">{t('group.invite')}</h3>
-              <AdressFelder werte={adressen} onChange={setAdressen} autoFocus
-                platzhalter={t('group.inviteEmailPlaceholder')} />
-              {/* Der Tipp zur Eingabetaste steht nur da, solange noch keine
-                  Adresse drin ist. Danach zeigen die Pillen selbst, wie es
-                  geht, und ein Satz, der nichts mehr erklärt, wirkt wie
-                  Füllmaterial. */}
-              {(adressenFalsch.length > 0 || adressen.length === 0) && (
-                <p className={'text-[12px] leading-snug ' + (adressenFalsch.length ? 'text-[#FF3B30]' : 'text-[#8E8E93]')}>
-                  {adressenFalsch.length
-                    ? t('group.inviteEmailsBad').replace('{list}', adressenFalsch.join(', '))
-                    : t('group.inviteEmailsHint')}
-                </p>
+
+              {wegOffen === 'wahl' && (
+                <>
+                  <h3 className="font-semibold text-[17px]">{t('group.wayTitle')}</h3>
+                  {[
+                    { id: 'mail', icon: Mail, titel: t('group.wayMail'), text: t('group.wayMailHint'),
+                      tun: () => setWegOffen('mail') },
+                    { id: 'link', icon: ExternalLink, titel: t('group.wayLink'), text: t('group.wayLinkHint'),
+                      tun: () => {
+                        // Kopieren gehört zum Öffnen: Wer diesen Weg wählt, will
+                        // den Link weitergeben — ein zweiter Knopf dafür wäre nur
+                        // ein zweiter Handgriff.
+                        navigator.clipboard?.writeText(`${window.location.origin}/web?gruppe=${joinCode}`);
+                        setWegOffen('link');
+                      } },
+                    { id: 'code', icon: KeyRound, titel: t('group.wayCode'), text: t('group.wayCodeHint'),
+                      tun: () => setWegOffen('code') },
+                  ].map(w => (
+                    <button key={w.id} onClick={w.tun} disabled={w.id !== 'mail' && !joinCode}
+                      className="artcyc-tipp w-full flex items-start gap-3 text-left px-3 py-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.06] disabled:opacity-40">
+                      <w.icon size={20} className="text-[#FF9500] shrink-0 mt-0.5" />
+                      <span className="min-w-0">
+                        <span className="block text-[15px] font-medium">{w.titel}</span>
+                        <span className="block text-[13px] text-[#8E8E93] leading-snug">{w.text}</span>
+                      </span>
+                    </button>
+                  ))}
+                </>
               )}
-              <div>
-                {/* Drei Knöpfe statt eines Auswahlfelds: Das native <select>
-                    öffnet eine Liste, die der Browser zeichnet — hell, mit
-                    eigener Schrift, mitten in einer dunklen App. Ruben am
-                    15.12.2026: „das passt gar nicht ins Design". Nebenbei
-                    stehen jetzt alle drei Rollen sofort da, statt sich hinter
-                    einem Griff zu verstecken.
-                    Leitung seit 14.12.2026: Die Rolle gab es in der Datenbank
-                    schon immer, nur einladen konnte man sie nicht. */}
-                <SegmentedControl value={einladeRolle} onChange={setEinladeRolle}
-                  options={[
-                    ['sportler', t('group.roleSportler')],
-                    ['trainer', t('group.roleTrainer')],
-                    ['leiter', t('group.roleLeiter')],
-                  ]} />
-                {/* Jede Rolle erklärt sich in einem Satz, nicht nur die
-                    gefährlichste. Und in Grau: Orange heißt in dieser App
-                    „hier ist etwas zu tun" — ein Hinweis ist das nicht. */}
-                <p className="text-[12px] text-[#8E8E93] leading-snug mt-2">
-                  {t('group.roleHint.' + einladeRolle)}
-                </p>
-              </div>
-              {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
-              {einladeInfo && <p className="text-[13px] text-[#34C759]">✓ {einladeInfo}</p>}
-              <div className="flex gap-2">
-                <button onClick={() => setEinladenOffen(false)}
-                  className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px]">{t('common.cancel')}</button>
-                <button onClick={einladen} disabled={!adressen.length || adressenFalsch.length > 0 || busy}
-                  className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
-                  {busy ? '…' : t('group.inviteSend')}
-                </button>
-              </div>
+
+              {/* E-Mail: eine Pille je Adresse (siehe AdressFelder). Eine Liste
+                  aus einer Mail darf man am Stück hineinkopieren — sie wird
+                  beim Einfügen selbst zerlegt. */}
+              {wegOffen === 'mail' && (
+                <>
+                  <h3 className="font-semibold text-[17px]">{t('group.wayMail')}</h3>
+                  <AdressFelder werte={adressen} onChange={setAdressen} autoFocus
+                    platzhalter={t('group.inviteEmailPlaceholder')} />
+                  {/* Der Tipp zur Eingabetaste steht nur da, solange noch keine
+                      Adresse drin ist. Danach zeigen die Pillen selbst, wie es
+                      geht, und ein Satz, der nichts mehr erklärt, wirkt wie
+                      Füllmaterial. */}
+                  {(adressenFalsch.length > 0 || adressen.length === 0) && (
+                    <p className={'text-[12px] leading-snug ' + (adressenFalsch.length ? 'text-[#FF3B30]' : 'text-[#8E8E93]')}>
+                      {adressenFalsch.length
+                        ? t('group.inviteEmailsBad').replace('{list}', adressenFalsch.join(', '))
+                        : t('group.inviteEmailsHint')}
+                    </p>
+                  )}
+                  <div>
+                    {/* Drei Knöpfe statt eines Auswahlfelds: Das native <select>
+                        öffnet eine Liste, die der Browser zeichnet — hell, mit
+                        eigener Schrift, mitten in einer dunklen App. Ruben am
+                        15.12.2026: „das passt gar nicht ins Design". Nebenbei
+                        stehen jetzt alle drei Rollen sofort da, statt sich hinter
+                        einem Griff zu verstecken.
+                        Leitung seit 14.12.2026: Die Rolle gab es in der Datenbank
+                        schon immer, nur einladen konnte man sie nicht. */}
+                    <SegmentedControl value={einladeRolle} onChange={setEinladeRolle}
+                      options={[
+                        ['sportler', t('group.roleSportler')],
+                        ['trainer', t('group.roleTrainer')],
+                        ['leiter', t('group.roleLeiter')],
+                      ]} />
+                    {/* Jede Rolle erklärt sich in einem Satz, nicht nur die
+                        gefährlichste. Und in Grau: Orange heißt in dieser App
+                        „hier ist etwas zu tun" — ein Hinweis ist das nicht. */}
+                    <p className="text-[12px] text-[#8E8E93] leading-snug mt-2">
+                      {t('group.roleHint.' + einladeRolle)}
+                    </p>
+                  </div>
+                  {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
+                  {einladeInfo && <p className="text-[13px] text-[#34C759]">✓ {einladeInfo}</p>}
+                  <div className="flex gap-2">
+                    {/* Zurück zur Wahl, nicht Abbrechen: Wer die Adresse doch
+                        nicht hat, nimmt meist den Link — der steht einen Tipp
+                        entfernt statt hinter dem ganzen Weg von vorn. */}
+                    <button onClick={() => setWegOffen('wahl')}
+                      className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px]">{t('common.back')}</button>
+                    <button onClick={einladen} disabled={!adressen.length || adressenFalsch.length > 0 || busy}
+                      className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
+                      {busy ? '…' : t('group.inviteSend')}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {wegOffen === 'link' && (
+                <>
+                  <h3 className="font-semibold text-[17px]">{t('group.wayLink')}</h3>
+                  <p className="text-[15px] text-[#34C759]">✓ {t('group.wayLinkReady')}</p>
+                  <div className="px-3 py-2.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.06]">
+                    <span className="text-[12px] text-[#8E8E93] font-mono break-all">
+                      {window.location.origin}/web?gruppe={joinCode}
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-[#8E8E93] leading-snug">{t('group.wayLinkWarn')}</p>
+                  <button onClick={() => setWegOffen(null)}
+                    className="w-full py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px]">
+                    {t('group.wayDone')}
+                  </button>
+                </>
+              )}
+
+              {wegOffen === 'code' && (
+                <>
+                  {/* Kein „Diesen Code ansagen:" über dem Code — die Überschrift
+                      sagt es schon, und der Code darunter ist nicht zu übersehen. */}
+                  <h3 className="font-semibold text-[17px]">{t('group.wayCode')}</h3>
+                  <div className="py-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.06] text-center">
+                    <span className="text-[34px] font-semibold tracking-[6px] tabular-nums">{joinCode}</span>
+                  </div>
+                  <p className="text-[13px] text-[#8E8E93] leading-snug">{t('group.wayCodeStep')}</p>
+                  <button onClick={() => setWegOffen(null)}
+                    className="w-full py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px]">
+                    {t('group.wayDone')}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         )}
+
+        {/* Hier stand bis zum 16.12.2026 ein ZWEITES Overlay für die E-Mail.
+            Das ging nicht gut: Beide hängen über useZurueckSchliesst am
+            Zurück-Knopf, und wer im Wahl-Fenster „Per E-Mail" tippte, schloss
+            mit dem einen Eintrag gleich den neuen mit — gemessen: null
+            Overlays danach. Das Formular ist deshalb in das Fenster oben
+            gewandert (wegOffen === 'mail'), und hier steht nur noch, warum. */}
       </div>
     );
   }
