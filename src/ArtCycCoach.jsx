@@ -10338,7 +10338,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
                       className={'text-[#C7C7CC] shrink-0 transition-transform ' + (runsOpen ? 'rotate-90' : '')} />
                   )}
                 </button>
-                <button onClick={() => setRunEditorOpen(true)} aria-label={t('training.recordRun')}
+                <button onClick={() => setRunEditorOpen(true)} aria-label={t('training.scoreRun')}
                   className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[#FF9500] active:bg-[#D1D1D6]/30 transition">
                   <Plus size={18} strokeWidth={2.4} />
                 </button>
@@ -22199,7 +22199,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
         <button onClick={handleCancel} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">
           {t('common.cancel')}
         </button>
-        <h1 className="font-semibold text-[17px] truncate px-2">{isNew ? (istDurchlauf ? t('training.recordRun') : t('competition.scoreSheet')) : (istDurchlauf ? 'Durchlauf bearbeiten' : t('competition.editTitle'))}</h1>
+        <h1 className="font-semibold text-[17px] truncate px-2">{isNew ? (istDurchlauf ? t('training.scoreRun') : t('competition.scoreSheet')) : (istDurchlauf ? t('training.editRun') : t('competition.editTitle'))}</h1>
         <button onClick={save} disabled={!canSave}
           className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
           {t('common.save')}
