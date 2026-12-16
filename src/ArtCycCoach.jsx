@@ -5462,15 +5462,27 @@ function useZurueckSchliesst(offen, schliessen) {
   zuRef.current = schliessen;
   useEffect(() => {
     if (!offen || typeof window === 'undefined') return undefined;
+    // Eine eigene Marke je Overlay. Zwei Blätter übereinander (Mitglied
+    // verwalten → Rolle wählen) bekommen so verschiedene Einträge.
+    const marke = 'ov-' + Math.random().toString(36).slice(2, 9);
     let eigenerEintrag = true;
     try {
-      window.history.pushState({ artcycOverlay: true }, '', window.location.href);
+      window.history.pushState({ artcycOverlay: marke }, '', window.location.href);
     } catch { eigenerEintrag = false; }
     const zurueck = () => { eigenerEintrag = false; zuRef.current(); };
     window.addEventListener('popstate', zurueck);
     return () => {
       window.removeEventListener('popstate', zurueck);
-      if (eigenerEintrag) { try { window.history.back(); } catch { /* egal */ } }
+      if (!eigenerEintrag) return;
+      // ⚠️ NUR aufräumen, wenn unser Eintrag noch obenauf liegt.
+      //
+      // Ein Eintrag im Blatt kann selbst navigieren — „Gruppe löschen"
+      // schließt das Blatt UND geht zur Gruppenliste. Dann hat die App
+      // inzwischen einen eigenen Eintrag gepusht, und ein blindes
+      // `history.back()` würde eine Seite zu weit zurückspringen.
+      try {
+        if (window.history.state?.artcycOverlay === marke) window.history.back();
+      } catch { /* egal */ }
     };
   }, [offen]);
 }
@@ -19634,7 +19646,7 @@ function ProgrammeView({ data, setData, myUserId = null, dbAthletes = [] }) {
         <DeleteConfirmModal
           title={t('exercises.mergeDuplicates')}
           message={`${dupInfo.programsBefore} → ${dupInfo.programsAfter} Programme und ${dupInfo.exercisesBefore} → ${dupInfo.exercisesAfter} Übungen. Programme mit identischer Übungsfolge und Übungen mit gleicher Übungsnummer werden zu jeweils einer zusammengeführt. Wettkämpfe, Ergebnisse und Trainings-Sessions bleiben erhalten und werden korrekt verknüpft.`}
-          confirmLabel="Zusammenführen"
+          confirmLabel={t('athletes.merge')}
           onConfirm={() => { setConfirmCleanup(false); setTimeout(() => setData(mergeDuplicates(data, myUserId)), 0); }}
           onCancel={() => setConfirmCleanup(false)}
         />
@@ -24418,7 +24430,21 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
 // erlaubt aber jederzeit freien Text (wie eine Adress-Autovervollständigung).
 // iOS-26 Liquid-Glass Action-Sheet (durchscheinend, unten andockend).
 // actions: [{ label, sublabel?, destructive?, icon?, onClick }]
-function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel = 'Abbrechen' }) {
+// ⚠️ `cancelLabel`/`confirmLabel` hatten hier und in `DeleteConfirmModal` ein
+// fest deutsches „Abbrechen" / „Löschen" als Vorgabe — und nicht jeder
+// Aufrufer übergibt etwas. In einer App mit acht Sprachen hieß das: mal
+// übersetzt, mal nicht, je nach Aufrufstelle. Jetzt holt die Komponente den
+// Text selbst, wenn keiner kommt.
+function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel = null }) {
+  const { t } = useI18n();
+  // Die Zurück-Taste schließt das Blatt, statt die Seite zu verlassen. Ruben
+  // am 15.12.2026: „Was mich an der App auch stört, ist, dass ich den
+  // Zurück-Button im Browser nicht nutzen kann." Hier an der gemeinsamen
+  // Komponente — damit gilt es für ALLE Blätter auf einmal.
+  //
+  // Der Hook steht VOR dem frühen Return: Hooks müssen in jedem Durchlauf in
+  // derselben Reihenfolge laufen. Er prüft selbst, ob gerade etwas offen ist.
+  useZurueckSchliesst(open, onClose);
   if (!open) return null;
   const glass = { backdropFilter: 'blur(40px) saturate(180%)', WebkitBackdropFilter: 'blur(40px) saturate(180%)' };
   const hasIcons = actions.some(a => a.icon);
@@ -24489,7 +24515,7 @@ function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel 
         </div>
         <button onClick={onClose} style={glass}
           className="ios-sheet w-full rounded-[22px] py-3.5 text-[17px] font-semibold text-[#007AFF] transition active:bg-black/[0.06] dark:active:bg-white/10">
-          {cancelLabel}
+          {cancelLabel || t('common.cancel')}
         </button>
       </div>
     </div>
@@ -26525,8 +26551,11 @@ function ClubModal({ firstName, onSaved, onLater }) {
 // =============================================================
 // LÖSCH-BESTÄTIGUNG (zuverlässiger als window.confirm)
 // =============================================================
-function DeleteConfirmModal({ title, message, onConfirm, onCancel, confirmLabel = 'Löschen' }) {
+function DeleteConfirmModal({ title, message, onConfirm, onCancel, confirmLabel = null }) {
   // iOS-Style Action Sheet — Bottom-Sheet auf Mobile, zentriert auf Desktop
+  const { t } = useI18n();
+  // Auch hier schließt die Zurück-Taste, statt die Seite zu verlassen.
+  useZurueckSchliesst(true, onCancel);
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/40 backdrop-blur-sm"
          onClick={onCancel}>
@@ -26541,14 +26570,14 @@ function DeleteConfirmModal({ title, message, onConfirm, onCancel, confirmLabel 
           <div className="border-t border-[#C6C6C8]/40" />
           <button onClick={onConfirm}
             className="w-full py-3.5 text-[17px] text-[#FF3B30] font-semibold active:bg-[#D1D1D6]/40 transition">
-            {confirmLabel}
+            {confirmLabel || t('common.delete')}
           </button>
         </div>
         {/* Cancel-Block — separater Card im iOS-Stil */}
         <div className="bg-white/95 backdrop-blur-xl rounded-2xl overflow-hidden">
           <button onClick={onCancel}
             className="w-full py-3.5 text-[17px] text-[#007AFF] font-semibold active:bg-[#D1D1D6]/40 transition">
-            Abbrechen
+            {t('common.cancel')}
           </button>
         </div>
       </div>
