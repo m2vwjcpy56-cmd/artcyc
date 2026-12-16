@@ -15710,11 +15710,16 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                     die Liste reine Anzeige; verwalten läuft über das
                     Gruppen-Symbol oben. Ruben am 15.12.2026: „hier will ich
                     nicht die Verwaltung … da wirklich nur REIN Anzeige!" */}
+                {/* Orange, nicht grau: hier ist etwas zu TUN. Grau hat Ruben
+                    am 16.12.2026 schlicht übersehen — „ich kann die Rolle ja
+                    gar nicht ändern und so. Das ist ja voll blöd." Konnte er,
+                    nur sah der Knopf nicht danach aus. */}
                 {!nurAnzeige && verwaltet(detail) && m.user_id !== myUserId && (
                   <button onClick={() => { setFehler(''); setMitgliedMenu(m); }}
-                    className="p-2 -mr-1 text-[#8E8E93] active:opacity-60 shrink-0"
+                    className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center
+                               text-[#FF9500] active:bg-[#FF9500]/15 shrink-0"
                     aria-label={t('group.manageMember')}>
-                    <MoreHorizontal size={18} />
+                    <MoreHorizontal size={20} />
                   </button>
                 )}
               </div>
