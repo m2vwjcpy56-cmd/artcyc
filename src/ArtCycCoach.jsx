@@ -13740,10 +13740,18 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
 
   // Beim Öffnen steht der Sportler auf dem, der von außen kommt — beim
   // Bearbeiten auf dem der Rückmeldung. Danach darf das Feld ihn ändern.
+  //
+  // ⚠️ Steht eine Liste zur Wahl, kommt NUR jemand aus dieser Liste infrage.
+  // Sonst schriebe die Gruppenseite eine Rückmeldung an den oben ausgewählten
+  // Sportler, der gar nicht in der Gruppe ist — unsichtbar, weil das Feld
+  // dabei leer aussieht.
   useEffect(() => {
     if (!open) return;
-    setAthlet(entry?.athlete_id || athleteId || '');
+    const vorgabe = entry?.athlete_id || athleteId || '';
+    const erlaubt = !athleten || athleten.some(a => a.id === vorgabe);
+    setAthlet(erlaubt ? vorgabe : '');
     setAthletWahl(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, entry?.id, athleteId]);
 
   useEffect(() => {
