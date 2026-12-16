@@ -20907,32 +20907,93 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
                       <ChevronRight size={16} strokeWidth={2.4} className={'text-[#C7C7CC] shrink-0 transition-transform ' + (expandedDeduction === r.key ? 'rotate-90' : '')} />
                     </button>
                     {expandedDeduction === r.key && (
+                      // Reihenfolge nach Ruben (16.12.2026): „Da möchte ich
+                      // erstmal ein paar Infos im Schnitt — wie viele Wellen ich
+                      // bekomme, wie viel Punkte Abzug. Diese Liste untereinander
+                      // macht gar keinen Sinn, das ist viel zu unübersichtlich und
+                      // nicht das, was ich als Erstes sehen will." Also: Kennzahlen,
+                      // dann der Verlauf („ist jetzt nicht so schlecht"), und die
+                      // Liste aller Wettkämpfe zuletzt — zugeklappt.
                       <div className="pb-3 pl-10 pr-1 space-y-3">
-                        {/* Abzugs-Verlauf */}
-                        {r.series.length >= 2 && <DeductionBars series={r.series} />}
-                        {/* Schwierigkeits-Histogramm */}
+                        {/* 1. Was im Schnitt passiert */}
                         {(() => {
-                          const levels = ['10', '50', '100'].filter(k => Number(r.schwPctHist[k] || 0) > 0);
-                          if (levels.length === 0) return null;
+                          const n = Math.max(1, r.competitions);
+                          const kacheln = [
+                            ['cross', r.cross], ['wave', r.wave],
+                            ['bar', r.bar], ['circle', r.circle],
+                          ].filter(([, anz]) => Number(anz) > 0);
                           return (
-                            <div className="flex gap-2">
-                              {levels.map(k => (
-                                <span key={k} className={'text-[12px] font-medium px-2 py-1 rounded-lg ' + (k === '100' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700')}>
-                                  −{k} % · {r.schwPctHist[k]}×
-                                </span>
+                            <div className="flex flex-wrap items-stretch gap-2">
+                              <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.06] px-3 py-2">
+                                <div className="text-[11px] uppercase tracking-wide text-[#8E8E93]">
+                                  {t('stats.avgDeduction')}
+                                </div>
+                                <div className={'text-[17px] font-semibold tabular-nums '
+                                  + (r.avgDeduction >= 0.6 ? 'text-rose-600'
+                                    : r.avgDeduction >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>
+                                  −{r.avgDeduction.toFixed(2)}
+                                </div>
+                              </div>
+                              {/* Je Durchlauf, nicht absolut: „85 Wellen" sagt
+                                  nichts, solange man die Zahl der Durchläufe nicht
+                                  kennt. Darunter die Gesamtzahl als Beleg. */}
+                              {kacheln.map(([art, anz]) => (
+                                <div key={art} className="rounded-xl bg-black/[0.04] dark:bg-white/[0.06] px-3 py-2">
+                                  <div className="flex items-center gap-1.5 text-[#FF9500]">
+                                    <Fehlerzeichen art={art} groesse={13} />
+                                    <span className="text-[17px] font-semibold tabular-nums text-[#3C3C43] dark:text-slate-100">
+                                      {(anz / n).toFixed(1).replace('.', ',')}
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] text-[#8E8E93] tabular-nums">
+                                    {/* Über die Kampfgerichte gemittelt, darum
+                                        können halbe Zeichen herauskommen —
+                                        deutsches Komma, und ganze Zahlen ohne
+                                        überflüssige Null. */}
+                                    {t('stats.perRun', {
+                                      n: (Math.round(anz * 10) % 10 === 0
+                                        ? String(Math.round(anz))
+                                        : anz.toFixed(1).replace('.', ',')),
+                                    })}
+                                  </div>
+                                </div>
+                              ))}
+                              {/* Schwierigkeits-Abwertungen */}
+                              {['10', '50', '100'].filter(k => Number(r.schwPctHist[k] || 0) > 0).map(k => (
+                                <div key={k} className={'rounded-xl px-3 py-2 '
+                                  + (k === '100' ? 'bg-rose-500/10' : 'bg-amber-500/10')}>
+                                  <div className={'text-[17px] font-semibold tabular-nums '
+                                    + (k === '100' ? 'text-rose-600' : 'text-amber-600')}>
+                                    −{k} %
+                                  </div>
+                                  <div className="text-[11px] text-[#8E8E93] tabular-nums">
+                                    {r.schwPctHist[k]}×
+                                  </div>
+                                </div>
                               ))}
                             </div>
                           );
                         })()}
-                        {/* Pro Wettkampf */}
-                        <div className="space-y-1">
-                          {[...r.series].reverse().map((s, j) => (
-                            <div key={j} className="flex items-center justify-between gap-2 text-[13px]">
-                              <span className="truncate text-[#3C3C43]">{s.name} <span className="text-[#8E8E93]">· {formatDateShort(s.date)}</span></span>
-                              <span className={'font-semibold tabular-nums shrink-0 ' + (s.ded >= 0.6 ? 'text-rose-600' : s.ded >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{s.ded.toFixed(2)}</span>
+
+                        {/* 2. Verlauf */}
+                        {r.series.length >= 2 && <DeductionBars series={r.series} />}
+
+                        {/* 3. Jeder einzelne Wettkampf — nur auf Wunsch */}
+                        {r.series.length > 0 && (
+                          <details className="group">
+                            <summary className="cursor-pointer list-none text-[13px] font-medium text-[#FF9500] active:opacity-60 select-none">
+                              {t('stats.showEachRun', { n: r.series.length })}
+                            </summary>
+                            <div className="space-y-1 mt-2">
+                              {[...r.series].reverse().map((s, j) => (
+                                <div key={j} className="flex items-center justify-between gap-2 text-[13px]">
+                                  <span className="truncate text-[#3C3C43] dark:text-slate-300">{s.name} <span className="text-[#8E8E93]">· {formatDateShort(s.date)}</span></span>
+                                  <span className={'font-semibold tabular-nums shrink-0 ' + (s.ded >= 0.6 ? 'text-rose-600' : s.ded >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{s.ded.toFixed(2)}</span>
+                                </div>
+                              ))}
                             </div>
-                          ))}
-                        </div>
+                          </details>
+                        )}
                       </div>
                     )}
                   </div>
