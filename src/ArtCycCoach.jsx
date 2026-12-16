@@ -3809,6 +3809,7 @@ const catUi = (rolle) => CAT_UI[rolle] || CAT_UI.third;
 /// ▲▼ statt Ziehgriffe — dasselbe Ergebnis wie das Blatt in der iOS-App.
 function KategorienSheet({ open, mode, labels = {}, reihe = [], onChange, onClose }) {
   const { t } = useI18n();
+  useZurueckSchliesst(open, onClose);
   if (!open) return null;
   const order = catOrder(reihe.join(','), mode);
   const vorgabe = catVorgabe(mode);
@@ -6418,6 +6419,7 @@ export default function App() {
   // als Read-Only behandeln, obwohl auth_user_id (Team) ≠ eigener User ist.
   const isReadOnlyView = !!selectedAthleteId && !canManageSelected && selectedAthlete?.type !== 'team';
   const [showAthletePicker, setShowAthletePicker] = useState(false);
+  useZurueckSchliesst(showAthletePicker, () => setShowAthletePicker(false));
 
   // Nachname-Nachtrag: Bestands-User ohne profiles.last_name werden einmal pro
   // Session gefragt. „Später" schiebt es per sessionStorage auf die nächste.
@@ -7561,6 +7563,7 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
   const [langPickerOpen, setLangPickerOpen] = useState(false);
+  useZurueckSchliesst(langPickerOpen, () => setLangPickerOpen(false));
   // Die Einladung wird nachgeladen — beim ersten Rendern ist sie noch null.
   // Deshalb hier nachziehen, aber NUR solange nichts eingetippt ist: Wer
   // schon auf „Anmelden" gewechselt hat oder seine Adresse tippt, soll nicht
@@ -10651,6 +10654,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
 // =============================================================
 function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
   const { t } = useI18n();
+  useZurueckSchliesst(true, onClose);
   const exercise = exercises.find(e => e.id === session.exerciseId);
   const [date, setDate] = useState(session.date || new Date().toISOString().slice(0, 10));
   const [entries, setEntries] = useState(session.entries || []);
@@ -12613,6 +12617,7 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
 // =============================================================
 function FeedbackModal({ onClose }) {
   const { t } = useI18n();
+  useZurueckSchliesst(true, onClose);
   const [text, setText] = useState('');
   const [category, setCategory] = useState('idea');
   const [busy, setBusy] = useState(false);
@@ -13488,6 +13493,7 @@ function GoalSection({ exercise, athleteId, sessions, readOnly }) {
 
 function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onSaved, onDeleted }) {
   const { t } = useI18n();
+  useZurueckSchliesst(true, onClose);
   const [target, setTarget] = useState(existing ? existing.target_rate : 90);
   const [due, setDue] = useState(() => {
     if (existing) return existing.due_date;
@@ -14052,6 +14058,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
 // Liste die Sportler aussuchen."
 function NamenWahl({ titel, leute, gewaehlt, onWahl, onZu }) {
   const { t } = useI18n();
+  useZurueckSchliesst(true, onZu);
   const [suche, setSuche] = useState('');
   // Ohne Groß/Klein und ohne Akzente: wer „Ohler" tippt, soll „Öhler" finden.
   // Jedes getippte Wort muss irgendwo im Namen stehen, in beliebiger Reihenfolge.
@@ -15345,6 +15352,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const [zeigeSportler, setZeigeSportler] = useState(null); // {athleteId, name}
   const [neuOffen, setNeuOffen] = useState(false);
   const [beitrittOffen, setBeitrittOffen] = useState(false);
+  useZurueckSchliesst(beitrittOffen, () => setBeitrittOffen(false));
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [fehler, setFehler] = useState('');
@@ -15379,6 +15387,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // einmal einlösbar, mit Rolle schon vorab.
   const [einladungen, setEinladungen] = useState([]);
   const [einladenOffen, setEinladenOffen] = useState(false);
+  useZurueckSchliesst(einladenOffen, () => setEinladenOffen(false));
   // Eine Adresse je Eintrag, nicht ein Text mit Trennzeichen (15.12.2026).
   const [adressen, setAdressen] = useState([]);
   const [einladeRolle, setEinladeRolle] = useState('sportler');
@@ -15393,6 +15402,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // Verschieben läuft jetzt in zwei Schritten: erst Gruppe wählen, dann
   // bestätigen. Vorher reichte ein Fehlgriff.
   const [verschiebeZiel, setVerschiebeZiel] = useState(null); // {mitglied, name, gruppe}
+  useZurueckSchliesst(!!verschiebeZiel, () => setVerschiebeZiel(null));
   // Eigene Sportlerprofile — beim Beitritt per Code steht zur Wahl, unter
   // welchem man in der Gruppe erscheint.
   const [meineProfile, setMeineProfile] = useState([]);
@@ -15418,11 +15428,14 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     return r.code ? feedbackLinkUrl(r.code) : null;
   }, [gruppen, offen, fbLinks]);
   const [qrOffen, setQrOffen] = useState(null);     // { url, titel }
+  useZurueckSchliesst(!!qrOffen, () => setQrOffen(null));
   const [aushang, setAushang] = useState(null);     // { url, titel } — A4 zum Aufhängen
   const [kopiert, setKopiert] = useState('');
   // Mitglied in eine andere Gruppe verschieben (Aufstieg in Kader o. ä.).
   const [verschiebe, setVerschiebe] = useState(null); // { mitglied, name }
+  useZurueckSchliesst(!!verschiebe, () => setVerschiebe(null));
   const [nachnameFuer, setNachnameFuer] = useState(null); // { mitglied, name, eingabe }
+  useZurueckSchliesst(!!nachnameFuer, () => setNachnameFuer(null));
 
   const load = useCallback(async () => {
     const [g, m] = await Promise.all([fetchGroups(), fetchGroupMembers()]);
@@ -18429,6 +18442,7 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, title = 'Übung
   const kbInset = useKeyboardInset();
   const [query, setQuery] = useState('');
   useEffect(() => { if (open) setQuery(''); }, [open]);
+  useZurueckSchliesst(open, onClose);
   if (!open) return null;
   const q = query.trim().toLowerCase();
   const mine = (exercises || [])
@@ -18751,6 +18765,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
 function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
   const [q, setQ] = useState('');
   const inputRef = useRef(null);
+  useZurueckSchliesst(open, onClose);
 
   useEffect(() => {
     if (open && inputRef.current) {
@@ -19236,6 +19251,7 @@ function ProgrammeView({ data, setData, myUserId = null, dbAthletes = [] }) {
 
   // „Alle Programme"-Sheet (iOS-Style Bottom-Sheet)
   const [showAllProgramsSheet, setShowAllProgramsSheet] = useState(false);
+  useZurueckSchliesst(showAllProgramsSheet, () => setShowAllProgramsSheet(false));
   // Kopie eines Programms, die im Editor liegt und noch NICHT gespeichert ist.
   const [dupProgram, setDupProgram] = useState(null);
   // Duplikat-Bereinigung (doppelte Programme/Übungen zusammenführen)
@@ -20098,6 +20114,7 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
   // deutschen Texte, nicht durch den Build: JavaScript merkt so etwas erst
   // beim Rendern.
   const { t } = useI18n();
+  useZurueckSchliesst(true, onClose);
   const [items, setItems] = useState([]); // { filename, parsed, duplicate, error, selected, athleteId }
   const [busy, setBusy] = useState(false);
   // Fest der oben gewählte Sportler (wie Editor/Erfassen): gespeichert wird nur dessen
@@ -20365,11 +20382,13 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
   const setViewId = setOffeneId || setLokalViewId;
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [chooser, setChooser] = useState(false);   // „+": Erfassungsart wählen (Parität iOS)
+  useZurueckSchliesst(chooser, () => setChooser(false));
   // PDF wird SCHON IM CHOOSER gewählt (echte Nutzer-Aktion) und dann an den Editor
   // durchgereicht. Ein nachträglich per Code ausgelöster Datei-Dialog wird von
   // Safari/iOS gern blockiert.
   const [pendingPdf, setPendingPdf] = useState(null);
   const [endForm, setEndForm] = useState(null);     // „Nur Endergebnis"-Schnellerfassung
+  useZurueckSchliesst(!!endForm, () => setEndForm(null));
 
   useEffect(() => {
     try {
@@ -21412,6 +21431,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
   // einen zweiten anzulegen. replaceTargetId = ID des zu überschreibenden Wettkampfs.
   const [replaceTargetId, setReplaceTargetId] = useState(null);
   const [dupModal, setDupModal] = useState(null);
+  useZurueckSchliesst(!!dupModal, () => setDupModal(null));
 
   // Draft schreiben sobald sich etwas ändert (nach allen useStates!).
   // importPreview kann groß sein (mit exerciseRows) — passt aber locker
@@ -23585,6 +23605,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
   const [showRedeemModal, setShowRedeemModal] = useState(false);
+  useZurueckSchliesst(showRedeemModal, () => setShowRedeemModal(false));
   const [redeemCode, setRedeemCode] = useState('');
   // Owner-only Admin-UI State
   const [showAdminAccounts, setShowAdminAccounts] = useState(false);
@@ -23592,8 +23613,10 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const [adminPreselectUserId, setAdminPreselectUserId] = useState(null);
   // Zusammenführen: Platzhalter-Sportler (Quelle) → echtes Konto (Ziel)
   const [mergeSource, setMergeSource] = useState(null);
+  useZurueckSchliesst(!!mergeSource, () => setMergeSource(null));
   // Daten verschieben (Trainings/Wettkämpfe → anderer Sportler/Team, Quelle bleibt)
   const [moveSource, setMoveSource] = useState(null);
+  useZurueckSchliesst(!!moveSource, () => setMoveSource(null));
   const [moveSessions, setMoveSessions] = useState(true);
   const [moveComps, setMoveComps] = useState(true);
   // Wie viel liegt bei der Quelle? Direkt aus der DB gezählt — die geladenen Listen
@@ -23670,6 +23693,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const [teamDetail, setTeamDetail] = useState(null);     // geöffnetes Team
   const [inviteTeam, setInviteTeam] = useState(null);     // frisch angelegtes Team → Einladen
   const [showJoinTeam, setShowJoinTeam] = useState(false);
+  useZurueckSchliesst(showJoinTeam, () => setShowJoinTeam(false));
   const [joinCode, setJoinCode] = useState('');
 
   const refreshTeamMembers = useCallback(async () => {
@@ -24716,6 +24740,7 @@ function TeamEditor({ open, team, onClose, onSave, busy = false, clubSuggestions
 
 function TeamDetailModal({ team, members, candidates, canManage, busy, onClose, onViewData, onAddMember, onRemoveMember, onRegenCode, onEdit, onDelete }) {
   const { t } = useI18n();
+  useZurueckSchliesst(true, onClose);
   const [showAdd, setShowAdd] = useState(false);
   const [q, setQ] = useState('');
 
@@ -24841,6 +24866,7 @@ function TeamDetailModal({ team, members, candidates, canManage, busy, onClose, 
 // Beitritts-Code fuer Sportler entsteht sofort; Trainer-Code auf Knopfdruck.
 function TeamInviteModal({ team, onClose }) {
   const { t } = useI18n();
+  useZurueckSchliesst(true, onClose);
   const [joinCode, setJoinCode] = useState(team.join_code || null);
   const [coachCode, setCoachCode] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -24925,6 +24951,7 @@ function TeamInviteModal({ team, onClose }) {
 
 function InviteModal({ open, athlete, onClose, onInvite }) {
   const { t } = useI18n();
+  useZurueckSchliesst(open, onClose);
   const [email, setEmail] = useState('');
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState(false);
@@ -25789,6 +25816,7 @@ function ExportTraining({ data }) {
 // Seite nur verkleinert.
 function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', competitions = [], programs = [], scopeLabel, onClose }) {
   const { t, lang } = useI18n();
+  useZurueckSchliesst(true, onClose);
   const dec = lang === 'en' ? '.' : ',';
   const num = (v, d = 2) => (v == null || Number.isNaN(Number(v)) ? '' : Number(v).toFixed(d).replace('.', dec));
   const exercises = program.exercises || [];
