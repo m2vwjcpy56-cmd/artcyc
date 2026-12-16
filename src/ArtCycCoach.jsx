@@ -26569,15 +26569,16 @@ function WettkampfDetail({ competition, program, athlete, competitions = [], pro
                 const proKg = zeigTabellen.map(tb => (tb || [])[idx] || {});
                 const abzugProKg = proKg.map((w, i) =>
                   calcExerciseDeduction(w) + calcExerciseSchwierigkeit(w, ex));
-                const total = abzugProKg.reduce((s, x) => s + x, 0);
-                // Boolesch — sonst rendert React bei lauter Nullen eine einzelne „0".
-                const hasAnyValue = proKg.some(w =>
-                  !!(w.cross || w.wave || w.bar || w.circle || w.schwPct));
                 const takt = proKg.find(w => Number(w.taktischePunkte || 0) > 0
                   && Number(w.taktischePunkte) !== Number(ex.points));
                 return (
                   <div key={ex.id || idx}
-                    className={'rounded-lg p-2.5 ' + (hasAnyValue ? 'bg-rose-50' : 'bg-slate-50')}>
+                    // Keine rote Fläche mehr. Ruben am 16.12.2026: „Es soll nicht
+                    // die gesamte Zeile rot sein." Bei einem sauberen Bogen sind
+                    // fast alle Zeilen betroffen — dann färbt man fast alles ein
+                    // und die Farbe sagt nichts mehr. Die Höhe des Abzugs steht
+                    // ohnehin rechts, dort trägt sie die Ampelfarbe.
+                    className="rounded-lg p-2.5 bg-black/[0.03] dark:bg-white/[0.04]">
                     <div className="flex items-start gap-3">
                       {/* Die laufende Nummer als eigene Spalte. Ruben am
                           16.12.2026: „Übung 8 und so, das ist so ganz klein und
