@@ -26227,9 +26227,20 @@ function WettkampfDetail({ competition, program, athlete, competitions = [], pro
   // Snapshot liegt in pdf_ref (jsonb), älterer Stand evtl. top-level.
   const snapEx = competition.program_snapshot || (ref && ref.program_snapshot) || null;
   const snapName = competition.program_name || (ref && ref.program_name) || null;
-  const effProgram = program || (snapEx && snapEx.length
-    ? { name: snapName || 'Gespeichertes Programm', exercises: snapEx }
-    : null);
+  // ⚠️ Hier stand bis 16.12.2026 nur der Rückfall auf den Snapshot. Fehlte der,
+  // zeigte diese Seite „Programm-Details fehlen" — obwohl jede Wertungszeile
+  // Nummer, Name und Punkte selbst trägt und die Aufschlüsselung also möglich
+  // gewesen wäre. Ruben sah deshalb bei „DM Elite 2026" nur das Endergebnis,
+  // während dieselben Daten in der nativen App vollständig dastanden (die hat
+  // den Rückfall auf die Zeilen seit jeher).
+  //
+  // `programForCompetition` kennt alle drei Ebenen: verknüpftes Programm →
+  // Snapshot → Wertungstabelle. Nur noch diese eine Quelle benutzen, damit die
+  // beiden Wege nicht wieder auseinanderlaufen.
+  const effProgram = program
+    || (snapEx && snapEx.length
+      ? { name: snapName || 'Gespeichertes Programm', exercises: snapEx }
+      : programForCompetition(competition, null));
 
   // Kampfgerichte wie gewertet: Anzahl 1–4 und Modus. Im Gesamt-Modus gibt es nur
   // EINEN Bogen (den befüllten), sonst je KG einen — vorher fest KG 1 + KG 2.

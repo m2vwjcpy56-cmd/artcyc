@@ -21,6 +21,7 @@
 // Aufrufers, damit `can_manage_athlete()` in der Datenbank greift. Mit dem
 // Service-Key wäre `auth.uid()` leer und jeder dürfte jeden verschenken.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { mailNotieren } from "../_shared/mailzaehler.ts";
 
 // Farben wie in der App — und zwar die GANZE Fläche, nicht nur der Grundton.
 // Werte 1:1 aus src/index.css (Dunkelzweig). Wer sie dort ändert, zieht hier
@@ -214,10 +215,16 @@ Deno.serve(async (req) => {
         text: plain(sportler, einlader, link),
       }),
     });
-    if (res.ok) return Response.json({ sent: 1, email: adresse }, { headers: cors });
-    return Response.json({ sent: 0, failed: [{ email: adresse, reason: (await res.text()).slice(0, 200) }], code },
+    if (res.ok) {
+      await mailNotieren("coach_invite", true);
+      return Response.json({ sent: 1, email: adresse }, { headers: cors });
+    }
+    const grund = (await res.text()).slice(0, 200);
+    await mailNotieren("coach_invite", false, grund);
+    return Response.json({ sent: 0, failed: [{ email: adresse, reason: grund }], code },
                          { headers: cors });
   } catch (e) {
+    await mailNotieren("coach_invite", false, String(e));
     return Response.json({ sent: 0, failed: [{ email: adresse, reason: String(e).slice(0, 200) }], code },
                          { headers: cors });
   }

@@ -1,5 +1,7 @@
 // Auth Send Email Hook — sendet ArtCyc-Auth-Mails über Resend (nutzt vorhandenen RESEND_API_KEY).
 // EIN einheitliches, cleanes Template für alle Typen. Signatur per StandardWebhooks geprüft.
+import { mailNotieren } from "../_shared/mailzaehler.ts";
+
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")!;
 const HOOK_SECRET = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "https://cpxsfctijcsezkspjlxy.supabase.co";
@@ -203,6 +205,7 @@ Deno.serve(async (req) => {
       }),
     });
     const rtext = await res.text();
+    await mailNotieren("auth", res.ok, res.ok ? null : rtext);
     if (!res.ok) {
       console.error("resend failed", res.status, rtext);
       return new Response(JSON.stringify({ error: "send failed", status: res.status, detail: rtext }), { status: 500 });

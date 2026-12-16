@@ -10,6 +10,7 @@
 // Eine Mail je Adresse, nicht eine an alle: jeder braucht seinen eigenen Token,
 // und niemand soll sehen, wer sonst noch eingeladen wurde.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { mailNotieren } from "../_shared/mailzaehler.ts";
 
 // Farben wie in der App — und zwar die GANZE Fläche, nicht nur der Grundton.
 //
@@ -243,10 +244,17 @@ Deno.serve(async (req) => {
           text: plain(r.out_group, einlader, rolle, link),
         }),
       });
-      if (res.ok) ok.push(r.out_email);
-      else failed.push({ email: r.out_email, reason: (await res.text()).slice(0, 200) });
+      if (res.ok) {
+        ok.push(r.out_email);
+        await mailNotieren("group_invite", true);
+      } else {
+        const grund = (await res.text()).slice(0, 200);
+        failed.push({ email: r.out_email, reason: grund });
+        await mailNotieren("group_invite", false, grund);
+      }
     } catch (e) {
       failed.push({ email: r.out_email, reason: String(e).slice(0, 200) });
+      await mailNotieren("group_invite", false, String(e));
     }
   }
 
