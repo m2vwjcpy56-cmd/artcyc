@@ -6864,6 +6864,11 @@ export default function App() {
   const isCoach = profile
     ? (profile.role === 'coach' || profile.role === 'admin')
     : coachHintRef.current;
+  // Ein „reiner Trainer" hat kein eigenes Sportlerprofil: alles, was er sieht,
+  // gehört jemand anderem. Das ändert nicht nur, was auf den Seiten steht,
+  // sondern auch, wie sie heißen und wie er wechselt. Muss vor `nav` stehen —
+  // der Punkt „Meine Profile" liest es mit.
+  const istReinerTrainer = athletesGeladen && isCoach && !myAthleteId;
   // Export ist jetzt eine Sektion innerhalb der Einstellungen, nicht mehr im Nav.
   // `desktopOnly` heißt: nur in der Seitenleiste. Die Mobil-Leiste bleibt bei den
   // vier Tabs der nativen App — sonst wandern dort Einträge hinein, die es auf
@@ -6878,7 +6883,10 @@ export default function App() {
     // jetzt hier drin — der Streifen oben schaltet um. Ruben: „Ich möchte auf
     // keinen Fall noch einen extra Punkt haben."
     { id: 'rueckmeldungen', label: t('fb.title'), icon: MessageCircle, desktopOnly: true },
-    { id: 'sportler', label: t('nav.sportler'), icon: User, desktopOnly: true },
+    // „Meine Profile" meint das eigene Sportlerprofil und die betreuten
+    // daneben. Wer selbst keines hat, hat dort nur die anderen stehen —
+    // für ihn heißt der Punkt, was er enthält.
+    { id: 'sportler', label: istReinerTrainer ? t('fb.myAthletes') : t('nav.sportler'), icon: User, desktopOnly: true },
   ];
 
   // Ein Trainer ohne eigenes Sportlerprofil UND ohne betreute Leute hat auf
@@ -6890,13 +6898,19 @@ export default function App() {
   //
   // `athletesGeladen` ist Pflicht: vor dem ersten Laden sieht JEDES Konto wie
   // ein Trainer ohne Sportler aus.
-  const trainerOhneSportler = athletesGeladen && isCoach && !myAthleteId
+  const trainerOhneSportler = istReinerTrainer
     && !selectedAthleteId && availableAthletes.length === 0;
-  const trainerSeiten = ['dashboard', 'training', 'wettkampf', 'uebungen'];
+  // Jede Seite, die Daten EINES Sportlers zeigt. Genau hier gilt beides: ohne
+  // Sportler die Hinweiskarte statt Leere, mit Sportlern der Wechsel-Streifen
+  // oben. „einstellungen", „sportler", „rueckmeldungen" und „gruppen" stehen
+  // bewusst nicht drin — die gehören dem Konto, nicht einem Sportler (und die
+  // Rückmeldungen haben ihren eigenen Streifen).
+  const sportlerSeiten = ['dashboard', 'training', 'erfassen', 'trainingsplan',
+                          'uebungen', 'wettkampf', 'mauteimport', 'export'];
 
   // View dispatcher
   let viewEl;
-  if (trainerOhneSportler && trainerSeiten.includes(view)) viewEl = (
+  if (trainerOhneSportler && sportlerSeiten.includes(view)) viewEl = (
     <div className="space-y-4">
       <header className="pt-2 px-1">
         <h1 className="text-[34px] font-bold tracking-tight leading-none">
@@ -6935,6 +6949,20 @@ export default function App() {
     viewEl = <ComingSoon viewId={view} />;
   } else {
     viewEl = <Dashboard data={data} setView={setView} />;
+  }
+
+  // Der Wechsel steht über JEDER Sportler-Seite, nicht nur über einer.
+  // Ruben am 17.12.2026: „Und das systemweit, nicht nur auf das Feedback
+  // bezogen." Eine Stelle statt acht Views, die alle dasselbe einbauen —
+  // und dadurch auch keine, die es vergisst.
+  if (istReinerTrainer && availableAthletes.length > 0 && sportlerSeiten.includes(view)) {
+    viewEl = (
+      <>
+        <SportlerStreifen leute={availableAthletes} gewaehlt={selectedAthleteId}
+          onWahl={chooseAthlete} onVerwalten={() => setView('sportler')} />
+        {viewEl}
+      </>
+    );
   }
 
   return (
@@ -6995,7 +7023,9 @@ export default function App() {
               Zeit mit Hellmodus. Sichtbar falsch waren sie nicht — index.css
               schreibt sie unter `html[data-theme="dark"]` um —, aber der
               Umweg ist weg. */}
-          {selectedAthlete && (availableAthletes.length > 1 || !isOwnAthlete) && (
+          {/* Für reine Trainer übernimmt der Chip-Streifen über der Seite den
+              Wechsel — zwei Wechsler nebeneinander wären einer zu viel. */}
+          {selectedAthlete && !istReinerTrainer && (availableAthletes.length > 1 || !isOwnAthlete) && (
             <button onClick={() => availableAthletes.length > 1 && setShowAthletePicker(true)} disabled={availableAthletes.length <= 1}
               className={'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] max-w-[34vw] active:opacity-70 ' +
                 (isOwnAthlete
@@ -7030,7 +7060,7 @@ export default function App() {
         </div>
 
         {/* Daten-Switcher — kompakt in der Sidebar */}
-        {selectedAthlete && (availableAthletes.length > 1 || !isOwnAthlete) && (
+        {selectedAthlete && !istReinerTrainer && (availableAthletes.length > 1 || !isOwnAthlete) && (
           <button onClick={() => availableAthletes.length > 1 && setShowAthletePicker(true)} disabled={availableAthletes.length <= 1}
             className={'mx-2 mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] self-start active:opacity-70 ' +
               (isOwnAthlete ? 'text-[#8E8E93]' : 'bg-[#FF9500]/12 text-[#FF9500] font-medium')}>
@@ -7055,12 +7085,17 @@ export default function App() {
 
         {/* KI-Coach — wie ein Menüpunkt, nur das Funkeln trägt Orange. Die volle
             orange Pille zog den Blick staerker an als alles andere in der
-            Leiste, obwohl der Coach keine Haupt-Aktion ist. */}
-        <button onClick={() => setChatOpen(true)}
+            Leiste, obwohl der Coach keine Haupt-Aktion ist.
+
+            Ohne Sportler rechnet er auf nichts: Der Coach liest Trainings,
+            Quoten und Wettkämpfe des gewählten Sportlers. Einen Knopf
+            anzubieten, der nur „keine Daten" antworten kann, ist schlechter
+            als keiner. */}
+        {!trainerOhneSportler && <button onClick={() => setChatOpen(true)}
           className="mt-1 flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition text-slate-700 hover:bg-slate-100">
           <Sparkles size={18} strokeWidth={1.8} className="text-[#FF9500]" />
           <span className="font-medium">{t('nav.openCoach')}</span>
-        </button>
+        </button>}
       </aside>
 
       <SwipeableMain
@@ -15291,6 +15326,41 @@ function AppHinweis() {
         try { localStorage.setItem('artcyc:appHinweisWeg', '1'); } catch { /* egal */ }
       }} aria-label={t('common.close')} className="p-1 shrink-0 active:opacity-60">
         <X size={15} />
+      </button>
+    </div>
+  );
+}
+
+/// Der Sportler-Wechsel für Trainer — eine Zeile Chips über der Seite.
+///
+/// Für jeden, der selbst Sportler ist, bleibt der kleine Namenschip im Kopf:
+/// Er sieht fast immer seine eigenen Daten, ein Hinweis genügt. Ruben am
+/// 16.12.2026 zu einer größeren Auswahl: „die ganze UI mit den
+/// Sportlerauswahlen und so ist alles noch voll fett."
+///
+/// Wer aber NUR Trainer ist, hat keine eigenen Daten — er wechselt ständig.
+/// Für ihn gehört der Wechsel nach vorn, auf jede Seite, und nicht in einen
+/// 12-Pixel-Chip neben dem Zahnrad. Gleiche Bauart wie der Gruppen-Streifen
+/// bei den Rückmeldungen, damit es sich nicht wie ein zweites Bedienkonzept
+/// anfühlt. Rechts dasselbe Muster wie dort: ein Symbol, das zur Verwaltung
+/// führt — hier zu „Meine Profile", wo Sportler angelegt und Codes eingelöst
+/// werden. Auf dem iPhone ist das der einzige kurze Weg dorthin.
+function SportlerStreifen({ leute = [], gewaehlt = null, onWahl, onVerwalten }) {
+  const { t } = useI18n();
+  if (!leute.length) return null;
+  return (
+    <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 mb-4">
+      {leute.map(a => (
+        <button key={a.id} onClick={() => onWahl && onWahl(a.id)}
+          className={'shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-medium transition active:opacity-60 flex items-center gap-1.5 '
+            + (gewaehlt === a.id ? 'bg-[#FF9500] text-white' : 'card-surface text-[#8E8E93]')}>
+          {a.type === 'team' && <Users size={13} strokeWidth={2.2} />}
+          {a.name}
+        </button>
+      ))}
+      <button onClick={onVerwalten} aria-label={t('nav.sportler')}
+        className="shrink-0 px-3 py-1.5 rounded-full card-surface text-[#FF9500] transition active:opacity-60">
+        <UserPlus size={15} />
       </button>
     </div>
   );
