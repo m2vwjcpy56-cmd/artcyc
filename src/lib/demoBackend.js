@@ -429,6 +429,21 @@ function rpc(name, args = {}) {
       const drin = table('group_members').some(m => m.group_id === g.id && m.user_id === ME);
       return ok([{ out_name: g.name, out_members: n, out_status: drin ? 'schon_dabei' : 'offen' }]);
     }
+    // Gibt es zu MEINEM Namen schon einen Sportler-Eintrag ohne Konto?
+    // Gegen den Fall Romy Fleischer (28.08.2026): morgens legte jemand den
+    // Eintrag an, abends meldete sie sich selbst an — und die Datenbank legte
+    // stillschweigend einen zweiten an.
+    // ⚠️ Der Vorname allein reicht NIE, es gibt drei Hannas: Nachname muss
+    // vorhanden sein UND übereinstimmen. Dieselbe Regel wie in der Datenbank.
+    case 'namensgleicher_sportler_ohne_konto': {
+      const ich = table('profiles').find(p => p.id === ME);
+      const vn = String(ich?.display_name || '').trim().toLowerCase();
+      const nn = String(ich?.last_name || '').trim().toLowerCase();
+      if (!vn || !nn) return ok(false);
+      return ok(athletes.some(a => !a.auth_user_id
+        && String(a.name || '').trim().toLowerCase() === vn
+        && String(a.last_name || '').trim().toLowerCase() === nn));
+    }
     case 'my_athlete_codes':
       return ok(athletes
         .filter(a => a.auth_user_id === ME || a.created_by_coach_id === ME)

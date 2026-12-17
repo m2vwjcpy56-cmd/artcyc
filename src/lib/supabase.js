@@ -627,6 +627,22 @@ export async function sportlerprofilEntfernen() {
   return data || 'fehler';
 }
 
+/// Gibt es zu meinem Namen schon einen Sportler-Eintrag OHNE Konto?
+///
+/// Gegen den Fall Romy Fleischer (28.08.2026): morgens legte jemand den
+/// Eintrag an, abends meldete sie sich selbst an — und die Datenbank legte
+/// stillschweigend einen zweiten an. Ihre 418 Trainings landeten im neuen,
+/// die alten Bögen blieben im alten liegen.
+///
+/// Die Datenbank nimmt den Namen aus dem eigenen Profil, nicht aus einem
+/// Parameter, und antwortet nur mit ja/nein — so lässt sich das nicht als
+/// Suche nach fremden Sportlern missbrauchen.
+export async function namensgleicherSportlerOhneKonto() {
+  const { data, error } = await supabase.rpc('namensgleicher_sportler_ohne_konto');
+  if (error) return false;
+  return data === true;
+}
+
 /// Der Beitritts-Code einer Gruppe — die Datenbank gibt ihn nur der Leitung.
 /// Getrennt von `fetchGroups`, weil die Spalte dort nicht mehr lesbar ist.
 export async function fetchGroupJoinCode(groupId) {

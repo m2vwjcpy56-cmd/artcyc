@@ -17,7 +17,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -6508,6 +6508,31 @@ export default function App() {
   const showClubPrompt = !!session && !showWelcome && !showLastNamePrompt && !!myAthlete
     && !((myAthlete.notes || '').trim()) && !clubSnoozed;
 
+  // Doppelt angelegt? Am 28.08.2026 legte morgens jemand „Romy Fleischer" an,
+  // abends meldete sie sich selbst an — und die Datenbank legte stillschweigend
+  // einen ZWEITEN Eintrag an. Ihre 418 Trainings landeten im neuen, die alten
+  // Bögen blieben im alten liegen. Die Anmeldung sieht nicht nach, ob es den
+  // Namen schon gibt; also sagen wir es hinterher.
+  // Der Einmal-Riegel liegt in einer Ref, NICHT im Zustand: als Zustand löste
+  // sein Setzen einen neuen Effektlauf aus, dessen Aufräumen die noch laufende
+  // Abfrage abwürgte — und der neue Lauf kehrte am Riegel sofort zurück. Der
+  // Hinweis kam dadurch nie. (Gefunden beim Prüfen, 17.12.2026.)
+  const doppelGeprueft = useRef(false);
+  const [doppelTreffer, setDoppelTreffer] = useState(false);
+  const [doppelWeg, setDoppelWeg] = useState(() => {
+    try { return sessionStorage.getItem('artcyc:doppel-snooze') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    // Erst wenn Vor- UND Nachname stehen: der Vorname allein reicht nie,
+    // es gibt drei Hannas.
+    if (!session || !profile?.display_name || !profile?.last_name) return;
+    if (doppelGeprueft.current || showWelcome || showLastNamePrompt) return;
+    doppelGeprueft.current = true;
+    namensgleicherSportlerOhneKonto().then(ja => setDoppelTreffer(!!ja));
+  }, [session, profile?.display_name, profile?.last_name, showWelcome, showLastNamePrompt]);
+  const showDoppelPrompt = doppelTreffer && !doppelWeg && !showWelcome
+    && !showLastNamePrompt && !showClubPrompt;
+
   // Normalizer für Wettkämpfe — hier, weil athlete_id auf den aktiven/eigenen
   // Sportler zurückfallen muss (NOT NULL in der DB).
   const normalizeCompetition = useCallback((c) => ({
@@ -7213,6 +7238,16 @@ export default function App() {
           onLater={() => {
             try { sessionStorage.setItem('artcyc:club-snooze', '1'); } catch { /* egal */ }
             setClubSnoozed(true);
+          }}
+        />
+      )}
+
+      {/* „Dich gibt es vielleicht schon" — gegen stille Doppel-Einträge */}
+      {showDoppelPrompt && (
+        <DoppelHinweis
+          onWeg={() => {
+            try { sessionStorage.setItem('artcyc:doppel-snooze', '1'); } catch { /* egal */ }
+            setDoppelWeg(true);
           }}
         />
       )}
@@ -27306,6 +27341,43 @@ function ClubModal({ firstName, onSaved, onLater }) {
             {t('common.later')}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// =============================================================
+// „DICH GIBT ES VIELLEICHT SCHON" — gegen stille Doppel-Einträge
+// =============================================================
+//
+// Am 28.08.2026 legte morgens jemand den Eintrag „Romy Fleischer" an, abends
+// meldete sie sich selbst an — und die Datenbank legte stillschweigend einen
+// ZWEITEN an. Ihre 418 Trainings landeten im neuen, die alten Bögen blieben
+// im alten liegen. Niemandem fiel es auf.
+//
+// Bewusst kein Modal: Es ist eine Information, keine Pflichteingabe. Wer sie
+// wegklickt, sieht sie in dieser Sitzung nicht wieder. Und bewusst kein
+// Zusammenführen auf Knopfdruck — dafür gibt es den Verbinde-Code des
+// Trainers. Automatisch zusammenlegen wäre falsch: es gibt drei Hannas.
+function DoppelHinweis({ onWeg }) {
+  const { t } = useI18n();
+  return (
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] w-[min(26rem,calc(100vw-1.5rem))]">
+      <div className="bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-xl rounded-2xl shadow-lg
+                      border border-[#C6C6C8]/40 px-4 py-3 flex items-start gap-3">
+        <div className="w-8 h-8 shrink-0 rounded-full bg-[#FF9500]/12 flex items-center justify-center mt-0.5">
+          <UserPlus size={16} className="text-[#FF9500]" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-[15px] leading-snug">{t('dupAthlete.title')}</p>
+          <p className="text-[13px] text-[#3C3C43] dark:text-slate-300 leading-snug mt-0.5">
+            {t('dupAthlete.body')}
+          </p>
+        </div>
+        <button onClick={onWeg} aria-label={t('common.close')}
+          className="shrink-0 text-[#8E8E93] hover:text-[#3C3C43] dark:hover:text-slate-200 transition p-1 -m-1">
+          <X size={18} />
+        </button>
       </div>
     </div>
   );
