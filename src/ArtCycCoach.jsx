@@ -5830,6 +5830,10 @@ export default function App() {
   const [dbCompetitions, setDbCompetitions] = useState([]);
   const [dbPrograms, setDbPrograms] = useState([]);
   const [dbExercises, setDbExercises] = useState([]);
+  // Ob die Sportlerliste schon einmal da war. Ohne das lässt sich „dieser
+  // Trainer betreut niemanden" nicht von „wird noch geladen" unterscheiden —
+  // und die Hinweiskarte für Trainer blitzte bei jedem Start kurz auf.
+  const [athletesGeladen, setAthletesGeladen] = useState(false);
   const refreshAthletes = useCallback(async () => {
     if (!session) { setDbAthletes([]); setDbProfiles([]); setDbAthleteCoaches([]); setDbTeamMembers([]); return; }
     const [list, profs, links, members, codes] = await Promise.all([
@@ -5847,6 +5851,7 @@ export default function App() {
     setDbProfiles(profs);
     setDbAthleteCoaches(links);
     setDbTeamMembers(members);
+    setAthletesGeladen(true);
   }, [session]);
   // Nicht-destruktiv: liefert der Fetch null (Netz-/RLS-Fehler), bleibt der
   // vorhandene Stand erhalten — sonst leert ein fehlgeschlagenes Nachladen
@@ -6876,9 +6881,32 @@ export default function App() {
     { id: 'sportler', label: t('nav.sportler'), icon: User, desktopOnly: true },
   ];
 
+  // Ein Trainer ohne eigenes Sportlerprofil UND ohne betreute Leute hat auf
+  // Dashboard, Training, Wettkampf und Statistiken buchstäblich nichts zu
+  // sehen — vier Seiten mit Nullen und leeren Listen. Ruben am 17.12.2026:
+  // „die Trainer haben irgendwie keine andere Ansicht … das musst du irgendwie
+  // anders gestalten." Statt vier Mal Leere steht dort jetzt die eine Karte,
+  // die sagt, was ihm fehlt und wie er es bekommt.
+  //
+  // `athletesGeladen` ist Pflicht: vor dem ersten Laden sieht JEDES Konto wie
+  // ein Trainer ohne Sportler aus.
+  const trainerOhneSportler = athletesGeladen && isCoach && !myAthleteId
+    && !selectedAthleteId && availableAthletes.length === 0;
+  const trainerSeiten = ['dashboard', 'training', 'wettkampf', 'uebungen'];
+
   // View dispatcher
   let viewEl;
-  if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onOpenFeedback={openFeedback}
+  if (trainerOhneSportler && trainerSeiten.includes(view)) viewEl = (
+    <div className="space-y-4">
+      <header className="pt-2 px-1">
+        <h1 className="text-[34px] font-bold tracking-tight leading-none">
+          {nav.find(n => n.id === view)?.label || ''}
+        </h1>
+      </header>
+      <TrainerOhneSportler onGruppen={() => setView('gruppen')} onSportler={() => setView('sportler')} />
+    </div>
+  );
+  else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onOpenFeedback={openFeedback}
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} />;
@@ -6892,6 +6920,7 @@ export default function App() {
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
   else if (view === 'rueckmeldungen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
+    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach}
     fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')}
     offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   // 'gruppen' bleibt als Einstieg bestehen: aus den Einstellungen und aus
@@ -6899,6 +6928,7 @@ export default function App() {
   // zusammengelegten Punkt, mit dem Streifen auf der Gruppen-Seite.
   else if (view === 'gruppen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
+    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach}
     fremd={false} startWahl="verwalten" onBack={() => setView('einstellungen')} />;
   else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView} defaultName={[profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
   else if (view === 'kuer' || view === 'video') {
@@ -15266,6 +15296,61 @@ function AppHinweis() {
   );
 }
 
+/// Was ein Trainer sieht, der noch niemanden betreut.
+///
+/// Vorher stand hier „Noch keine Rückmeldungen" — eine Feststellung, die
+/// stimmt und nichts nützt. Ein Trainer OHNE eigenes Sportlerprofil wird diese
+/// Liste nie gefüllt sehen, egal wie lange er wartet: Rückmeldungen hängen an
+/// einem Sportler, und er ist keiner. Also sagt die Karte, was ihm fehlt und
+/// welche zwei Wege es gibt. Gleiche Bauart wie das Einladungs-Fenster: ein
+/// Satz je Weg, keine Absätze.
+function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler }) {
+  const { t } = useI18n();
+  // Die Karte steht an zwei Stellen: im Rückmeldungs-Punkt (dort sind die
+  // Gruppen schon geladen) und auf den vier Sportler-Seiten (dort nicht).
+  // Statt die Liste durch den halben Dispatcher zu reichen, holt sie sie
+  // selbst, wenn sie keine bekommt.
+  const [selbstGeladen, setSelbstGeladen] = useState([]);
+  useEffect(() => {
+    if (gruppen) return;
+    let ab = false;
+    fetchGroups().then(g => { if (!ab) setSelbstGeladen(g || []); });
+    return () => { ab = true; };
+  }, [gruppen]);
+  const hatGruppen = (gruppen || selbstGeladen).length > 0;
+  const wege = [
+    onSportler && { id: 'a', icon: User, titel: t('fb.coachAddAthlete'), text: t('fb.coachAddAthleteHint'), tun: onSportler },
+    { id: 'g', icon: Users,
+      titel: hatGruppen ? t('fb.coachOpenGroups') : t('fb.coachNewGroup'),
+      text: hatGruppen ? t('fb.coachOpenGroupsHint') : t('fb.coachNewGroupHint'),
+      tun: onGruppen },
+  ].filter(Boolean);
+  return (
+    <div className="card-surface rounded-2xl p-4 space-y-3">
+      <div>
+        <div className="text-[17px] font-semibold">{t('fb.coachNoneTitle')}</div>
+        {/* Wer schon Gruppen leitet, betreut sehr wohl Leute — nur eben nicht
+            einzeln. Ihm „du betreust noch keinen" hinzuschreiben wäre schlicht
+            falsch, und der Satz soll ihn ja genau dorthin schicken, wo seine
+            Rückmeldungen stehen. */}
+        <div className="text-[14px] text-[#8E8E93] leading-snug mt-0.5">
+          {t(hatGruppen ? 'fb.coachNoneTextGroups' : 'fb.coachNoneText')}
+        </div>
+      </div>
+      {wege.map(w => (
+        <button key={w.id} onClick={w.tun}
+          className="artcyc-tipp w-full flex items-start gap-3 text-left px-3 py-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.06]">
+          <w.icon size={20} className="text-[#FF9500] shrink-0 mt-0.5" />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-medium">{w.titel}</span>
+            <span className="block text-[13px] text-[#8E8E93] leading-snug">{w.text}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /// **Feedback — ein Punkt für eigene Rückmeldungen UND Gruppen.**
 ///
 /// Bis 14.12.2026 waren das zwei Menüpunkte nebeneinander. Ruben: „Der Punkt
@@ -15280,6 +15365,8 @@ function AppHinweis() {
 /// für den ändert sich nichts.
 function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
                         athleteId = null, fremd = false, onBack,
+                        meineSportler = [], onWaehleSportler = null, setView = null,
+                        istTrainer = false,
                         startWahl = 'eigene', offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState([]);
@@ -15320,9 +15407,25 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   // anlegen" und „Beitreten". Ohne das wären beide unerreichbar, sobald der
   // eigene Menüpunkt weg ist. Wer noch in KEINER Gruppe ist, braucht es am
   // nötigsten; deshalb steht der Streifen auch dann da.
+  // „Nur Trainer" heißt: kein eigenes Sportlerprofil. Für diese Konten war die
+  // Seite bis zum 17.12.2026 tot — sie zeigte „Meine Rückmeldungen" und darunter
+  // eine leere Liste. Ruben: „die Trainer haben irgendwie keine andere Ansicht.
+  // Wenn die zum Beispiel auf Feedback gehen, steht ja kein Feedback. Ja, ist ja
+  // klar, wenn sie nur Trainer sind und kein Sportlerprofil haben."
+  //
+  // Ein Trainer hat keine eigenen Rückmeldungen — er hat LEUTE. Deshalb steht
+  // an derselben Stelle jetzt sein Sportler (Name als Überschrift, Wechsel über
+  // die Überschrift wie beim Lehrgangsleiter), und wenn er noch niemanden hat,
+  // eine Karte, die sagt, was als Nächstes zu tun ist.
+  //
+  // Die Trainer-Rolle muss mit hinein: Ein frisch angelegtes SPORTLER-Konto hat
+  // auch noch keinen `athletes`-Eintrag, und dem wäre mit „Meine Sportler"
+  // nicht geholfen. Wer weder Trainer-Rolle noch betreute Leute hat, sieht
+  // weiter genau das, was er vorher sah.
+  const nurTrainer = !myAthleteId && (istTrainer || (meineSportler || []).length > 0);
   const streifen = (
     <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-      {[{ id: 'eigene', name: t('fb.mine') }, ...gruppen].map(g => (
+      {[{ id: 'eigene', name: nurTrainer ? t('fb.myAthletes') : t('fb.mine') }, ...gruppen].map(g => (
         <button key={g.id} onClick={() => setWahl(g.id)}
           className={'shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-medium transition active:opacity-60 '
             + (wahl === g.id ? 'bg-[#FF9500] text-white' : 'card-surface text-[#8E8E93]')}>
@@ -15340,6 +15443,35 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
 
   if (zuordnen) {
     return <NamenZuordnen onBack={() => setZuordnen(false)} />;
+  }
+
+  // ── Trainer ohne eigenes Sportlerprofil ──────────────────────────────────
+  if (wahl === 'eigene' && nurTrainer) {
+    const leute = (meineSportler || []).filter(a => a && a.id);
+    if (leute.length === 0) {
+      return (
+        <div className="space-y-4">
+          {streifen}
+          <TrainerOhneSportler gruppen={gruppen} onGruppen={() => setWahl('verwalten')}
+            onSportler={setView ? () => setView('sportler') : null} />
+        </div>
+      );
+    }
+    // Wessen Rückmeldungen gerade gezeigt werden. Der Wechsel läuft über die
+    // Überschrift — derselbe Mechanismus wie in der Gruppe — und schaltet
+    // gleich die ganze App um, damit Training und Wettkampf nicht auf einem
+    // anderen Sportler stehen bleiben.
+    const aktiv = leute.find(a => a.id === athleteId) || leute[0];
+    return (
+      <div className="space-y-4">
+        {streifen}
+        <RueckmeldungenView athleteId={aktiv.id} titel={aktiv.name} exercises={exercises}
+          mitglieder={leute.map(a => ({ athleteId: a.id, name: a.name }))}
+          onWechsel={onWaehleSportler ? (m) => onWaehleSportler(m.athleteId) : null}
+          fremd onBack={onBack}
+          offeneId={offeneId} setOffeneId={setOffeneId} />
+      </div>
+    );
   }
 
   if (wahl === 'eigene') {
