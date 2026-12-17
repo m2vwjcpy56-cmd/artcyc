@@ -28,7 +28,11 @@ from sicherung import frage, token  # noqa: E402
 
 
 def kinder(tabelle, tok):
-    """Alle Tabellen, die per Fremdschlüssel auf diese zeigen."""
+    """Alle Tabellen, die per Fremdschlüssel auf diese zeigen.
+
+    Mit den Spaltennamen: ohne sie lässt sich nicht zählen, wie viele
+    Zeilen ein BESTIMMTES Löschen mitnimmt — nur, wie groß die Tabelle ist.
+    """
     return frage(
         f"""
         select kind.relname as tabelle, con.conname as schluessel,
@@ -39,30 +43,71 @@ def kinder(tabelle, tok):
                  when 'r' then 'RESTRICT — Löschen wird verweigert'
                  else 'NO ACTION — Löschen wird verweigert'
                end as folge,
-               con.confdeltype as art
+               con.confdeltype as art,
+               (select attname from pg_attribute
+                 where attrelid = con.conrelid and attnum = con.conkey[1]) as kind_spalte,
+               (select attname from pg_attribute
+                 where attrelid = con.confrelid and attnum = con.confkey[1]) as eltern_spalte
         from pg_constraint con
         join pg_class kind on kind.oid = con.conrelid
         join pg_class eltern on eltern.oid = con.confrelid
         join pg_namespace n on n.oid = eltern.relnamespace
         where con.contype = 'f' and n.nspname = 'public'
           and eltern.relname = '{tabelle}'
+          and array_length(con.conkey, 1) = 1
         order by con.confdeltype desc, kind.relname;
         """,
         tok,
     )
 
 
-def baum(tabelle, tok, tiefe=0, gesehen=None, zeilen=None):
+def pk_spalte(tabelle, tok):
+    """Einspaltiger Primärschlüssel — sonst None (dann endet die Kette hier)."""
+    treffer = frage(
+        f"""
+        select a.attname as spalte
+        from pg_constraint con
+        join pg_class c on c.oid = con.conrelid
+        join pg_namespace n on n.oid = c.relnamespace
+        join pg_attribute a on a.attrelid = con.conrelid and a.attnum = con.conkey[1]
+        where con.contype = 'p' and n.nspname = 'public' and c.relname = '{tabelle}'
+          and array_length(con.conkey, 1) = 1;
+        """,
+        tok,
+    )
+    return treffer[0]["spalte"] if treffer else None
+
+
+def baum(tabelle, tok, auswahl=None, tiefe=0, gesehen=None, zeilen=None):
+    """`auswahl` = SQL, das die betroffenen Schlüsselwerte des ELTERNTEILS liefert.
+
+    Ohne sie wird die ganze Tabelle gezählt — das sagt nur, wie groß sie ist.
+    Mit ihr steht da, was DIESES Löschen wirklich mitnimmt. Der Unterschied
+    ist nicht kosmetisch: beim Entfernen eines einzelnen Sportlers am
+    17.12.2026 meldete das Skript 164 Wettkämpfe und 1850 Trainings — in
+    Wahrheit hingen 2 und 1 daran. Wer das liest, bricht ab und räumt nie auf.
+    """
     gesehen = gesehen if gesehen is not None else set()
     zeilen = zeilen if zeilen is not None else []
     if tabelle in gesehen or tiefe > 4:
         return zeilen
     gesehen.add(tabelle)
     for k in kinder(tabelle, tok):
-        n = frage(f'select count(*) as n from public."{k["tabelle"]}";', tok)[0]["n"]
-        zeilen.append((tiefe, k["tabelle"], k["folge"], k["art"], n))
+        ziel, spalte = k["tabelle"], k["kind_spalte"]
+        if auswahl and spalte:
+            wo = f'where "{spalte}" in ({auswahl})'
+            genau = True
+        else:
+            wo, genau = "", not auswahl
+        n = frage(f'select count(*) as n from public."{ziel}" {wo};', tok)[0]["n"]
+        zeilen.append((tiefe, ziel, k["folge"], k["art"], n, genau))
         if k["art"] == "c":  # nur CASCADE reißt weiter
-            baum(k["tabelle"], tok, tiefe + 1, gesehen, zeilen)
+            unter = None
+            if auswahl and spalte:
+                pk = pk_spalte(ziel, tok)
+                if pk:
+                    unter = f'select "{pk}" from public."{ziel}" {wo}'
+            baum(ziel, tok, unter, tiefe + 1, gesehen, zeilen)
     return zeilen
 
 
@@ -73,38 +118,53 @@ def main():
     a = p.parse_args()
     tok = token()
 
+    auswahl = None
     if a.wo:
         n = frage(
             f'select count(*) as n from public."{a.tabelle}" where {a.wo};', tok
         )[0]["n"]
         print(f"\nLöschen in public.{a.tabelle} where {a.wo}  →  {n} Zeilen\n")
+        pk = pk_spalte(a.tabelle, tok)
+        if pk:
+            auswahl = f'select "{pk}" from public."{a.tabelle}" where {a.wo}'
+        else:
+            print("  Hinweis: kein einspaltiger Primärschlüssel — die Zahlen unten")
+            print("  sind Tabellengrößen, nicht die betroffenen Zeilen.\n")
     else:
         n = frage(f'select count(*) as n from public."{a.tabelle}";', tok)[0]["n"]
         print(f"\nLöschen in public.{a.tabelle}  (Tabelle hat {n} Zeilen)\n")
 
-    zeilen = baum(a.tabelle, tok)
+    zeilen = baum(a.tabelle, tok, auswahl)
     if not zeilen:
         print("  Nichts hängt dran. Löschen betrifft nur diese Tabelle.\n")
         return 0
 
     schlimm = set()
+    betroffen = 0
     schon = set()
-    for tiefe, t, folge, art, anzahl in zeilen:
+    for tiefe, t, folge, art, anzahl, genau in zeilen:
         if (tiefe, t, art) in schon:  # zwei Fremdschlüssel auf dieselbe Tabelle
             continue
         schon.add((tiefe, t, art))
         einzug = "  " * tiefe + "└─ "
-        marke = "⚠️  " if art == "c" else "    "
-        print(f"{marke}{einzug}{t:<28} {anzahl:>6} Zeilen   {folge}")
-        if art == "c":
+        # Nur markieren, was WIRKLICH betroffen ist. Eine Tabelle mit 0
+        # betroffenen Zeilen ist kein Warnzeichen, auch wenn sie groß ist.
+        wirkt = anzahl > 0
+        marke = "⚠️  " if (art == "c" and wirkt) else "    "
+        zusatz = "" if genau else "  (Tabellengröße, nicht gefiltert)"
+        print(f"{marke}{einzug}{t:<28} {anzahl:>6} Zeilen   {folge}{zusatz}")
+        if art == "c" and wirkt:
             schlimm.add(t)
+            betroffen += anzahl
     schlimm = len(schlimm)
 
     print()
     if schlimm:
-        print(f"  ⚠️  {schlimm} Tabellen werden MITGELÖSCHT.")
+        print(f"  ⚠️  {schlimm} Tabellen betroffen, {betroffen} Zeilen werden MITGELÖSCHT.")
         print("      Vorher sichern:")
         print(f'        python3 scripts/sicherung.py --vor "{a.tabelle}-aufraeumen"')
+    elif auswahl:
+        print("  Nichts wird mitgelöscht — an diesen Zeilen hängt nichts.")
     else:
         print("  Nichts wird mitgelöscht.")
     print()
