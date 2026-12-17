@@ -10,7 +10,7 @@ import {
   Globe, Paperclip, Image as ImageIcon,
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
-  UserPlus, MoreHorizontal, QrCode as QrIcon
+  UserPlus, MoreHorizontal, QrCode as QrIcon, History
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
@@ -25,7 +25,7 @@ import { submitFeedback, getFeedback, clearFeedback, buildFeedbackMailto, attach
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
-import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL } from './lib/uciRules.js';
+import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL } from './lib/uciRules.js';
 
 // =============================================================
 // Haptisches Feedback + Tap-Animation
@@ -21718,7 +21718,7 @@ function ValidationCheck({ pdfRef, t1, t2 }) {
 // Vollbild-Dart-Scorer (wie native iOS): eine Übung nach der anderen, große Tippflächen
 // für die Fehlerzeichen (Tipp = +1, kleines Minus zum Korrigieren), Schwierigkeit +
 // taktische Aufwertung darunter, Weiter/Zurück. Deckt pro-KG und Gesamt ab.
-function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0, onUpdate, onUpdateSchwHits, onUpdateTaktHits, onClose }) {
+function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0, onUpdate, onUpdateSchwHits, onUpdateTaktHits, onClose, reglementJahrgang = null }) {
   const { t } = useI18n();
   const N = Math.max(1, Math.min(4, Number(kampfgerichte || 2)));
   const exs = program.exercises || [];
@@ -21736,7 +21736,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
   const entries = tables[tapKg - 1] || [];
   const e = entries[row] || { cross: 0, wave: 0, bar: 0, circle: 0, schwPct: 0, taktischePunkte: 0 };
   const std = Number(ex.points || 0);
-  const byCode = getTaktScale(ex.code);
+  const byCode = getTaktScale(ex.code, reglementJahrgang);
   const nameScale = parseTacticalScale(ex.name);
   const scale = (byCode && byCode.length > 0) ? byCode : nameScale;
   const tactical = byCode !== null || nameScale.length > 0 || / T\s*$/.test(ex.name || '');
@@ -21885,7 +21885,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
 }
 
 function WettkampfEditor({ competition, programs, athletes, existingExercises, existingCompetitions, onSave, onCancel, initialPdf = null, kind = 'wettkampf', defaultAthleteId = null }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const isNew = !competition;
   // Trainingsdurchlauf statt Wettkampf: dann braucht der Bogen weder Name noch
   // Ort, Ausrichter oder Startnummer. Die native App lässt sie seit Build 105
@@ -21918,6 +21918,24 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
   const [location, setLocation] = useState(() => initVal('location', (competition && competition.location) || ''));
   const [host, setHost] = useState(() => initVal('host', (competition && competition.host) || ''));
   const [startNr, setStartNr] = useState(() => initVal('startNr', (competition && competition.start_nr) || ''));
+  // Reglement-Jahrgang: bei einem bestehenden Wettkampf der gespeicherte (der
+  // zählt, auch wenn er nicht zum Datum passt), bei einem neuen folgt er dem
+  // gewählten Datum — so wie es die Datenbank beim Sichern auch tut.
+  const [aktuellerJahrgang, setAktuellerJahrgang] = useState(() => aktiverJahrgangSync());
+  const reglementJahrgang = (competition && competition.rules_version)
+    || jahrgangFuer(date) || aktuellerJahrgang;
+  useEffect(() => {
+    let lebt = true;
+    aktiverJahrgang().then(v => { if (lebt) setAktuellerJahrgang(v); });
+    return () => { lebt = false; };
+  }, []);
+  // Wurde dieser Wettkampf nach einer älteren Fassung gewertet, deren Katalog
+  // dazuladen — sonst bekäme ein Bogen von 2023 die Taktik-Stufen von heute.
+  useEffect(() => {
+    if (reglementJahrgang && reglementJahrgang !== aktuellerJahrgang) {
+      ladeJahrgangKatalog(reglementJahrgang, getRulesLanguage(lang, null));
+    }
+  }, [reglementJahrgang, aktuellerJahrgang]);
   // Sportler = der oben ausgewählte (wie nativ). Gespeichert wird nur dessen
   // Datenbestand — ein anderer Sportler hier ginge beim Speichern still verloren.
   const [athleteId, setAthleteId] = useState(() => (competition && competition.athlete_id) || defaultAthleteId
@@ -22852,6 +22870,24 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
               </select>
             </div>
           ))}
+          {/* Nach welchem Reglement-Jahrgang dieser Bogen gewertet wird. Weicht er
+              vom heute gültigen ab, wird das hervorgehoben — dann rechnet er
+              bewusst nach altem Stand (die Punktwerte haben sich geändert). */}
+          <div>
+            <label className="text-xs font-medium text-slate-500 block mb-1">{t('comp.rulesVersion')}</label>
+            <div className={`w-full px-3 py-2 border rounded-xl text-sm ${
+              reglementJahrgang !== aktuellerJahrgang
+                ? 'border-slate-300 bg-white text-slate-900 font-semibold'
+                : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+              {reglementJahrgang !== aktuellerJahrgang && (
+                <History size={14} className="inline-block mr-1.5 -mt-0.5" />
+              )}
+              {reglementJahrgang}
+            </div>
+            {reglementJahrgang !== aktuellerJahrgang && (
+              <p className="text-xs text-slate-500 mt-1">{t('comp.rulesVersionOld')}</p>
+            )}
+          </div>
           <div>
             <label className="text-xs font-medium text-slate-500 block mb-1">{t('detail.program')}</label>
             {pendingNewProgram ? (
@@ -22991,6 +23027,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
               gesamt={abzugGesamt}
               kampfgerichte={N}
               startIndex={scoringIdx}
+              reglementJahrgang={reglementJahrgang}
               onUpdate={updateEntry}
               onUpdateSchwHits={updateSchwHits}
               onUpdateTaktHits={updateTaktHits}
@@ -23175,7 +23212,7 @@ function PanelTapButtons({ options, hits, limit, onChange, fmt }) {
   );
 }
 
-function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onUpdateTaktHits, gesamt = false, kampfgerichte = 2, result }) {
+function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onUpdateTaktHits, gesamt = false, kampfgerichte = 2, result, reglementJahrgang = null }) {
   const { t } = useI18n();
   const SCHW_OPTIONS = [0, 10, 50, 100];
   const N = Math.max(1, Math.min(4, Number(kampfgerichte || 2)));
@@ -23303,7 +23340,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                   bekannte Skala bleibt ein Eingabefeld als Backup. */}
               {(() => {
                 const std = Number(ex.points || 0);
-                const byCode = getTaktScale(ex.code);
+                const byCode = getTaktScale(ex.code, reglementJahrgang);
                 const nameScale = parseTacticalScale(ex.name);
                 const scale = (byCode && byCode.length > 0) ? byCode : nameScale;
                 const tactical = byCode !== null || nameScale.length > 0 || / T\s*$/.test(ex.name || '');
@@ -23432,7 +23469,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                       // Taktische Aufwertung nur bei taktischen Übungen; mit fester
                       // Skala als Auswahl, sonst Eingabefeld (Backup).
                       const std = Number(ex.points || 0);
-                      const byCode = getTaktScale(ex.code);
+                      const byCode = getTaktScale(ex.code, reglementJahrgang);
                       const nameScale = parseTacticalScale(ex.name);
                       const scale = (byCode && byCode.length > 0) ? byCode : nameScale;
                       const tactical = byCode !== null || nameScale.length > 0 || / T\s*$/.test(ex.name || '');

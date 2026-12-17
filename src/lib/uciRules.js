@@ -47,19 +47,105 @@ export function getRulesLanguage(appLang, pref) {
 // Code (lowercase) → feste Aufwertungs-Skala der taktischen Übungen ([] = taktisch ohne Skala).
 const TAKT_BY_CODE = new Map();
 
+// =============================================================
+// Reglement-Jahrgänge
+// =============================================================
+// Die Punktwerte ändern sich von Fassung zu Fassung: zwischen 2018 und 2020
+// bei 896 Übungen, zwischen 2022 und 2025 bei neun. Ein Wettkampf von 2023
+// muss deshalb nach dem 2023er Stand gewertet bleiben, auch wenn die App
+// längst den neuen Katalog lädt. Welcher Jahrgang wann gilt, steht in
+// `uci_versions` — so kennt die App keinen Stichtag im Code und schaltet am
+// 1. Januar von selbst um.
+
+let VERSIONEN = null;          // Kalender, einmal geladen
+let AKTIV = '2026';            // Rückfall, falls die Tabelle nicht erreichbar ist
+
+/** Gültigkeitskalender laden (einmalig). */
+async function ladeVersionen() {
+  if (VERSIONEN) return VERSIONEN;
+  try {
+    const { data, error } = await supabase
+      .from('uci_versions')
+      .select('version, valid_from, valid_to')
+      .order('valid_from');
+    if (error || !Array.isArray(data) || data.length === 0) return null;
+    VERSIONEN = data;
+    AKTIV = jahrgangFuer(new Date().toISOString().slice(0, 10)) || AKTIV;
+    return VERSIONEN;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Welcher Jahrgang gilt für ein Datum ("yyyy-mm-dd")?
+ * Vor dem ältesten bekannten: eben dieser — besser der nächstgelegene
+ * belegte Stand als gar keiner. Gleiche Regel wie `uci_version_fuer` in der
+ * Datenbank, damit App und Server nicht auseinanderlaufen.
+ */
+export function jahrgangFuer(tag) {
+  if (!VERSIONEN || !tag) return AKTIV;
+  const treffer = VERSIONEN.filter(
+    v => v.valid_from <= tag && (!v.valid_to || v.valid_to >= tag),
+  );
+  return treffer.length ? treffer[treffer.length - 1].version : VERSIONEN[0].version;
+}
+
+/** Der heute gültige Jahrgang. */
+export async function aktiverJahrgang() {
+  await ladeVersionen();
+  return AKTIV;
+}
+
+/** Synchron, für Render-Pfade: der zuletzt ermittelte aktive Jahrgang. */
+export function aktiverJahrgangSync() {
+  return AKTIV;
+}
+
 /**
  * Taktische Aufwertung laut Reglement für eine Übungsnummer:
  * null = keine taktische Übung (oder Katalog noch nicht geladen);
  * [] = taktisch ohne feste Skala; sonst die Punktstufen.
  */
-export function getTaktScale(code) {
+export function getTaktScale(code, version) {
   if (!code) return null;
-  const hit = TAKT_BY_CODE.get(String(code).trim().toLowerCase());
+  const c = String(code).trim().toLowerCase();
+  // Abweichender Jahrgang (alter Wettkampf): dessen Stufen, wenn geladen.
+  // Sonst die heutigen — besser die falschen Stufen als gar keine Eingabe.
+  if (version && version !== AKTIV) {
+    const alt = TAKT_ALT.get(version);
+    if (alt) {
+      const hit = alt.get(c);
+      return hit === undefined ? null : hit;
+    }
+  }
+  const hit = TAKT_BY_CODE.get(c);
   return hit === undefined ? null : hit;
 }
 
-export async function loadUciExercisesFromDb(lang) {
+// Jahrgang → (Code → Aufwertungs-Skala), für Wettkämpfe nach älteren Fassungen.
+const TAKT_ALT = new Map();
+// Jahrgang|Sprache → Übungsliste, damit nicht bei jedem Öffnen neu geladen wird.
+const KATALOG_ALT = new Map();
+
+/**
+ * Katalog eines BESTIMMTEN Jahrgangs — für Wettkämpfe, die nach einer
+ * älteren Fassung gewertet wurden. Beim Nachtragen eines Dezember-Wettkampfs
+ * im Januar müssen die alten Punktwerte erscheinen, nicht die neuen.
+ */
+export async function ladeJahrgangKatalog(version, lang) {
+  if (!version) return null;
+  const schluessel = `${version}|${lang}`;
+  if (KATALOG_ALT.has(schluessel)) return KATALOG_ALT.get(schluessel);
+  const rows = await loadUciExercisesFromDb(lang, version);
+  if (!rows) return null;
+  KATALOG_ALT.set(schluessel, rows);
+  return rows;
+}
+
+export async function loadUciExercisesFromDb(lang, version) {
   try {
+    const jahrgang = version || await aktiverJahrgang();
     // PostgREST/Supabase liefert per Default nur 1000 Rows pro Query —
     // bei 2034 Übungen würden 1034 fehlen. Wir paginieren über .range()
     // bis nichts mehr kommt.
@@ -69,7 +155,7 @@ export async function loadUciExercisesFromDb(lang) {
       const { data, error } = await supabase
         .from('uci_exercises')
         .select('code, discipline, points, name_de, name_en, name_fr, taktisch, takt_scale')
-        .eq('version', '2026')
+        .eq('version', jahrgang)
         .order('code')
         .range(from, from + PAGE - 1);
       if (error) {
@@ -83,13 +169,17 @@ export async function loadUciExercisesFromDb(lang) {
     if (all.length === 0) return null;
     // Taktik-Kennzeichnung cachen (Code → feste Aufwertungs-Skala), damit der
     // Wertungsbogen-Editor ohne Props-Durchreichen nachschlagen kann.
-    TAKT_BY_CODE.clear();
+    // Einen ALTEN Jahrgang getrennt ablegen — er darf die heutigen Stufen
+    // nicht überschreiben, sonst bekäme jede andere Ansicht die falschen.
+    const ziel = jahrgang === AKTIV ? TAKT_BY_CODE : new Map();
+    if (ziel === TAKT_BY_CODE) ziel.clear();
     for (const r of all) {
       if (r.taktisch) {
         const scale = Array.isArray(r.takt_scale) ? r.takt_scale.map(Number).filter(v => v > 0) : [];
-        TAKT_BY_CODE.set(String(r.code).toLowerCase(), scale);
+        ziel.set(String(r.code).toLowerCase(), scale);
       }
     }
+    if (ziel !== TAKT_BY_CODE) TAKT_ALT.set(jahrgang, ziel);
     return all.map(r => ({
       c: r.code,
       // Reglement-Sprache + Fallback-Kaskade: pref → en → de

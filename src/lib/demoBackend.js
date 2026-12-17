@@ -145,6 +145,10 @@ function seed() {
     host: '', start_nr: '', table1: table(s1), table2: kg > 1 ? table(s2) : [], table3: null, table4: null,
     kampfgerichte: kg, abzug_gesamt: false, t1_schwierigkeit: 0, t2_schwierigkeit: 0, pdf_ref: null, target_score: null,
     kind, created_at: now, created_by: ME, deleted_at: null,
+    // Den Jahrgang setzt in der echten Datenbank ein Trigger aus dem Datum.
+    // Hier dieselbe Regel, damit der Demo nicht anders aussieht als das Echte.
+    rules_version: isoDaysAgo(daysAgo).slice(0, 4) >= '2026' ? '2026'
+      : isoDaysAgo(daysAgo).slice(0, 4) >= '2025' ? '2025' : '2023',
   });
   const competitions = [
     comp('c0000000-0000-4000-8000-000000000001', 'Kreismeisterschaft', 200, 'wettkampf', 11, 12),
@@ -241,6 +245,20 @@ function seed() {
     } }],
     clubs: [{ id: uuid(), name: 'RKV Denkendorf', normalized: 'rkv denkendorf', usage_count: 5 }],
     uci_exercises: [],          // leer → App nimmt das eingebaute Reglement
+    // Gültigkeitskalender der Reglement-Jahrgänge. Ohne ihn stünde im Demo
+    // bei jedem Wettkampf derselbe Jahrgang, und ein Bogen nach älterer
+    // Fassung wäre nicht prüfbar.
+    uci_versions: [
+      { version: '2017', valid_from: '2017-01-01', valid_to: '2017-12-31' },
+      { version: '2018', valid_from: '2018-01-01', valid_to: '2019-12-31' },
+      { version: '2020', valid_from: '2020-01-01', valid_to: '2020-12-31' },
+      { version: '2021', valid_from: '2021-01-01', valid_to: '2021-12-31' },
+      { version: '2022', valid_from: '2022-01-01', valid_to: '2022-12-31' },
+      { version: '2023', valid_from: '2023-01-01', valid_to: '2024-12-31' },
+      { version: '2025', valid_from: '2025-01-01', valid_to: '2025-12-31' },
+      { version: '2026', valid_from: '2026-01-01', valid_to: '2026-12-31' },
+      { version: '2027', valid_from: '2027-01-01', valid_to: null },
+    ],
     app_notices: [],
     app_notices_dismissed: [],
   };
