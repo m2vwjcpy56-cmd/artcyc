@@ -4529,9 +4529,9 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
 
   // Rückmeldung notieren.
   if (action.tool === 'propose_create_feedback') {
-    if (!athleteId) return '⚠ Kein Sportler ausgewählt — Rückmeldungen hängen an einem Sportler.';
+    if (!athleteId) return '⚠ Kein Sportler ausgewählt — Feedback hängt an einem Sportler.';
     const fehler = (p.fehlerbild || '').trim();
-    if (!fehler) return '⚠ Ohne Fehlerbild keine Rückmeldung.';
+    if (!fehler) return '⚠ Ohne Fehlerbild kein Feedback.';
     const ex = p.exerciseId ? (data.exercises || []).find(e => e.id === p.exerciseId) : null;
     const name = ex ? ex.name : (p.exerciseName || '').trim();
     if (!name) return '⚠ Zu welcher Übung? Die Übung fehlt.';
@@ -4547,7 +4547,7 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
       feedback_type: 'coach',
     });
     if (error) return '⚠ DB-Fehler: ' + error.message;
-    return '✓ Rückmeldung notiert: ' + name;
+    return '✓ Feedback notiert: ' + name;
   }
 
   if (action.tool === 'propose_create_session') {
@@ -14462,8 +14462,13 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
 /// springt oben zwischen den Leuten seiner Gruppe, ohne zurückzugehen.
 function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null,
                               mitglieder = [], onWechsel = null, fremd = false, onBack,
-                              offeneId = null, setOffeneId = null }) {
+                              offeneId = null, setOffeneId = null, nameFallback = null }) {
   const { t } = useI18n();
+  // Wessen Feedback hier steht. Für den leeren Zustand das Wichtigste: wer
+  // oben versehentlich ein Team ausgewählt hat, soll das sehen statt eine
+  // Seite, die kaputt aussieht.
+  const wessen = (mitglieder.find(m => m.athleteId === athleteId) || {}).name
+    || titel || nameFallback || null;
   const [alle, setAlle] = useState([]);
   const [gruppen, setGruppen] = useState([]);
   const [namen, setNamen] = useState({});
@@ -14873,7 +14878,31 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           </IOSList>
         ))
       ) : bloecke.length === 0 ? (
-        <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('fb.listEmpty')}</div>
+        // Vorher stand hier nur „Noch kein Feedback." in einer grauen Zeile.
+        // Ruben am 17.12.2026: „da muss doch irgend 'ne Info hin, das sieht so
+        // leer aus." Vor allem aber verschwieg die Zeile das Entscheidende:
+        // WESSEN Feedback leer ist. Wer oben ein Team ausgewählt hat, sieht
+        // eine leere Seite und hält sie für kaputt — dabei ist nur der falsche
+        // Name aktiv. Der Name steht jetzt in der Überschrift des Hinweises.
+        <div className="card-surface rounded-2xl px-5 py-5 space-y-3">
+          <div className="flex items-start gap-3">
+            <span className="w-9 h-9 rounded-full bg-[#FF9500]/12 flex items-center justify-center shrink-0">
+              <MessageCircle size={17} className="text-[#FF9500]" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-semibold leading-snug">
+                {wessen ? t('fb.emptyFor').replace('{name}', wessen) : t('fb.listEmpty')}
+              </p>
+              <p className="text-[13px] text-[#8E8E93] leading-snug mt-1">{t('fb.emptyWhat')}</p>
+            </div>
+          </div>
+          {mitglieder.length > 1 && onWechsel && (
+            <button onClick={() => setWechselOffen(true)}
+              className="w-full text-left text-[13px] text-[#007AFF] active:opacity-60 pl-12">
+              {t('fb.emptySwitch')}
+            </button>
+          )}
+        </div>
       ) : (
         // Eine Zeile je Übung, zuletzt Besprochenes oben. Antippen öffnet die
         // Übung mit ihrem eigenen Zeitstrahl.
@@ -15619,6 +15648,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
         )}
         <RueckmeldungenView athleteId={athleteId} exercises={exercises}
           fremd={fremd} onBack={onBack}
+          nameFallback={(meineSportler.find(a => a && a.id === athleteId) || {}).name || null}
           offeneId={offeneId} setOffeneId={setOffeneId} />
       </div>
     );
