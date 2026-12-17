@@ -585,6 +585,48 @@ export async function fetchGroups() {
   return data || [];
 }
 
+// =============================================================
+// ROLLEN — zwei Schalter statt einer Auswahl
+// =============================================================
+// Bis 17.12.2026 wurde die Rolle einmal bei der Anmeldung gewählt und ließ sich
+// danach nie wieder ändern, obwohl die Schreibregel der Tabelle sie längst
+// freigibt ('athlete' und 'coach', nur 'admin' ist gesperrt). Dabei sind es
+// zwei Fragen, die nichts miteinander zu tun haben — ob ich selbst fahre, und
+// ob ich andere betreue. Beide Zustände stehen schon in der Datenbank, es
+// brauchte keine neue Spalte:
+//   „Ich fahre selbst"   = es gibt einen athletes-Eintrag mit meinem Konto
+//   „Ich betreue andere" = profiles.role steht auf 'coach'
+
+/// Setzt „Ich betreue andere". Öffnet bzw. schließt serverseitig das Anlegen
+/// fremder Sportler (`is_coach()` in der Schreibregel von `athletes`).
+export async function setzeBetreueAndere(an) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: new Error('nicht angemeldet') };
+  const { error } = await supabase.from('profiles')
+    .update({ role: an ? 'coach' : 'athlete' }).eq('id', user.id);
+  return { error };
+}
+
+/// Legt mir ein eigenes Sportlerprofil an. Muss über eine Datenbank-Funktion
+/// laufen: die Schreibregel von `athletes` erlaubt nur FREMDE Sportler
+/// (created_by_coach_id = ich) — einen Eintrag mit auth_user_id = ich durfte
+/// bisher allein der Registrierungs-Auslöser setzen, und nur bei 'athlete'.
+export async function sportlerprofilAnlegen() {
+  const { data, error } = await supabase.rpc('mein_sportlerprofil_anlegen');
+  if (error) return { id: null, error };
+  return { id: data || null, error: null };
+}
+
+/// Gibt mein eigenes Sportlerprofil wieder ab — aber nur ein LEERES. An
+/// `athletes` hängen zwölf Fremdschlüssel, zehn davon mit CASCADE: ein
+/// unbedachtes Löschen risse Trainings, Wettkämpfe und Rückmeldungen mit
+/// (13.12. schon einmal passiert). Antwort: 'ok' | 'keins' | 'nicht_leer:<n>'.
+export async function sportlerprofilEntfernen() {
+  const { data, error } = await supabase.rpc('mein_sportlerprofil_entfernen');
+  if (error) return 'fehler';
+  return data || 'fehler';
+}
+
 /// Der Beitritts-Code einer Gruppe — die Datenbank gibt ihn nur der Leitung.
 /// Getrennt von `fetchGroups`, weil die Spalte dort nicht mehr lesbar ist.
 export async function fetchGroupJoinCode(groupId) {

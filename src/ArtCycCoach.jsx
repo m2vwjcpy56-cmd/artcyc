@@ -17,7 +17,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -6917,7 +6917,8 @@ export default function App() {
           {nav.find(n => n.id === view)?.label || ''}
         </h1>
       </header>
-      <TrainerOhneSportler onGruppen={() => setView('gruppen')} onSportler={() => setView('sportler')} />
+      <TrainerOhneSportler onGruppen={() => setView('gruppen')} onSportler={() => setView('sportler')}
+        onAngelegt={refreshAthletes} />
     </div>
   );
   else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onOpenFeedback={openFeedback}
@@ -6929,12 +6930,12 @@ export default function App() {
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView data={effectiveData} setData={save} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
-  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
+  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView} />;
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
   else if (view === 'rueckmeldungen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
-    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach}
+    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} onAngelegt={refreshAthletes}
     fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')}
     offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   // 'gruppen' bleibt als Einstieg bestehen: aus den Einstellungen und aus
@@ -6942,7 +6943,7 @@ export default function App() {
   // zusammengelegten Punkt, mit dem Streifen auf der Gruppen-Seite.
   else if (view === 'gruppen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
-    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach}
+    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} onAngelegt={refreshAthletes}
     fremd={false} startWahl="verwalten" onBack={() => setView('einstellungen')} />;
   else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView} defaultName={[profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
   else if (view === 'kuer' || view === 'video') {
@@ -12332,7 +12333,7 @@ function TrashSettings({ bare = false }) {
   );
 }
 
-function SettingsView({ data, setData, onResetAll, profile, session, onLogout, cloudStatus, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
+function SettingsView({ data, setData, onResetAll, profile, setProfile, session, onLogout, cloudStatus, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
   const { t } = useI18n();
   const roleLabel = profile?.role === 'admin' ? t('role.admin') : profile?.role === 'coach' ? t('role.coach') : t('role.athlete');
   const syncLabel = cloudStatus === 'syncing' ? t('settings.cloudSyncing') : cloudStatus === 'error' ? t('settings.cloudSyncError') : t('settings.cloudSynced');
@@ -12457,10 +12458,6 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
             <span className="text-[15px] text-[#3C3C43]">{t('settings.email')}</span>
             <span className="text-[15px] text-[#8E8E93] text-right truncate ml-3">{session.user.email}</span>
           </div>
-          <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-            <span className="text-[15px] text-[#3C3C43]">{t('settings.role')}</span>
-            <IOSTag color={profile?.role === 'admin' ? 'orange' : 'gray'}>{roleLabel}</IOSTag>
-          </div>
           <div className="px-4 py-3.5 flex items-center gap-3">
             <span className="text-[15px] text-[#3C3C43] shrink-0">{t('settings.license')}</span>
             <input value={licenseNo} onChange={e => setLicenseNo(e.target.value)} onBlur={saveLicense}
@@ -12477,6 +12474,15 @@ function SettingsView({ data, setData, onResetAll, profile, session, onLogout, c
             <span className="text-[15px] text-[#FF3B30] font-medium">{t('settings.signOut')}</span>
           </IOSListRow>
         </IOSList>
+      )}
+
+      {/* Rollen — hier stand bis 17.12.2026 ein Etikett. Ruben: „wieso kann ich
+          mein Profil selber nicht auf Trainer wechseln???" Konnte niemand: die
+          Rolle wurde einmal bei der Anmeldung gewählt, obwohl die Datenbank den
+          Wechsel längst erlaubt. Und es sind zwei Fragen, nicht eine. */}
+      {session && (
+        <RollenAbschnitt profile={profile} setProfile={setProfile}
+          hatEigenes={myAthletes.length > 0} refreshAthletes={refreshAthletes} />
       )}
 
       {/* Owner-Admin — nur für Ruben sichtbar */}
@@ -15374,7 +15380,7 @@ function SportlerStreifen({ leute = [], gewaehlt = null, onWahl, onVerwalten }) 
 /// einem Sportler, und er ist keiner. Also sagt die Karte, was ihm fehlt und
 /// welche zwei Wege es gibt. Gleiche Bauart wie das Einladungs-Fenster: ein
 /// Satz je Weg, keine Absätze.
-function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler }) {
+function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt = null }) {
   const { t } = useI18n();
   // Die Karte steht an zwei Stellen: im Rückmeldungs-Punkt (dort sind die
   // Gruppen schon geladen) und auf den vier Sportler-Seiten (dort nicht).
@@ -15388,8 +15394,21 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler }) {
     return () => { ab = true; };
   }, [gruppen]);
   const hatGruppen = (gruppen || selbstGeladen).length > 0;
+  // Seit 17.12. der erste Weg: Wer selbst fährt, braucht dafür kein zweites
+  // Konto mehr — die Rolle ist kein Entweder-oder (siehe `RollenAbschnitt`).
+  const [selbstBusy, setSelbstBusy] = useState(false);
+  const [selbstFehler, setSelbstFehler] = useState('');
+  const ichFahreSelbst = async () => {
+    if (selbstBusy) return;
+    setSelbstBusy(true); setSelbstFehler('');
+    const { error } = await sportlerprofilAnlegen();
+    if (error) { setSelbstFehler(t('role.failed')); setSelbstBusy(false); return; }
+    if (onAngelegt) await onAngelegt();
+    setSelbstBusy(false);
+  };
   const wege = [
-    onSportler && { id: 'a', icon: User, titel: t('fb.coachAddAthlete'), text: t('fb.coachAddAthleteHint'), tun: onSportler },
+    { id: 's', icon: User, titel: t('fb.coachSelfAthlete'), text: t('fb.coachSelfAthleteHint'), tun: ichFahreSelbst },
+    onSportler && { id: 'a', icon: UserPlus, titel: t('fb.coachAddAthlete'), text: t('fb.coachAddAthleteHint'), tun: onSportler },
     { id: 'g', icon: Users,
       titel: hatGruppen ? t('fb.coachOpenGroups') : t('fb.coachNewGroup'),
       text: hatGruppen ? t('fb.coachOpenGroupsHint') : t('fb.coachNewGroupHint'),
@@ -15408,8 +15427,9 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler }) {
         </div>
       </div>
       {wege.map(w => (
-        <button key={w.id} onClick={w.tun}
-          className="artcyc-tipp w-full flex items-start gap-3 text-left px-3 py-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.06]">
+        <button key={w.id} onClick={w.tun} disabled={selbstBusy}
+          className={'artcyc-tipp w-full flex items-start gap-3 text-left px-3 py-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.06] '
+            + (selbstBusy ? 'opacity-50' : '')}>
           <w.icon size={20} className="text-[#FF9500] shrink-0 mt-0.5" />
           <span className="min-w-0">
             <span className="block text-[15px] font-medium">{w.titel}</span>
@@ -15417,6 +15437,7 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler }) {
           </span>
         </button>
       ))}
+      {selbstFehler && <div className="text-[13px] text-[#FF3B30]">{selbstFehler}</div>}
     </div>
   );
 }
@@ -15436,7 +15457,7 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler }) {
 function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
                         athleteId = null, fremd = false, onBack,
                         meineSportler = [], onWaehleSportler = null, setView = null,
-                        istTrainer = false,
+                        istTrainer = false, onAngelegt = null,
                         startWahl = 'eigene', offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState([]);
@@ -15523,7 +15544,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
         <div className="space-y-4">
           {streifen}
           <TrainerOhneSportler gruppen={gruppen} onGruppen={() => setWahl('verwalten')}
-            onSportler={setView ? () => setView('sportler') : null} />
+            onSportler={setView ? () => setView('sportler') : null} onAngelegt={onAngelegt} />
         </div>
       );
     }
@@ -18813,6 +18834,85 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
         </IOSList>
       </div>
     </div>
+  );
+}
+
+// =============================================================
+// ROLLEN — zwei Schalter statt einer Auswahl
+// =============================================================
+// Die Rolle war ein Entweder-oder, einmal bei der Anmeldung gewählt und danach
+// nie wieder änderbar. Das hat zwei Dinge aneinandergekettet, die nichts
+// miteinander zu tun haben: ob ich selbst fahre, und ob ich andere betreue.
+// Die meisten Trainer im Kunstrad sind beides. Beide Zustände standen längst
+// in der Datenbank — es brauchte keine neue Spalte, nur zwei Schalter.
+function RollenAbschnitt({ profile, setProfile, hatEigenes, refreshAthletes }) {
+  const { t } = useI18n();
+  const istAdmin = profile?.role === 'admin';
+  const betreut = profile?.role === 'coach' || istAdmin;
+  const [fahreSelbst, setFahreSelbst] = useState(hatEigenes);
+  const [betreueAndere, setBetreueAndere] = useState(betreut);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState('');
+
+  // Die Schalter folgen den Daten — aber nicht mitten im Wechsel, sonst zöge
+  // die noch alte Antwort sie zurück.
+  useEffect(() => { if (!busy) setFahreSelbst(hatEigenes); }, [hatEigenes, busy]);
+  useEffect(() => { if (!busy) setBetreueAndere(betreut); }, [betreut, busy]);
+
+  const wechsleSelbst = async (an) => {
+    if (busy) return;
+    // Beide aus wäre ein Konto ohne Zweck: dann sieht man nirgends etwas.
+    if (!an && !betreueAndere) { setFehler(t('role.needOne')); return; }
+    setFehler(''); setFahreSelbst(an); setBusy(true);
+    try {
+      if (an) {
+        const { error } = await sportlerprofilAnlegen();
+        if (error) { setFahreSelbst(false); setFehler(t('role.failed')); }
+      } else {
+        // Abgeben geht nur bei leerem Profil: an `athletes` hängen zwölf
+        // Fremdschlüssel, zehn mit CASCADE — sonst risse das Trainings,
+        // Wettkämpfe und Rückmeldungen mit (13.12. schon passiert).
+        const antwort = await sportlerprofilEntfernen();
+        if (String(antwort).startsWith('nicht_leer:')) {
+          setFahreSelbst(true);
+          setFehler(t('role.notEmpty').replace('%d', String(antwort).slice('nicht_leer:'.length)));
+        } else if (antwort !== 'ok' && antwort !== 'keins') {
+          setFahreSelbst(true); setFehler(t('role.failed'));
+        }
+      }
+      if (refreshAthletes) await refreshAthletes();
+    } finally { setBusy(false); }
+  };
+
+  const wechsleBetreuen = async (an) => {
+    if (busy || istAdmin) return;
+    if (!an && !fahreSelbst) { setFehler(t('role.needOne')); return; }
+    setFehler(''); setBetreueAndere(an); setBusy(true);
+    try {
+      const { error } = await setzeBetreueAndere(an);
+      if (error) { setBetreueAndere(!an); setFehler(t('role.failed')); }
+      else if (setProfile) setProfile(p => (p ? { ...p, role: an ? 'coach' : 'athlete' } : p));
+    } finally { setBusy(false); }
+  };
+
+  const zeile = (an, wechsel, titel, hinweis, aus) => (
+    <div className="px-4 py-3.5 flex items-start justify-between gap-3">
+      <span className="min-w-0">
+        <span className="block text-[15px] text-[#3C3C43]">{t(titel)}</span>
+        <span className="block text-[13px] text-[#8E8E93] leading-snug mt-0.5">{t(hinweis)}</span>
+      </span>
+      <span className={aus || busy ? 'opacity-40 pointer-events-none' : ''}>
+        <IOSToggle checked={an} onChange={wechsel} />
+      </span>
+    </div>
+  );
+
+  return (
+    <IOSList header={t('role.section')}
+      footer={fehler || t(istAdmin ? 'role.adminHint' : 'role.bothOk')}>
+      {zeile(fahreSelbst, wechsleSelbst, 'role.self', 'role.selfHint', false)}
+      {zeile(betreueAndere, wechsleBetreuen, 'role.coachOn', 'role.coachHint', istAdmin)}
+    </IOSList>
   );
 }
 
