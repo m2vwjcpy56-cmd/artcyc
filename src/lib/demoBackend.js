@@ -18,7 +18,10 @@
 //
 // Dieses Modul hat bewusst KEINE Seiteneffekte beim Import.
 
-const DB_KEY = 'artcyc:demo-db:v3';   // v3: category_order an den Übungen
+const DB_KEY = 'artcyc:demo-db:v4';   // v4: Grundübungen (base_exercises,
+                                      // base_exercise_members, base_code an
+                                      // Feedbacks). Ohne den Sprung greift der
+                                      // alte Bestand im Browser weiter.
 const FLAG_KEY = 'artcyc:demo';
 
 export const DEMO_USER = { id: 'dddddddd-0000-4000-8000-000000000001', email: 'demo@artcyc.local' };
@@ -178,6 +181,30 @@ function seed() {
     // Rückmeldungen — einmal mit Übung, einmal mit Noten, einmal ohne Übung
     // (zum ganzen Lehrgangstag). Ohne sie wäre nur der leere Zustand prüfbar.
     feedback_entries: [
+      // Eins an der VARIANTE und zwei an der GRUNDÜBUNG: nur so ist im Demo
+      // zu sehen, dass das Feedback zum „Drehsprung" auch bei „Drehsprung
+      // 2-fach" auftaucht — der Fall, den Ruben am 17.12.2026 meinte.
+      { id: uuid(), athlete_id: A1, exercise_ref: null,
+        exercise_name: 'Drehsprung 2-fach T', exercise_code: '1175b',
+        fehlerbild: 'Zweite Drehung verliert Höhe',
+        handlungsanweisung: 'Nach der ersten Drehung Spannung halten, nicht nachgeben',
+        dartfish_url: '', context: '', given_by: 'Dieter Maute', feedback_type: '',
+        given_on: isoDaysAgo(0), group_id: null, given_by_user: null,
+        created_by: ME, created_at: now, deleted_at: null },
+      { id: uuid(), athlete_id: A1, exercise_ref: null, base_code: 'B-1er-drehsprung',
+        exercise_name: 'Drehsprung', exercise_code: '',
+        fehlerbild: 'Stößt sich mit Fuß am Trainer ab',
+        handlungsanweisung: 'Ohne Abdruck rausspringen, nach außen-vorne',
+        dartfish_url: '', context: '', given_by: 'Dieter Maute', feedback_type: '',
+        given_on: isoDaysAgo(2), group_id: null, given_by_user: null,
+        created_by: ME, created_at: now, deleted_at: null },
+      { id: uuid(), athlete_id: A1, exercise_ref: null, base_code: 'B-1er-drehsprung',
+        exercise_name: 'Drehsprung', exercise_code: '',
+        fehlerbild: 'Körper schwingt noch zu niedrig',
+        handlungsanweisung: 'Schultern deutlich weiter vor, Beine schließen und warten',
+        dartfish_url: '', context: '', given_by: '', feedback_type: '',
+        given_on: isoDaysAgo(5), group_id: null, given_by_user: null,
+        created_by: ME, created_at: now, deleted_at: null },
       { id: uuid(), athlete_id: A1, exercise_ref: 'e0000000-0000-4000-8000-000000000002',
         exercise_name: 'Lenkerstand', exercise_code: '',
         fehlerbild: 'Auslösen nicht effektiv, Lenkerbewegung beim Vordrehen',
@@ -245,6 +272,22 @@ function seed() {
     } }],
     clubs: [{ id: uuid(), name: 'RKV Denkendorf', normalized: 'rkv denkendorf', usage_count: 5 }],
     uci_exercises: [],          // leer → App nimmt das eingebaute Reglement
+    // Grundübungen — die Ebene über dem Reglement. Ohne sie wäre im Demo
+    // weder der Picker-Abschnitt noch der Block „Allgemein zu …" zu sehen.
+    base_exercises: [
+      { code: 'B-1er-drehsprung', name_de: 'Drehsprung', name_en: 'Spin jump',
+        name_fr: 'Saut pivoté', discipline: '1er', kind: 'dach' },
+      { code: 'B-1er-lenkerhandstand', name_de: 'Lenkerhandstand', name_en: 'Handlebar handstand',
+        name_fr: 'Appui tendu renversé au guidon', discipline: '1er', kind: 'ausfuehrung' },
+      { code: 'B-1er-steiger', name_de: 'Steiger', name_en: 'Riser',
+        name_fr: 'Cabré', discipline: '1er', kind: 'ausfuehrung' },
+    ],
+    base_exercise_members: [
+      { base_code: 'B-1er-drehsprung', uci_code: '1175a' },
+      { base_code: 'B-1er-drehsprung', uci_code: '1175b' },
+      { base_code: 'B-1er-drehsprung', uci_code: '1175c' },
+      { base_code: 'B-1er-lenkerhandstand', uci_code: '1124c' },
+    ],
     // Gültigkeitskalender der Reglement-Jahrgänge. Ohne ihn stünde im Demo
     // bei jedem Wettkampf derselbe Jahrgang, und ein Bogen nach älterer
     // Fassung wäre nicht prüfbar.
@@ -435,6 +478,15 @@ function rpc(name, args = {}) {
     // stillschweigend einen zweiten an.
     // ⚠️ Der Vorname allein reicht NIE, es gibt drei Hannas: Nachname muss
     // vorhanden sein UND übereinstimmen. Dieselbe Regel wie in der Datenbank.
+    // Namen, deren Zuordnung keine Entscheidung ist. Im Demo fest, damit die
+    // Vorab-Runde prüfbar ist — in der Datenbank rechnet das eine Funktion.
+    case 'eindeutige_zuordnungen':
+      return ok([
+        { name: 'Drehsprung', anzahl: 53, art: 'base',
+          code: 'B-1er-drehsprung', ziel: 'Drehsprung' },
+        { name: 'Lenkerhandstand', anzahl: 4, art: 'base',
+          code: 'B-1er-lenkerhandstand', ziel: 'Lenkerhandstand' },
+      ]);
     case 'namensgleicher_sportler_ohne_konto': {
       const ich = table('profiles').find(p => p.id === ME);
       const vn = String(ich?.display_name || '').trim().toLowerCase();

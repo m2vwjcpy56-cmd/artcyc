@@ -123,6 +123,61 @@ export function getTaktScale(code, version) {
   return hit === undefined ? null : hit;
 }
 
+// =============================================================
+// Grundübungen — die Ebene über dem Reglement
+// =============================================================
+// „Drehsprung" meint keine einzelne Übungsnummer, sondern alle fünfzehn
+// Varianten. Die Zuordnung liegt hier statt in Props: sie wird an vier
+// Stellen gebraucht, und durchreichen hiesse sie durch zwei Ebenen zu
+// fädeln. Dasselbe Muster wie bei den Taktik-Skalen darüber.
+
+let GRUND_BY_CODE = {};     // Übungsnummer (klein) → Grundübung
+let GRUND_NAME = {};        // Grundübung → deutscher Name
+let GRUND_GELADEN = false;
+
+/** Einmal laden. Mehrfachaufrufe sind billig. */
+export async function ladeGrunduebungen() {
+  if (GRUND_GELADEN) return;
+  GRUND_GELADEN = true;
+  try {
+    const [{ data: mitglieder }, { data: uebungen }] = await Promise.all([
+      supabase.from('base_exercise_members').select('base_code, uci_code'),
+      supabase.from('base_exercises').select('code, name_de'),
+    ]);
+    const karte = {};
+    for (const r of mitglieder || []) {
+      if (r.uci_code && r.base_code) karte[String(r.uci_code).toLowerCase()] = r.base_code;
+    }
+    GRUND_BY_CODE = karte;
+    GRUND_NAME = Object.fromEntries((uebungen || []).map(r => [r.code, r.name_de || r.code]));
+  } catch (e) {
+    GRUND_GELADEN = false;   // beim nächsten Versuch neu probieren
+    console.warn('[uciRules] Grundübungen:', e?.message);
+  }
+}
+
+/**
+ * Die Grundübung zu einer Übung: entweder trägt sie eine direkt
+ * (`base_code`), oder sie ergibt sich aus der Reglement-Nummer.
+ */
+export function grunduebungVon(ex) {
+  if (!ex) return null;
+  if (ex.base_code) return ex.base_code;
+  const nr = String(ex.uci_code || ex.code || '').trim().toLowerCase();
+  return nr ? (GRUND_BY_CODE[nr] || null) : null;
+}
+
+/** Dasselbe, aber direkt aus einer Übungsnummer. */
+export function grunduebungFuerNummer(code) {
+  const nr = String(code || '').trim().toLowerCase();
+  return nr ? (GRUND_BY_CODE[nr] || null) : null;
+}
+
+/** Der Name einer Grundübung, für Überschriften. */
+export function grunduebungName(code) {
+  return GRUND_NAME[code] || code || '';
+}
+
 // Jahrgang → (Code → Aufwertungs-Skala), für Wettkämpfe nach älteren Fassungen.
 const TAKT_ALT = new Map();
 // Jahrgang|Sprache → Übungsliste, damit nicht bei jedem Öffnen neu geladen wird.

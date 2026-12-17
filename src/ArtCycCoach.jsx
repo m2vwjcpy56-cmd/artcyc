@@ -17,7 +17,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -25,7 +25,7 @@ import { submitFeedback, getFeedback, clearFeedback, buildFeedbackMailto, attach
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
-import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL } from './lib/uciRules.js';
+import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL } from './lib/uciRules.js';
 
 // =============================================================
 // Haptisches Feedback + Tap-Animation
@@ -5876,6 +5876,18 @@ export default function App() {
     const list = await fetchExercises();
     if (list != null) setDbExercises(list);
   }, [session]);
+  // Grundübungen: die Ebene über dem Reglement („Drehsprung" statt
+  // „Drehsprung 2-fach"). Die Zuordnung liegt im Reglement-Modul, weil sie
+  // an vier Stellen gebraucht wird — durchreichen hiesse zwei Ebenen fädeln.
+  const [baseExercises, setBaseExercises] = useState([]);
+  useEffect(() => {
+    if (!session) return;
+    let lebt = true;
+    ladeGrunduebungen();
+    fetchBaseExercises().then(r => { if (lebt) setBaseExercises(r || []); });
+    return () => { lebt = false; };
+  }, [session]);
+
   useEffect(() => {
     refreshAthletes();
     refreshSessions();
@@ -14686,6 +14698,19 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // werden muss.
   const offeneUebung = uebungOffen ? bloecke.find(b => b.key === uebungOffen) : null;
 
+  // Die Grundübung der offenen Übung, und ihr Feedback. `nummer` trägt in der
+  // Anzeige ein Präfix („Nr. 1175b") — zum Nachschlagen taugt nur der Code.
+  const grundCodeOffen = useMemo(
+    () => (offeneUebung ? grunduebungFuerNummer(offeneUebung.code) : null),
+    [offeneUebung],
+  );
+  const grundEintraege = useMemo(() => {
+    if (!grundCodeOffen) return [];
+    return (alle || [])
+      .filter(f => f.base_code === grundCodeOffen)
+      .sort((a, b) => String(b.given_on || '').localeCompare(String(a.given_on || '')));
+  }, [alle, grundCodeOffen]);
+
   // Der Zeitstrahl — derselbe wie früher im Reiter, nur auf EINE Übung
   // eingegrenzt. Genau das war die Vorgabe: „Das muss immer auf die Übung
   // bezogen sein."
@@ -14755,6 +14780,21 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             ))}
           </IOSList>
         ))}
+
+        {/* Was allgemein zur GRUNDÜBUNG gesagt wurde. Abgesetzt, nicht
+            untergemischt: „gilt für jeden Drehsprung" ist etwas anderes als
+            „gilt für 2-fach". Aus demselben Grund zählt es oben nicht mit. */}
+        {grundEintraege.length > 0 && (
+          <IOSList
+            header={t('ov.generalFor').replace('{name}', grunduebungName(grundCodeOffen))}
+            footer={t('ov.generalHint')}>
+            {grundEintraege.map(f => (
+              <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
+                zeigeUebung={false}
+                onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }} onDelete={del} />
+            ))}
+          </IOSList>
+        )}
 
         <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
           group={group} exercises={exercises}
@@ -15037,16 +15077,42 @@ function NamenZuordnen({ onBack }) {
   // Was gerade gespeichert wurde — als grüne Bestätigung über dem nächsten
   // Namen. Ohne sie fühlt sich das Weiterspringen an wie ein Verschlucken.
   const [geschafft, setGeschafft] = useState(null);
+  /// Belege zugeklappt starten — sie standen bis zum 18.12.2026 zwischen
+  /// Frage und Antwort und schoben die Auswahl aus dem Bild.
+  const [beispieleOffen, setBeispieleOffen] = useState(false);
+  /// Namen, deren Zuordnung keine Entscheidung ist (Name wortgleich).
+  const [eindeutige, setEindeutige] = useState([]);
+  const [autoLaeuft, setAutoLaeuft] = useState(false);
+  const [autoFertig, setAutoFertig] = useState(null);
 
   const laden = useCallback(async () => {
     setNamen(await fetchOpenExerciseNames());
+    setEindeutige(await fetchEindeutigeZuordnungen());
   }, []);
   useEffect(() => { laden(); }, [laden]);
+
+  /// Übernimmt alle eindeutigen Namen auf einmal. Jeder einzeln über dieselbe
+  /// Datenbank-Funktion wie beim Durchklicken — kein Sonderweg, der später
+  /// anders rechnet. Schlägt einer fehl, bleiben die anderen stehen.
+  const eindeutigeUebernehmen = useCallback(async () => {
+    if (autoLaeuft || eindeutige.length === 0) return;
+    setAutoLaeuft(true);
+    let summe = 0;
+    for (const e of eindeutige) {
+      const { count, error } = await assignExerciseToName(e.name, e.art, e.code);
+      if (!error) summe += (count || 0);
+    }
+    await laden();
+    setAutoFertig(summe);
+    setErledigt(x => x + summe);
+    setAutoLaeuft(false);
+  }, [autoLaeuft, eindeutige, laden]);
 
   const aktuell = namen && namen[i];
 
   // Vorschläge UND Beispiele immer für den gerade sichtbaren Namen.
   useEffect(() => {
+    setBeispieleOffen(false);   // beim nächsten Namen wieder zu
     let ab = false;
     if (!aktuell) { setVorschlaege(null); setBeispiele(null); return undefined; }
     setVorschlaege(null); setBeispiele(null); setGewaehlt(null);
@@ -15136,6 +15202,41 @@ function NamenZuordnen({ onBack }) {
           <p>{t('assign.intro2')}</p>
           <p className="text-[#8E8E93] text-[14px]">{t('assign.intro3')}</p>
         </div>
+        {/* Was keine Entscheidung ist, muss man nicht einzeln durchklicken.
+            Ruben am 17.12.2026: „solche Sachen erwarte ich, dass sie das
+            selber checkt." Gesammelt zeigen und EINMAL bestätigen —
+            zugeordnet wird weiter nichts von selbst. */}
+        {eindeutige.length > 0 && (
+          <div className="px-1">
+            <p className="text-[13px] text-[#FF9500] font-medium mb-2">
+              {t(eindeutige.length === 1 ? 'assign.autoOne' : 'assign.autoN')
+                .replace('{n}', eindeutige.length)}
+            </p>
+            <div className="card-surface rounded-2xl divide-y divide-[#C6C6C8]/30 mb-2">
+              {eindeutige.map(e => (
+                <div key={e.name} className="px-4 py-2.5 flex items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[15px] truncate">„{e.name}"</div>
+                    <div className="text-[13px] text-[#8E8E93] truncate">→ {e.ziel}</div>
+                  </div>
+                  <span className="text-[13px] text-[#8E8E93] tabular-nums shrink-0">{e.anzahl}×</span>
+                </div>
+              ))}
+            </div>
+            <button onClick={eindeutigeUebernehmen} disabled={autoLaeuft}
+              className="w-full bg-[#FF9500] text-white rounded-2xl py-3 text-[17px] font-semibold active:opacity-80 disabled:opacity-40">
+              {autoLaeuft ? '…' : t('assign.autoTake')}
+            </button>
+            <p className="text-[12px] text-[#8E8E93] leading-snug mt-2">{t('assign.autoHint')}</p>
+          </div>
+        )}
+
+        {autoFertig != null && (
+          <div className="card-surface rounded-2xl px-4 py-3 text-[14px] text-[#34C759]">
+            ✓ {t(autoFertig === 1 ? 'assign.savedOne' : 'assign.saved').replace('{n}', autoFertig)}
+          </div>
+        )}
+
         <div className="px-1">
           <p className="text-[13px] text-[#8E8E93] mb-2">
             {t(namen.length === 1 ? 'assign.openOne' : 'assign.open').replace('{n}', namen.length)}
@@ -15257,25 +15358,6 @@ function NamenZuordnen({ onBack }) {
       </p>
       {nameKarte}
 
-      {/* Die Belege. Ohne sie ist „Steuerohrsteiger Dreh." ein Rätsel. */}
-      {beispiele === null ? (
-        <div className="card-surface rounded-2xl px-4 py-3 text-[13px] text-[#8E8E93]">…</div>
-      ) : beispiele.length > 0 && (
-        <IOSList header={t('assign.samples')}>
-          {beispiele.map(b => (
-            <div key={b.id} className="px-4 py-2.5">
-              {b.fehlerbild && <div className="text-[14px] leading-snug">✗ {b.fehlerbild}</div>}
-              {b.handlungsanweisung && (
-                <div className="text-[13px] text-[#8E8E93] leading-snug mt-0.5">→ {b.handlungsanweisung}</div>
-              )}
-              <div className="text-[11px] text-[#8E8E93] mt-1">
-                {kurzDatum(b.given_on || (b.created_at || '').slice(0, 10), lang)}
-              </div>
-            </div>
-          ))}
-        </IOSList>
-      )}
-
       {fehler && <p className="text-[13px] text-[#FF3B30] px-1">✗ {fehler}</p>}
 
       {vorschlaege === null ? (
@@ -15317,6 +15399,38 @@ function NamenZuordnen({ onBack }) {
             );
           })}
         </IOSList>
+      )}
+
+      {/* Die Belege. Ohne sie ist „Steuerohrsteiger Dreh." ein Rätsel — aber
+          sie beantworten die Frage nicht, sie helfen nur im Zweifel. Deshalb
+          HINTER der Auswahl und zugeklappt. Ruben am 17.12.2026: „es muss noch
+          bisschen einfacher sein, weil man auch so weit scrollen muss." */}
+      {beispiele && beispiele.length > 0 && (
+        <div className="px-1">
+          <button onClick={() => setBeispieleOffen(o => !o)}
+            className="text-[14px] text-[#8E8E93] active:opacity-60 flex items-center gap-1">
+            {beispieleOffen
+              ? <ChevronDown size={16} />
+              : <ChevronRight size={16} />}
+            {t(beispiele.length === 1 ? 'assign.samplesOne' : 'assign.samplesN')
+              .replace('{n}', beispiele.length)}
+          </button>
+          {beispieleOffen && (
+            <div className="card-surface rounded-2xl mt-2 divide-y divide-[#C6C6C8]/30">
+              {beispiele.map(b => (
+                <div key={b.id} className="px-4 py-2.5">
+                  {b.fehlerbild && <div className="text-[14px] leading-snug">✗ {b.fehlerbild}</div>}
+                  {b.handlungsanweisung && (
+                    <div className="text-[13px] text-[#8E8E93] leading-snug mt-0.5">→ {b.handlungsanweisung}</div>
+                  )}
+                  <div className="text-[11px] text-[#8E8E93] mt-1">
+                    {kurzDatum(b.given_on || (b.created_at || '').slice(0, 10), lang)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       <div className="space-y-2 px-1">
@@ -18616,7 +18730,16 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
   // Neue Übung = aus dem Reglement wählen (Parität zu iOS `ReglementPickerView`). Der
   // freie Name ist nur der Nebenweg — vorher startete der Editor bei „Eigene Übung",
   // daher „Mautesprung"/„Maute Sprung " in mehreren Konten für dieselbe Nummer.
-  const [mode, setMode] = useState(exercise ? (exercise.uci_code ? 'uci' : 'custom') : 'uci');
+  const [mode, setMode] = useState(
+    exercise ? (exercise.base_code ? 'base' : exercise.uci_code ? 'uci' : 'custom') : 'uci');
+  // Grundübung statt Reglement-Nummer: „Drehsprung" meint alle fünfzehn
+  // Varianten. Ohne Punktwert — deshalb auch nicht im Wettkampfprogramm.
+  const [baseCode, setBaseCode] = useState((exercise && exercise.base_code) || '');
+  const [baseListe, setBaseListe] = useState([]);
+  useEffect(() => {
+    if (mode !== 'base' || baseListe.length) return;
+    fetchBaseExercises().then(r => setBaseListe(r || []));
+  }, [mode, baseListe.length]);
   const [uciCode, setUciCode] = useState((exercise && exercise.uci_code) || '');
   const [uciDisc, setUciDisc] = useState((exercise && exercise.uci_disc) || '1er');
   const [name, setName] = useState((exercise && exercise.name) || '');
@@ -18688,8 +18811,9 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
       ...base,
       id: (exercise && !virtual && exercise.id) || uid(),
       name: name.trim(),
-      uci_code: uciCode || null,
-      uci_disc: uciCode ? (uciDisc || null) : null,
+      uci_code: mode === 'base' ? null : (uciCode || null),
+      base_code: mode === 'base' ? (baseCode || null) : null,
+      uci_disc: (mode !== 'base' && uciCode) ? (uciDisc || null) : null,
       active: exercise ? exercise.active : true,
       category_mode: Number(statusMode),
       third_label: Number(statusMode) === 3 ? (thirdLabel.trim() || 'Dritte') : null,
@@ -18726,12 +18850,39 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
               (mode === 'uci' ? 'ios-seg-active' : 'text-[#3C3C43]')}>
             {t('exercises.fromReglement')}
           </button>
+          <button onClick={() => setMode('base')}
+            className={'flex-1 py-1.5 text-[13px] font-medium rounded-[10px] transition ' +
+              (mode === 'base' ? 'ios-seg-active' : 'text-[#3C3C43]')}>
+            {t('assign.baseTag')}
+          </button>
           <button onClick={() => setMode('custom')}
             className={'flex-1 py-1.5 text-[13px] font-medium rounded-[10px] transition ' +
               (mode === 'custom' ? 'ios-seg-active' : 'text-[#3C3C43]')}>
             {t('exercises.freeExercise')}
           </button>
         </div>
+
+        {/* Grundübungen — eine Ebene über dem Reglement. */}
+        {mode === 'base' && (
+          <IOSList header={t('reglement.baseSection')} footer={t('exercise.baseFooter')}>
+            {baseListe.length === 0 ? (
+              <div className="px-4 py-3 text-[13px] text-[#8E8E93]">…</div>
+            ) : baseListe
+              .filter(b => !b.discipline || b.discipline === uciDisc)
+              .slice(0, 40)
+              .map(b => (
+                <button key={b.code}
+                  onClick={() => { setBaseCode(b.code); setName(b.name_de || b.code); setUciCode(''); setUciPoints(null); }}
+                  className="w-full px-4 py-3 text-left active:opacity-60 flex items-center gap-3">
+                  <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center
+                    ${baseCode === b.code ? 'bg-[#FF9500] border-[#FF9500]' : 'border-[#C7C7CC]'}`}>
+                    {baseCode === b.code && <Check size={13} className="text-white" strokeWidth={3} />}
+                  </span>
+                  <span className="text-[15px] flex-1 min-w-0 truncate">{b.name_de || b.code}</span>
+                </button>
+              ))}
+          </IOSList>
+        )}
 
         {/* UCI-Suche */}
         {mode === 'uci' && (

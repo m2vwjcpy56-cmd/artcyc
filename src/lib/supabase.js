@@ -627,6 +627,46 @@ export async function sportlerprofilEntfernen() {
   return data || 'fehler';
 }
 
+// =============================================================
+// GRUNDÜBUNGEN — die Ebene über dem Reglement
+// =============================================================
+// „Drehsprung" meint keine einzelne Übungsnummer, sondern alle fünfzehn
+// Varianten. Rückmeldungen hängen oft daran statt an einer Nummer: von 173
+// Einträgen 54 an einer Grundübung und nur 3 an einer Übungsnummer.
+
+/// Die Grundübungen selbst — für den Picker.
+export async function fetchBaseExercises() {
+  const { data, error } = await supabase
+    .from('base_exercises')
+    .select('code, name_de, name_en, name_fr, discipline, kind')
+    .order('name_de');
+  if (error) { console.warn('base_exercises:', error.message); return []; }
+  return data || [];
+}
+
+/// Übungsnummer → Grundübung. 712 Zeilen, einmal geladen; danach braucht
+/// keine Ansicht mehr dafür ins Netz.
+export async function fetchBaseMembers() {
+  const { data, error } = await supabase
+    .from('base_exercise_members')
+    .select('base_code, uci_code');
+  if (error) { console.warn('base_exercise_members:', error.message); return {}; }
+  const karte = {};
+  for (const r of data || []) {
+    if (r.uci_code && r.base_code) karte[String(r.uci_code).toLowerCase()] = r.base_code;
+  }
+  return karte;
+}
+
+/// Namen, deren Zuordnung keine Entscheidung ist (Name wortgleich mit einer
+/// Grundübung oder einer Reglement-Übung). Zugeordnet wird nichts von selbst
+/// — die App zeigt die Liste und lässt EINMAL bestätigen.
+export async function fetchEindeutigeZuordnungen() {
+  const { data, error } = await supabase.rpc('eindeutige_zuordnungen');
+  if (error) { console.warn('eindeutige_zuordnungen:', error.message); return []; }
+  return data || [];
+}
+
 /// Gibt es zu meinem Namen schon einen Sportler-Eintrag OHNE Konto?
 ///
 /// Gegen den Fall Romy Fleischer (28.08.2026): morgens legte jemand den
@@ -1368,7 +1408,7 @@ export async function deleteProgram(id) {
 export async function fetchExercises() {
   const { data, error } = await supabase
     .from('exercises')
-    .select('id, owner_id, athlete_id, name, uci_code, uci_disc, points, active, category_mode, third_label, success_label, fail_label, default_series, target_rate, has_rope_variant, created_at, category_order')
+    .select('id, owner_id, athlete_id, name, uci_code, base_code, uci_disc, points, active, category_mode, third_label, success_label, fail_label, default_series, target_rate, has_rope_variant, created_at, category_order')
     .is('deleted_at', null)
     .order('created_at', { ascending: true });
   if (error) { console.warn('Exercises fetch:', error.message); return null; }
