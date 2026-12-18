@@ -5,7 +5,7 @@
 // fällig ist. pg_cron ruft diese Function täglich; sie entscheidet selbst, ob es
 // etwas zu melden gibt, und schickt höchstens EINE Mail pro Lauf.
 //
-// Stand der Dinge liegt in public.expiries. Neue Posten einfach dort eintragen —
+// Stand der Dinge liegt in public.expiries. Neues einfach dort eintragen —
 // an dieser Function ist dafür nichts zu ändern.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -14,7 +14,7 @@ const INK = "#0F172A";
 const FROM = "ArtCyc Coach <no-reply@artcyc.app>";
 const TO = "info@artcyc.app";
 
-/** Nach der ersten Meldung alle 7 Tage erinnern, bis der Posten erledigt ist. */
+/** Nach der ersten Meldung alle 7 Tage erinnern, bis die Sache erledigt ist. */
 const REPEAT_DAYS = 7;
 
 type Row = {
@@ -91,11 +91,11 @@ function html(rows: Row[]): string {
         <tr><td style="padding:32px 30px 30px;">
           <div style="font-size:22px;font-weight:700;color:${INK};padding-bottom:10px;">${heading}</div>
           <div style="font-size:15px;color:#475569;line-height:1.55;padding-bottom:22px;">
-            Diese Erinnerung kommt automatisch, solange der Posten offen ist — danach hört sie von selbst auf.
+            Die Erinnerung kommt automatisch, bis die Sache erledigt ist.
           </div>
           ${rows.map(card).join("")}
           <div style="border-top:1px solid #eef0f3;margin-top:10px;padding-top:16px;font-size:13px;color:#94a3b8;line-height:1.5;">
-            Erledigt? Dann das neue Datum in der Tabelle <code style="font-family:ui-monospace,Menlo,monospace;">expiries</code> eintragen, sonst meldet sich die Erinnerung weiter.
+            Schon erledigt? Dann sag Claude Bescheid — sonst meldet sich die Erinnerung in einer Woche wieder.
           </div>
         </td></tr>
         <tr><td style="padding:18px 30px;background:#f8fafc;border-top:1px solid #eef0f3;font-size:12px;color:#94a3b8;">ArtCyc Coach · Coaching-Tool für Kunstradsport · <a href="https://artcyc.app" style="color:#94a3b8;text-decoration:underline;">artcyc.app</a></td></tr>
@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
 
   const soonest = Math.min(...due.map((r) => daysUntil(r.due_on)));
   const subject = soonest < 0
-    ? `ArtCyc: ${due.length === 1 ? due[0].title : due.length + " Posten"} abgelaufen`
+    ? `ArtCyc: ${due.length === 1 ? due[0].title : due.length + " Sachen"} abgelaufen`
     : `ArtCyc: ${due[0].title} läuft in ${soonest} Tagen ab`;
 
   const res = await fetch("https://api.resend.com/emails", {
