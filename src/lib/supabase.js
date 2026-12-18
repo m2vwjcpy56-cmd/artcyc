@@ -1288,7 +1288,7 @@ export async function fetchSessions() {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from('sessions')
-      .select('id, athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, created_at, created_by')
+      .select('id, athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, rep_counts, created_at, created_by')
       .is('deleted_at', null)
       .order('date', { ascending: false })
       .order('id', { ascending: false })   // stabile Reihenfolge: gleiche Daten sonst seitenübergreifend doppelt/fehlend
@@ -1303,10 +1303,10 @@ export async function fetchSessions() {
   return all;
 }
 
-export async function insertSession({ athlete_id, exercise_id, date, entries, notes = '', exercise_name = '', with_rope = null, rep_count = null }) {
+export async function insertSession({ athlete_id, exercise_id, date, entries, notes = '', exercise_name = '', with_rope = null, rep_count = null, rep_counts = null }) {
   const { data, error } = await supabase
     .from('sessions')
-    .insert({ athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count })
+    .insert({ athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, rep_counts })
     .select()
     .single();
   return { data, error };

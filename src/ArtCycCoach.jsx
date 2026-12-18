@@ -5959,6 +5959,7 @@ export default function App() {
     exercise_name: s.exerciseName || s.exercise_name || '',
     with_rope: typeof s.withRope === 'boolean' ? s.withRope : (typeof s.with_rope === 'boolean' ? s.with_rope : null),
     rep_count: s.repCount || s.rep_count || null,
+    rep_counts: s.repCounts || s.rep_counts || null,
   }), []);
   // Neue/geänderte Listen-Items (competition/program) → Upsert-Ops mit Client-id.
   const diffToUpsertOps = useCallback((oldList, newList, normalizeFn, entity) => {
@@ -6114,7 +6115,8 @@ export default function App() {
     notes: s.notes || '',
     exerciseName: s.exercise_name || '',
     withRope: typeof s.with_rope === 'boolean' ? s.with_rope : null,
-    repCount: s.rep_count || null,  // erreichte Anzahl (taktisch, z. B. Lenkerdrehungen)
+    repCount: s.rep_count || null,  // ALT: eine Zahl für die ganze Erfassung
+    repCounts: s.rep_counts || null,  // taktische Aufwertung JE VERSUCH
     created: s.created_at || null   // Zeitstempel für Sortierung + Uhrzeit-Anzeige
   }), []);
   const dbCompetitionToBlob = useCallback((c) => ({
@@ -6195,7 +6197,8 @@ export default function App() {
         with_rope: typeof s.withRope === 'boolean' ? s.withRope
                   : typeof s.with_rope === 'boolean' ? s.with_rope
                   : null,
-        rep_count: s.repCount || s.rep_count || null
+        rep_count: s.repCount || s.rep_count || null,
+        rep_counts: s.repCounts || s.rep_counts || null
       })).filter(p => p.exercise_id);
       if (payload.length > 0) {
         let error = null;
@@ -19726,7 +19729,20 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null 
   const [entries, setEntries] = useState(bootDraft?.entries || []);
   const [notes, setNotes] = useState(bootDraft?.notes || '');
   const [withRope, setWithRope] = useState(typeof bootDraft?.withRope === 'boolean' ? bootDraft.withRope : true);
-  const [repCount, setRepCount] = useState(bootDraft?.repCount || 0); // erreichte Anzahl (taktisch)
+  // Taktische Aufwertung JE VERSUCH, gleiche Reihenfolge wie `entries`.
+  // Ruben am 18.12.2026: „Ich muss doch die taktische Aufwertung pro Versuch
+  // erfassen, du hast nen Denkfehler." Bei drei Versuchen koennen drei
+  // verschiedene Stufen herauskommen.
+  const [repCounts, setRepCounts] = useState(bootDraft?.repCounts || []);
+  const stufe = (i) => Number(repCounts[i] || 0);
+  const setzeStufe = (i, wert) => setRepCounts(a => {
+    const n = [...a];
+    while (n.length <= i) n.push(0);
+    n[i] = wert;
+    return n;
+  });
+  // Nur gelungene Versuche werden aufgewertet.
+  const gelungene = entries.map((e, i) => (e === 'success' ? i : -1)).filter(i => i >= 0);
   const [addOpen, setAddOpen] = useState(false);   // Reglement-Suche offen?
   const [draftRestored, setDraftRestored] = useState(!!bootDraft); // Hinweis-Banner
 
@@ -19744,10 +19760,10 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null 
     if (savedRef.current) return;
     const hasProgress = entries.length > 0 || (notes && notes.trim());
     try {
-      if (hasProgress) localStorage.setItem(DRAFT_KEY, JSON.stringify({ date, exerciseId, athleteId, entries, notes, withRope, repCount }));
+      if (hasProgress) localStorage.setItem(DRAFT_KEY, JSON.stringify({ date, exerciseId, athleteId, entries, notes, withRope, repCounts }));
       else localStorage.removeItem(DRAFT_KEY);
     } catch { /* localStorage evtl. blockiert */ }
-  }, [date, exerciseId, athleteId, entries, notes, withRope, repCount]);
+  }, [date, exerciseId, athleteId, entries, notes, withRope, repCounts]);
 
   const exercise = data.exercises.find(e => e.id === exerciseId);
   // Taktische Aufwertung: nur bei taktischen Übungen anzeigen, Punktstufen als
@@ -19831,7 +19847,11 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null 
         entries,
         notes: notes.trim() || null,
         withRope: exercise.has_rope_variant ? withRope : null,
-        repCount: repCount > 0 ? repCount : null,  // taktische Aufwertung: erreichte Anzahl
+        repCount: null,
+        // Auf die Laenge von entries bringen — die DB erwartet beide gleich lang.
+        repCounts: repCounts.some(v => v > 0)
+          ? entries.map((_, i) => Number(repCounts[i] || 0))
+          : null,
         created: new Date().toISOString()   // Uhrzeit für Reihenfolge + Anzeige
       }]
     });
@@ -19925,32 +19945,41 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null 
 
           {/* Taktische Aufwertung — NUR bei taktischen Übungen. Punktstufen als Chips
               (wie im Wertungs-Tool); ohne hinterlegte Skala Fallback auf Zähler. */}
-          {isTacticalErf && (
+          {isTacticalErf && gelungene.length > 0 && (
             <div>
               <label className="text-sm font-medium block mb-1.5">{t('editor.tacticalUpgradeTitle')} <span className="font-normal text-slate-400">(optional)</span></label>
-              {taktScaleErf.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={() => setRepCount(0)}
-                    className={'px-3.5 py-2 rounded-full text-sm font-semibold border tabular-nums ' +
-                      (repCount <= 0 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white border-slate-300 text-slate-700')}>—</button>
-                  {taktScaleErf.map((v, idx) => (
-                    <button key={idx} type="button" onClick={() => setRepCount(idx + 1)}
-                      className={'px-3.5 py-2 rounded-full text-sm font-semibold border tabular-nums ' +
-                        (repCount === idx + 1 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white border-slate-300 text-slate-700')}>
-                      {Number(v).toFixed(1).replace('.', ',')}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => setRepCount(c => Math.max(0, c - 1))}
-                    className="w-10 h-10 rounded-xl border border-slate-300 bg-white text-[20px] font-semibold text-slate-700 active:scale-95 disabled:opacity-40"
-                    disabled={repCount <= 0}>−</button>
-                  <div className="w-14 text-center text-[17px] font-semibold tabular-nums">{repCount > 0 ? repCount : '–'}</div>
-                  <button type="button" onClick={() => setRepCount(c => Math.min(99, c + 1))}
-                    className="w-10 h-10 rounded-xl border border-slate-300 bg-white text-[20px] font-semibold text-slate-700 active:scale-95">+</button>
-                </div>
-              )}
+              <div className="space-y-3">
+                {gelungene.map(i => (
+                  <div key={i}>
+                    <div className="text-[12px] text-slate-500 mb-1">
+                      {t('log.attemptNo').replace('{n}', String(i + 1))}
+                    </div>
+                    {taktScaleErf.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onClick={() => setzeStufe(i, 0)}
+                          className={'px-3.5 py-2 rounded-full text-sm font-semibold border tabular-nums ' +
+                            (stufe(i) <= 0 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white border-slate-300 text-slate-700')}>—</button>
+                        {taktScaleErf.map((v, idx) => (
+                          <button key={idx} type="button" onClick={() => setzeStufe(i, idx + 1)}
+                            className={'px-3.5 py-2 rounded-full text-sm font-semibold border tabular-nums ' +
+                              (stufe(i) === idx + 1 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white border-slate-300 text-slate-700')}>
+                            {Number(v).toFixed(1).replace('.', ',')}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <button type="button" onClick={() => setzeStufe(i, Math.max(0, stufe(i) - 1))}
+                          className="w-10 h-10 rounded-xl border border-slate-300 bg-white text-[20px] font-semibold text-slate-700 active:scale-95 disabled:opacity-40"
+                          disabled={stufe(i) <= 0}>−</button>
+                        <div className="w-14 text-center text-[17px] font-semibold tabular-nums">{stufe(i) > 0 ? stufe(i) : '–'}</div>
+                        <button type="button" onClick={() => setzeStufe(i, Math.min(99, stufe(i) + 1))}
+                          className="w-10 h-10 rounded-xl border border-slate-300 bg-white text-[20px] font-semibold text-slate-700 active:scale-95">+</button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
