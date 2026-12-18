@@ -18,6 +18,7 @@ import {
 // auf Hell/Dunkel, damit auch Statusleiste und Tastatur mitziehen.
 const Appearance = registerPlugin("Appearance");
 const Confirm = registerPlugin("Confirm");
+const Review = registerPlugin("Review");
 
 const DRAFT_KEY = "zaehlbrett.draft.v1";
 const HIST_KEY = "zaehlbrett.history.v1";
@@ -27,6 +28,8 @@ const SETTINGS_KEY = "zaehlbrett.settings.v1";
 // Kopie der Darstellung im localStorage: der ist sofort lesbar, so blitzt beim
 // Start nicht kurz die falsche Farbe auf.
 const THEME_KEY = "zaehlbrett.theme";
+// Wie oft schon gespeichert wurde – für die Bitte um eine Bewertung.
+const SAVES_KEY = "zaehlbrett.saves.v1";
 const DEFAULT_SETTINGS = { float: 0, cloud: true, haptics: true, theme: "auto", currency: "EUR" };
 
 // Die gewählte Währung. Gespeicherte Zählungen merken sich ihre eigene
@@ -242,22 +245,36 @@ function toast(msg, actionLabel, onAction, onClose) {
 // ---- Gespeicherte Zählungen ----
 function breakdown(h) {
   const c = entryCur(h);
-  const wrap = document.createElement("div");
-  wrap.className = "bd";
-  c.notes.concat(c.coins).forEach((d) => {
-    const n = (h.counts || {})[d.c] || 0;
-    if (!n) return;
-    const l = document.createElement("span"); l.textContent = n + " × " + denomName(d, c);
-    const r = document.createElement("span"); r.className = "num"; r.textContent = fmt(n * d.c, c);
-    wrap.append(l, r);
+  const counts = h.counts || {};
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const wrap = el("div", "bd");
+  // Scheine und Münzen als eigene Blöcke wie oben beim Zählen: Stückelung,
+  // Stückzahl, Betrag. Auf dem iPad stehen die Blöcke nebeneinander.
+  [["Scheine", c.notes, h.notes], ["Münzen", c.coins, h.coins]].forEach(([name, list, subtotal]) => {
+    const used = list.filter((d) => counts[d.c]);
+    if (!used.length) return;
+    const g = el("div", "bd-group");
+    const head = el("div", "bd-head");
+    head.append(el("span", "", name), el("span", "num", fmt(subtotal, c)));
+    g.append(head);
+    used.forEach((d) => {
+      const n = counts[d.c];
+      g.append(el("span", "bd-d", denomName(d, c)), el("span", "bd-n num", n + " Stk"), el("span", "bd-a num", fmt(n * d.c, c)));
+    });
+    wrap.append(g);
   });
   if (h.float) {
-    const sep = document.createElement("i"); sep.className = "bd-line";
-    const l1 = document.createElement("span"); l1.textContent = "Abzgl. Wechselgeld";
-    const r1 = document.createElement("span"); r1.className = "num"; r1.textContent = "− " + fmt(h.float, c);
-    const l2 = document.createElement("span"); l2.textContent = "Einnahmen";
-    const r2 = document.createElement("span"); r2.className = "num"; r2.textContent = fmt(h.total - h.float, c);
-    wrap.append(sep, l1, r1, l2, r2);
+    const f = el("div", "bd-foot");
+    f.append(
+      el("span", "", "Abzgl. Wechselgeld"), el("span", "num", "− " + fmt(h.float, c)),
+      el("span", "", "Einnahmen"), el("span", "bd-a num", fmt(h.total - h.float, c))
+    );
+    wrap.append(f);
   }
   return wrap;
 }
@@ -335,7 +352,17 @@ $("btn-save").addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
   toast(fmt(t.total) + " gespeichert");
   syncNow();
+  askForReview();
 });
+
+// Nach der 3., 10. und 30. gespeicherten Zählung um eine Bewertung bitten,
+// kurz nachdem die Bestätigung zu sehen war. Ob das Fenster kommt, entscheidet iOS.
+async function askForReview() {
+  if (!isNative) return;
+  const n = (await load(SAVES_KEY, 0)) + 1;
+  save(SAVES_KEY, n);
+  if ([3, 10, 30].includes(n)) setTimeout(() => Review.request().catch(() => {}), 1500);
+}
 
 // ---- Löschen ----
 // Erst eine Rückfrage am Knopf, dann noch ein paar Sekunden „Rückgängig“.

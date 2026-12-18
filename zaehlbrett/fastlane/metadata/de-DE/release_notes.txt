@@ -1,1 +1,3 @@
 Neu: Zählbrett kann jetzt auch andere Währungen. In den Einstellungen unter „Währung“ stellst du Schweizer Franken, Britisches Pfund, US-Dollar, Polnischen Złoty, Tschechische, Dänische, Schwedische oder Norwegische Krone oder Ungarischen Forint ein – mit den passenden Scheinen und Münzen. Gespeicherte Zählungen behalten ihre Währung, auch im PDF und in der Tabelle.
+
+Außerdem: Gespeicherte Zählungen sind aufgeklappt übersichtlicher – Scheine und Münzen getrennt, mit Stückzahl und Zwischensumme, auf dem iPad nebeneinander.

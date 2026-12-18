@@ -1,1 +1,1 @@
-Kasse,Kassenabschluss,Bargeld,zählen,Münzen,Scheine,Kassensturz,Euro,Wechselgeld,Tageskasse
+Kassenabschluss,Kassenbuch,Kassenbericht,Kassensturz,Tageskasse,Wechselgeld,Münzen,Geldzähler
