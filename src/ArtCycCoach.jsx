@@ -10653,6 +10653,8 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
           open={fbPickerOpen}
           title={t('feedback.forWhichExercise')}
           exercises={data.exercises || []}
+          programs={data.programs || []}
+          athleteId={selectedAthleteId}
           onClose={() => setFbPickerOpen(false)}
           onPick={(ex, isNew) => {
             if (isNew) setData({ ...data, exercises: [...(data.exercises || []), ex] });
@@ -12143,6 +12145,8 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
         open={pickerItemId !== null}
         title={t('feedback.linkExercise')}
         exercises={data.exercises || []}
+        programs={data.programs || []}
+        athleteId={athleteId}
         onClose={() => setPickerItemId(null)}
         onPick={(ex, isNew) => {
           if (isNew) setData({ ...data, exercises: [...(data.exercises || []), ex] });
@@ -18749,6 +18753,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
   // Varianten. Ohne Punktwert — deshalb auch nicht im Wettkampfprogramm.
   const [baseCode, setBaseCode] = useState((exercise && exercise.base_code) || '');
   const [baseListe, setBaseListe] = useState([]);
+  const [baseSuche, setBaseSuche] = useState('');
   useEffect(() => {
     if (mode !== 'base' || baseListe.length) return;
     fetchBaseExercises().then(r => setBaseListe(r || []));
@@ -18877,11 +18882,25 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
 
         {/* Grundübungen — eine Ebene über dem Reglement. */}
         {mode === 'base' && (
+          <>
+          <div className="px-1 pb-2">
+            <input value={baseSuche} onChange={e => setBaseSuche(e.target.value)}
+              placeholder={t('exercises.searchPlaceholder')}
+              className="w-full px-3 py-2.5 bg-white dark:bg-white/5 rounded-xl outline-none text-[15px]" />
+          </div>
           <IOSList header={t('reglement.baseSection')} footer={t('exercise.baseFooter')}>
             {baseListe.length === 0 ? (
               <div className="px-4 py-3 text-[13px] text-[#8E8E93]">…</div>
             ) : baseListe
               .filter(b => !b.discipline || b.discipline === uciDisc)
+              .filter(b => {
+                const q = baseSuche.trim().toLowerCase();
+                if (!q) return true;
+                if ((b.name_de || '').toLowerCase().includes(q)) return true;
+                // Gebräuchliche Namen mitsuchen: „Lenkerdrehung" steht in
+                // keinem Reglement, ist aber das, was die Fahrer sagen.
+                return (b.aliases || []).some(a => String(a).toLowerCase().includes(q));
+              })
               .slice(0, 40)
               .map(b => (
                 <button key={b.code}
@@ -18895,6 +18914,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
                 </button>
               ))}
           </IOSList>
+          </>
         )}
 
         {/* UCI-Suche */}
@@ -19182,7 +19202,7 @@ function useKeyboardInset() {
   return inset;
 }
 
-function ExercisePickerSheet({ open, onClose, onPick, exercises, title = 'Übung wählen' }) {
+function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], athleteId = null, title = 'Übung wählen' }) {
   const { t } = useI18n();
   const kbInset = useKeyboardInset();
   const [query, setQuery] = useState('');
@@ -19194,8 +19214,34 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, title = 'Übung
     .filter(e => e.active !== false)
     .filter(e => !q || exerciseMatches(q, e.name, e.uci_code));
   const myCodes = new Set((exercises || []).map(e => (e.uci_code || '').toLowerCase()).filter(Boolean));
+  // Übungen aus den Programmen des Sportlers, die noch keine eigene Übung
+  // sind. Ruben am 18.12.2026: „Warum war die Steuerung nicht in meinen
+  // Übungen, obwohl ich die ja im Programm habe?" — nachgezählt waren es
+  // 143 von 229. Ein Programm ist das, was gefahren wird.
+  const ausProgramm = (() => {
+    if (q.length < 2) return [];
+    const gesehen = new Set();
+    const raus = [];
+    for (const p of (programs || [])) {
+      if (p.athlete_id && athleteId && p.athlete_id !== athleteId) continue;
+      for (const e of (p.exercises || [])) {
+        const c = String(e.code || '').trim();
+        const n = String(e.name || '').trim();
+        if (!c || !n) continue;
+        const k = c.toLowerCase();
+        if (myCodes.has(k) || gesehen.has(k)) continue;
+        if (!exerciseMatches(q, n, c)) continue;
+        gesehen.add(k);
+        raus.push({ c, n, p: e.points, d: p.discipline || '1er' });
+      }
+    }
+    return raus.sort((a, b) => a.n.localeCompare(b.n));
+  })();
+  const programmCodes = new Set(ausProgramm.map(x => x.c.toLowerCase()));
   const uci = q.length >= 2
-    ? getUciDb().filter(e => exerciseMatches(q, e.n, e.c) && !myCodes.has((e.c || '').toLowerCase())).slice(0, 30)
+    ? getUciDb().filter(e => exerciseMatches(q, e.n, e.c)
+        && !myCodes.has((e.c || '').toLowerCase())
+        && !programmCodes.has((e.c || '').toLowerCase())).slice(0, 30)
     : [];
   const fromUci = (u) => ({ id: uid(), name: u.n, uci_code: u.c, uci_disc: u.d, points: u.p, active: true, category_mode: 2, default_series: 10 });
 
@@ -19230,6 +19276,20 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, title = 'Übung
               ))}
             </div>
           </div>
+          {ausProgramm.length > 0 && (
+            <div>
+              <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] px-3 font-medium mb-1">{t('picker.fromProgram')}</div>
+              <div className="bg-white dark:bg-white/5 rounded-2xl overflow-hidden">
+                {ausProgramm.map((u, i) => (
+                  <button key={u.c} onClick={() => { onPick(fromUci(u), true); onClose(); }}
+                    className={'w-full text-left px-4 py-3 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/40 ' + (i > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
+                    <span className="text-[15px] truncate">{u.n}</span>
+                    <span className="text-[12px] text-[#8E8E93] shrink-0">Nr. {u.c}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {q.length < 2 ? (
             <div className="text-[12px] text-[#8E8E93] px-3">{t('reglement.typeTwoChars')}</div>
           ) : uci.length > 0 && (

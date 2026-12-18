@@ -638,7 +638,9 @@ export async function sportlerprofilEntfernen() {
 export async function fetchBaseExercises() {
   const { data, error } = await supabase
     .from('base_exercises')
-    .select('code, name_de, name_en, name_fr, discipline, kind')
+    // `aliases`: gebräuchliche Namen. „Lenkerdrehung" steht in keinem
+    // Reglement — es ist das, was die Fahrer sagen (Ruben, 18.12.2026).
+    .select('code, name_de, name_en, name_fr, discipline, kind, aliases')
     .order('name_de');
   if (error) { console.warn('base_exercises:', error.message); return []; }
   return data || [];
