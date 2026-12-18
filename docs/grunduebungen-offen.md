@@ -107,3 +107,39 @@ Zuordnungs-Vorschlägen, und ihr Feedback im Block „Allgemein zu …" bei
 jeder zugehörigen Variante.
 
 Siehe Memory `artcyc-grunduebungen` für die Entscheidungen von damals.
+
+---
+
+## Stand 18.12.2026 abends — erledigt
+
+**Namensliste je Grundübung** (`base_exercises.aliases`). Umgangssprachliche
+Namen haben jetzt einen Ort. Ruben: *„Lenkerdrehung gibt es gar nicht als
+Übung. Das ist von Lenkerstanddrehung, Grundübung. Das musst du irgendwie
+verbinden."*
+
+Vier neue Dächer für die Drehungen (die bestehenden fassten nur die
+Standvarianten HR./R./S/8):
+
+| Dach | Mitglieder | Namensliste |
+|---|---|---|
+| `B-1er-frontlenkerstanddrehung` | 1104i–p | lenkerdrehung, lenkerstanddrehung |
+| `B-2er-frontlenkerstanddrehung` | 2070g–ja | — |
+| `B-2er-gg-runde-frontlenkerstanddrehung` | 2070k–na | — |
+| `B-2er-lenkerstanddrehung-dornenstand` | 2358c–l | — |
+
+Alle 32 Reglement-Übungen mit „Lenkerstanddreh" im Namen stehen damit unter
+einem Dach.
+
+⚠️ Die 1er- und 2er-Varianten sind **getrennt**, auf Rubens Ansage:
+*„auf 2er bezogen ist das eine andere Grundübung."* Nur die 1er trägt
+„Lenkerdrehung".
+
+**Wirkung auf die code-losen Rückmeldungen:** 16 von 66 Namen sind jetzt
+eindeutig zuordenbar (vorher 8), das sind 97 von 170 Rückmeldungen. Die
+Namensliste allein brachte 13 davon („Lenkerstanddrehung" 9×,
+„Lenkerdrehung" 4×).
+
+### Weiter offen
+
+Die restlichen 50 Namen. Darunter weiterhin die Fragen von oben
+(„aus Reitsitz", „Sprung" als Dach, „Rückwärtsserie").
