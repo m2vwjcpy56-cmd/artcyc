@@ -15691,7 +15691,21 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   // auch noch keinen `athletes`-Eintrag, und dem wäre mit „Meine Sportler"
   // nicht geholfen. Wer weder Trainer-Rolle noch betreute Leute hat, sieht
   // weiter genau das, was er vorher sah.
-  const nurTrainer = !myAthleteId && (istTrainer || (meineSportler || []).length > 0);
+  //
+  // `?leerprobe=1` erzwingt diesen Zustand. Ohne den Pfad ist die Ansicht
+  // nicht prüfbar: man müsste im Demo erst „Ich betreue andere" einschalten
+  // und dann das eigene Sportlerprofil entfernen. Das native Pendant heisst
+  // `--doppelprobe`/`--leerprobe`.
+  const leerprobe = (() => {
+    try { return new URLSearchParams(window.location.search).get('leerprobe') === '1'; }
+    catch { return false; }
+  })();
+  const nurTrainer = leerprobe
+    || (!myAthleteId && (istTrainer || (meineSportler || []).length > 0));
+  // Die Karte gilt dem Trainer, der noch NIEMANDEN hat. Der Prüfpfad muss
+  // deshalb auch die betreuten Leute leeren — sonst zeigt die Seite deren
+  // Liste, was richtig ist, aber eben ein anderer Fall.
+  const leute = leerprobe ? [] : (meineSportler || []).filter(a => a && a.id);
   const streifen = (
     <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
       {[{ id: 'eigene', name: nurTrainer ? t('fb.myAthletes') : t('fb.mine') }, ...gruppen].map(g => (
@@ -15716,7 +15730,6 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
 
   // ── Trainer ohne eigenes Sportlerprofil ──────────────────────────────────
   if (wahl === 'eigene' && nurTrainer) {
-    const leute = (meineSportler || []).filter(a => a && a.id);
     if (leute.length === 0) {
       return (
         <div className="space-y-4">
