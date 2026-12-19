@@ -7022,7 +7022,7 @@ export default function App() {
   else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onOpenFeedback={openFeedback}
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
-  else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} />;
+  else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
   else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
@@ -9708,7 +9708,7 @@ function groupSessionsByExercise(sessions) {
   return Array.from(byEx.values()).sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 }
 
-function TrainingView({ data, setData, setView, profile = null, myUserId = null, dbAthletes = [] }) {
+function TrainingView({ data, setData, setView, profile = null, myUserId = null, dbAthletes = [], selectedAthleteId = null }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(null); // { session, origIdx }
