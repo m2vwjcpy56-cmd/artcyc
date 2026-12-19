@@ -4110,6 +4110,53 @@ function buildChatAppData(appData, extra = {}) {
   const programMap = new Map((appData?.programs || []).map(p => [p.id, p]));
   const kurz = (s, n) => (typeof s === 'string' && s.length > n ? s.slice(0, n) + '…' : (s || null));
 
+// Statistik je Übung, gerechnet aus ALLEN Trainings. Bis zum 19.12.2026 lief
+// das in der Edge-Function — und zwang den Client, jedes einzelne Training
+// mitzuschicken, obwohl dem Modell nur 200 gezeigt werden.
+function coachExerciseStats(exercises, sessions) {
+  const TAG_MS = 86400000;
+  const tagStr = (versatz) => new Date(Date.now() - versatz * TAG_MS).toISOString().slice(0, 10);
+  const d30 = tagStr(30), d60 = tagStr(60);
+  const quoteAus = (liste) => {
+    const alle = liste.flatMap(s => s.entries || []);
+    if (!alle.length) return { quote: null, versuche: 0 };
+    const gut = alle.filter(x => x === 'success').length;
+    return { quote: Math.round((gut / alle.length) * 100), versuche: alle.length };
+  };
+  return (exercises || []).map(e => {
+    const seine = sessions.filter(s => s.exerciseId === e.id);
+    const alle = seine.flatMap(s => s.entries || []);
+    const gut = alle.filter(x => x === 'success').length;
+    const letzte30 = quoteAus(seine.filter(s => (s.date || '') >= d30));
+    const davor30 = quoteAus(seine.filter(s => (s.date || '') >= d60 && (s.date || '') < d30));
+    const belastbar = letzte30.versuche >= 10 && davor30.versuche >= 10;
+    const daten = seine.map(s => s.date || '').filter(Boolean).sort();
+    const letztes = daten.length ? daten[daten.length - 1] : null;
+    return {
+      exerciseId: e.id,
+      exerciseName: e.name,
+      sessionCount: seine.length,
+      totalAttempts: alle.length,
+      successCount: gut,
+      failCount: alle.filter(x => x === 'fail').length,
+      thirdCount: alle.filter(x => x === 'third').length,
+      successRatePct: alle.length ? Math.round((gut / alle.length) * 100) : 0,
+      withRopeSessionCount: e.has_rope_variant ? seine.filter(s => s.withRope === true).length : null,
+      withoutRopeSessionCount: e.has_rope_variant ? seine.filter(s => s.withRope === false).length : null,
+      ropeNullSessionCount: e.has_rope_variant ? seine.filter(s => s.withRope == null).length : null,
+      letztesTraining: letztes,
+      tageSeitLetztemTraining: letztes
+        ? Math.round((Date.now() - new Date(letztes + 'T00:00:00Z').getTime()) / TAG_MS) : null,
+      quoteLetzte30Tage: letzte30.quote,
+      versucheLetzte30Tage: letzte30.versuche,
+      quoteDavor30Tage: davor30.quote,
+      trendProzentpunkte: belastbar && letzte30.quote != null && davor30.quote != null
+        ? letzte30.quote - davor30.quote : null,
+      trendBelastbar: belastbar,
+    };
+  });
+}
+
   return {
     athlete,
     exercises: (appData?.exercises || []).map(e => ({
@@ -4118,15 +4165,24 @@ function buildChatAppData(appData, extra = {}) {
       has_rope_variant: !!e.has_rope_variant, active: e.active !== false,
       points: e.points, target_rate: e.target_rate,
     })),
+    // Nur die jüngsten 250 im Detail. Die Edge-Function zeigt dem Modell
+    // ohnehin höchstens 200 — alles darüber war reine Leitungslast. Bei
+    // Ruben waren es 468 Trainings mit 3629 Versuchen, rund 200 kB und
+    // ~50.000 Token bei JEDER Frage.
     sessions: sessions
       .slice()
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-      .slice(0, 1500)
+      .slice(0, 250)
       .map(s => ({
         id: s.id, date: s.date, exerciseId: s.exerciseId,
         exerciseName: s.exerciseName, entries: s.entries,
         withRope: s.withRope, notes: s.notes,
       })),
+    // Statistik je Übung aus ALLEN Trainings — sie ersetzt die Rechnung in
+    // der Edge-Function, die dafür bisher jedes einzelne Training brauchte.
+    // ⚠️ Je Übung, nie übergreifend (Gedächtnis „Statistik je Übung").
+    exercise_stats: coachExerciseStats(appData?.exercises || [], sessions),
+    total_sessions: sessions.length,
     competitions: (appData?.competitions || []).map(c => {
       const program = programForCompetition(c, programMap);
       let erreicht = null, abzug = null;

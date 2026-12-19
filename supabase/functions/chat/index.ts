@@ -361,7 +361,19 @@ function buildSystemPrompt(appData: any, userName?: string, lang: string = "de")
   const d30 = isoVorTagen(30);
   const d60 = isoVorTagen(60);
   const d90 = isoVorTagen(90);
-  const exerciseStats = ex.map((e: any) => {
+  // Rechnet der Client die Statistik schon? Dann nimm seine.
+  //
+  // Sie wird aus ALLEN Trainings gebildet — bisher musste der Client dafuer
+  // bis zu 1500 Einzeltrainings mitschicken, obwohl dem Modell davon nur 200
+  // gezeigt werden. Bei Ruben waren das rund 200 kB und ~50.000 Token bei
+  // JEDER Frage, nur damit hier gezaehlt werden kann. Rechnet der Client,
+  // reichen die letzten 250 — der Rest ist Leitungslast.
+  //
+  // `null` bleibt die Rueckfallebene fuer aeltere App-Versionen: die schicken
+  // keine `exercise_stats` und werden weiter hier ausgerechnet.
+  const mitgeliefert: any[] | null = Array.isArray(appData?.exercise_stats)
+    ? appData.exercise_stats : null;
+  const exerciseStats = mitgeliefert ?? ex.map((e: any) => {
     const exSessions = allSessions.filter((s: any) => s.exerciseId === e.id);
     const entries: string[] = exSessions.flatMap((s: any) => s.entries || []);
     const total = entries.length;
@@ -407,7 +419,9 @@ function buildSystemPrompt(appData: any, userName?: string, lang: string = "de")
       trendBelastbar: belastbar,
     };
   });
-  const totalSessions = allSessions.length;
+  // Ebenfalls vom Client, sonst zaehlte hier nur noch die gekuerzte Liste.
+  const totalSessions = Number.isFinite(appData?.total_sessions)
+    ? appData.total_sessions : allSessions.length;
 
   // ───── Trainingsrhythmus (über ALLE Übungen — das ist erlaubt, weil hier
   // Einheiten gezählt werden, keine Quoten gemittelt werden) ─────
