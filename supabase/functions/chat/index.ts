@@ -373,7 +373,9 @@ function buildSystemPrompt(appData: any, userName?: string, lang: string = "de")
   // keine `exercise_stats` und werden weiter hier ausgerechnet.
   const mitgeliefert: any[] | null = Array.isArray(appData?.exercise_stats)
     ? appData.exercise_stats : null;
-  const exerciseStats = mitgeliefert ?? ex.map((e: any) => {
+  const exerciseStats = mitgeliefert ?? ex.filter((e: any) =>
+    allSessions.some((s: any) => s.exerciseId === e.id)
+  ).map((e: any) => {
     const exSessions = allSessions.filter((s: any) => s.exerciseId === e.id);
     const entries: string[] = exSessions.flatMap((s: any) => s.entries || []);
     const total = entries.length;
@@ -501,7 +503,9 @@ ${JSON.stringify(ex, null, 2)}
 
 ## ⚡ Precomputed stats per exercise — NEVER count from the sessions list yourself
 
-These numbers are computed server-side from ALL sessions (including older ones), not just the 200 shown below. When the user asks "how many Maute jumps do I have" or "how many with rope", read the values from HERE — the sessions list below is only a sample.
+These numbers cover ALL sessions (including older ones), not just the 200 shown below — the app computes them from its full data.
+
+**An exercise that is NOT listed here has never been trained.** The list only contains exercises with at least one session. Do not infer "no data" from the sessions sample below; infer it from this list. When the user asks "how many Maute jumps do I have" or "how many with rope", read the values from HERE — the sessions list below is only a sample.
 
 \`trendProzentpunkte\` = success rate of the last 30 days minus the 30 days before that, in percentage points. It is \`null\` when \`trendBelastbar\` is false — that means fewer than 10 attempts in one of the two windows, so the difference would be noise. **Never report a trend when \`trendBelastbar\` is false.**
 

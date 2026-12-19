@@ -4125,6 +4125,8 @@ function coachExerciseStats(exercises, sessions) {
   };
   return (exercises || []).map(e => {
     const seine = sessions.filter(s => s.exerciseId === e.id);
+    // Nie trainiert = keine Zeile (siehe iOS-Fassung: 14 von 125).
+    if (!seine.length) return null;
     const alle = seine.flatMap(s => s.entries || []);
     const gut = alle.filter(x => x === 'success').length;
     const letzte30 = quoteAus(seine.filter(s => (s.date || '') >= d30));
@@ -4154,7 +4156,7 @@ function coachExerciseStats(exercises, sessions) {
         ? letzte30.quote - davor30.quote : null,
       trendBelastbar: belastbar,
     };
-  });
+  }).filter(Boolean);
 }
 
   return {
