@@ -18,7 +18,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRun } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRun, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -5406,6 +5406,7 @@ const VIEW_PFADE = {
   training: 'training',
   erfassen: 'erfassen',
   blockfahren: 'blockfahren',
+  blockdurchlaeufe: 'blockdurchlaeufe',
   trainingsplan: 'trainingsplan',
   uebungen: 'uebungen',
   wettkampf: 'wettkampf',
@@ -5890,6 +5891,7 @@ export default function App() {
   const [dbTeamMembers, setDbTeamMembers] = useState([]);
   // Phase 9d-3: alle "großen" Entitäten kommen aus DB-Tabellen
   const [dbSessions, setDbSessions] = useState([]);
+  const [dbBlockRuns, setDbBlockRuns] = useState([]);
   const [dbCompetitions, setDbCompetitions] = useState([]);
   const [dbPrograms, setDbPrograms] = useState([]);
   const [dbExercises, setDbExercises] = useState([]);
@@ -5924,6 +5926,22 @@ export default function App() {
     const list = await fetchSessions();
     if (list != null) setDbSessions(list);
   }, [session]);
+  const refreshBlockRuns = useCallback(async () => {
+    if (!session) { setDbBlockRuns([]); return; }
+    const list = await fetchBlockRuns();
+    if (list != null) setDbBlockRuns(list);
+  }, [session]);
+  // Nach Erfassen oder Löschen eines Durchlaufs: die Zeile sofort anzeigen bzw.
+  // entfernen und danach sauber nachladen. `save()` kann das nicht leisten — es
+  // schreibt nur den Snapshot-Blob, und die Liste liest aus der Tabelle.
+  const blockRunGeaendert = useCallback((row, entfernt = false) => {
+    if (row) {
+      setDbBlockRuns(prev => entfernt
+        ? prev.filter(r => r.id !== row.id)
+        : [row, ...prev.filter(r => r.id !== row.id)]);
+    }
+    refreshBlockRuns();
+  }, [refreshBlockRuns]);
   const refreshCompetitions = useCallback(async () => {
     if (!session) { setDbCompetitions([]); return; }
     const list = await fetchCompetitions();
@@ -5954,21 +5972,23 @@ export default function App() {
   useEffect(() => {
     refreshAthletes();
     refreshSessions();
+    refreshBlockRuns();
     refreshCompetitions();
     refreshPrograms();
     refreshExercises();
-  }, [refreshAthletes, refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises]);
+  }, [refreshAthletes, refreshSessions, refreshBlockRuns, refreshCompetitions, refreshPrograms, refreshExercises]);
 
   // Pull-to-Refresh: alle relationalen Tabellen + Athleten neu laden
   const refreshAll = useCallback(async () => {
     await Promise.all([
       refreshAthletes(),
       refreshSessions(),
+      refreshBlockRuns(),
       refreshCompetitions(),
       refreshPrograms(),
       refreshExercises(),
     ]);
-  }, [refreshAthletes, refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises]);
+  }, [refreshAthletes, refreshSessions, refreshBlockRuns, refreshCompetitions, refreshPrograms, refreshExercises]);
   const { pull: ptrPull, refreshing: ptrRefreshing } = usePullToRefresh(refreshAll, !!session);
 
   // Lokale Daten erst nach Login laden (DATA_KEY pro User getrennt)
@@ -6186,6 +6206,23 @@ export default function App() {
     repCounts: s.rep_counts || null,  // taktische Aufwertung JE VERSUCH
     blockRunId: s.block_run_id || null,   // aus einem Block-Durchlauf entstanden
     created: s.created_at || null   // Zeitstempel für Sortierung + Uhrzeit-Anzeige
+  }), []);
+  // Block-Durchläufe bleiben in Spaltenschreibweise (wie beim Sichern), damit
+  // Erfassen und Liste dasselbe Format sehen — ein zweites Format wäre die
+  // vierte Umwandlungsstelle und genau die hat schon zweimal etwas verloren.
+  const dbBlockRunToBlob = useCallback((r) => ({
+    id: r.id,
+    athlete_id: r.athlete_id,
+    program_id: r.program_id || null,
+    block_id: r.block_id || '',
+    block_name: r.block_name || '',
+    date: r.date,
+    seconds: r.seconds == null ? null : Number(r.seconds),
+    target_seconds: r.target_seconds == null ? null : Number(r.target_seconds),
+    entries: r.entries || [],
+    ok: typeof r.ok === 'boolean' ? r.ok : null,
+    notes: r.notes || '',
+    created: r.created_at || null,
   }), []);
   const dbCompetitionToBlob = useCallback((c) => ({
     id: c.id,
@@ -6869,9 +6906,18 @@ export default function App() {
     // gehört EINEM Sportler; ohne (Alt-Daten) gilt es für alle Sportler des Besitzers.
     // Regel in programInView — dieselbe gilt beim Speichern.
     const programs = dbPrograms.filter(programInView).map(dbProgramToBlob);
+    // Block-Durchläufe: wie Trainings auf den gewählten Sportler gefiltert.
+    // Wer migriert ist, liest aus der Tabelle; der Blob ist nur die Rückfallebene
+    // für Konten ohne Migration. Ohne diese Fallunterscheidung stünde beim
+    // Erfassen ein frischer Durchlauf sofort wieder im Nichts.
+    const blockRuns = data.migrated_to_tables
+      ? (filterId ? dbBlockRuns.filter(r => r.athlete_id === filterId) : dbBlockRuns)
+          .map(dbBlockRunToBlob)
+      : (data.blockRuns || []);
     return {
       ...data,
       sessions,
+      blockRuns,
       competitions,
       programs,
       exercises,
@@ -6884,7 +6930,7 @@ export default function App() {
       _isReadOnly: isReadOnlyView,
       _hasCoachingFeedback: hasCoachingFeedback,
     };
-  }, [data, dbSessions, dbCompetitions, dbPrograms, dbExercises, dbSessionToBlob, dbCompetitionToBlob, dbProgramToBlob, dbExerciseToBlob, selectedAthleteId, myAthleteId, isReadOnlyView, isOwnAthlete, dbAthletes, session?.user?.id, hasCoachingFeedback, programInView]);
+  }, [data, dbSessions, dbBlockRuns, dbCompetitions, dbPrograms, dbExercises, dbSessionToBlob, dbBlockRunToBlob, dbCompetitionToBlob, dbProgramToBlob, dbExerciseToBlob, selectedAthleteId, myAthleteId, isReadOnlyView, isOwnAthlete, dbAthletes, session?.user?.id, hasCoachingFeedback, programInView]);
 
   if (!authChecked || loading) return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#F2F2F7] gap-5"
@@ -7010,7 +7056,7 @@ export default function App() {
   // oben. „einstellungen", „sportler", „rueckmeldungen" und „gruppen" stehen
   // bewusst nicht drin — die gehören dem Konto, nicht einem Sportler (und die
   // Rückmeldungen haben ihren eigenen Streifen).
-  const sportlerSeiten = ['dashboard', 'training', 'erfassen', 'blockfahren', 'trainingsplan',
+  const sportlerSeiten = ['dashboard', 'training', 'erfassen', 'blockfahren', 'blockdurchlaeufe', 'trainingsplan',
                           'uebungen', 'wettkampf', 'mauteimport', 'export'];
 
   // View dispatcher
@@ -7031,7 +7077,8 @@ export default function App() {
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
   else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
-  else if (view === 'blockfahren') viewEl = <BlockFahren data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
+  else if (view === 'blockfahren') viewEl = <BlockFahren data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
+  else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
@@ -9750,6 +9797,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
   const [viewRunId, setViewRunId] = useState(null);           // Durchlauf-Detail
   const [editRunId, setEditRunId] = useState(null);           // Durchlauf bearbeiten
   const [runsListOpen, setRunsListOpen] = useState(false);    // „Trainings-Wertungen"-Seite (Verwaltungsliste)
+  const [blockRunsOpen, setBlockRunsOpen] = useState(false);  // Block-Durchläufe aufgeklappt
   const [runProgramFilter, setRunProgramFilter] = useState(''); // '' = alle Programme
   const [runRange, setRunRange] = useState('');              // '' = Gesamt; '28d/90d/180d/365d'; 'y2026'…
   const [runFilterOpen, setRunFilterOpen] = useState(false); // Filter-Panel ein-/ausklappen
@@ -10555,6 +10603,61 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
                 <button onClick={() => setRunsListOpen(true)}
                   className="w-full px-4 py-2.5 border-t border-[#C6C6C8]/40 text-[13px] font-medium text-[#007AFF] active:opacity-60 flex items-center justify-center gap-1">
                   Alle {runs.length} Trainings-Wertungen anzeigen <ChevronRight size={14} strokeWidth={2.4} />
+                </button>
+              )}
+            </>);
+          })()}
+        </div>
+
+        {/* Block-Durchläufe: benannte Ausschnitte des Programms am Stück.
+            Ohne diese Liste war die Stoppuhr nur halb nützlich — erfassen ging,
+            ansehen nicht. Gleicher Aufbau wie die Wertungen darüber. */}
+        <div className="card-surface rounded-[20px] overflow-hidden">
+          {(() => {
+            const laeufe = (data.blockRuns || [])
+              .slice().sort((x, y) => (y.date || '').localeCompare(x.date || '')
+                || (y.created || '').localeCompare(x.created || ''));
+            return (<>
+              <div className="w-full px-4 py-3 flex items-center gap-3">
+                <Layers size={18} className="text-[#FF9500] shrink-0" />
+                <button onClick={() => setBlockRunsOpen(v => !v)} disabled={laeufe.length === 0}
+                  className="flex-1 text-left flex items-center gap-2 min-w-0 disabled:cursor-default">
+                  <span className="text-[15px] font-medium truncate">{t('block.runs')}</span>
+                  {laeufe.length > 0 && (
+                    <span className="text-[13px] text-[#8E8E93] tabular-nums shrink-0">{laeufe.length}</span>
+                  )}
+                  {laeufe.length > 0 && (
+                    <ChevronRight size={16} strokeWidth={2.4}
+                      className={'text-[#C7C7CC] shrink-0 transition-transform ' + (blockRunsOpen ? 'rotate-90' : '')} />
+                  )}
+                </button>
+                <button onClick={() => setView('blockfahren')} aria-label={t('block.ride')}
+                  className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[#FF9500] active:bg-[#D1D1D6]/30 transition">
+                  <Plus size={18} strokeWidth={2.4} />
+                </button>
+              </div>
+              {laeufe.length === 0 && (
+                <div className="px-4 pb-3 text-[13px] text-[#8E8E93]">{t('block.noRuns')}</div>
+              )}
+              {blockRunsOpen && laeufe.slice(0, 3).map(r => (
+                <button key={r.id} onClick={() => setView('blockdurchlaeufe')}
+                  className="w-full px-4 py-2.5 flex items-center justify-between gap-2 border-t border-[#C6C6C8]/40 active:bg-[#D1D1D6]/30">
+                  <span className="min-w-0 text-left">
+                    <span className="block text-[14px] font-medium truncate">{r.block_name || t('block.ofBlock')}</span>
+                    <span className="block text-[12px] text-[#8E8E93]">{formatDateShort(r.date)}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {r.ok === true && <CheckCircle2 size={16} className="text-[#34C759]" />}
+                    {r.ok === false && <X size={16} className="text-[#FF3B30]" />}
+                    <span className="text-[14px] font-bold text-slate-900 dark:text-white tabular-nums">{zeitText(r.seconds, true)}</span>
+                    <ChevronRight size={16} strokeWidth={2.4} className="text-[#C7C7CC]" />
+                  </span>
+                </button>
+              ))}
+              {blockRunsOpen && laeufe.length > 3 && (
+                <button onClick={() => setView('blockdurchlaeufe')}
+                  className="w-full px-4 py-2.5 border-t border-[#C6C6C8]/40 text-[13px] font-medium text-[#007AFF] active:opacity-60 flex items-center justify-center gap-1">
+                  {t('block.showAll', { n: laeufe.length })} <ChevronRight size={14} strokeWidth={2.4} />
                 </button>
               )}
             </>);
@@ -19747,7 +19850,7 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
  *
  * Spiegel von BlockRideView (ErfassenView.swift).
  */
-function BlockFahren({ data, setData, onDone, selectedAthleteId = null }) {
+function BlockFahren({ data, setData, onDone, selectedAthleteId = null, onBlockRunChanged = null }) {
   const { t } = useI18n();
   const athleteId = selectedAthleteId || null;
   const [blockId_, setBlockId] = useState(null);
@@ -19884,6 +19987,9 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null }) {
       exercises: neueUebungen.length ? [...(data.exercises || []), ...neueUebungen] : data.exercises,
       sessions: neueSessions.length ? [...(data.sessions || []), ...neueSessions] : data.sessions,
     });
+    // Der Durchlauf steht in seiner eigenen Tabelle — `setData` schreibt nur den
+    // Blob. Ohne diese Meldung wäre er in der Liste sofort wieder verschwunden.
+    if (onBlockRunChanged) onBlockRunChanged({ ...lauf, created_at: new Date().toISOString() });
     setSichert(false);
     onDone();
   };
@@ -20222,6 +20328,213 @@ function BlockAbzuegeSheet({ uebungen, stellungen, setStellungen, onClose }) {
       </div>
     </div>,
     document.body
+  );
+}
+
+// ── Block-Durchläufe ansehen ──────────────────────────────────────────────
+//
+// Ohne diese Seite war die Stoppuhr nur halb nützlich: erfassen ging, die
+// Zeiten wiedersehen nicht. Spiegel von BlockRunsListView in der nativen App.
+function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onBlockRunChanged = null }) {
+  const { t } = useI18n();
+  const athleteId = selectedAthleteId || null;
+  const [filter, setFilter] = useState(null);     // block_id oder null = alle
+  const [offen, setOffen] = useState(null);       // aufgeklappter Durchlauf
+  const [loescht, setLoescht] = useState(null);
+
+  // Immer client-seitig auf den Sportler filtern — die Datenbank gibt einem
+  // Trainer auch fremde Zeilen heraus.
+  const alle = useMemo(() => (data.blockRuns || [])
+    .filter(r => !athleteId || r.athlete_id === athleteId)
+    .slice()
+    .sort((x, y) => (y.date || '').localeCompare(x.date || '')
+      || (y.created || '').localeCompare(x.created || '')), [data.blockRuns, athleteId]);
+
+  // Jeder Block, zu dem es Durchläufe gibt — auch gelöschte Blöcke bleiben so
+  // sichtbar, weil der Name am Durchlauf hängt.
+  const bloecke = useMemo(() => {
+    const gesehen = new Map();
+    for (const r of alle) {
+      if (!gesehen.has(r.block_id)) gesehen.set(r.block_id, r.block_name || t('block.ofBlock'));
+    }
+    return Array.from(gesehen, ([id, name]) => ({ id, name }));
+  }, [alle, t]);
+
+  const laeufe = filter ? alle.filter(r => r.block_id === filter) : alle;
+  const zeiten = laeufe.map(r => Number(r.seconds)).filter(v => Number.isFinite(v) && v > 0);
+  // Nur Durchläufe mit Urteil zählen in die Quote — ein Lauf, bei dem niemand
+  // „geklappt" getippt hat, ist kein Misserfolg.
+  const beurteilt = laeufe.filter(r => typeof r.ok === 'boolean');
+  const quote = beurteilt.length
+    ? Math.round(beurteilt.filter(r => r.ok).length / beurteilt.length * 100) : null;
+
+  const loeschen = async (run) => {
+    setLoescht(run.id);
+    if (data.migrated_to_tables) {
+      const { error } = await deleteBlockRun(run.id);
+      if (error) { setLoescht(null); alert(error.message || String(error)); return; }
+    }
+    // Die Versuche, die aus dem Durchlauf entstanden sind, gehen mit — sonst
+    // bliebe in der Erfolgsquote stehen, was gerade gelöscht wurde.
+    setData({
+      ...data,
+      blockRuns: (data.blockRuns || []).filter(r => r.id !== run.id),
+      sessions: (data.sessions || []).filter(x => x.blockRunId !== run.id),
+    });
+    if (onBlockRunChanged) onBlockRunChanged(run, true);
+    setLoescht(null); setOffen(null);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
+      <div className="max-w-2xl mx-auto space-y-5 pb-24">
+        <header className="flex items-center gap-1 -ml-1">
+          <button onClick={onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
+            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+          </button>
+          <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('block.runs')}</h1>
+        </header>
+
+        {laeufe.length === 0 ? (
+          <div className="bg-white rounded-2xl p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <Timer size={34} className="mx-auto text-[#C7C7CC] mb-3" />
+            <div className="font-semibold text-[17px]">{t('block.noRuns')}</div>
+          </div>
+        ) : (<>
+          {/* Kennzahlen */}
+          <div className="card-surface rounded-[20px] px-2 py-3 flex items-stretch">
+            {[[t('block.runs'), String(laeufe.length)],
+              [t('block.best'), zeiten.length ? zeitText(Math.min(...zeiten), true) : '–'],
+              [t('block.avg'), zeiten.length ? zeitText(zeiten.reduce((a, b) => a + b, 0) / zeiten.length, true) : '–'],
+              ...(quote == null ? [] : [[t('block.worked'), quote + '%']])
+            ].map(([titel, wert], i, arr) => (
+              <div key={titel} className={'flex-1 text-center px-1 ' + (i < arr.length - 1 ? 'border-r border-[#C6C6C8]/40' : '')}>
+                <div className="text-[17px] font-semibold tabular-nums">{wert}</div>
+                <div className="text-[11px] text-[#8E8E93] truncate">{titel}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Nach Block filtern */}
+          {bloecke.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {[{ id: null, name: t('block.allBlocks') }, ...bloecke].map(b => (
+                <button key={b.id || 'alle'} onClick={() => { setFilter(b.id); setOffen(null); }}
+                  className={'shrink-0 px-3 py-1.5 rounded-full text-[13px] font-medium transition '
+                    + (filter === b.id ? 'bg-[#FF9500] text-white' : 'bg-white text-[#3C3C43] active:opacity-70')}>
+                  {b.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Die Durchläufe */}
+          <IOSList footer={t('block.deleteRunHint')}>
+            {laeufe.map(r => {
+              const diff = (r.seconds != null && r.target_seconds)
+                ? Number(r.seconds) - Number(r.target_seconds) : null;
+              const auf = offen === r.id;
+              const programm = (data.programs || []).find(p => p.id === r.program_id) || null;
+              const block = programm ? (programm.blocks || []).find(b => b.id === r.block_id) || null : null;
+              const uebungen = (programm && block) ? blockUebungen(programm, block) : [];
+              const entries = r.entries || [];
+              const abzug = entries.length
+                ? laufAbzug(entries, uebungen.length === entries.length
+                    ? uebungen
+                    : entries.map(e => ({ exercise: { name: e.name, code: e.code, points: e.points } })))
+                : 0;
+              return (
+                <div key={r.id} className="border-t border-[#C6C6C8]/40 first:border-t-0">
+                  <button onClick={() => setOffen(auf ? null : r.id)}
+                    className="w-full px-4 py-2.5 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/30">
+                    <span className="min-w-0 text-left">
+                      <span className="block text-[14px] font-medium truncate">
+                        {filter ? formatDateShort(r.date) : (r.block_name || t('block.ofBlock'))}
+                      </span>
+                      <span className="block text-[12px] text-[#8E8E93] truncate">
+                        {filter ? (r.notes || '') : formatDateShort(r.date)}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {r.ok === true && <CheckCircle2 size={16} className="text-[#34C759]" />}
+                      {r.ok === false && <X size={16} className="text-[#FF3B30]" />}
+                      <span className="text-right">
+                        <span className="block text-[14px] font-bold tabular-nums">{zeitText(r.seconds, true)}</span>
+                        {diff != null && (
+                          <span className={'block text-[11px] tabular-nums ' + (diff <= 0 ? 'text-[#34C759]' : 'text-[#FF3B30]')}>
+                            {zeitAbweichung(diff)}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronRight size={16} strokeWidth={2.4}
+                        className={'text-[#C7C7CC] transition-transform ' + (auf ? 'rotate-90' : '')} />
+                    </span>
+                  </button>
+
+                  {auf && (
+                    <div className="px-4 pb-3 space-y-2">
+                      {r.target_seconds != null && (
+                        <div className="text-[12px] text-[#8E8E93]">
+                          {t('block.targetTime')}: <span className="tabular-nums">{zeitText(r.target_seconds)}</span>
+                        </div>
+                      )}
+                      {!!r.notes && !filter && <div className="text-[13px] text-[#3C3C43]">{r.notes}</div>}
+                      {entries.length > 0 && (<>
+                        <div className="text-[12px] text-[#8E8E93]">
+                          {t('block.deductions')}: <span className="tabular-nums font-medium">
+                            {abzug > 0 ? '−' + abzug.toFixed(1).replace('.', ',') : t('block.clean')}
+                          </span>
+                        </div>
+                        <div className="rounded-xl bg-[#F2F2F7] divide-y divide-[#C6C6C8]/40">
+                          {entries.map((e, n) => {
+                            const name = n < uebungen.length
+                              ? (uebungen[n].exercise.name || '—') : (e.name || '—');
+                            const gut = blockUebungGelungen(e);
+                            return (
+                              <div key={n} className="px-3 py-2 flex items-center gap-2">
+                                <span className="text-[11px] text-[#8E8E93] tabular-nums w-4 text-right">{n + 1}</span>
+                                <span className="text-[13px] truncate flex-1">{name}</span>
+                                <span className="flex items-center gap-1 shrink-0">
+                                  {['cross', 'wave', 'bar', 'circle'].map(art => {
+                                    const anz = Number(e[art] || 0);
+                                    if (!anz) return null;
+                                    return (
+                                      <span key={art} className="flex items-center gap-0.5">
+                                        <MarkMini kind={art} size={12} stroke={1.8} color="#8E8E93" />
+                                        {anz > 1 && <span className="text-[10px] text-[#8E8E93] tabular-nums">×{anz}</span>}
+                                      </span>
+                                    );
+                                  })}
+                                  {Number(e.schwPct || 0) > 0 && (
+                                    <span className={'text-[11px] font-semibold tabular-nums '
+                                      + (Number(e.schwPct) > 10 ? 'text-[#FF3B30]' : 'text-[#8E8E93]')}>
+                                      {Math.round(Number(e.schwPct))}%
+                                    </span>
+                                  )}
+                                  {gut
+                                    ? <CheckCircle2 size={14} className="text-[#34C759]" />
+                                    : <X size={14} className="text-[#FF3B30]" />}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>)}
+                      {!data._isReadOnly && (
+                        <button onClick={() => loeschen(r)} disabled={loescht === r.id}
+                          className="w-full py-2 rounded-xl text-[14px] font-medium text-[#FF3B30] bg-[#FF3B30]/10 active:opacity-70 disabled:opacity-40 flex items-center justify-center gap-2">
+                          <Trash2 size={15} /> {t('block.deleteRun')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </IOSList>
+        </>)}
+      </div>
+    </div>
   );
 }
 

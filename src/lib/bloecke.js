@@ -24,11 +24,16 @@ export function zeitText(sek, zehntel = false) {
   if (sek == null || sek === '') return '–';
   const z = Number(sek);
   if (!Number.isFinite(z) || z < 0) return '–';
-  const ganz = Math.floor(z);
-  const m = Math.floor(ganz / 60), s = ganz % 60;
-  const basis = m + ':' + String(s).padStart(2, '0');
-  if (!zehntel) return basis;
-  return basis + ',' + Math.floor((z - ganz) * 10);
+  // In Zehnteln rechnen und RUNDEN, nicht abschneiden: 36,8 s sind in
+  // Fließkomma 36,799999…, und ein Abschneiden machte daraus „0:36,7".
+  // Eine gestoppte Zeit darf nicht kleiner angezeigt werden, als sie war.
+  if (zehntel) {
+    const t = Math.round(z * 10);
+    const m = Math.floor(t / 600), s = Math.floor(t / 10) % 60;
+    return m + ':' + String(s).padStart(2, '0') + ',' + (t % 10);
+  }
+  const ganz = Math.round(z);
+  return Math.floor(ganz / 60) + ':' + String(ganz % 60).padStart(2, '0');
 }
 
 /** Mit Vorzeichen, für die Abweichung von der Sollzeit. */

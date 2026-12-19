@@ -14,7 +14,12 @@ const pruefe = (name, ist, soll) => {
 // --- Zeit ---
 pruefe('zeitText 45', zeitText(45), '0:45');
 pruefe('zeitText 83', zeitText(83), '1:23');
-pruefe('zeitText Zehntel', zeitText(83.47, true), '1:23,4');
+pruefe('zeitText Zehntel', zeitText(83.47, true), '1:23,5');
+// Fließkomma: 36,8 ist in Wirklichkeit 36,799999… — Abschneiden zeigte „0:36,7",
+// also eine gestoppte Zeit kleiner, als sie war. Gefunden am 19.12.2026.
+pruefe('zeitText rundet statt abzuschneiden', zeitText(36.8, true), '0:36,8');
+pruefe('zeitText Zehntel schlägt auf die Sekunde um', zeitText(59.97, true), '1:00,0');
+pruefe('zeitText ohne Zehntel rundet', zeitText(45.6), '0:46');
 pruefe('zeitText leer', zeitText(null), '–');
 pruefe('zeitAbweichung schneller', zeitAbweichung(-38.5), '−0:38,5');
 pruefe('zeitAbweichung langsamer', zeitAbweichung(3.2), '+0:03,2');

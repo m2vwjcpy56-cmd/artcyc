@@ -124,7 +124,15 @@ function seed() {
   ];
   const programs = [
     { id: 'p0000000-0000-4000-8000-000000000001', owner_id: ME, athlete_id: A1, name: '1er Kürprogramm',
-      discipline: '1er', exercises: progEx, created_at: '2025-09-01T10:00:00Z', deleted_at: null },
+      discipline: '1er', exercises: progEx, created_at: '2025-09-01T10:00:00Z', deleted_at: null,
+      // Zwei Blöcke, damit „Block fahren" und die Durchlauf-Liste im Demo
+      // etwas zeigen — und damit beides ohne Anmeldung prüfbar bleibt.
+      blocks: [
+        { id: 'b1', name: 'Anfang', idx: [0, 1, 2],
+          codes: [progEx[0].code, progEx[1].code, progEx[2].code], targetSec: 45 },
+        { id: 'b2', name: 'Schluss', idx: [3, 4, 5],
+          codes: [progEx[3].code, progEx[4].code, progEx[5].code], targetSec: 38 },
+      ] },
     // Absichtlich in der Schreibweise der nativen App: beide schreiben in dieselbe
     // Tabelle, und ein so gespeichertes Programm fiel bis zum 01.11.2026 aus der
     // Reglement-Prüfung und zeigte eine leere Übungsauswahl. Die Demo deckt jetzt
@@ -270,8 +278,30 @@ function seed() {
     user_data_snapshots: [{ user_id: ME, updated_at: now, data: {
       migrated_to_tables: true, athletes: [], programs: [], sessions: [], exercises: [], competitions: [], trainingPlans: [],
     } }],
-    // Gefahrene Block-Durchläufe — leer, damit die Vorschau welche anlegen kann.
-    block_runs: [],
+    // Fünf gefahrene Block-Durchläufe, damit die Liste Kennzahlen zeigt
+    // (Bestzeit, Schnitt, Quote) statt nur den leeren Zustand.
+    block_runs: [
+      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
+        block_id: 'b1', block_name: 'Anfang', date: isoDaysAgo(2), seconds: 43.2, target_seconds: 45,
+        entries: [{ cross: 1 }, {}, {}], ok: true, notes: '', created_by: ME,
+        created_at: new Date(Date.now() - 2 * 86400000).toISOString(), deleted_at: null },
+      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
+        block_id: 'b1', block_name: 'Anfang', date: isoDaysAgo(6), seconds: 47.9, target_seconds: 45,
+        entries: [], ok: false, notes: 'Steiger gewackelt', created_by: ME,
+        created_at: new Date(Date.now() - 6 * 86400000).toISOString(), deleted_at: null },
+      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
+        block_id: 'b1', block_name: 'Anfang', date: isoDaysAgo(9), seconds: 45.5, target_seconds: 45,
+        entries: [{}, { circle: 1 }, { wave: 1 }], ok: false, notes: '', created_by: ME,
+        created_at: new Date(Date.now() - 9 * 86400000).toISOString(), deleted_at: null },
+      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
+        block_id: 'b2', block_name: 'Schluss', date: isoDaysAgo(3), seconds: 36.8, target_seconds: 38,
+        entries: [], ok: true, notes: '', created_by: ME,
+        created_at: new Date(Date.now() - 3 * 86400000).toISOString(), deleted_at: null },
+      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
+        block_id: 'b2', block_name: 'Schluss', date: isoDaysAgo(11), seconds: null, target_seconds: 38,
+        entries: [], ok: true, notes: 'ohne Uhr gefahren', created_by: ME,
+        created_at: new Date(Date.now() - 11 * 86400000).toISOString(), deleted_at: null },
+    ],
     clubs: [{ id: uuid(), name: 'RKV Denkendorf', normalized: 'rkv denkendorf', usage_count: 5 }],
     uci_exercises: [],          // leer → App nimmt das eingebaute Reglement
     // Grundübungen — die Ebene über dem Reglement. Ohne sie wäre im Demo
