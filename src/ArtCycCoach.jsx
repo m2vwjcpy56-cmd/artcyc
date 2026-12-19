@@ -20403,7 +20403,7 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
         ) : (<>
           {/* Kennzahlen */}
           <div className="card-surface rounded-[20px] px-2 py-3 flex items-stretch">
-            {[[t('block.runs'), String(laeufe.length)],
+            {[[t('block.runCount'), String(laeufe.length)],
               [t('block.best'), zeiten.length ? zeitText(Math.min(...zeiten), true) : '–'],
               [t('block.avg'), zeiten.length ? zeitText(zeiten.reduce((a, b) => a + b, 0) / zeiten.length, true) : '–'],
               ...(quote == null ? [] : [[t('block.worked'), quote + '%']])
