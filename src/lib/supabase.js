@@ -1288,7 +1288,7 @@ export async function fetchSessions() {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from('sessions')
-      .select('id, athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, rep_counts, created_at, created_by')
+      .select('id, athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, rep_counts, block_run_id, created_at, created_by')
       .is('deleted_at', null)
       .order('date', { ascending: false })
       .order('id', { ascending: false })   // stabile Reihenfolge: gleiche Daten sonst seitenübergreifend doppelt/fehlend
@@ -1303,10 +1303,10 @@ export async function fetchSessions() {
   return all;
 }
 
-export async function insertSession({ athlete_id, exercise_id, date, entries, notes = '', exercise_name = '', with_rope = null, rep_count = null, rep_counts = null }) {
+export async function insertSession({ athlete_id, exercise_id, date, entries, notes = '', exercise_name = '', with_rope = null, rep_count = null, rep_counts = null, block_run_id = null }) {
   const { data, error } = await supabase
     .from('sessions')
-    .insert({ athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, rep_counts })
+    .insert({ athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, rep_counts, block_run_id })
     .select()
     .single();
   return { data, error };
@@ -1381,7 +1381,7 @@ export async function deleteCompetition(id) {
 export async function fetchPrograms() {
   const { data, error } = await supabase
     .from('programs')
-    .select('id, owner_id, athlete_id, name, discipline, exercises, created_at')
+    .select('id, owner_id, athlete_id, name, discipline, exercises, blocks, created_at')
     .is('deleted_at', null)
     .order('created_at', { ascending: true });
   if (error) { console.warn('Programs fetch:', error.message); return null; }
@@ -1401,6 +1401,40 @@ export async function upsertProgram(prog) {
   const { data, error } = await supabase.from('programs').upsert(payload).select().single();
   return { data, error };
 }
+// === Block-Durchläufe ===
+//
+// Ein Block ist ein benannter Ausschnitt eines Programms (programs.blocks),
+// ein Durchlauf eine Zeile hier. Spiegel von AppData.swift.
+const BLOCK_RUN_COLS =
+  'id, athlete_id, program_id, block_id, block_name, date, seconds, target_seconds, entries, ok, notes, created_at';
+
+export async function fetchBlockRuns() {
+  const { data, error } = await supabase
+    .from('block_runs')
+    .select(BLOCK_RUN_COLS)
+    .is('deleted_at', null)
+    .order('date', { ascending: false });
+  // null (NICHT []) bei Fehler — der Aufrufer behält seinen Stand, statt die
+  // Liste zu leeren (dieselbe Regel wie bei den Trainings).
+  if (error) { console.warn('Block-Durchläufe:', error.message); return null; }
+  return data || [];
+}
+
+export async function insertBlockRun(run) {
+  const { data, error } = await supabase.from('block_runs').insert(run).select(BLOCK_RUN_COLS).single();
+  return { data, error };
+}
+
+/// Einen Durchlauf entfernen — mitsamt den Versuchen, die er erzeugt hat.
+/// Sonst bliebe in der Erfolgsquote stehen, was der Trainer gerade gelöscht hat.
+export async function deleteBlockRun(id) {
+  const jetzt = new Date().toISOString();
+  const { error: e1 } = await supabase.from('sessions').update({ deleted_at: jetzt }).eq('block_run_id', id);
+  if (e1) return { error: e1 };
+  const { error } = await supabase.from('block_runs').update({ deleted_at: jetzt }).eq('id', id);
+  return { error };
+}
+
 export async function deleteProgram(id) {
   const { error } = await supabase.from('programs').update({ deleted_at: new Date().toISOString() }).eq('id', id);
   return { error };

@@ -270,6 +270,8 @@ function seed() {
     user_data_snapshots: [{ user_id: ME, updated_at: now, data: {
       migrated_to_tables: true, athletes: [], programs: [], sessions: [], exercises: [], competitions: [], trainingPlans: [],
     } }],
+    // Gefahrene Block-Durchläufe — leer, damit die Vorschau welche anlegen kann.
+    block_runs: [],
     clubs: [{ id: uuid(), name: 'RKV Denkendorf', normalized: 'rkv denkendorf', usage_count: 5 }],
     uci_exercises: [],          // leer → App nimmt das eingebaute Reglement
     // Grundübungen — die Ebene über dem Reglement. Ohne sie wäre im Demo

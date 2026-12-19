@@ -1,0 +1,184 @@
+// Programm-Blöcke — benannte Ausschnitte eines Programms, die man im Training
+// am Stück fährt („Anfang", „Steiger-Teil", „Schluss").
+//
+// Ruben am 19.12.2026: „Dann neue Funktion Blöcke vom Programm erfassen. Die
+// kann man selber nennen und die Übungen auswählen. Wir sollen mehrer
+// Möglichkeiten geben. Die Zeit zu hinterlegen. Die Abzüge und ob geklappt
+// nicht geklappt."
+//
+// 1:1-Spiegel von Scoring.swift (ProgramBlock, BlockZeit) und der Regel in
+// Scoring.blockUebungGelungen. Was hier gerechnet wird, muss dort genauso
+// herauskommen — sonst zeigen die zwei Apps verschiedene Erfolgsquoten.
+
+/** Zufällige Kennung für einen neuen Block. */
+export function blockId() {
+  return 'blk_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+// === Zeit ===
+
+/** Sekunden → „m:ss", mit `zehntel` → „m:ss,z". */
+export function zeitText(sek, zehntel = false) {
+  // `Number(null)` ist 0 und damit endlich — ohne diese Zeile zeigte eine
+  // fehlende Zeit „0:00" statt „–", also eine Null, die niemand gestoppt hat.
+  if (sek == null || sek === '') return '–';
+  const z = Number(sek);
+  if (!Number.isFinite(z) || z < 0) return '–';
+  const ganz = Math.floor(z);
+  const m = Math.floor(ganz / 60), s = ganz % 60;
+  const basis = m + ':' + String(s).padStart(2, '0');
+  if (!zehntel) return basis;
+  return basis + ',' + Math.floor((z - ganz) * 10);
+}
+
+/** Mit Vorzeichen, für die Abweichung von der Sollzeit. */
+export function zeitAbweichung(sek) {
+  if (sek == null || !Number.isFinite(Number(sek))) return '–';
+  return (sek < 0 ? '−' : '+') + zeitText(Math.abs(sek), true);
+}
+
+/** Eingetipptes „45", „1:30" oder „1:30,5" → Sekunden. null, wenn leer/unlesbar. */
+export function zeitLesen(roh) {
+  const t = String(roh || '').trim().replace(',', '.');
+  if (!t) return null;
+  const teile = t.split(':');
+  if (teile.length === 1) {
+    const v = Number(teile[0]);
+    return Number.isFinite(v) ? v : null;
+  }
+  if (teile.length === 2) {
+    const m = Number(teile[0]), s = Number(teile[1]);
+    return (Number.isFinite(m) && Number.isFinite(s)) ? m * 60 + s : null;
+  }
+  return null;
+}
+
+// === Übungen eines Blocks auflösen ===
+
+/**
+ * Die Übungen eines Blocks, über die Übungsnummer verankert.
+ *
+ * Programm-Übungen haben keine stabile eigene Kennung, nur ihre Stelle in der
+ * Liste. Sortiert jemand das Programm um oder löscht eine Übung, zeigt eine
+ * gespeicherte Position auf die falsche Übung. Darum steht die Nummer daneben:
+ * beim Auflösen entscheidet sie, die Position ist nur der schnelle Weg.
+ *
+ * Eine Übung, die es im Programm nicht mehr gibt, fällt heraus — sie wird
+ * nicht still durch die Nachbarin ersetzt.
+ *
+ * @returns {{index:number, exercise:object}[]}
+ */
+export function blockUebungen(program, block) {
+  const liste = (program && program.exercises) || [];
+  const codes = (block && block.codes) || [];
+  const idx = (block && block.idx) || [];
+  const raus = [];
+  const vergeben = new Set();
+  for (let n = 0; n < codes.length; n++) {
+    const code = codes[n] || '';
+    // 1. Steht die Nummer noch an der gemerkten Stelle?
+    const i = idx[n];
+    if (Number.isInteger(i) && i >= 0 && i < liste.length
+        && (liste[i].code || '') === code && !vergeben.has(i)) {
+      raus.push({ index: i, exercise: liste[i] }); vergeben.add(i); continue;
+    }
+    // 2. Sonst die Nummer im Programm suchen (erste noch freie Stelle).
+    const j = liste.findIndex((e, k) => (e.code || '') === code && !vergeben.has(k));
+    if (j >= 0) { raus.push({ index: j, exercise: liste[j] }); vergeben.add(j); }
+    // 3. Nicht gefunden: die Übung ist aus dem Programm raus.
+  }
+  return raus;
+}
+
+/** Zeigt der Block noch auf dieselben Übungen wie beim Anlegen? */
+export function blockIntakt(program, block) {
+  return blockUebungen(program, block).length === ((block && block.codes) || []).length;
+}
+
+/** Punkte des Blocks, wenn alle Übungen anerkannt werden. */
+export function blockPunkte(program, block) {
+  return blockUebungen(program, block).reduce((s, p) => s + Number(p.exercise.points || 0), 0);
+}
+
+// === Rubens Erfolgsregel ===
+
+/**
+ * Gilt eine Übung im Block-Durchlauf als geklappt?
+ *
+ * Ruben am 19.12.2026, wörtlich: „alles mehr als 10 % Abzug in der
+ * Schwierigkeit, wo mit Sturz gilt als nicht geklappt." Also:
+ *
+ *  - Sturz (Kreis ○) → nicht geklappt, egal wie der Rest aussieht.
+ *  - Schwierigkeitsabzug über 10 % (im Bogen also 50 % oder 100 %) → nicht geklappt.
+ *  - Kreuz, Welle, Strich allein → geklappt. Das sind Ausführungsfehler;
+ *    die Übung wurde gezeigt, nur nicht sauber.
+ *  - Genau 10 % → geklappt, denn „mehr als 10 %" heißt mehr als.
+ */
+export function blockUebungGelungen(e) {
+  if (!e) return true;
+  if (Number(e.circle || 0) > 0) return false;
+  if (Number(e.schwPct || 0) > 10) return false;
+  return true;
+}
+
+/**
+ * Dürfen die Übungen dieses Durchlaufs einzeln in die Erfolgsquote?
+ *
+ * Rubens Bedingung: „Nur wenn Abzüge korrekt erfasst." Erfasst heißt: der
+ * Fahrer ist den Abzugs-Durchgang durchgegangen, es liegt also für JEDE Übung
+ * des Blocks eine Stellung vor. Eine leere Stellung bedeutet dann „sauber
+ * gefahren" — wie auf dem Wertungsbogen, wo nur Fehler notiert werden. Fehlen
+ * die Stellungen ganz, bleibt der Durchlauf eine reine Zeit-/Gefühlsnotiz und
+ * zählt bei den Übungen NICHT mit.
+ */
+export function blockZaehltEinzeln(entries, anzahlUebungen) {
+  return Array.isArray(entries) && anzahlUebungen > 0 && entries.length >= anzahlUebungen;
+}
+
+/** Abzug einer Stellung (Ausführung + Schwierigkeit) in Punkten. */
+export function stellungAbzug(e, punkte = 0) {
+  if (!e) return 0;
+  const ausfuehrung = Number(e.cross || 0) * 0.2 + Number(e.wave || 0) * 0.5
+    + Number(e.bar || 0) * 1.0 + Number(e.circle || 0) * 2.0;
+  const schwierigkeit = (Number(e.schwPct || 0) / 100) * Number(punkte || 0);
+  return ausfuehrung + schwierigkeit;
+}
+
+/** Gesamtabzug eines Durchlaufs, auf zwei Stellen gerundet. */
+export function laufAbzug(entries, uebungen) {
+  let summe = 0;
+  (entries || []).forEach((e, n) => {
+    const pkt = (uebungen && uebungen[n]) ? Number(uebungen[n].exercise.points || 0) : 0;
+    summe += stellungAbzug(e, pkt);
+  });
+  return Math.round(summe * 100) / 100;
+}
+
+/**
+ * Die vorhandene Übung zu einer Programm-Zeile finden — legt nichts an.
+ *
+ * Erst über die Übungsnummer, das ist der sichere Anker. Fehlt sie (eigene
+ * Übungen dürfen das), zählt nur ein EXAKTER Namenstreffer beim selben
+ * Sportler. Namen sind kein verlässlicher Schlüssel, deshalb wird daraus nie
+ * eine neue Übung gebaut.
+ */
+export function findeUebung(exercises, { code, name, athleteId, ownerId }) {
+  const liste = exercises || [];
+  const eigen = e => e.active !== false
+    && (ownerId == null || e.owner_id == null || e.owner_id === ownerId);
+  const c = String(code || '').trim().toLowerCase();
+  if (c) {
+    const passend = liste.filter(e => eigen(e)
+      && String(e.uci_code || '').trim().toLowerCase() === c);
+    const treffer = passend.find(e => (e.athlete_id || null) === (athleteId || null))
+      || passend.find(e => e.athlete_id == null);
+    if (treffer) return treffer;
+  }
+  const n = String(name || '').trim().toLowerCase();
+  if (!n) return null;
+  const passend = liste.filter(e => eigen(e)
+    && String(e.name || '').trim().toLowerCase() === n);
+  return passend.find(e => (e.athlete_id || null) === (athleteId || null))
+    || passend.find(e => e.athlete_id == null)
+    || null;
+}

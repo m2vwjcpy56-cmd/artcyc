@@ -10,20 +10,24 @@ import {
   Globe, Paperclip, Image as ImageIcon,
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
-  UserPlus, MoreHorizontal, QrCode as QrIcon, History
+  UserPlus, MoreHorizontal, QrCode as QrIcon, History,
+  CheckCircle2, Circle, Layers, Play, Square, Timer
 } from 'lucide-react';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
 import { submitFeedback, getFeedback, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, fileToBase64 } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
+import { blockId, zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt,
+         blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
+         findeUebung as findeUebungZuCode } from './lib/bloecke.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL } from './lib/uciRules.js';
 
@@ -5401,6 +5405,7 @@ const VIEW_PFADE = {
   dashboard: '',
   training: 'training',
   erfassen: 'erfassen',
+  blockfahren: 'blockfahren',
   trainingsplan: 'trainingsplan',
   uebungen: 'uebungen',
   wettkampf: 'wettkampf',
@@ -6018,6 +6023,10 @@ export default function App() {
     with_rope: typeof s.withRope === 'boolean' ? s.withRope : (typeof s.with_rope === 'boolean' ? s.with_rope : null),
     rep_count: s.repCount || s.rep_count || null,
     rep_counts: s.repCounts || s.rep_counts || null,
+    // Herkunft: der Block-Durchlauf, aus dem dieser Versuch stammt. Ohne diese
+    // Zeile verlöre der Sync die Zuordnung, und das Löschen eines Durchlaufs
+    // ließe seine Versuche in der Erfolgsquote stehen.
+    block_run_id: s.blockRunId || s.block_run_id || null,
   }), []);
   // Neue/geänderte Listen-Items (competition/program) → Upsert-Ops mit Client-id.
   const diffToUpsertOps = useCallback((oldList, newList, normalizeFn, entity) => {
@@ -6175,6 +6184,7 @@ export default function App() {
     withRope: typeof s.with_rope === 'boolean' ? s.with_rope : null,
     repCount: s.rep_count || null,  // ALT: eine Zahl für die ganze Erfassung
     repCounts: s.rep_counts || null,  // taktische Aufwertung JE VERSUCH
+    blockRunId: s.block_run_id || null,   // aus einem Block-Durchlauf entstanden
     created: s.created_at || null   // Zeitstempel für Sortierung + Uhrzeit-Anzeige
   }), []);
   const dbCompetitionToBlob = useCallback((c) => ({
@@ -6206,6 +6216,7 @@ export default function App() {
     name: p.name,
     discipline: p.discipline,
     exercises: p.exercises || [],
+    blocks: p.blocks || [],             // benannte Ausschnitte zum Üben am Stück
     owner_id: p.owner_id,
     athlete_id: p.athlete_id || null,   // Sportler-Zuordnung (null = für alle)
     created: p.created_at
@@ -6244,20 +6255,7 @@ export default function App() {
     const newById = new Map((newSessions || []).filter(s => s && s.id).map(s => [s.id, s]));
     const toInsert = (newSessions || []).filter(s => !s || !s.id || !oldById.has(s.id));
     if (toInsert.length > 0) {
-      const payload = toInsert.map(s => ({
-        id: istUuid(s && s.id) ? s.id : newRowId(),
-        athlete_id: s.athleteId || s.athlete_id || null,
-        exercise_id: s.exerciseId || s.exercise_id,
-        date: s.date,
-        entries: s.entries || [],
-        notes: s.notes || '',
-        exercise_name: s.exerciseName || s.exercise_name || '',
-        with_rope: typeof s.withRope === 'boolean' ? s.withRope
-                  : typeof s.with_rope === 'boolean' ? s.with_rope
-                  : null,
-        rep_count: s.repCount || s.rep_count || null,
-        rep_counts: s.repCounts || s.rep_counts || null
-      })).filter(p => p.exercise_id);
+      const payload = toInsert.map(sessionBlobToRow).filter(p => p.exercise_id);
       if (payload.length > 0) {
         let error = null;
         try { ({ error } = await upsertSessions(payload)); } catch (e) { error = e; }
@@ -6276,13 +6274,15 @@ export default function App() {
       if (!old) continue; // war ein Insert (oben behandelt)
       const wr = (v) => (typeof v?.withRope === 'boolean' ? v.withRope : (typeof v?.with_rope === 'boolean' ? v.with_rope : null));
       const rc = (v) => (v?.repCount || v?.rep_count || null);
+      const rcs = (v) => JSON.stringify(v?.repCounts || v?.rep_counts || null);
       const changed =
         (old.date || '') !== (s.date || '') ||
         JSON.stringify(old.entries || []) !== JSON.stringify(s.entries || []) ||
         (old.notes || '') !== (s.notes || '') ||
         (old.exerciseId || old.exercise_id || '') !== (s.exerciseId || s.exercise_id || '') ||
         wr(old) !== wr(s) ||
-        rc(old) !== rc(s);
+        rc(old) !== rc(s) ||
+        rcs(old) !== rcs(s);
       if (!changed) continue;
       let error = null;
       try {
@@ -6292,7 +6292,10 @@ export default function App() {
           notes: s.notes || '',
           exercise_id: s.exerciseId || s.exercise_id,
           with_rope: wr(s),
-          rep_count: rc(s)
+          rep_count: rc(s),
+          // Taktische Aufwertung je Versuch — fehlte hier, sodass ein
+          // nachträgliches Bearbeiten sie wegwarf.
+          rep_counts: s.repCounts || s.rep_counts || null
         }));
       } catch (e) { error = e; }
       if (error) {
@@ -6375,6 +6378,10 @@ export default function App() {
     name: p.name,
     discipline: p.discipline,
     exercises: p.exercises || [],
+    // Blöcke MÜSSEN mit: ohne diese Zeile hätte jedes Sichern des Programms
+    // die Blöcke weggeworfen — derselbe stille Verlust, der schon einmal die
+    // Übungsnummern gekostet hat.
+    blocks: p.blocks || [],
     // Sportler-Zuordnung nur mitschicken, wenn der Eintrag sie kennt — sonst würde
     // ein Upsert eine in der App gesetzte Zuordnung auf „für alle" zurücksetzen.
     ...(('athlete_id' in p) ? { athlete_id: p.athlete_id || null } : {})
@@ -7003,7 +7010,7 @@ export default function App() {
   // oben. „einstellungen", „sportler", „rueckmeldungen" und „gruppen" stehen
   // bewusst nicht drin — die gehören dem Konto, nicht einem Sportler (und die
   // Rückmeldungen haben ihren eigenen Streifen).
-  const sportlerSeiten = ['dashboard', 'training', 'erfassen', 'trainingsplan',
+  const sportlerSeiten = ['dashboard', 'training', 'erfassen', 'blockfahren', 'trainingsplan',
                           'uebungen', 'wettkampf', 'mauteimport', 'export'];
 
   // View dispatcher
@@ -7024,6 +7031,7 @@ export default function App() {
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
   else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
+  else if (view === 'blockfahren') viewEl = <BlockFahren data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
@@ -8674,6 +8682,7 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
           message="Was möchtest du erfassen?"
           actions={[
             { icon: Dumbbell, label: 'Wiederholung erfassen', sublabel: 'Geklappt / nicht — fürs Training', onClick: () => setView('erfassen') },
+            { icon: Layers, label: 'Block fahren', sublabel: 'Teil des Programms am Stück — Zeit und Abzüge', onClick: () => setView('blockfahren') },
             ...(onNewRueckmeldung ? [{ icon: MessageCircle, label: t('dash.addFeedback'), sublabel: t('fb.problem') + ' · ' + t('fb.advice'), onClick: () => onNewRueckmeldung() }] : []),
           ]}
         />
@@ -10701,6 +10710,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
           message="Was möchtest du erfassen?"
           actions={[
             { icon: Dumbbell, label: 'Wiederholung erfassen', sublabel: 'Versuche einer Übung — Geklappt / Nicht', onClick: () => setView('erfassen') },
+            { icon: Layers, label: 'Block fahren', sublabel: 'Teil des Programms am Stück — Zeit und Abzüge', onClick: () => setView('blockfahren') },
             { icon: FileText, label: 'Trainingsprogramm erfassen', sublabel: 'Ganzes Programm mit Abzügen werten', onClick: () => { setRunPdf(null); setRunEditorOpen(true); } },
             // PDF ist ein eigener Weg: Datei direkt hier wählen, der Editor
             // importiert sie beim Öffnen (vorher öffnete beides nur das Formular).
@@ -19724,6 +19734,497 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
   );
 }
 
+/**
+ * Einen Programm-Block im Training fahren und erfassen.
+ *
+ * Ruben am 19.12.2026: „Da weiß ich noch nicht ganz wie wir er erfassen. Wir
+ * sollen mehrere Möglichkeiten geben. Die Zeit zu hinterlegen. Die Abzüge und
+ * ob geklappt nicht geklappt."
+ *
+ * Deshalb ist hier nichts Pflicht. Wer nur die Stoppuhr drückt, sichert eine
+ * Zeit. Wer nur „geklappt" tippt, sichert ein Gefühl. Wer die Abzüge erfasst,
+ * bekommt zusätzlich jede Übung einzeln in ihre Erfolgsquote.
+ *
+ * Spiegel von BlockRideView (ErfassenView.swift).
+ */
+function BlockFahren({ data, setData, onDone, selectedAthleteId = null }) {
+  const { t } = useI18n();
+  const athleteId = selectedAthleteId || null;
+  const [blockId_, setBlockId] = useState(null);
+  const [programId, setProgramId] = useState(null);
+  const [laeuft, setLaeuft] = useState(false);
+  const [startZeit, setStartZeit] = useState(null);
+  const [verstrichen, setVerstrichen] = useState(0);
+  const [tick, setTick] = useState(0);
+  const [zeit, setZeit] = useState('');
+  const [geklappt, setGeklappt] = useState(null);
+  const [stellungen, setStellungen] = useState([]);
+  const [abzuegeOffen, setAbzuegeOffen] = useState(false);
+  const [datum, setDatum] = useState(new Date().toISOString().slice(0, 10));
+  const [notiz, setNotiz] = useState('');
+  const [sichert, setSichert] = useState(false);
+  const [fehler, setFehler] = useState('');
+
+  // Alle Blöcke, die zum gewählten Sportler gehören.
+  const verfuegbar = useMemo(() => {
+    const raus = [];
+    for (const p of (data.programs || [])) {
+      if (p.athlete_id && athleteId && p.athlete_id !== athleteId) continue;
+      for (const b of (p.blocks || [])) raus.push({ programm: p, block: b });
+    }
+    return raus;
+  }, [data.programs, athleteId]);
+
+  const programm = (data.programs || []).find(p => p.id === programId) || null;
+  const block = programm ? (programm.blocks || []).find(b => b.id === blockId_) || null : null;
+  const uebungen = useMemo(() => block ? blockUebungen(programm, block) : [], [programm, block]);
+
+  // Die laufende Uhr: aus dem Startzeitpunkt gerechnet, nicht hochgezählt —
+  // ein ausgebremster Timer würde sonst zu wenig Zeit zeigen.
+  useEffect(() => {
+    if (!laeuft) return;
+    const id = setInterval(() => setTick(x => x + 1), 100);
+    return () => clearInterval(id);
+  }, [laeuft]);
+  const uhr = laeuft && startZeit ? verstrichen + (Date.now() - startZeit) / 1000 : verstrichen;
+
+  // Gesichert wird, was im Feld steht — die Stoppuhr schreibt nur hinein. So
+  // lässt sich eine am Rand gestoppte Zeit einfach eintippen.
+  const sekunden = zeitLesen(zeit);
+  const abweichung = (sekunden != null && block && block.targetSec)
+    ? sekunden - block.targetSec : null;
+  const abzuegeErfasst = blockZaehltEinzeln(stellungen, uebungen.length);
+  const gesamtAbzug = laufAbzug(stellungen, uebungen);
+
+  // Wie viele Übungen landen wirklich in ihrer Erfolgsquote? Eine Programm-Zeile
+  // ohne Übungsnummer lässt sich nur über einen exakten Namenstreffer auflösen.
+  const zaehlbar = useMemo(() => uebungen.filter(u =>
+    (u.exercise.code || '')
+      || findeUebungZuCode(data.exercises || [], {
+        code: u.exercise.code, name: u.exercise.name, athleteId,
+      })
+  ).length, [uebungen, data.exercises, athleteId]);
+
+  const kannSichern = !!block && !sichert
+    && (sekunden != null || geklappt != null || abzuegeErfasst);
+
+  const zuruecksetzen = () => {
+    setBlockId(null); setProgramId(null);
+    setLaeuft(false); setStartZeit(null); setVerstrichen(0);
+    setZeit(''); setGeklappt(null); setStellungen([]); setFehler('');
+  };
+
+  const sichern = async () => {
+    if (!block || sichert) return;
+    setSichert(true); setFehler('');
+    // Läuft die Uhr noch, zählt der Stand in diesem Moment.
+    const sek = sekunden != null ? sekunden : (laeuft ? uhr : null);
+    const runId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : uid();
+    const lauf = {
+      id: runId,
+      athlete_id: athleteId,
+      program_id: programm ? programm.id : null,
+      block_id: block.id,
+      block_name: block.name || '',
+      date: datum,
+      seconds: sek,
+      target_seconds: block.targetSec ?? null,
+      entries: abzuegeErfasst ? stellungen : [],
+      ok: geklappt,
+      notes: notiz.trim(),
+    };
+
+    // Mit Konto: die Zeile gehört in die eigene Tabelle. Ein Fehler wird NICHT
+    // still geschluckt — am 12.12.2026 ging so ein Training verloren.
+    if (data.migrated_to_tables) {
+      const { error } = await insertBlockRun(lauf);
+      if (error) {
+        setFehler(error.message || String(error));
+        setSichert(false);
+        return;   // Bildschirm bleibt stehen, nichts ist weg
+      }
+    }
+
+    // Je Übung ein Versuch — nur bei erfassten Abzügen.
+    const neueUebungen = [];
+    const neueSessions = [];
+    if (abzuegeErfasst) {
+      const bestand = [...(data.exercises || [])];
+      uebungen.forEach((paar, n) => {
+        const code = paar.exercise.code || '';
+        const name = paar.exercise.name || '';
+        let ex = findeUebungZuCode(bestand, { code, name, athleteId });
+        if (!ex) {
+          // Neu anlegen nur MIT Nummer. Ohne sie ließe sich die Übung später
+          // nicht wiederfinden, und ein Tippfehler im Programm erzeugte eine
+          // stille Dublette neben der echten.
+          if (!code) return;
+          ex = {
+            id: uid(), name: name || code, uci_code: code,
+            points: Number(paar.exercise.points || 0), active: true,
+            category_mode: 2, third_label: null, default_series: 10,
+            athlete_id: athleteId, created: new Date().toISOString(),
+          };
+          bestand.push(ex); neueUebungen.push(ex);
+        }
+        neueSessions.push({
+          id: uid(), date: datum, athleteId,
+          exerciseId: ex.id, exerciseName: ex.name,
+          entries: [blockUebungGelungen(stellungen[n]) ? 'success' : 'fail'],
+          notes: null, withRope: null, repCount: null, repCounts: null,
+          blockRunId: runId,
+          created: new Date().toISOString(),
+        });
+      });
+    }
+
+    setData({
+      ...data,
+      blockRuns: [...(data.blockRuns || []), lauf],
+      exercises: neueUebungen.length ? [...(data.exercises || []), ...neueUebungen] : data.exercises,
+      sessions: neueSessions.length ? [...(data.sessions || []), ...neueSessions] : data.sessions,
+    });
+    setSichert(false);
+    onDone();
+  };
+
+  // ── Block wählen ────────────────────────────────────────────────────
+  if (!block) {
+    return (
+      <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
+        <div className="max-w-2xl mx-auto space-y-5">
+          <header className="flex items-center gap-1 -ml-1">
+            <button onClick={onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
+              <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+            </button>
+            <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('block.ride')}</h1>
+          </header>
+          {verfuegbar.length === 0 ? (
+            <div className="bg-white rounded-2xl p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <Layers size={34} className="mx-auto text-[#C7C7CC] mb-3" />
+              <div className="font-semibold text-[17px] mb-1">{t('block.empty')}</div>
+              <p className="text-[13px] text-[#8E8E93] leading-snug">{t('block.emptyHint')}</p>
+            </div>
+          ) : (
+            <IOSList header={t('block.section')}>
+              {verfuegbar.map(({ programm: p, block: b }) => (
+                <IOSListRow key={b.id} onClick={() => { setProgramId(p.id); setBlockId(b.id); }}
+                  trailing={<ChevronRight size={16} className="text-[#C7C7CC]" />}>
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-medium truncate">{b.name || t('block.ofBlock')}</div>
+                    <div className="text-[12px] text-[#8E8E93] truncate">
+                      {(p.name || '') + ' · ' + t('block.exCount', { n: (b.codes || []).length })}
+                    </div>
+                  </div>
+                </IOSListRow>
+              ))}
+            </IOSList>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Fahren ──────────────────────────────────────────────────────────
+  return (
+    <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
+      <div className="max-w-2xl mx-auto space-y-5 pb-24">
+        <header className="flex items-center gap-1 -ml-1">
+          <button onClick={onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
+            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+          </button>
+          <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('block.ride')}</h1>
+        </header>
+
+        {/* Welcher Block, und welche Übungen stecken drin */}
+        <IOSList>
+          <IOSListRow onClick={zuruecksetzen}
+            trailing={<ChevronsUpDown size={16} className="text-[#C7C7CC]" />}>
+            <div className="min-w-0">
+              <div className="text-[15px] font-medium truncate">{block.name || t('block.ofBlock')}</div>
+              <div className="text-[12px] text-[#8E8E93] truncate">{programm?.name || ''}</div>
+            </div>
+          </IOSListRow>
+          {uebungen.map((u, n) => (
+            <IOSListRow key={n}
+              trailing={abzuegeErfasst
+                ? (blockUebungGelungen(stellungen[n])
+                  ? <CheckCircle2 size={18} className="text-[#34C759]" />
+                  : <X size={18} className="text-[#FF3B30]" />)
+                : null}>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-[12px] text-[#8E8E93] tabular-nums w-4 text-right">{n + 1}</span>
+                <span className="text-[14px] truncate">{u.exercise.name || '—'}</span>
+              </div>
+            </IOSListRow>
+          ))}
+          {!blockIntakt(programm, block) && (
+            <div className="px-4 py-2.5 text-[12px] text-[#FF9500] flex items-center gap-2">
+              <AlertTriangle size={14} /> {t('block.broken')}
+            </div>
+          )}
+        </IOSList>
+
+        {/* Stoppuhr */}
+        <IOSList header={t('block.stopwatch')} footer={t('block.rideHint')}>
+          <div className="px-4 pt-5 pb-3 text-center">
+            <div className={'text-[54px] leading-none font-semibold tabular-nums '
+              + (laeuft ? 'text-[#FF9500]' : 'text-[#1C1C1E]')}>
+              {zeitText(uhr, true)}
+            </div>
+          </div>
+          <div className="px-4 pb-3 flex gap-3">
+            <button
+              onClick={() => {
+                if (laeuft) {
+                  const jetzt = verstrichen + (Date.now() - startZeit) / 1000;
+                  setVerstrichen(jetzt); setLaeuft(false); setStartZeit(null);
+                  setZeit(zeitText(jetzt, true));
+                } else {
+                  setStartZeit(Date.now()); setLaeuft(true);
+                }
+              }}
+              className="flex-1 py-3 rounded-xl text-[15px] font-semibold text-white bg-[#FF9500] active:opacity-80 flex items-center justify-center gap-2">
+              {laeuft ? <><Square size={16} /> {t('block.stop')}</> : <><Play size={16} /> {t('block.start')}</>}
+            </button>
+            <button
+              onClick={() => { setVerstrichen(0); setLaeuft(false); setStartZeit(null); setZeit(''); }}
+              disabled={uhr === 0 && !zeit}
+              className="flex-1 py-3 rounded-xl text-[15px] font-medium bg-[#E5E5EA] active:opacity-70 disabled:opacity-40 flex items-center justify-center gap-2">
+              <RotateCcw size={16} /> {t('block.reset')}
+            </button>
+          </div>
+          <div className="px-4 py-3 flex items-center gap-3 border-t border-[#E5E5EA]">
+            <label className="text-[15px] text-[#3C3C43] flex-1">{t('block.typeTime')}</label>
+            <input value={zeit} onChange={e => setZeit(e.target.value)}
+              placeholder={t('block.noTarget')}
+              className="w-28 bg-transparent text-[15px] outline-none text-right tabular-nums placeholder:text-[#C7C7CC]" />
+          </div>
+          {block.targetSec != null && (
+            <div className="px-4 py-3 flex items-center gap-3">
+              <label className="text-[15px] text-[#3C3C43] flex-1">{t('block.targetTime')}</label>
+              <span className="text-[15px] text-[#8E8E93] tabular-nums">{zeitText(block.targetSec)}</span>
+              {abweichung != null && (
+                // Ampelmitte auf einer Zahl: zu langsam = rot, schneller = grün.
+                <span className={'text-[13px] font-semibold tabular-nums '
+                  + (abweichung > 0 ? 'text-[#FF3B30]' : 'text-[#34C759]')}>
+                  {zeitAbweichung(abweichung)}
+                </span>
+              )}
+            </div>
+          )}
+        </IOSList>
+
+        {/* Geklappt / nicht geklappt */}
+        <IOSList header={t('block.ofBlock')}>
+          <div className="px-4 py-3 flex gap-3">
+            {[[true, t('block.worked'), '#34C759'], [false, t('block.failed'), '#FF3B30']].map(([wert, titel, farbe]) => {
+              const an = geklappt === wert;
+              return (
+                <button key={String(wert)}
+                  onClick={() => setGeklappt(an ? null : wert)}
+                  className={'flex-1 py-2.5 rounded-xl text-[14px] font-medium border-[1.5px] flex items-center justify-center gap-2 active:opacity-70 '
+                    + (an ? 'border-current' : 'border-[#C7C7CC] text-[#1C1C1E]')}
+                  style={an ? { color: farbe, backgroundColor: farbe + '2E' } : undefined}>
+                  {wert ? <Check size={16} /> : <X size={16} />} {titel}
+                </button>
+              );
+            })}
+          </div>
+        </IOSList>
+
+        {/* Abzüge */}
+        <IOSList
+          footer={!abzuegeErfasst
+            ? t('block.notCounts')
+            : t('block.counts') + ' — ' + t('block.countsHint')
+              + (zaehlbar < uebungen.length
+                ? '\n' + t('block.countsPartial', { n: zaehlbar, m: uebungen.length })
+                : '')}>
+          <IOSListRow
+            onClick={() => {
+              if (stellungen.length < uebungen.length) {
+                setStellungen(uebungen.map((_, n) => stellungen[n] || {}));
+              }
+              setAbzuegeOffen(true);
+            }}
+            trailing={abzuegeErfasst
+              ? <span className="text-[13px] font-semibold tabular-nums text-[#8E8E93]">
+                  {gesamtAbzug > 0 ? '−' + gesamtAbzug.toFixed(1).replace('.', ',') : t('block.clean')}
+                </span>
+              : <ChevronRight size={16} className="text-[#C7C7CC]" />}>
+            <span className="text-[15px] text-[#FF9500] font-medium flex items-center gap-2">
+              <ListChecks size={17} /> {t('block.withDeductions')}
+            </span>
+          </IOSListRow>
+        </IOSList>
+
+        {/* Datum und Notiz */}
+        <IOSList>
+          <div className="px-4 py-3 flex items-center gap-3">
+            <label className="text-[15px] text-[#3C3C43] flex-1">{t('log.date')}</label>
+            <input type="date" value={datum} onChange={e => setDatum(e.target.value)}
+              className="bg-transparent text-[15px] outline-none text-right" />
+          </div>
+          <div className="px-4 py-3">
+            <input value={notiz} onChange={e => setNotiz(e.target.value)}
+              placeholder={t('log.note')}
+              className="w-full bg-transparent text-[15px] outline-none placeholder:text-[#C7C7CC]" />
+          </div>
+        </IOSList>
+
+        {fehler && (
+          <div className="bg-[#FFF2F2] border border-[#FFD0D0] rounded-2xl px-4 py-3 text-[13px] text-[#C62828] flex gap-2">
+            <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+            <span>{fehler}</span>
+          </div>
+        )}
+
+        <button onClick={sichern} disabled={!kannSichern}
+          className="w-full py-3.5 rounded-2xl text-[16px] font-semibold text-white bg-[#FF9500] active:opacity-80 disabled:opacity-30">
+          {sichert ? '…' : t('block.save')}
+        </button>
+      </div>
+
+      {abzuegeOffen && (
+        <BlockAbzuegeSheet
+          uebungen={uebungen.map(u => u.exercise)}
+          stellungen={stellungen}
+          setStellungen={setStellungen}
+          onClose={() => setAbzuegeOffen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Der Abzugs-Durchgang: Übung für Übung durch den Block, mit denselben vier
+ * Tippflächen wie im Wettkampf-Editor. Spiegel von BlockDeductionView.
+ */
+function BlockAbzuegeSheet({ uebungen, stellungen, setStellungen, onClose }) {
+  const { t } = useI18n();
+  const [i, setI] = useState(0);
+  // ⚠️ KEIN useZurueckSchliesst hier: der Hook legt einen History-Eintrag an,
+  // und bei einer Ansicht, die selbst an der Adresszeile hängt (/blockfahren),
+  // baut das die Elternkomponente neu auf — `abzuegeOffen` fiel sofort wieder
+  // auf false, das Blatt ging gar nicht auf. Die Zurück-Geste sitzt deshalb in
+  // BlockFahren, wo der Zustand lebt.
+
+  const ex = uebungen[i] || {};
+  const e = stellungen[i] || {};
+  const punkte = Number(ex.points || 0);
+  const abzug = Math.round(stellungAbzug(e, punkte) * 100) / 100;
+  const gut = blockUebungGelungen(e);
+
+  const setze = (aendern) => {
+    setStellungen(prev => {
+      const next = [...prev];
+      while (next.length <= i) next.push({});
+      next[i] = aendern({ ...next[i] });
+      return next;
+    });
+  };
+
+  const zeichen = [
+    { k: 'cross', label: t('mark.cross'), w: '0,2' },
+    { k: 'wave', label: t('mark.wave'), w: '0,5' },
+    { k: 'bar', label: t('mark.bar'), w: '1,0' },
+    { k: 'circle', label: t('mark.circle'), w: '2,0' },
+  ];
+
+  return createPortal(
+    <div className="fixed inset-0 z-[60] bg-[#F2F2F7] flex flex-col overscroll-none">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-black/5 shrink-0">
+        <span className="w-20" />
+        <div className="font-semibold text-[17px] tabular-nums">{i + 1} / {uebungen.length}</div>
+        <button onClick={onClose} className="text-[#FF9500] text-[17px] font-semibold active:opacity-60 w-20 text-right">
+          {t('common.done')}
+        </button>
+      </div>
+
+      <div className="text-center px-4 pt-3 shrink-0">
+        <div className="text-[20px] font-bold leading-tight line-clamp-2">{ex.name || '—'}</div>
+        <div className="text-[13px] text-[#8E8E93] mt-1 flex items-center justify-center gap-2">
+          {ex.code ? <span className="font-mono">{ex.code}</span> : null}
+          <span>{punkte.toFixed(1).replace('.', ',')} {t('common.pts')}</span>
+          {abzug > 0 && (
+            <span className="text-[#1C1C1E] font-semibold tabular-nums">
+              Σ −{abzug.toFixed(1).replace('.', ',')}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Die vier Fehlerzeichen */}
+      <div className="grid grid-cols-2 gap-3 p-4 flex-1 content-center min-h-0">
+        {zeichen.map(m => {
+          const n = Number(e[m.k] || 0);
+          const an = n > 0;
+          return (
+            <button key={m.k} onClick={() => setze(x => ({ ...x, [m.k]: n + 1 }))}
+              className={'relative rounded-3xl flex flex-col items-center justify-center gap-2 select-none active:scale-95 transition py-8 '
+                + (an ? 'bg-[#FF9500]/15 ring-2 ring-[#FF9500]/50' : 'bg-white ring-1 ring-black/5')}>
+              <div className="flex items-center gap-2">
+                <MarkMini kind={m.k} active={an} size={44} stroke={4} color={an ? '#FF9500' : undefined} />
+                {an && <span className="text-[#FF9500] text-4xl font-bold tabular-nums leading-none">{n}</span>}
+              </div>
+              <div className="text-[#8E8E93] text-xs">{m.label} · −{m.w}</div>
+              {an && (
+                <span role="button"
+                  onClick={ev => { ev.stopPropagation(); setze(x => ({ ...x, [m.k]: Math.max(0, n - 1) })); }}
+                  className="absolute top-0 right-0 w-[68px] h-[68px] flex items-start justify-end p-2.5">
+                  <span className="w-8 h-8 rounded-full bg-[#FF9500] text-white flex items-center justify-center text-xl font-bold shadow">−</span>
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Schwierigkeit — hier entscheidet sich nach Rubens Regel, ob die Übung
+          als geklappt zählt. */}
+      <div className="px-4 shrink-0">
+        <div className="bg-white ring-1 ring-black/5 rounded-2xl p-3">
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-[#8E8E93] text-xs font-semibold uppercase tracking-wide">
+              {t('detail.difficulty')}
+            </span>
+            {gut
+              ? <CheckCircle2 size={18} className="text-[#34C759]" />
+              : <X size={18} className="text-[#FF3B30]" />}
+          </div>
+          <div className="flex gap-2">
+            {[10, 50, 100].map(stufe => {
+              const an = Number(e.schwPct || 0) === stufe;
+              return (
+                <button key={stufe}
+                  onClick={() => setze(x => ({ ...x, schwPct: an ? 0 : stufe }))}
+                  className={'flex-1 py-2 rounded-xl text-[14px] font-medium border-[1.5px] active:opacity-70 '
+                    + (an ? 'border-[#FF9500] bg-[#FF9500]/15 text-[#FF9500]' : 'border-[#C7C7CC] text-[#1C1C1E]')}>
+                  {stufe} %
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex gap-3 p-4 shrink-0">
+        <button onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0}
+          className="flex-1 py-3 rounded-xl text-[15px] font-medium bg-[#E5E5EA] active:opacity-70 disabled:opacity-40">
+          {t('common.back')}
+        </button>
+        <button onClick={() => (i + 1 < uebungen.length ? setI(i + 1) : onClose())}
+          className="flex-1 py-3 rounded-xl text-[15px] font-semibold text-white bg-[#FF9500] active:opacity-80">
+          {i + 1 < uebungen.length ? t('common.continue') : t('common.done')}
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null }) {
   const { t } = useI18n();
   // Nur die Übungen dieses Sportlers plus die Konto-Übungen — nicht mehr die
@@ -20576,6 +21077,11 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   const [discipline, setDiscipline] = useState(
     disciplineKey(program && program.discipline) || '1er');
   const [exercises, setExercises] = useState((program && program.exercises) || []);
+  // Benannte Ausschnitte zum Üben am Stück (19.12.2026). Werden wie die
+  // Übungen erst beim Sichern geschrieben — sonst stünden am Server schon
+  // Blöcke, deren Übungen der Benutzer gerade noch verschiebt.
+  const [blocks, setBlocks] = useState((program && program.blocks) || []);
+  const [blockEdit, setBlockEdit] = useState(null);
   // Ein Programm gehoert zu EINEM Sportler — ohne Zuordnung sahen alle Sportler
   // eines Besitzers dieselben Programme (Paritaet zur nativen App).
   // Neues Programm: gehört wie nativ dem oben gewählten Sportler.
@@ -20677,6 +21183,9 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
       ageClass,
       athlete_id: athleteId,
       exercises,
+      // Eine Kopie bekommt eigene Block-Kennungen: sonst fände sie die
+      // Durchläufe des Originals als ihre eigenen.
+      blocks: asCopy ? blocks.map(b => ({ ...b, id: blockId() })) : blocks,
       created: asCopy ? new Date().toISOString() : ((program && program.created) || new Date().toISOString())
     });
   };
@@ -20888,6 +21397,41 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
             </IOSListRow>
           </div>
 
+          {/* Blöcke: benannte Ausschnitte zum Üben am Stück. */}
+          <IOSList header={t('block.section')}
+            footer={blocks.length === 0 ? t('block.emptyHint') : undefined}>
+            {blocks.map((b, i) => (
+              <IOSListRow key={b.id || i} onClick={() => setBlockEdit(b)}
+                trailing={
+                  <button onClick={e => { e.stopPropagation(); setBlocks(blocks.filter(x => x.id !== b.id)); }}
+                    className="text-[#FF3B30] active:opacity-60 p-1" aria-label={t('common.delete')}>
+                    <Trash2 size={16} />
+                  </button>
+                }>
+                <div className="min-w-0">
+                  <div className="text-[15px] font-medium truncate">{b.name || t('block.ofBlock')}</div>
+                  <div className="text-[12px] text-[#8E8E93]">
+                    {[
+                      t('block.exCount', { n: (b.codes || []).length }),
+                      blockPunkte({ exercises }, b) > 0
+                        ? blockPunkte({ exercises }, b).toFixed(1).replace('.', ',') + ' ' + t('common.pts')
+                        : null,
+                      b.targetSec != null ? t('block.targetTime') + ' ' + zeitText(b.targetSec) : null,
+                    ].filter(Boolean).join(' · ')}
+                  </div>
+                </div>
+              </IOSListRow>
+            ))}
+            <IOSListRow
+              onClick={() => exercises.length > 0
+                && setBlockEdit({ id: blockId(), name: '', idx: [], codes: [], targetSec: null })}
+              trailing={<Plus size={20} strokeWidth={2.4} className="text-[#FF9500]" />}>
+              <span className={'text-[15px] font-medium ' + (exercises.length > 0 ? 'text-[#FF9500]' : 'text-[#C7C7CC]')}>
+                {t('block.new')}
+              </span>
+            </IOSListRow>
+          </IOSList>
+
           {/* Programm löschen — nur bei bestehendem Programm, ganz unten. */}
           {program && (
             <>
@@ -20913,6 +21457,20 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
         </div>
       </div>
 
+      {blockEdit && (
+        <BlockEditSheet
+          block={blockEdit}
+          uebungen={exercises}
+          onSave={fertig => {
+            setBlocks(prev => prev.some(b => b.id === fertig.id)
+              ? prev.map(b => b.id === fertig.id ? fertig : b)
+              : [...prev, fertig]);
+            setBlockEdit(null);
+          }}
+          onClose={() => setBlockEdit(null)}
+        />
+      )}
+
       {confirmDel && (
         <DeleteConfirmModal
           title={t('programs.deleteTitle')}
@@ -20922,6 +21480,115 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Einen Block anlegen oder ändern: Name, Sollzeit, und welche Übungen dazugehören.
+ *
+ * Ruben am 19.12.2026: „Die kann man selber nennen und die Übungen auswählen."
+ * Spiegel von BlockEditView (ProgrammeView.swift).
+ */
+function BlockEditSheet({ block, uebungen = [], onSave, onClose }) {
+  const { t } = useI18n();
+  const [name, setName] = useState(block.name || '');
+  const [zeit, setZeit] = useState(block.targetSec != null ? zeitText(block.targetSec) : '');
+  const [gewaehlt, setGewaehlt] = useState(new Set(block.idx || []));
+  useZurueckSchliesst(true, onClose);
+
+  const punkte = uebungen.reduce((s, u, i) => gewaehlt.has(i) ? s + Number(u.points || 0) : s, 0);
+
+  const umschalten = (i) => {
+    const neu = new Set(gewaehlt);
+    if (neu.has(i)) neu.delete(i); else neu.add(i);
+    setGewaehlt(neu);
+  };
+
+  const sichern = () => {
+    // Immer in Fahrt-Reihenfolge: ein Block ist ein Stück des Programms, keine
+    // beliebige Auswahl. Die Reihenfolge des Antippens zählt nicht.
+    const sortiert = [...gewaehlt].sort((a, b) => a - b);
+    onSave({
+      ...block,
+      name: name.trim(),
+      idx: sortiert,
+      codes: sortiert.map(i => (uebungen[i] && uebungen[i].code) || ''),
+      targetSec: zeitLesen(zeit),
+    });
+  };
+
+  return createPortal(
+    <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onClose}>
+      <div className="bg-[#F2F2F7] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl"
+        onClick={e => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between">
+          <button onClick={onClose} className="text-[17px] text-[#007AFF] active:opacity-60">
+            {t('common.cancel')}
+          </button>
+          <h2 className="font-semibold text-[17px]">{t('block.ofBlock')}</h2>
+          <button onClick={sichern} disabled={gewaehlt.size === 0}
+            className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30">
+            {t('common.save')}
+          </button>
+        </div>
+
+        <div className="px-3 py-4 space-y-5">
+          <IOSList header={t('block.name')}>
+            <div className="px-4 py-3">
+              <input value={name} onChange={e => setName(e.target.value)}
+                placeholder={t('block.namePlaceholder')}
+                className="w-full bg-transparent text-[15px] outline-none placeholder:text-[#C7C7CC]" />
+            </div>
+          </IOSList>
+
+          {/* „45" und „1:30" sollen beide gehen — in der Halle tippt niemand
+              ein Format nach. */}
+          <IOSList header={t('block.targetTime')} footer="45 · 1:30 · 1:23,5">
+            <div className="px-4 py-3 flex items-center gap-3">
+              <label className="text-[15px] text-[#3C3C43] flex-1">{t('block.targetTime')}</label>
+              <input value={zeit} onChange={e => setZeit(e.target.value)}
+                placeholder={t('block.noTarget')} inputMode="text"
+                className="w-28 bg-transparent text-[15px] outline-none text-right tabular-nums placeholder:text-[#C7C7CC]" />
+            </div>
+          </IOSList>
+
+          <IOSList
+            header={
+              <span className="flex items-center justify-between w-full">
+                <span>{t('block.pick')}</span>
+                {gewaehlt.size > 0 && (
+                  <span className="normal-case">
+                    {gewaehlt.size} · {punkte.toFixed(1).replace('.', ',')} {t('common.pts')}
+                  </span>
+                )}
+              </span>
+            }
+            footer={t('block.pickHint')}>
+            {uebungen.map((u, i) => {
+              const an = gewaehlt.has(i);
+              return (
+                <IOSListRow key={i} onClick={() => umschalten(i)}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {an
+                      ? <CheckCircle2 size={22} className="text-[#FF9500] shrink-0" />
+                      : <Circle size={22} className="text-[#C7C7CC] shrink-0" />}
+                    <div className="min-w-0">
+                      <div className="text-[15px] truncate">{u.name || '—'}</div>
+                      <div className="text-[12px] text-[#8E8E93] flex gap-2">
+                        {u.code ? <span className="font-mono">{u.code}</span> : null}
+                        <span>{Number(u.points || 0).toFixed(1).replace('.', ',')} {t('common.pts')}</span>
+                      </div>
+                    </div>
+                  </div>
+                </IOSListRow>
+              );
+            })}
+          </IOSList>
+        </div>
+      </div>
+    </div>,
+    document.body
   );
 }
 
