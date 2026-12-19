@@ -143,3 +143,34 @@ Namensliste allein brachte 13 davon („Lenkerstanddrehung" 9×,
 
 Die restlichen 50 Namen. Darunter weiterhin die Fragen von oben
 („aus Reitsitz", „Sprung" als Dach, „Rückwärtsserie").
+
+---
+
+## Stand 19.12.2026 — Rubens Antworten
+
+**„Sprung" = immer Maute-Sprung.** Seine Übung trägt 1104o
+(Frontlenkerstanddrehung 1-½fach aus Reitsitz). Als Namensliste an
+`B-1er-frontlenkerstanddrehung`: `sprung`, `maute-sprung`, `maute sprung`,
+`mautesprung`.
+
+⚠️ `sprung` ist Rubens Sprachgebrauch, nicht der des Reglements. Schreibt ein
+anderer Nutzer „Sprung" und meint den Drehsprung, bekommt er den falschen
+Vorschlag — aber nur einen Vorschlag, keine Automatik.
+
+**„Rückwärtsserie"** ist ein Trainingsbegriff ohne Reglement-Entsprechung:
+*„Einbein rw frh. Damensitz und dornbestand alles eine Serie quasi."*
+Neues Dach `B-1er-rueckwaertsserie` (kind = `dach`, nicht `ausfuehrung`),
+15 Mitglieder, alle Varianten auf Rubens Ansage:
+
+| Gruppe | Nummern |
+|---|---|
+| Reitsitzsteiger rw. einb. | 1202e–h |
+| Damensitz | 1012a–d, 1013a–b |
+| Dornenstand | 1046a–e |
+
+**Wirkung:** 19 von 66 Namen sind jetzt eindeutig zuordenbar (gestern 16,
+vorgestern 8).
+
+### Weiter offen
+
+Die restlichen 47 Namen. Die drei Fragen von oben sind damit alle beantwortet.
