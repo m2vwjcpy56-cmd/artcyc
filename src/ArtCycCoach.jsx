@@ -5800,6 +5800,12 @@ export default function App() {
   const [fbEditorOpen, setFbEditorOpen] = useState(false);
   const openFeedback = () => setFeedbackOpen(true);
 
+  // „Hey, neues Feature" — einmal, dann nie wieder (Ruben, 21.12.2026).
+  // Fuer die NAECHSTE Neuerung eine neue Kennung vergeben; dann kommt der
+  // Hinweis wieder, auch bei denen, die diesen hier schon weggetippt haben.
+  const NEUHEIT = 'bloecke-2026-12';
+  const [neuheitOffen, setNeuheitOffen] = useState(false);
+
   // Supabase-Session prüfen + Listener.
   // ZUSÄTZLICH: Magic-Link-Impersonation-Tokens aus dem URL-Hash parsen.
   // Unser Client läuft im PKCE-Flow, aber admin.generateLink liefert
@@ -6949,6 +6955,29 @@ export default function App() {
     };
   }, [data, dbSessions, dbBlockRuns, dbCompetitions, dbPrograms, dbExercises, dbSessionToBlob, dbBlockRunToBlob, dbCompetitionToBlob, dbProgramToBlob, dbExerciseToBlob, selectedAthleteId, myAthleteId, isReadOnlyView, isOwnAthlete, dbAthletes, session?.user?.id, hasCoachingFeedback, programInView]);
 
+  // Hinweis auf die Neuerung — erst nachsehen, wenn die Daten da sind: ein
+  // frisches Konto sieht leer aus, und wer die App gerade erst oeffnet,
+  // braucht keine Nachricht ueber etwas, das er noch nie vermisst hat.
+  //
+  // ⚠️ Gelesen wird aus `effectiveData`, nicht aus dem Snapshot: wer migriert
+  // ist, hat Sessions und Wettkaempfe in Tabellen, und `data` bleibt leer.
+  // ⚠️ Und der Hook muss VOR den fruehen Ruecksprueungen stehen (Login,
+  // Wiederherstellung, Einrichtung) — sonst laeuft er mal und mal nicht, und
+  // React bricht mit „Rendered more hooks than during the previous render" ab.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let gesehen = null;
+    try { gesehen = localStorage.getItem('artcyc:neuheit'); } catch { /* egal */ }
+    if (gesehen === NEUHEIT) return;
+    // `effectiveData` ist null, solange das Konto nicht eingerichtet ist.
+    const leer = !(effectiveData?.sessions || []).length
+      && !(effectiveData?.competitions || []).length
+      && !(effectiveData?.programs || []).length;
+    if (leer) return;
+    const id = setTimeout(() => setNeuheitOffen(true), 1500);
+    return () => clearTimeout(id);
+  }, [effectiveData?.sessions, effectiveData?.competitions, effectiveData?.programs]);
+
   if (!authChecked || loading) return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#F2F2F7] gap-5"
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif' }}>
@@ -7343,6 +7372,18 @@ export default function App() {
 
       {/* Globales Feedback-Modal — kann aus Dashboard, Settings o.\xa0a. geöffnet werden */}
       {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
+      {neuheitOffen && (
+        <NeuheitModal
+          onAnsehen={() => {
+            try { localStorage.setItem('artcyc:neuheit', NEUHEIT); } catch { /* egal */ }
+            setNeuheitOffen(false);
+            window.open('https://artcyc.app/neu/bloecke', '_blank', 'noopener');
+          }}
+          onZu={() => {
+            try { localStorage.setItem('artcyc:neuheit', NEUHEIT); } catch { /* egal */ }
+            setNeuheitOffen(false);
+          }} />
+      )}
       {/* Rückmeldung schreiben — ohne Umweg über drei Bildschirme. Genau dieser
           Weg fehlte: in 173 Zeilen entstanden nur drei wirklich in der App. */}
       {/* Der Sportler ist vorbelegt, aber nicht festgenagelt: wer oben einen
@@ -20770,6 +20811,43 @@ function BlockAbzuegeSheet({ uebungen, stellungen, setStellungen, onClose }) {
 //
 // Ohne diese Seite war die Stoppuhr nur halb nützlich: erfassen ging, die
 // Zeiten wiedersehen nicht. Spiegel von BlockRunsListView in der nativen App.
+/**
+ * „Hey, neues Feature" — kurz, mit einem Weg zur ganzen Geschichte.
+ *
+ * Ruben am 21.12.2026: „außerdem auch kurz so ein Pop-up quasi in der App.
+ * Hey, neues Feature, bla bla bla, mit so einer Art Landingpage oder so."
+ * Die Landingpage ist dieselbe Seite wie der Newsletter.
+ *
+ * Spiegel von NeuheitSheet (MainTabView.swift).
+ */
+function NeuheitModal({ onAnsehen, onZu }) {
+  const { t } = useI18n();
+  // ⚠️ KEIN useZurueckSchliesst: der Hook legt einen History-Eintrag an, und
+  // weil der Zustand dieses Hinweises in App lebt, baut das die ganze App neu
+  // auf — der Hinweis blitzte auf und war sofort wieder weg. (Dieselbe Falle
+  // wie beim Block-Blatt am 19.12.2026.) Geschlossen wird mit Tippen daneben
+  // oder über die beiden Knöpfe.
+  return (
+    <div className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onZu}>
+      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-7 text-center"
+        onClick={e => e.stopPropagation()}>
+        <Layers size={48} className="mx-auto text-[#FF9500]" strokeWidth={2} />
+        <h2 className="text-[26px] font-bold tracking-tight mt-5">{t('neu.title')}</h2>
+        <p className="text-[15px] leading-relaxed text-[#8E8E93] mt-2.5">{t('neu.text')}</p>
+        <button onClick={onAnsehen}
+          className="w-full mt-6 py-3.5 rounded-2xl bg-[#FF9500] text-white text-[16px] font-semibold active:opacity-80">
+          {t('neu.more')}
+        </button>
+        <button onClick={onZu}
+          className="w-full mt-2 py-3 text-[15px] text-[#8E8E93] active:opacity-60">
+          {t('neu.later')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Was die gefahrenen Bloecke ueber das Training sagen.
  *
