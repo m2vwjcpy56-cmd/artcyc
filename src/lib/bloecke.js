@@ -15,6 +15,21 @@ export function blockId() {
   return 'blk_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 
+/**
+ * Ein Programm, das es nur wegen eines frei gebauten Blocks gibt.
+ *
+ * Ruben am 21.12.2026: „Abfrage ob aus Programm oder komplett individuell!!"
+ * Ein frei zusammengestellter Block gehoert zu keinem Programm — er bekommt
+ * eine Huelle, die nur ihm gehoert und `standalone` traegt. Ueberall, wo
+ * „Programme" gemeint sind, faellt sie heraus.
+ *
+ * Spiegel von `Program.isBlockOnly` (Scoring.swift).
+ */
+export function istBlockHuelle(p) {
+  const b = (p && p.blocks) || [];
+  return b.length === 1 && b[0] && b[0].standalone === true;
+}
+
 // === Zeit ===
 
 /** Sekunden → „m:ss", mit `zehntel` → „m:ss,z". */

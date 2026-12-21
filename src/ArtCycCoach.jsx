@@ -27,7 +27,7 @@ import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
-         findeUebung as findeUebungZuCode } from './lib/bloecke.js';
+         findeUebung as findeUebungZuCode, istBlockHuelle } from './lib/bloecke.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL } from './lib/uciRules.js';
 
@@ -7077,7 +7077,7 @@ export default function App() {
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
   else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
-  else if (view === 'blockfahren') viewEl = <BlockFahren data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
+  else if (view === 'blockfahren') viewEl = <BlockFahren data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
@@ -10342,7 +10342,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
       competition={editingRun}
       kind="training"
       initialPdf={editingRun ? null : runPdf}
-      programs={(data.programs || []).filter(p => p.owner_id != null)}
+      programs={(data.programs || []).filter(p => p.owner_id != null && !istBlockHuelle(p))}
       athletes={[]}
       defaultAthleteId={data._viewingAthleteId || null}
       existingExercises={data.exercises || []}
@@ -19838,6 +19838,270 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
 }
 
 /**
+ * Einen Block anlegen oder aendern — Schritt fuer Schritt.
+ *
+ * Ruben am 21.12.2026: „Block anlegen muss gleich hier gehen" und „Abfrage ob
+ * aus Programm oder komplett individuell!! Beim anlegen."
+ *
+ * Zwei Wege, und die Frage danach steht am Anfang: **aus einem Programm**
+ * schneidet einen Ausschnitt heraus (der Block bleibt an das Programm
+ * gebunden), **frei zusammengestellt** waehlt Uebungen einzeln aus dem
+ * Reglement. Der freie Block bekommt eine eigene, unsichtbare Programm-Huelle
+ * — siehe `istBlockHuelle` in lib/bloecke.js.
+ *
+ * Spiegel von BlockNeuView (ErfassenView.swift).
+ */
+function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
+                        existing = null, onFertig, onAbbruch }) {
+  const { t } = useI18n();
+  // Beim Aendern ist die Frage nach der Quelle laengst beantwortet.
+  const [schritt, setSchritt] = useState(existing ? 'frei' : 'quelle');
+  const [progId, setProgId] = useState(null);
+  const [name, setName] = useState(existing ? (existing.block.name || '') : '');
+  const [zeit, setZeit] = useState(
+    existing && existing.block.targetSec != null ? zeitText(existing.block.targetSec) : '');
+  const [gewaehlt, setGewaehlt] = useState(() => new Set());
+  const [freie, setFreie] = useState(
+    existing ? blockUebungen(existing.programm, existing.block).map(u => ({ ...u.exercise })) : []);
+  const [pickerOffen, setPickerOffen] = useState(false);
+
+  // Programme, aus denen sich ein Ausschnitt schneiden laesst — Huellen zaehlen nicht.
+  const programme = (data.programs || []).filter(p =>
+    !istBlockHuelle(p) && (p.exercises || []).length > 0
+    && (!p.athlete_id || !athleteId || p.athlete_id === athleteId));
+  const programm = programme.find(p => p.id === progId) || null;
+  const zeilen = (programm && programm.exercises) || [];
+  const titel = (name || '').trim() || t('block.new');
+
+  const zurueck = () => {
+    if (schritt === 'quelle' || existing) { onAbbruch(); return; }
+    if (schritt === 'ausProgramm' && programme.length > 1) { setSchritt('programm'); return; }
+    setSchritt('quelle');
+  };
+
+  // Weg A: der Block haengt sich an sein Programm.
+  const sichernAusProgramm = () => {
+    if (!programm) return;
+    // Immer in Fahrt-Reihenfolge — die Reihenfolge des Antippens zaehlt nicht.
+    const sortiert = [...gewaehlt].sort((a, b) => a - b);
+    const block = {
+      id: blockId(), name: titel, idx: sortiert,
+      codes: sortiert.map(i => (zeilen[i] && zeilen[i].code) || ''),
+      targetSec: zeitLesen(zeit),
+    };
+    setData({
+      ...data,
+      programs: (data.programs || []).map(p =>
+        p.id === programm.id ? { ...p, blocks: [...(p.blocks || []), block] } : p),
+    });
+    onFertig(programm.id, block);
+  };
+
+  // Weg B: der Block bekommt eine Huelle, die nur ihm gehoert.
+  const sichernFrei = () => {
+    const block = {
+      id: existing ? existing.block.id : blockId(),
+      name: titel, idx: freie.map((_, i) => i),
+      codes: freie.map(e => e.code || ''),
+      targetSec: zeitLesen(zeit), standalone: true,
+    };
+    const huelle = {
+      id: existing ? existing.programm.id : uid(),
+      name: titel, exercises: freie,
+      athlete_id: (existing && existing.programm.athlete_id) || athleteId || null,
+      owner_id: (existing && existing.programm.owner_id) || myUserId || null,
+      blocks: [block],
+    };
+    const liste = data.programs || [];
+    setData({
+      ...data,
+      programs: existing ? liste.map(p => p.id === huelle.id ? huelle : p) : [...liste, huelle],
+    });
+    onFertig(huelle.id, block);
+  };
+
+  const kopf = (uebschrift, rechts = null) => (
+    <header className="flex items-center gap-1 -ml-1">
+      <button onClick={zurueck} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
+        <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+      </button>
+      <h1 className="text-[22px] font-bold tracking-tight ml-2 flex-1 truncate">{uebschrift}</h1>
+      {rechts}
+    </header>
+  );
+
+  const sichernKnopf = (aktiv, tun) => (
+    <button onClick={tun} disabled={!aktiv}
+      className={'text-[17px] font-semibold px-1 ' + (aktiv ? 'text-[#FF9500] active:opacity-60' : 'text-[#C7C7CC]')}>
+      {t('common.save')}
+    </button>
+  );
+
+  // Name und Sollzeit — in beiden Wegen gleich.
+  const formular = (
+    <>
+      <IOSList header={t('block.name')}>
+        <div className="px-4 py-2.5">
+          <input value={name} onChange={e => setName(e.target.value)}
+            placeholder={t('block.namePlaceholder')}
+            className="w-full bg-transparent text-[16px] outline-none placeholder:text-[#C7C7CC]" />
+        </div>
+      </IOSList>
+      <IOSList footer="45 · 1:30 · 1:23,5">
+        <div className="px-4 py-2.5 flex items-center justify-between gap-3">
+          <span className="text-[15px]">{t('block.targetTime')}</span>
+          <input value={zeit} onChange={e => setZeit(e.target.value)}
+            placeholder={t('block.noTarget')} inputMode="text"
+            className="w-28 bg-transparent text-[16px] text-right tabular-nums outline-none placeholder:text-[#C7C7CC]" />
+        </div>
+      </IOSList>
+    </>
+  );
+
+  const uebungsZeile = (e, n) => (
+    <div className="min-w-0 flex items-start gap-2.5">
+      {n != null && <span className="text-[12px] text-[#C7C7CC] tabular-nums w-5 text-right pt-0.5">{n + 1}.</span>}
+      <div className="min-w-0">
+        <div className="text-[15px] truncate">{e.name || '—'}</div>
+        <div className="text-[12px] text-[#8E8E93]">
+          {[(e.code || ''), (Math.round(Number(e.points || 0) * 10) / 10) + ' ' + t('common.pts')]
+            .filter(Boolean).join(' · ')}
+        </div>
+      </div>
+    </div>
+  );
+
+  const punkteZeile = (liste) => liste.length
+    ? liste.length + ' · ' + (Math.round(liste.reduce((su, e) => su + Number(e.points || 0), 0) * 10) / 10)
+      + ' ' + t('common.pts')
+    : '';
+
+  return (
+    <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
+      <div className="max-w-2xl mx-auto space-y-5 pb-24">
+
+        {/* Schritt 1 — woher kommen die Uebungen? */}
+        {schritt === 'quelle' && (<>
+          {kopf(t('block.create'))}
+          <IOSList header={t('block.source')}
+            footer={programme.length === 0 ? t('block.noProgramHint') : undefined}>
+            <button disabled={programme.length === 0}
+              onClick={() => {
+                // Bei genau einem Programm ist die Frage „welches?" keine Frage.
+                if (programme.length === 1) { setProgId(programme[0].id); setSchritt('ausProgramm'); }
+                else setSchritt('programm');
+              }}
+              className={'w-full text-left px-4 py-3.5 flex items-start gap-3.5 '
+                + (programme.length === 0 ? 'opacity-40' : 'active:bg-[#D1D1D6]/40')}>
+              <ListChecks size={22} className="text-[#FF9500] shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[15px] font-medium">{t('block.fromProgram')}</div>
+                <div className="text-[12px] text-[#8E8E93] leading-snug">{t('block.fromProgramHint')}</div>
+              </div>
+              {programme.length > 0 && <ChevronRight size={16} className="text-[#C7C7CC] shrink-0 mt-1" />}
+            </button>
+            <button onClick={() => setSchritt('frei')}
+              className="w-full text-left px-4 py-3.5 flex items-start gap-3.5 active:bg-[#D1D1D6]/40">
+              <Layers size={22} className="text-[#FF9500] shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[15px] font-medium">{t('block.freeform')}</div>
+                <div className="text-[12px] text-[#8E8E93] leading-snug">{t('block.freeformHint')}</div>
+              </div>
+              <ChevronRight size={16} className="text-[#C7C7CC] shrink-0 mt-1" />
+            </button>
+          </IOSList>
+        </>)}
+
+        {/* Schritt 2a — welches Programm? */}
+        {schritt === 'programm' && (<>
+          {kopf(t('block.chooseProgram'))}
+          <IOSList header={t('block.chooseProgram')}>
+            {programme.map(p => (
+              <IOSListRow key={p.id} onClick={() => { setProgId(p.id); setSchritt('ausProgramm'); }}
+                trailing={<ChevronRight size={16} className="text-[#C7C7CC]" />}>
+                <div className="min-w-0">
+                  <div className="text-[15px] font-medium truncate">{p.name || '—'}</div>
+                  <div className="text-[12px] text-[#8E8E93]">
+                    {t('block.exCount', { n: (p.exercises || []).length })}
+                  </div>
+                </div>
+              </IOSListRow>
+            ))}
+          </IOSList>
+        </>)}
+
+        {/* Schritt 3a — Ausschnitt ankreuzen */}
+        {schritt === 'ausProgramm' && (<>
+          {kopf(programm ? (programm.name || t('block.create')) : t('block.create'),
+                sichernKnopf(gewaehlt.size > 0, sichernAusProgramm))}
+          {formular}
+          <IOSList header={t('block.pick') + (gewaehlt.size
+                      ? '  ·  ' + punkteZeile(zeilen.filter((_, i) => gewaehlt.has(i))) : '')}
+            footer={t('block.pickHint')}>
+            {zeilen.map((e, i) => (
+              <IOSListRow key={i} onClick={() => setGewaehlt(prev => {
+                const s2 = new Set(prev);
+                if (s2.has(i)) s2.delete(i); else s2.add(i);
+                return s2;
+              })}
+                trailing={gewaehlt.has(i) ? <Check size={18} className="text-[#FF9500]" /> : null}>
+                {uebungsZeile(e, null)}
+              </IOSListRow>
+            ))}
+          </IOSList>
+        </>)}
+
+        {/* Schritt 2b/3b — frei zusammenstellen */}
+        {schritt === 'frei' && (<>
+          {kopf(t('block.freeform'), sichernKnopf(freie.length > 0, sichernFrei))}
+          {formular}
+          <IOSList header={t('block.pick') + (freie.length ? '  ·  ' + punkteZeile(freie) : '')}
+            footer={freie.length === 0 ? t('block.freeHint') : undefined}>
+            {freie.map((e, i) => (
+              <IOSListRow key={i}
+                trailing={
+                  <button onClick={() => setFreie(freie.filter((_, k) => k !== i))}
+                    className="text-[#FF3B30] active:opacity-60 p-1" aria-label={t('common.delete')}>
+                    <Trash2 size={16} />
+                  </button>
+                }>
+                {uebungsZeile(e, i)}
+              </IOSListRow>
+            ))}
+            <IOSListRow onClick={() => setPickerOffen(true)}>
+              <span className="text-[15px] text-[#FF9500] flex items-center gap-2">
+                <Plus size={16} /> {t('block.addExercise')}
+              </span>
+            </IOSListRow>
+          </IOSList>
+          {pickerOffen && (
+            <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+              onClick={() => setPickerOffen(false)}>
+              <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[85vh] overflow-y-auto p-4"
+                onClick={ev => ev.stopPropagation()}>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[17px] font-semibold">{t('block.addExercise')}</span>
+                  <button onClick={() => setPickerOffen(false)} className="p-1 text-[#8E8E93] active:opacity-60"
+                    aria-label={t('common.close')}><X size={18} /></button>
+                </div>
+                {/* Ein Block ist kein Programm: die Regel „nur eine Uebung je
+                    Nummer" gilt hier nicht — darum ohne belegte Nummern. */}
+                <UciPicker discipline={(programme[0] && programme[0].discipline) || ''}
+                  onSelect={(u) => {
+                    setFreie(prev => [...prev, { name: u.n, code: u.c, points: u.p }]);
+                    setPickerOffen(false);
+                  }} />
+              </div>
+            </div>
+          )}
+        </>)}
+
+      </div>
+    </div>
+  );
+}
+
+/**
  * Einen Programm-Block im Training fahren und erfassen.
  *
  * Ruben am 19.12.2026: „Da weiß ich noch nicht ganz wie wir er erfassen. Wir
@@ -19850,9 +20114,13 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
  *
  * Spiegel von BlockRideView (ErfassenView.swift).
  */
-function BlockFahren({ data, setData, onDone, selectedAthleteId = null, onBlockRunChanged = null }) {
+function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId = null, onBlockRunChanged = null }) {
   const { t } = useI18n();
   const athleteId = selectedAthleteId || null;
+  // „Block anlegen muss gleich hier gehen." (Ruben, 21.12.2026)
+  const [anlegen, setAnlegen] = useState(false);
+  const [bearbeiten, setBearbeiten] = useState(null);
+  const [loeschen, setLoeschen] = useState(null);
   const [blockId_, setBlockId] = useState(null);
   const [programId, setProgramId] = useState(null);
   const [laeuft, setLaeuft] = useState(false);
@@ -19994,6 +20262,34 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, onBlockR
     onDone();
   };
 
+  // Einen Block wegnehmen: beim freien Block samt seiner Huelle, beim
+  // Programm-Block nur den Ausschnitt — das Programm bleibt stehen.
+  const blockLoeschen = (paar) => {
+    const liste = data.programs || [];
+    setData({
+      ...data,
+      programs: istBlockHuelle(paar.programm)
+        ? liste.filter(p => p.id !== paar.programm.id)
+        : liste.map(p => p.id === paar.programm.id
+          ? { ...p, blocks: (p.blocks || []).filter(b => b.id !== paar.block.id) } : p),
+    });
+    if (blockId_ === paar.block.id) { setBlockId(null); setProgramId(null); }
+    setLoeschen(null);
+  };
+
+  // ── Block anlegen / ändern ──────────────────────────────────────────
+  if (anlegen || bearbeiten) {
+    return <BlockAnlegen data={data} setData={setData} athleteId={athleteId} myUserId={myUserId}
+      existing={bearbeiten}
+      onAbbruch={() => { setAnlegen(false); setBearbeiten(null); }}
+      onFertig={(pid, b) => {
+        setAnlegen(false); setBearbeiten(null);
+        // Gleich auswählen, was gerade angelegt wurde: wer einen Block baut,
+        // will ihn fahren, nicht noch einmal suchen.
+        setProgramId(pid); setBlockId(b.id);
+      }} />;
+  }
+
   // ── Block wählen ────────────────────────────────────────────────────
   if (!block) {
     return (
@@ -20015,16 +20311,66 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, onBlockR
             <IOSList header={t('block.section')}>
               {verfuegbar.map(({ programm: p, block: b }) => (
                 <IOSListRow key={b.id} onClick={() => { setProgramId(p.id); setBlockId(b.id); }}
-                  trailing={<ChevronRight size={16} className="text-[#C7C7CC]" />}>
+                  trailing={
+                    <span className="flex items-center gap-1.5">
+                      {/* Freie Blöcke lassen sich nur hier ändern — Programm-Blöcke
+                          gehören in den Programm-Editor. */}
+                      {istBlockHuelle(p) && (
+                        <button onClick={ev => { ev.stopPropagation(); setBearbeiten({ programm: p, block: b }); }}
+                          className="text-[13px] text-[#FF9500] px-1.5 py-1 active:opacity-60">
+                          {t('common.edit')}
+                        </button>
+                      )}
+                      <button onClick={ev => { ev.stopPropagation(); setLoeschen({ programm: p, block: b }); }}
+                        className="text-[#FF3B30] p-1 active:opacity-60" aria-label={t('common.delete')}>
+                        <Trash2 size={15} />
+                      </button>
+                      <ChevronRight size={16} className="text-[#C7C7CC]" />
+                    </span>
+                  }>
                   <div className="min-w-0">
                     <div className="text-[15px] font-medium truncate">{b.name || t('block.ofBlock')}</div>
                     <div className="text-[12px] text-[#8E8E93] truncate">
-                      {(p.name || '') + ' · ' + t('block.exCount', { n: (b.codes || []).length })}
+                      {/* Ein frei gebauter Block hat kein Programm über sich —
+                          dort stünde sonst sein eigener Name zweimal. */}
+                      {[(istBlockHuelle(p) ? t('block.freeform') : (p.name || '')),
+                        t('block.exCount', { n: (b.codes || []).length })]
+                        .filter(Boolean).join(' · ')}
                     </div>
                   </div>
                 </IOSListRow>
               ))}
             </IOSList>
+          )}
+          <IOSList>
+            <IOSListRow onClick={() => setAnlegen(true)}>
+              <span className="text-[15px] text-[#FF9500] flex items-center gap-2">
+                <Plus size={16} /> {t('block.create')}
+              </span>
+            </IOSListRow>
+          </IOSList>
+          {loeschen && (
+            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+              onClick={() => setLoeschen(null)}>
+              <div className="bg-white rounded-3xl sm:rounded-2xl w-full max-w-sm p-5 shadow-2xl"
+                onClick={ev => ev.stopPropagation()}>
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center">
+                    <Trash2 size={18} className="text-rose-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">{t('block.deleteBlock')}</h3>
+                    <p className="text-xs text-slate-500">{t('block.deleteBlockHint')}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2 mt-4">
+                  <button onClick={() => setLoeschen(null)}
+                    className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">{t('common.cancel')}</button>
+                  <button onClick={() => blockLoeschen(loeschen)}
+                    className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-medium text-sm">{t('common.delete')}</button>
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -20048,7 +20394,9 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, onBlockR
             trailing={<ChevronsUpDown size={16} className="text-[#C7C7CC]" />}>
             <div className="min-w-0">
               <div className="text-[15px] font-medium truncate">{block.name || t('block.ofBlock')}</div>
-              <div className="text-[12px] text-[#8E8E93] truncate">{programm?.name || ''}</div>
+              <div className="text-[12px] text-[#8E8E93] truncate">
+                {istBlockHuelle(programm) ? t('block.freeform') : (programm?.name || '')}
+              </div>
             </div>
           </IOSListRow>
           {uebungen.map((u, n) => (
@@ -21088,7 +21436,9 @@ function ProgrammeView({ data, setData, myUserId = null, dbAthletes = [] }) {
   // zeigen — sie gehören niemandem und tauchten sonst bei jedem Nutzer als „random
   // andere" auf. Sie bleiben in data.programs (Wettkampf-Scoring via programMap),
   // erscheinen aber nicht in dieser Verwaltungs-Liste.
-  const programs = (data.programs || []).filter(p => p.owner_id != null);
+  // Huellen frei gebauter Bloecke sind keine Programme — sie stehen nur in
+  // „Block fahren" (istBlockHuelle, 21.12.2026).
+  const programs = (data.programs || []).filter(p => p.owner_id != null && !istBlockHuelle(p));
   const competitions = data.competitions || [];
 
   // Doppelte Programme/Übungen erkennen → „Bereinigen"-Hinweis anbieten.
@@ -22293,7 +22643,8 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
   // dieser Tab zeigt nur ECHTE Wettkämpfe. Roh-Liste bleibt fürs Scope-Ranking.
   const allScoredRuns = data.competitions || [];
   const competitions = allScoredRuns.filter(c => (c.kind || 'wettkampf') !== 'training');
-  const programs = data.programs || [];
+  // Ohne die Huellen frei gebauter Bloecke: die sind keine Wettkampf-Programme.
+  const programs = (data.programs || []).filter(p => !istBlockHuelle(p));
   // Athletes aus DB (Phase 9a). Fallback auf data.athletes für legacy
   const athletes = (dbAthletes && dbAthletes.length > 0) ? dbAthletes : (data.athletes || []);
 
