@@ -202,3 +202,24 @@ export function findeUebung(exercises, { code, name, athleteId, ownerId }) {
     || passend.find(e => e.athlete_id == null)
     || null;
 }
+
+// ── Zeit oder Geklappt? ───────────────────────────────────────────────
+// Die Wahl haengt am Block: manche Bloecke faehrt man auf Zeit, andere nur
+// auf „geklappt / nicht geklappt".
+// (Ruben, 21.12.2026: „die letzte Einstellung des jeweiligen Blocks bleibt
+// immer gespeichert, die Vorauswahl".)
+// Spiegel von `BlockModus` in ErfassenView.swift.
+const MODUS_KEY = 'artcyc.block-modus.';
+
+/** Der zuletzt benutzte Modus eines Blocks — ohne Eintrag: Zeit. */
+export function blockModus(id) {
+  try {
+    return localStorage.getItem(MODUS_KEY + id) === 'geklappt' ? 'geklappt' : 'zeit';
+  } catch { return 'zeit'; }
+}
+
+/** Den Modus eines Blocks merken. */
+export function blockModusMerken(id, modus) {
+  try { localStorage.setItem(MODUS_KEY + id, modus === 'geklappt' ? 'geklappt' : 'zeit'); }
+  catch { /* localStorage evtl. blockiert */ }
+}

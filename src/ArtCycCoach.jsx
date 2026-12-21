@@ -27,7 +27,7 @@ import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
-         findeUebung as findeUebungZuCode, istBlockHuelle } from './lib/bloecke.js';
+         istBlockHuelle, blockModus, blockModusMerken } from './lib/bloecke.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL } from './lib/uciRules.js';
 
@@ -20242,9 +20242,12 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   const [verstrichen, setVerstrichen] = useState(0);
   const [tick, setTick] = useState(0);
   const [zeit, setZeit] = useState('');
-  const [geklappt, setGeklappt] = useState(null);
-  const [stellungen, setStellungen] = useState([]);
-  const [abzuegeOffen, setAbzuegeOffen] = useState(false);
+  // Zeit ODER geklappt — nie beides. Die Abzuege sind raus; sie machten aus
+  // der Erfassung am Hallenrand einen Durchgang durch alle Uebungen.
+  // (Ruben, 21.12.2026: „man wählt zwischen Zeit und geklappt, nicht
+  // geklappt. Das mit den Werten würde ich erstmal rausnehmen.")
+  const [modus, setModus] = useState('zeit');
+  const [versuche, setVersuche] = useState([]);
   const [datum, setDatum] = useState(new Date().toISOString().slice(0, 10));
   const [notiz, setNotiz] = useState('');
   const [sichert, setSichert] = useState(false);
@@ -20278,25 +20281,30 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   const sekunden = zeitLesen(zeit);
   const abweichung = (sekunden != null && block && block.targetSec)
     ? sekunden - block.targetSec : null;
-  const abzuegeErfasst = blockZaehltEinzeln(stellungen, uebungen.length);
-  const gesamtAbzug = laufAbzug(stellungen, uebungen);
 
-  // Wie viele Übungen landen wirklich in ihrer Erfolgsquote? Eine Programm-Zeile
-  // ohne Übungsnummer lässt sich nur über einen exakten Namenstreffer auflösen.
-  const zaehlbar = useMemo(() => uebungen.filter(u =>
-    (u.exercise.code || '')
-      || findeUebungZuCode(data.exercises || [], {
-        code: u.exercise.code, name: u.exercise.name, athleteId,
-      })
-  ).length, [uebungen, data.exercises, athleteId]);
+  // Beim Öffnen eines Blocks seine zuletzt benutzte Wahl übernehmen.
+  useEffect(() => {
+    if (blockId_) setModus(blockModus(blockId_));
+  }, [blockId_]);
 
   const kannSichern = !!block && !sichert
-    && (sekunden != null || geklappt != null || abzuegeErfasst);
+    && (modus === 'zeit' ? (sekunden != null || laeuft) : versuche.length > 0);
 
   const zuruecksetzen = () => {
     setBlockId(null); setProgramId(null);
     setLaeuft(false); setStartZeit(null); setVerstrichen(0);
-    setZeit(''); setGeklappt(null); setStellungen([]); setFehler('');
+    setZeit(''); setVersuche([]); setFehler('');
+  };
+
+  // Den Reiter wechseln: die Wahl merken und wegräumen, was zum anderen
+  // Reiter gehörte — sonst wanderte eine gestoppte Zeit still in einen Lauf,
+  // der nur „geklappt" sagen sollte.
+  const modusWechseln = (neu) => {
+    if (neu === modus) return;
+    setModus(neu);
+    if (blockId_) blockModusMerken(blockId_, neu);
+    setLaeuft(false); setStartZeit(null); setVerstrichen(0);
+    setZeit(''); setVersuche([]); setFehler('');
   };
 
   const sichern = async () => {
@@ -20304,74 +20312,48 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
     setSichert(true); setFehler('');
     // Läuft die Uhr noch, zählt der Stand in diesem Moment.
     const sek = sekunden != null ? sekunden : (laeuft ? uhr : null);
-    const runId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : uid();
-    const lauf = {
-      id: runId,
+    const neu = (werte) => ({
+      id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : uid(),
       athlete_id: athleteId,
       program_id: programm ? programm.id : null,
       block_id: block.id,
       block_name: block.name || '',
       date: datum,
-      seconds: sek,
+      seconds: null,
       target_seconds: block.targetSec ?? null,
-      entries: abzuegeErfasst ? stellungen : [],
-      ok: geklappt,
-      notes: notiz.trim(),
-    };
+      entries: [],
+      ok: null,
+      notes: '',
+      ...werte,
+    });
+
+    // Im Zeit-Reiter ein Lauf, im Geklappt-Reiter einer je Versuch — genauso
+    // wie beim Erfassen von Wiederholungen. Die Notiz hängt am ersten, damit
+    // sie nicht dreimal in der Liste steht.
+    const laeufe = modus === 'zeit'
+      ? [neu({ seconds: sek, notes: notiz.trim() })]
+      : versuche.map((v, n) => neu({ ok: v === 'success', notes: n === 0 ? notiz.trim() : '' }));
 
     // Mit Konto: die Zeile gehört in die eigene Tabelle. Ein Fehler wird NICHT
     // still geschluckt — am 12.12.2026 ging so ein Training verloren.
     if (data.migrated_to_tables) {
-      const { error } = await insertBlockRun(lauf);
-      if (error) {
-        setFehler(error.message || String(error));
-        setSichert(false);
-        return;   // Bildschirm bleibt stehen, nichts ist weg
+      for (const lauf of laeufe) {
+        const { error } = await insertBlockRun(lauf);
+        if (error) {
+          setFehler(error.message || String(error));
+          setSichert(false);
+          return;   // Bildschirm bleibt stehen, nichts ist weg
+        }
       }
     }
 
-    // Je Übung ein Versuch — nur bei erfassten Abzügen.
-    const neueUebungen = [];
-    const neueSessions = [];
-    if (abzuegeErfasst) {
-      const bestand = [...(data.exercises || [])];
-      uebungen.forEach((paar, n) => {
-        const code = paar.exercise.code || '';
-        const name = paar.exercise.name || '';
-        let ex = findeUebungZuCode(bestand, { code, name, athleteId });
-        if (!ex) {
-          // Neu anlegen nur MIT Nummer. Ohne sie ließe sich die Übung später
-          // nicht wiederfinden, und ein Tippfehler im Programm erzeugte eine
-          // stille Dublette neben der echten.
-          if (!code) return;
-          ex = {
-            id: uid(), name: name || code, uci_code: code,
-            points: Number(paar.exercise.points || 0), active: true,
-            category_mode: 2, third_label: null, default_series: 10,
-            athlete_id: athleteId, created: new Date().toISOString(),
-          };
-          bestand.push(ex); neueUebungen.push(ex);
-        }
-        neueSessions.push({
-          id: uid(), date: datum, athleteId,
-          exerciseId: ex.id, exerciseName: ex.name,
-          entries: [blockUebungGelungen(stellungen[n]) ? 'success' : 'fail'],
-          notes: null, withRope: null, repCount: null, repCounts: null,
-          blockRunId: runId,
-          created: new Date().toISOString(),
-        });
-      });
-    }
-
-    setData({
-      ...data,
-      blockRuns: [...(data.blockRuns || []), lauf],
-      exercises: neueUebungen.length ? [...(data.exercises || []), ...neueUebungen] : data.exercises,
-      sessions: neueSessions.length ? [...(data.sessions || []), ...neueSessions] : data.sessions,
-    });
+    setData({ ...data, blockRuns: [...(data.blockRuns || []), ...laeufe] });
     // Der Durchlauf steht in seiner eigenen Tabelle — `setData` schreibt nur den
     // Blob. Ohne diese Meldung wäre er in der Liste sofort wieder verschwunden.
-    if (onBlockRunChanged) onBlockRunChanged({ ...lauf, created_at: new Date().toISOString() });
+    if (onBlockRunChanged) {
+      const jetzt = new Date().toISOString();
+      for (const lauf of laeufe) onBlockRunChanged({ ...lauf, created_at: jetzt });
+    }
     setSichert(false);
     onDone();
   };
@@ -20509,12 +20491,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
         {/* Welche Übungen stecken drin — der Name steht im Titel */}
         <IOSList header={istBlockHuelle(programm) ? t('block.freeform') : (programm?.name || '')}>
           {uebungen.map((u, n) => (
-            <IOSListRow key={n}
-              trailing={abzuegeErfasst
-                ? (blockUebungGelungen(stellungen[n])
-                  ? <CheckCircle2 size={18} className="text-[#34C759]" />
-                  : <X size={18} className="text-[#FF3B30]" />)
-                : null}>
+            <IOSListRow key={n}>
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="text-[12px] text-[#8E8E93] tabular-nums w-4 text-right">{n + 1}</span>
                 <span className="text-[14px] truncate">{u.exercise.name || '—'}</span>
@@ -20528,7 +20505,19 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
           )}
         </IOSList>
 
-        {/* Stoppuhr */}
+        {/* Zeit oder geklappt — nie beides. Die Wahl bleibt am Block haengen. */}
+        <div className="bg-[#E9E9EB] rounded-xl p-1 flex gap-1">
+          {[['zeit', t('block.modeTime')], ['geklappt', t('block.modeOk')]].map(([wert, titel]) => (
+            <button key={wert} onClick={() => modusWechseln(wert)}
+              className={'flex-1 py-2 rounded-[9px] text-[14px] font-medium transition '
+                + (modus === wert ? 'bg-white text-[#1C1C1E] shadow-sm' : 'text-[#3C3C43]')}>
+              {titel}
+            </button>
+          ))}
+        </div>
+
+        {modus === 'zeit' ? (
+        /* Stoppuhr */
         <IOSList header={t('block.stopwatch')} footer={t('block.rideHint')}>
           {/* Die grosse Anzeige IST das Eingabefeld. Wer am Hallenrand selbst
               stoppt, tippt die Zeit dort hinein, wo sie steht — ein zweites
@@ -20596,50 +20585,49 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
             </div>
           )}
         </IOSList>
-
-        {/* Geklappt / nicht geklappt */}
-        <IOSList header={t('block.ofBlock')}>
-          <div className="px-4 py-3 flex gap-3">
-            {[[true, t('block.worked'), '#34C759'], [false, t('block.failed'), '#FF3B30']].map(([wert, titel, farbe]) => {
-              const an = geklappt === wert;
+        ) : (
+        /* Geklappt / nicht geklappt — mehrere Versuche auf einmal, genau wie
+           beim Erfassen von Wiederholungen.
+           (Ruben, 21.12.2026: „soll da genau gleich sein wie bei Wiederholung
+           erfassen".) */
+        <IOSList header={t('block.ofBlock')}
+          footer={versuche.length > 1 ? t('block.manyHint', { n: versuche.length }) : t('block.rideHint')}>
+          <div className="px-4 pt-4 pb-3 grid grid-cols-2 gap-3">
+            {[['success', t('block.worked')], ['fail', t('block.failed')]].map(([rolle, titel]) => {
+              const ui = catUi(rolle);
+              const Icon = ui.icon;
+              const n = versuche.filter(v => v === rolle).length;
               return (
-                <button key={String(wert)}
-                  onClick={() => setGeklappt(an ? null : wert)}
-                  className={'flex-1 py-2.5 rounded-xl text-[14px] font-medium border-[1.5px] flex items-center justify-center gap-2 active:opacity-70 '
-                    + (an ? 'border-current' : 'border-[#C7C7CC] text-[#1C1C1E]')}
-                  style={an ? { color: farbe, backgroundColor: farbe + '2E' } : undefined}>
-                  {wert ? <Check size={16} /> : <X size={16} />} {titel}
+                <button key={rolle}
+                  onClick={(ev) => { pressFeedback(ev, ui.press); setVersuche(prev => [...prev, rolle]); }}
+                  className={ui.card + ' border py-3.5 rounded-[20px] font-semibold flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform'}>
+                  <Icon size={26} strokeWidth={2.5} />
+                  <span className="text-[13px] leading-tight text-center px-1">{titel}</span>
+                  <span className="text-xs opacity-80">{n}</span>
                 </button>
               );
             })}
           </div>
+          {versuche.length > 0 && (
+            <div className="px-4 pb-3 flex flex-wrap gap-1.5">
+              {versuche.map((v, i) => (
+                <button key={i}
+                  onClick={() => setVersuche(prev => prev.map((x, n) =>
+                    n === i ? (x === 'success' ? 'fail' : 'success') : x))}
+                  className={'w-9 h-9 rounded-lg font-bold text-white text-sm flex items-center justify-center ' + catUi(v).chip}>
+                  {i + 1}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="px-4 pb-3">
+            <button onClick={() => setVersuche(prev => prev.slice(0, -1))} disabled={versuche.length === 0}
+              className="text-[13px] text-[#8E8E93] disabled:opacity-40 active:opacity-60">
+              {t('log.removeLast')}
+            </button>
+          </div>
         </IOSList>
-
-        {/* Abzüge */}
-        <IOSList
-          footer={!abzuegeErfasst
-            ? t('block.notCounts')
-            : t('block.counts') + ' — ' + t('block.countsHint')
-              + (zaehlbar < uebungen.length
-                ? '\n' + t('block.countsPartial', { n: zaehlbar, m: uebungen.length })
-                : '')}>
-          <IOSListRow
-            onClick={() => {
-              if (stellungen.length < uebungen.length) {
-                setStellungen(uebungen.map((_, n) => stellungen[n] || {}));
-              }
-              setAbzuegeOffen(true);
-            }}
-            trailing={abzuegeErfasst
-              ? <span className="text-[13px] font-semibold tabular-nums text-[#8E8E93]">
-                  {gesamtAbzug > 0 ? '−' + gesamtAbzug.toFixed(1).replace('.', ',') : t('block.clean')}
-                </span>
-              : <ChevronRight size={16} className="text-[#C7C7CC]" />}>
-            <span className="text-[15px] text-[#FF9500] font-medium flex items-center gap-2">
-              <ListChecks size={17} /> {t('block.withDeductions')}
-            </span>
-          </IOSListRow>
-        </IOSList>
+        )}
 
         {/* Datum und Notiz */}
         <IOSList>
@@ -20667,15 +20655,6 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
           {sichert ? '…' : t('block.save')}
         </button>
       </div>
-
-      {abzuegeOffen && (
-        <BlockAbzuegeSheet
-          uebungen={uebungen.map(u => u.exercise)}
-          stellungen={stellungen}
-          setStellungen={setStellungen}
-          onClose={() => setAbzuegeOffen(false)}
-        />
-      )}
     </div>
   );
 }
@@ -20683,6 +20662,12 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
 /**
  * Der Abzugs-Durchgang: Übung für Übung durch den Block, mit denselben vier
  * Tippflächen wie im Wettkampf-Editor. Spiegel von BlockDeductionView.
+ *
+ * ⚠️ Seit dem 21.12.2026 ruft NIEMAND dieses Blatt auf: die Erfassung hat
+ * zwei Reiter (Zeit oder Geklappt), die Abzüge sind raus. Der Code bleibt
+ * stehen, weil Alt-Durchläufe ihre Abzüge weiter anzeigen und Ruben die
+ * Erfassung zurückholen könnte — wer hier etwas ändert, ändert nichts
+ * Sichtbares.
  */
 function BlockAbzuegeSheet({ uebungen, stellungen, setStellungen, onClose }) {
   const { t } = useI18n();
@@ -20987,12 +20972,17 @@ function BlockStatistik({ data, selectedAthleteId = null, onOeffneLaeufe, onDone
             <div className="font-semibold text-[17px]">{t('block.noRuns')}</div>
           </div>
         ) : (<>
-          <IOSList footer={gesamtMit === laeufe.length && gesamtMit > 0
-            ? t('block.stats.allCounted') : t('block.stats.countedHint')}>
+          {/* Seit dem 21.12.2026 gibt es keine Abzüge mehr zu erfassen — ein
+              Block zählt nie mehr bei den einzelnen Übungen mit. Die Kachel
+              steht nur noch für Durchläufe von davor. */}
+          <IOSList footer={gesamtMit === 0
+            ? t('block.stats.ownHint')
+            : (gesamtMit === laeufe.length
+              ? t('block.stats.allCounted') : t('block.stats.countedHint'))}>
             <div className="px-4 py-3 flex">
               {kennzahl(t('block.stats.blocks'), bloecke.length)}
               {kennzahl(t('block.runCount'), laeufe.length)}
-              {kennzahl(t('block.stats.counted'), gesamtMit)}
+              {gesamtMit > 0 && kennzahl(t('block.stats.counted'), gesamtMit)}
             </div>
           </IOSList>
 
