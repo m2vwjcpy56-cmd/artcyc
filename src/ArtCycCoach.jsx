@@ -20421,11 +20421,29 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
 
         {/* Stoppuhr */}
         <IOSList header={t('block.stopwatch')} footer={t('block.rideHint')}>
+          {/* Die grosse Anzeige IST das Eingabefeld. Wer am Hallenrand selbst
+              stoppt, tippt die Zeit dort hinein, wo sie steht — ein zweites
+              Feld darunter war eine Zeile zu viel.
+              (Ruben, 21.12.2026: „ohne ein extra Feld da unten".) */}
           <div className="px-4 pt-5 pb-3 text-center">
-            <div className={'text-[54px] leading-none font-semibold tabular-nums '
-              + (laeuft ? 'text-[#FF9500]' : 'text-[#1C1C1E]')}>
-              {zeitText(uhr, true)}
-            </div>
+            {laeuft ? (
+              <div className="text-[54px] leading-none font-semibold tabular-nums text-[#FF9500]">
+                {zeitText(uhr, true)}
+              </div>
+            ) : (
+              <input value={zeit} onChange={e => setZeit(e.target.value)}
+                inputMode="text" placeholder={zeitText(0, true)}
+                aria-label={t('block.time')}
+                // Beim Verlassen in die uebliche Schreibweise bringen: „41,8"
+                // wird zu „0:41,8". Nur wenn die Eingabe lesbar ist — sonst
+                // stuende eine Null da, die niemand stoppte.
+                onBlur={() => {
+                  const sek = zeitLesen(zeit);
+                  if (sek != null) setZeit(zeitText(sek, true));
+                }}
+                className="w-full bg-transparent text-[54px] leading-none font-semibold tabular-nums
+                           text-center text-[#1C1C1E] outline-none placeholder:text-[#C7C7CC]" />
+            )}
           </div>
           <div className="px-4 pb-3 flex gap-3">
             <button
@@ -20447,12 +20465,6 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
               className="flex-1 py-3 rounded-xl text-[15px] font-medium bg-[#E5E5EA] active:opacity-70 disabled:opacity-40 flex items-center justify-center gap-2">
               <RotateCcw size={16} /> {t('block.reset')}
             </button>
-          </div>
-          <div className="px-4 py-3 flex items-center gap-3 border-t border-[#E5E5EA]">
-            <label className="text-[15px] text-[#3C3C43] flex-1">{t('block.typeTime')}</label>
-            <input value={zeit} onChange={e => setZeit(e.target.value)}
-              placeholder={t('block.noTarget')}
-              className="w-28 bg-transparent text-[15px] outline-none text-right tabular-nums placeholder:text-[#C7C7CC]" />
           </div>
           {block.targetSec != null && (
             <div className="px-4 py-3 flex items-center gap-3">
