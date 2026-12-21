@@ -19855,14 +19855,21 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
                         existing = null, onFertig, onAbbruch }) {
   const { t } = useI18n();
   // Beim Aendern ist die Frage nach der Quelle laengst beantwortet.
-  const [schritt, setSchritt] = useState(existing ? 'frei' : 'quelle');
-  const [progId, setProgId] = useState(null);
+  const [schritt, setSchritt] = useState(
+    existing ? (istBlockHuelle(existing.programm) ? 'frei' : 'ausProgramm') : 'quelle');
+  const [progId, setProgId] = useState(
+    existing && !istBlockHuelle(existing.programm) ? existing.programm.id : null);
   const [name, setName] = useState(existing ? (existing.block.name || '') : '');
   const [zeit, setZeit] = useState(
     existing && existing.block.targetSec != null ? zeitText(existing.block.targetSec) : '');
-  const [gewaehlt, setGewaehlt] = useState(() => new Set());
+  const [gewaehlt, setGewaehlt] = useState(() => new Set(
+    existing && !istBlockHuelle(existing.programm)
+      ? blockUebungen(existing.programm, existing.block).map(u => u.index) : []));
   const [freie, setFreie] = useState(
-    existing ? blockUebungen(existing.programm, existing.block).map(u => ({ ...u.exercise })) : []);
+    existing && istBlockHuelle(existing.programm)
+      ? blockUebungen(existing.programm, existing.block).map(u => ({ ...u.exercise })) : []);
+  // Ein bestehender Name ist seiner, kein Vorschlag von mir.
+  const [nameSelbstGetippt, setNameSelbstGetippt] = useState(!!existing);
   const [pickerOffen, setPickerOffen] = useState(false);
 
   // Programme, aus denen sich ein Ausschnitt schneiden laesst — Huellen zaehlen nicht.
@@ -19872,6 +19879,31 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
   const programm = programme.find(p => p.id === progId) || null;
   const zeilen = (programm && programm.exercises) || [];
   const titel = (name || '').trim() || t('block.new');
+
+  // „Übungen 1–6", bei Luecken „Übungen 1, 3, 5–7".
+  //
+  // Ruben am 21.12.2026: „Standardmäßig kannst du ja vorgeben, den Namen
+  // Übungsnummer 1 bis 15 zum Beispiel, wenn es Übung 1 bis 15 ist."
+  // Gemeint sind die laufenden Nummern IM PROGRAMM, nicht die Uebungsnummern
+  // des Reglements — darum +1 auf die Position.
+  const namensVorschlag = (positionen) => {
+    const n = [...positionen].sort((a, b) => a - b).map(x => x + 1);
+    if (!n.length) return '';
+    const teile = [];
+    let start = n[0], letzte = n[0];
+    for (const x of n.slice(1)) {
+      if (x === letzte + 1) { letzte = x; continue; }
+      teile.push(start === letzte ? String(start) : start + '–' + letzte);
+      start = x; letzte = x;
+    }
+    teile.push(start === letzte ? String(start) : start + '–' + letzte);
+    return t('block.nameSuggest', { n: teile.join(', ') });
+  };
+  /** Den Vorschlag nachziehen, solange niemand selbst getippt hat. */
+  const vorschlagNachziehen = (positionen) => {
+    if (nameSelbstGetippt) return;
+    setName(namensVorschlag(positionen));
+  };
 
   const zurueck = () => {
     if (schritt === 'quelle' || existing) { onAbbruch(); return; }
@@ -19885,14 +19917,20 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
     // Immer in Fahrt-Reihenfolge — die Reihenfolge des Antippens zaehlt nicht.
     const sortiert = [...gewaehlt].sort((a, b) => a - b);
     const block = {
-      id: blockId(), name: titel, idx: sortiert,
+      id: existing ? existing.block.id : blockId(),
+      name: titel, idx: sortiert,
       codes: sortiert.map(i => (zeilen[i] && zeilen[i].code) || ''),
       targetSec: zeitLesen(zeit),
     };
+    // Beim Aendern den bestehenden ersetzen, sonst stuende er zweimal da.
+    const bisher = programm.blocks || [];
+    const liste = bisher.some(b => b.id === block.id)
+      ? bisher.map(b => b.id === block.id ? block : b)
+      : [...bisher, block];
     setData({
       ...data,
       programs: (data.programs || []).map(p =>
-        p.id === programm.id ? { ...p, blocks: [...(p.blocks || []), block] } : p),
+        p.id === programm.id ? { ...p, blocks: liste } : p),
     });
     onFertig(programm.id, block);
   };
@@ -19940,9 +19978,11 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
   // Name und Sollzeit — in beiden Wegen gleich.
   const formular = (
     <>
-      <IOSList header={t('block.name')}>
+      <IOSList header={t('block.name')}
+        footer={nameSelbstGetippt ? undefined : t('block.nameSuggestHint')}>
         <div className="px-4 py-2.5">
-          <input value={name} onChange={e => setName(e.target.value)}
+          <input value={name}
+            onChange={e => { setNameSelbstGetippt(true); setName(e.target.value); }}
             placeholder={t('block.namePlaceholder')}
             className="w-full bg-transparent text-[16px] outline-none placeholder:text-[#C7C7CC]" />
         </div>
@@ -19982,7 +20022,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
 
         {/* Schritt 1 — woher kommen die Uebungen? */}
         {schritt === 'quelle' && (<>
-          {kopf(t('block.create'))}
+          {kopf(existing ? t('common.edit') : t('block.create'))}
           <IOSList header={t('block.source')}
             footer={programme.length === 0 ? t('block.noProgramHint') : undefined}>
             <button disabled={programme.length === 0}
@@ -20042,6 +20082,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
               <IOSListRow key={i} onClick={() => setGewaehlt(prev => {
                 const s2 = new Set(prev);
                 if (s2.has(i)) s2.delete(i); else s2.add(i);
+                vorschlagNachziehen([...s2]);
                 return s2;
               })}
                 trailing={gewaehlt.has(i) ? <Check size={18} className="text-[#FF9500]" /> : null}>
@@ -20060,7 +20101,10 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
             {freie.map((e, i) => (
               <IOSListRow key={i}
                 trailing={
-                  <button onClick={() => setFreie(freie.filter((_, k) => k !== i))}
+                  <button onClick={() => {
+                    const rest = freie.filter((_, k) => k !== i);
+                    setFreie(rest); vorschlagNachziehen(rest.map((_, k) => k));
+                  }}
                     className="text-[#FF3B30] active:opacity-60 p-1" aria-label={t('common.delete')}>
                     <Trash2 size={16} />
                   </button>
@@ -20088,7 +20132,11 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
                     Nummer" gilt hier nicht — darum ohne belegte Nummern. */}
                 <UciPicker discipline={(programme[0] && programme[0].discipline) || ''}
                   onSelect={(u) => {
-                    setFreie(prev => [...prev, { name: u.n, code: u.c, points: u.p }]);
+                    setFreie(prev => {
+                      const next = [...prev, { name: u.n, code: u.c, points: u.p }];
+                      vorschlagNachziehen(next.map((_, k) => k));
+                      return next;
+                    });
                     setPickerOffen(false);
                   }} />
               </div>
@@ -20313,14 +20361,13 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
                 <IOSListRow key={b.id} onClick={() => { setProgramId(p.id); setBlockId(b.id); }}
                   trailing={
                     <span className="flex items-center gap-1.5">
-                      {/* Freie Blöcke lassen sich nur hier ändern — Programm-Blöcke
-                          gehören in den Programm-Editor. */}
-                      {istBlockHuelle(p) && (
-                        <button onClick={ev => { ev.stopPropagation(); setBearbeiten({ programm: p, block: b }); }}
-                          className="text-[13px] text-[#FF9500] px-1.5 py-1 active:opacity-60">
-                          {t('common.edit')}
-                        </button>
-                      )}
+                      {/* Auch Programm-Blöcke: ihr Name war sonst nur über den
+                          Programm-Editor erreichbar. (Ruben, 21.12.2026: „kann
+                          ich den Namen des Blocks gerade nicht mal bearbeiten".) */}
+                      <button onClick={ev => { ev.stopPropagation(); setBearbeiten({ programm: p, block: b }); }}
+                        className="text-[13px] text-[#FF9500] px-1.5 py-1 active:opacity-60">
+                        {t('common.edit')}
+                      </button>
                       <button onClick={ev => { ev.stopPropagation(); setLoeschen({ programm: p, block: b }); }}
                         className="text-[#FF3B30] p-1 active:opacity-60" aria-label={t('common.delete')}>
                         <Trash2 size={15} />
@@ -20381,24 +20428,20 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   return (
     <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
       <div className="max-w-2xl mx-auto space-y-5 pb-24">
+        {/* Ein Block fuellt den Bildschirm; zurueck geht es zur Liste.
+            (Ruben, 21.12.2026: „Wenn ich auf ein Block tipp klappt sich das so
+            auf dass das hier vollen Bildschirm öffnen".) */}
         <header className="flex items-center gap-1 -ml-1">
-          <button onClick={onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
-            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+          <button onClick={zuruecksetzen} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
+            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('block.ride')}
           </button>
-          <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('block.ride')}</h1>
+          <h1 className="text-[28px] font-bold tracking-tight ml-2 truncate">
+            {block.name || t('block.ofBlock')}
+          </h1>
         </header>
 
-        {/* Welcher Block, und welche Übungen stecken drin */}
-        <IOSList>
-          <IOSListRow onClick={zuruecksetzen}
-            trailing={<ChevronsUpDown size={16} className="text-[#C7C7CC]" />}>
-            <div className="min-w-0">
-              <div className="text-[15px] font-medium truncate">{block.name || t('block.ofBlock')}</div>
-              <div className="text-[12px] text-[#8E8E93] truncate">
-                {istBlockHuelle(programm) ? t('block.freeform') : (programm?.name || '')}
-              </div>
-            </div>
-          </IOSListRow>
+        {/* Welche Übungen stecken drin — der Name steht im Titel */}
+        <IOSList header={istBlockHuelle(programm) ? t('block.freeform') : (programm?.name || '')}>
           {uebungen.map((u, n) => (
             <IOSListRow key={n}
               trailing={abzuegeErfasst
