@@ -5780,7 +5780,23 @@ export default function App() {
 
   // Feedback-Modal-State auf App-Level — kann aus Dashboard, Settings
   // und ggf. KI-Coach getriggert werden.
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  // ?feedback=1 oeffnet das Rueckmelde-Formular gleich beim Laden.
+  //
+  // Dahin fuehrt der Knopf „Rueckmeldung geben" aus dem Newsletter bzw. von
+  // der Landingpage (public/neu/bloecke.html). Der Parameter verschwindet
+  // danach aus der Adresszeile, damit ein Neuladen das Blatt nicht wieder
+  // aufzieht.
+  const [feedbackOpen, setFeedbackOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('feedback') === '1';
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const u = new URL(window.location.href);
+    if (u.searchParams.get('feedback') !== '1') return;
+    u.searchParams.delete('feedback');
+    window.history.replaceState({}, '', u.pathname + u.search + u.hash);
+  }, []);
   const [fbEditorOpen, setFbEditorOpen] = useState(false);
   const openFeedback = () => setFeedbackOpen(true);
 
