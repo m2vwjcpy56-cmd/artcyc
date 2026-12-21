@@ -5407,6 +5407,7 @@ const VIEW_PFADE = {
   erfassen: 'erfassen',
   blockfahren: 'blockfahren',
   blockdurchlaeufe: 'blockdurchlaeufe',
+  blockstats: 'blockstats',
   trainingsplan: 'trainingsplan',
   uebungen: 'uebungen',
   wettkampf: 'wettkampf',
@@ -7056,7 +7057,7 @@ export default function App() {
   // oben. „einstellungen", „sportler", „rueckmeldungen" und „gruppen" stehen
   // bewusst nicht drin — die gehören dem Konto, nicht einem Sportler (und die
   // Rückmeldungen haben ihren eigenen Streifen).
-  const sportlerSeiten = ['dashboard', 'training', 'erfassen', 'blockfahren', 'blockdurchlaeufe', 'trainingsplan',
+  const sportlerSeiten = ['dashboard', 'training', 'erfassen', 'blockfahren', 'blockdurchlaeufe', 'blockstats', 'trainingsplan',
                           'uebungen', 'wettkampf', 'mauteimport', 'export'];
 
   // View dispatcher
@@ -7079,6 +7080,7 @@ export default function App() {
   else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
   else if (view === 'blockfahren') viewEl = <BlockFahren data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
+  else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={() => setView('blockdurchlaeufe')} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
@@ -10658,6 +10660,13 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
                 <button onClick={() => setView('blockdurchlaeufe')}
                   className="w-full px-4 py-2.5 border-t border-[#C6C6C8]/40 text-[13px] font-medium text-[#007AFF] active:opacity-60 flex items-center justify-center gap-1">
                   {t('block.showAll', { n: laeufe.length })} <ChevronRight size={14} strokeWidth={2.4} />
+                </button>
+              )}
+              {/* Eigener Punkt fuer die Bloecke (Ruben, 21.12.2026). */}
+              {blockRunsOpen && (
+                <button onClick={() => setView('blockstats')}
+                  className="w-full px-4 py-2.5 border-t border-[#C6C6C8]/40 text-[13px] font-medium text-[#FF9500] active:opacity-60 flex items-center justify-center gap-1">
+                  {t('block.stats')} <ChevronRight size={14} strokeWidth={2.4} />
                 </button>
               )}
             </>);
@@ -20488,6 +20497,11 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
                            text-center text-[#1C1C1E] outline-none placeholder:text-[#C7C7CC]" />
             )}
           </div>
+          {/* Start/Stopp ist der Knopf, der in der Halle im Vorbeigehen
+              getroffen werden muss — er bekommt die Flaeche, Zuruecksetzen nur
+              sein Symbol. Gruen losfahren, rot anhalten.
+              (Ruben, 21.12.2026: „das Startfeld soll die größte Fläche
+              einnehmen", „2 verschiedene Farben für Stopp, grün und rot".) */}
           <div className="px-4 pb-3 flex gap-3">
             <button
               onClick={() => {
@@ -20499,14 +20513,16 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
                   setStartZeit(Date.now()); setLaeuft(true);
                 }
               }}
-              className="flex-1 py-3 rounded-xl text-[15px] font-semibold text-white bg-[#FF9500] active:opacity-80 flex items-center justify-center gap-2">
-              {laeuft ? <><Square size={16} /> {t('block.stop')}</> : <><Play size={16} /> {t('block.start')}</>}
+              className={'flex-1 py-4 rounded-2xl text-[19px] font-semibold text-white active:opacity-80 flex items-center justify-center gap-2 '
+                + (laeuft ? 'bg-[#FF3B30]' : 'bg-[#34C759]')}>
+              {laeuft ? <><Square size={20} /> {t('block.stop')}</> : <><Play size={20} /> {t('block.start')}</>}
             </button>
             <button
               onClick={() => { setVerstrichen(0); setLaeuft(false); setStartZeit(null); setZeit(''); }}
               disabled={uhr === 0 && !zeit}
-              className="flex-1 py-3 rounded-xl text-[15px] font-medium bg-[#E5E5EA] active:opacity-70 disabled:opacity-40 flex items-center justify-center gap-2">
-              <RotateCcw size={16} /> {t('block.reset')}
+              aria-label={t('block.reset')} title={t('block.reset')}
+              className="w-16 shrink-0 py-4 rounded-2xl bg-[#E5E5EA] active:opacity-70 disabled:opacity-40 flex items-center justify-center">
+              <RotateCcw size={20} />
             </button>
           </div>
           {block.targetSec != null && (
@@ -20738,6 +20754,194 @@ function BlockAbzuegeSheet({ uebungen, stellungen, setStellungen, onClose }) {
 //
 // Ohne diese Seite war die Stoppuhr nur halb nützlich: erfassen ging, die
 // Zeiten wiedersehen nicht. Spiegel von BlockRunsListView in der nativen App.
+/**
+ * Was die gefahrenen Bloecke ueber das Training sagen.
+ *
+ * Ruben am 21.12.2026: „Wir brauchen ja in den Statistiken oder im
+ * Trainingsbereich auch noch irgendeinen Punkt fuer extra Bloecke, wo man dann
+ * nochmal spezielle Statistiken hat. Aber natuerlich soll die auch in die
+ * vorhandenen Statistiken mit einbeziehen."
+ *
+ * Je Block: wie oft gefahren, Bestzeit, Schnitt, Erfolgsquote, der Zeitverlauf
+ * gegen die Sollzeit — und welche Uebung im Block am haeufigsten reisst. Ganz
+ * oben steht, wie viele Laeufe bei den einzelnen Uebungen mitzaehlen: das ist
+ * die Bruecke zur bestehenden Statistik, und sie haengt daran, ob jemand die
+ * Abzuege erfasst hat.
+ *
+ * Spiegel von BlockStatsView (ErfassenView.swift).
+ */
+function BlockStatistik({ data, selectedAthleteId = null, onOeffneLaeufe, onDone }) {
+  const { t } = useI18n();
+  const athleteId = selectedAthleteId || null;
+
+  const laeufe = useMemo(() => (data.blockRuns || [])
+    .filter(r => !athleteId || r.athlete_id === athleteId || r.athleteId === athleteId)
+    .slice()
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
+    [data.blockRuns, athleteId]);
+
+  const bloecke = useMemo(() => {
+    const reihenfolge = [];
+    const nachId = new Map();
+    const namen = new Map();
+    for (const r of laeufe) {
+      const id = r.block_id || r.blockId || '';
+      if (!nachId.has(id)) { reihenfolge.push(id); nachId.set(id, []); }
+      nachId.get(id).push(r);
+      if (!namen.has(id)) namen.set(id, r.block_name || r.blockName || '');
+    }
+    return reihenfolge.map(id => {
+      const rs = nachId.get(id) || [];
+      const zeiten = rs.map(r => Number(r.seconds)).filter(x => Number.isFinite(x) && x > 0);
+      const beurteilt = rs.map(r => r.ok).filter(x => x === true || x === false);
+      // Nur Laeufe mit erfassten Abzuegen landen bei den einzelnen Uebungen.
+      const mitAbzuegen = rs.filter(r => {
+        const e = r.entries || [];
+        return e.length > 0 && blockZaehltEinzeln(e, e.length);
+      });
+      const soll = rs.map(r => Number(r.target_seconds ?? r.targetSeconds))
+        .find(x => Number.isFinite(x) && x > 0);
+      return {
+        id, name: namen.get(id) || t('block.ofBlock'),
+        laeufe: rs, zeiten, beurteilt, mitAbzuegen,
+        sollzeit: Number.isFinite(soll) ? soll : null,
+      };
+    });
+  }, [laeufe, t]);
+
+  /** Welche Uebung im Block am haeufigsten nicht geklappt hat. */
+  const schwachstelle = (b) => {
+    const fehl = new Map(), gesamt = new Map(), namen = new Map();
+    for (const r of b.mitAbzuegen) {
+      (r.entries || []).forEach((e, n) => {
+        gesamt.set(n, (gesamt.get(n) || 0) + 1);
+        if (!blockUebungGelungen(e)) fehl.set(n, (fehl.get(n) || 0) + 1);
+        if (!namen.has(n) && e && e.name) namen.set(n, e.name);
+      });
+    }
+    let pos = null, max = 0;
+    for (const [n, k] of fehl) if (k > max) { max = k; pos = n; }
+    if (pos == null || max === 0) return null;
+    // Name aus dem Programm, sonst aus dem Durchlauf selbst.
+    let name = null;
+    for (const p of (data.programs || [])) {
+      const blk = (p.blocks || []).find(x => x.id === b.id);
+      if (!blk) continue;
+      const liste = blockUebungen(p, blk);
+      if (pos < liste.length) name = liste[pos].exercise.name;
+      break;
+    }
+    return { name: name || namen.get(pos) || t('block.ofBlock'),
+             fehl: max, gesamt: gesamt.get(pos) || max };
+  };
+
+  const kennzahl = (titel, wert) => (
+    <div className="flex-1 text-center">
+      <div className="text-[17px] font-semibold tabular-nums">{wert}</div>
+      <div className="text-[11px] text-[#8E8E93] truncate">{titel}</div>
+    </div>
+  );
+
+  /** Zeiten als schlichter Verlauf — aelteste links, Sollzeit als Linie. */
+  const verlauf = (b) => {
+    const werte = b.laeufe.slice().reverse()
+      .map(r => Number(r.seconds)).filter(x => Number.isFinite(x) && x > 0);
+    if (werte.length < 2) return null;
+    const alle = b.sollzeit ? [...werte, b.sollzeit] : werte;
+    const min = Math.min(...alle), max = Math.max(...alle);
+    const spanne = max - min || 1;
+    const H = 90, W = 300;
+    const x = (i) => (werte.length === 1 ? W / 2 : (i / (werte.length - 1)) * (W - 16) + 8);
+    const y = (v) => H - 10 - ((v - min) / spanne) * (H - 24);
+    const pfad = werte.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+    return (
+      <div className="px-4 py-3">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 110 }}>
+          {b.sollzeit != null && (
+            <line x1="0" x2={W} y1={y(b.sollzeit)} y2={y(b.sollzeit)}
+              stroke="#8E8E93" strokeWidth="1" strokeDasharray="4 3" opacity="0.6" />
+          )}
+          <path d={pfad} fill="none" stroke="#FF9500" strokeWidth="2.5"
+            strokeLinecap="round" strokeLinejoin="round" />
+          {werte.map((v, i) => (
+            <circle key={i} cx={x(i)} cy={y(v)} r="3.5" fill="#FF9500" />
+          ))}
+        </svg>
+        <div className="flex justify-between text-[11px] text-[#8E8E93] tabular-nums">
+          <span>{zeitText(werte[0], true)}</span>
+          <span>{zeitText(werte[werte.length - 1], true)}</span>
+        </div>
+      </div>
+    );
+  };
+
+  const gesamtMit = bloecke.reduce((su, b) => su + b.mitAbzuegen.length, 0);
+
+  return (
+    <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
+      <div className="max-w-2xl mx-auto space-y-5 pb-24">
+        <header className="flex items-center gap-1 -ml-1">
+          <button onClick={onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
+            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+          </button>
+          <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('block.stats')}</h1>
+        </header>
+
+        {bloecke.length === 0 ? (
+          <div className="bg-white rounded-2xl p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <Layers size={34} className="mx-auto text-[#C7C7CC] mb-3" />
+            <div className="font-semibold text-[17px]">{t('block.noRuns')}</div>
+          </div>
+        ) : (<>
+          <IOSList footer={gesamtMit === laeufe.length && gesamtMit > 0
+            ? t('block.stats.allCounted') : t('block.stats.countedHint')}>
+            <div className="px-4 py-3 flex">
+              {kennzahl(t('block.stats.blocks'), bloecke.length)}
+              {kennzahl(t('block.runCount'), laeufe.length)}
+              {kennzahl(t('block.stats.counted'), gesamtMit)}
+            </div>
+          </IOSList>
+
+          {bloecke.map(b => {
+            const s = schwachstelle(b);
+            const quote = b.beurteilt.length
+              ? Math.round(b.beurteilt.filter(Boolean).length / b.beurteilt.length * 100) + ' %' : '–';
+            return (
+              <IOSList key={b.id} header={b.name}
+                footer={b.sollzeit != null
+                  ? t('block.targetTime') + ' ' + zeitText(b.sollzeit) : undefined}>
+                <div className="px-4 py-3 flex">
+                  {kennzahl(t('block.runCount'), b.laeufe.length)}
+                  {kennzahl(t('block.best'), b.zeiten.length ? zeitText(Math.min(...b.zeiten), true) : '–')}
+                  {kennzahl(t('block.avg'), b.zeiten.length
+                    ? zeitText(b.zeiten.reduce((x, y) => x + y, 0) / b.zeiten.length, true) : '–')}
+                  {kennzahl(t('block.stats.rate'), quote)}
+                </div>
+                {verlauf(b)}
+                {s && (
+                  <div className="px-4 py-3 flex items-center gap-2.5">
+                    <AlertTriangle size={15} className="text-[#FF9500] shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] text-[#8E8E93]">{t('block.stats.weakest')}</div>
+                      <div className="text-[14px] font-medium truncate">{s.name}</div>
+                    </div>
+                    <span className="text-[13px] font-semibold text-[#8E8E93] tabular-nums">
+                      {s.fehl}/{s.gesamt}
+                    </span>
+                  </div>
+                )}
+                <IOSListRow onClick={onOeffneLaeufe}>
+                  <span className="text-[15px] text-[#FF9500]">{t('block.stats.showRuns')}</span>
+                </IOSListRow>
+              </IOSList>
+            );
+          })}
+        </>)}
+      </div>
+    </div>
+  );
+}
+
 function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onBlockRunChanged = null }) {
   const { t } = useI18n();
   const athleteId = selectedAthleteId || null;
