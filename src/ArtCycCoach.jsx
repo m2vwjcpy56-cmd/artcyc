@@ -5486,13 +5486,21 @@ function useAnsichtAdresse() {
     const ziel = adresseFuerOrt(ort.view, ort.unter);
     if (window.location.pathname !== ziel) {
       try {
-        window.history.pushState({ artcycOrt: ort }, '', ziel + window.location.search + window.location.hash);
+        const adresse = ziel + window.location.search + window.location.hash;
+        // Kommt der Wechsel aus einem Blatt heraus, liegt noch dessen Eintrag
+        // obenauf. Der wird ersetzt statt überbaut — sonst bliebe er liegen,
+        // und man müsste einmal zu oft Zurück drücken.
+        if (window.history.state?.artcycOverlay) window.history.replaceState({ artcycOrt: ort }, '', adresse);
+        else window.history.pushState({ artcycOrt: ort }, '', adresse);
       } catch { /* z. B. about:blank — dann eben ohne Adresse */ }
     }
   }, [ort]);
 
   useEffect(() => {
-    const zurueck = () => { ausHistorie.current = true; setOrtRoh(ortAusAdresse()); };
+    const zurueck = () => {
+      if (overlayVerwaist.has(obersteMarke())) { window.history.back(); return; }
+      ausHistorie.current = true; setOrtRoh(ortAusAdresse());
+    };
     window.addEventListener('popstate', zurueck);
     return () => window.removeEventListener('popstate', zurueck);
   }, []);
@@ -5521,6 +5529,20 @@ function useAnsichtAdresse() {
  * deshalb ein Zähler statt eines Schalters.
  */
 let offeneOverlays = 0;
+
+/**
+ * Historien-Einträge von Blättern, die gerade schließen oder schon zu sind.
+ *
+ * `imAbbau`: der Eintrag liegt noch obenauf und wird gleich weggeräumt. Geht im
+ * selben Moment das nächste Blatt auf (Mitglied antippen → Rolle wählen), nimmt
+ * es sich diesen Platz, statt einen zweiten daneben zu legen.
+ * `verwaist`: der Eintrag liegt unter anderen und lässt sich nicht einzeln
+ * entfernen. Kommt man beim Zurückgehen darauf, wird er übersprungen — sonst
+ * täte ein Druck auf Zurück scheinbar nichts.
+ */
+const overlayImAbbau = new Set();
+const overlayVerwaist = new Set();
+const obersteMarke = () => window.history.state?.artcycOverlay || null;
 
 /** Seite hinter einem Overlay festhalten — und wieder freigeben. */
 function hintergrundSperren() {
@@ -5575,29 +5597,67 @@ function useZurueckSchliesst(offen, schliessen) {
   }, [offen]);
   const zuRef = useRef(schliessen);
   zuRef.current = schliessen;
+  // Der Eintrag, der gerade zum Abräumen ansteht (siehe unten).
+  const abbau = useRef(null);
   useEffect(() => {
     if (!offen || typeof window === 'undefined') return undefined;
+    // Gleich nach dem Schließen wieder offen? Dann den alten Eintrag behalten.
+    // Das passiert auch ohne Zutun: im Entwicklungsmodus führt React jeden
+    // Effekt probeweise zweimal aus (StrictMode). Bis zum 23.12.2026 räumte
+    // der Probelauf den Eintrag ab, das löste ein „Zurück" aus, und das Blatt
+    // ging sofort wieder zu — nur beim Entwickeln, nie beim Nutzer.
+    let marke = null;
+    if (abbau.current) {
+      clearTimeout(abbau.current.timer);
+      overlayImAbbau.delete(abbau.current.marke);
+      if (obersteMarke() === abbau.current.marke) marke = abbau.current.marke;
+      abbau.current = null;
+    }
     // Eine eigene Marke je Overlay. Zwei Blätter übereinander (Mitglied
     // verwalten → Rolle wählen) bekommen so verschiedene Einträge.
-    const marke = 'ov-' + Math.random().toString(36).slice(2, 9);
     let eigenerEintrag = true;
-    try {
-      window.history.pushState({ artcycOverlay: marke }, '', window.location.href);
-    } catch { eigenerEintrag = false; }
-    const zurueck = () => { eigenerEintrag = false; zuRef.current(); };
+    if (!marke) {
+      marke = 'ov-' + Math.random().toString(36).slice(2, 9);
+      try {
+        const eintrag = { artcycOverlay: marke };
+        if (overlayImAbbau.has(obersteMarke())) window.history.replaceState(eintrag, '', window.location.href);
+        else window.history.pushState(eintrag, '', window.location.href);
+      } catch { eigenerEintrag = false; }
+    }
+    const zurueck = () => {
+      // Liegt UNSER Eintrag jetzt obenauf, wurde nur ein Blatt über uns
+      // geschlossen. Dann bleiben wir stehen — sonst risse das obere das
+      // untere mit.
+      const oben = obersteMarke();
+      if (oben === marke || overlayVerwaist.has(oben)) return;
+      eigenerEintrag = false;
+      zuRef.current();
+    };
     window.addEventListener('popstate', zurueck);
     return () => {
       window.removeEventListener('popstate', zurueck);
       if (!eigenerEintrag) return;
-      // ⚠️ NUR aufräumen, wenn unser Eintrag noch obenauf liegt.
+      // ⚠️ NICHT sofort abräumen, sondern einen Takt später.
       //
-      // Ein Eintrag im Blatt kann selbst navigieren — „Gruppe löschen"
-      // schließt das Blatt UND geht zur Gruppenliste. Dann hat die App
-      // inzwischen einen eigenen Eintrag gepusht, und ein blindes
-      // `history.back()` würde eine Seite zu weit zurückspringen.
-      try {
-        if (window.history.state?.artcycOverlay === marke) window.history.back();
-      } catch { /* egal */ }
+      // Ein Knopf im Blatt kann selbst navigieren — „Fertig" in der
+      // Block-Bilanz schließt das Blatt UND geht zum Training, „Gruppe
+      // löschen" geht zur Gruppenliste. Dieser Abbau läuft VOR dem Effekt,
+      // der die neue Ansicht in die Historie schreibt. Ein sofortiges
+      // `history.back()` traf deshalb die neue Ansicht und warf den Nutzer
+      // wieder dorthin zurück, wo er herkam. Einen Takt später hat
+      // `useAnsichtAdresse` unseren Eintrag schon ersetzt, und es gibt
+      // nichts mehr abzuräumen.
+      const alteMarke = marke;
+      overlayImAbbau.add(alteMarke);
+      const timer = setTimeout(() => {
+        abbau.current = null;
+        overlayImAbbau.delete(alteMarke);
+        try {
+          if (obersteMarke() === alteMarke) window.history.back();
+          else overlayVerwaist.add(alteMarke);
+        } catch { /* egal */ }
+      }, 0);
+      abbau.current = { marke: alteMarke, timer };
     };
   }, [offen]);
 }
@@ -7527,7 +7587,11 @@ function IOSList({ children, header, footer }) {
   const sammle = (knoten) => {
     for (const k of (Array.isArray(knoten) ? knoten : [knoten])) {
       if (!k) continue;
-      if (k.type === Fragment) sammle(k.props.children);
+      // Auch eine mit .map() gebaute Reihe ist ein eigenes Array. Stand sie
+      // neben anderen Zeilen, zählte sie als EINE — die Übungen eines Blocks
+      // klebten ohne Trennlinie aneinander (23.12.2026).
+      if (Array.isArray(k)) sammle(k);
+      else if (k.type === Fragment) sammle(k.props.children);
       else items.push(k);
     }
   };
@@ -7573,7 +7637,10 @@ function IOSListRow({ onClick, children, trailing, leading, className = '' }) {
       className={'w-full text-left px-4 py-3.5 flex items-center gap-3 active:bg-[#D1D1D6]/40 transition ' + (onClick ? 'cursor-pointer ' : '') + className}>
       {leading}
       <div className="flex-1 min-w-0">{children}</div>
-      {trailing !== undefined ? trailing : <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />}
+      {/* Der Pfeil verspricht „hier geht es weiter" — nur zeigen, wenn das
+          stimmt. Bis zum 23.12.2026 stand er auch an reinen Anzeigezeilen. */}
+      {trailing !== undefined ? trailing
+        : onClick ? <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" /> : null}
     </div>
   );
 }
@@ -20534,15 +20601,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
         </IOSList>
 
         {/* Zeit oder geklappt — nie beides. Die Wahl bleibt am Block haengen. */}
-        <div className="bg-[#E9E9EB] rounded-xl p-1 flex gap-1">
-          {[['zeit', t('block.modeTime')], ['geklappt', t('block.modeOk')]].map(([wert, titel]) => (
-            <button key={wert} onClick={() => modusWechseln(wert)}
-              className={'flex-1 py-2 rounded-[9px] text-[14px] font-medium transition '
-                + (modus === wert ? 'bg-white text-[#1C1C1E] shadow-sm' : 'text-[#3C3C43]')}>
-              {titel}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl value={modus} onChange={modusWechseln}
+          options={[['zeit', t('block.modeTime')], ['geklappt', t('block.modeOk')]]} />
 
         {modus === 'zeit' ? (
         /* Stoppuhr */
@@ -20551,7 +20611,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
               stoppt, tippt die Zeit dort hinein, wo sie steht — ein zweites
               Feld darunter war eine Zeile zu viel.
               (Ruben, 21.12.2026: „ohne ein extra Feld da unten".) */}
-          <div className="px-4 pt-5 pb-3 text-center">
+          <div>
+          <div className="px-4 pt-5 pb-4 text-center">
             {laeuft ? (
               <div className="text-[54px] leading-none font-semibold tabular-nums text-[#FF9500]">
                 {zeitText(uhr, true)}
@@ -20599,6 +20660,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
               <RotateCcw size={20} />
             </button>
           </div>
+          </div>
           {block.targetSec != null && (
             <div className="px-4 py-3 flex items-center gap-3">
               <label className="text-[15px] text-[#3C3C43] flex-1">{t('block.targetTime')}</label>
@@ -20620,6 +20682,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
            erfassen".) */
         <IOSList header={t('block.ofBlock')}
           footer={versuche.length > 1 ? t('block.manyHint', { n: versuche.length }) : t('block.rideHint')}>
+          <div>
           <div className="px-4 pt-4 pb-3 grid grid-cols-2 gap-3">
             {[['success', t('block.worked')], ['fail', t('block.failed')]].map(([rolle, titel]) => {
               const ui = catUi(rolle);
@@ -20653,6 +20716,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
               className="text-[13px] text-[#8E8E93] disabled:opacity-40 active:opacity-60">
               {t('log.removeLast')}
             </button>
+          </div>
           </div>
         </IOSList>
         )}
@@ -20723,11 +20787,13 @@ function BlockBilanzBlatt({ bilanz, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 artcyc-hintergrund"
       onClick={onClose}>
-      <div className="bg-[#F2F2F7] rounded-3xl sm:rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl"
+      {/* ⚠️ NICHT `bg-[#F2F2F7]`: das ist die Farbe der SEITE und bringt den
+          Fahrer als Wasserzeichen mit — der schien durch das Blatt. */}
+      <div className="card-surface rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl artcyc-blatt"
         onClick={ev => ev.stopPropagation()}>
-        <div className="px-5 pt-5 pb-4 text-center bg-white">
+        <div className="px-5 pt-6 pb-5 text-center">
           <div className="text-[13px] text-[#8E8E93] truncate mb-1">{bilanz.name}</div>
           <div className="text-[46px] font-semibold tabular-nums leading-none">
             {bilanz.zeit != null ? zeitText(bilanz.zeit, true) : `${bilanz.geklappt}/${bilanz.gesamt}`}
@@ -20744,7 +20810,7 @@ function BlockBilanzBlatt({ bilanz, onClose }) {
           )}
         </div>
 
-        <div className="bg-white mt-3">
+        <div className="mx-4 rounded-2xl bg-slate-100/50 overflow-hidden">
           {bilanz.zeit != null ? (<>
             <Zeile titel={t('block.bilanz.vsAvg')} massstab={bilanz.schnitt10} />
             <Zeile titel={t('block.best')} massstab={bilanz.bestzeit} />

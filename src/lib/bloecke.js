@@ -57,20 +57,19 @@ export function zeitAbweichung(sek) {
   return (sek < 0 ? '−' : '+') + zeitText(Math.abs(sek), true);
 }
 
-/** Eingetipptes „45", „1:30" oder „1:30,5" → Sekunden. null, wenn leer/unlesbar. */
+/**
+ * Eingetipptes „45", „1:30" oder „1:30,5" → Sekunden. null, wenn leer/unlesbar.
+ *
+ * Null und negative Zeiten gelten als unlesbar: „0" oder „-5" ließ sich bis zum
+ * 23.12.2026 sichern und stand dann als „–" in der Liste.
+ */
 export function zeitLesen(roh) {
   const t = String(roh || '').trim().replace(',', '.');
   if (!t) return null;
   const teile = t.split(':');
-  if (teile.length === 1) {
-    const v = Number(teile[0]);
-    return Number.isFinite(v) ? v : null;
-  }
-  if (teile.length === 2) {
-    const m = Number(teile[0]), s = Number(teile[1]);
-    return (Number.isFinite(m) && Number.isFinite(s)) ? m * 60 + s : null;
-  }
-  return null;
+  if (teile.length > 2 || teile.some(x => !/^\d+(\.\d*)?$|^\.\d+$/.test(x.trim()))) return null;
+  const sek = teile.length === 1 ? Number(teile[0]) : Number(teile[0]) * 60 + Number(teile[1]);
+  return Number.isFinite(sek) && sek > 0 ? sek : null;
 }
 
 // === Übungen eines Blocks auflösen ===

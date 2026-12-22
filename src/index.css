@@ -214,6 +214,7 @@ html[data-theme="dark"] .bg-slate-900                     { background-color: rg
 /* ---------- Text ---------- */
 html[data-theme="dark"] .text-slate-900,
 html[data-theme="dark"] .text-black,
+html[data-theme="dark"] .text-\[\#1C1C1E\],
 html[data-theme="dark"] .text-\[\#000\]                   { color: #fff !important; }
 html[data-theme="dark"] .text-slate-800                   { color: rgba(235,235,245,0.95) !important; }
 html[data-theme="dark"] .text-slate-700,
@@ -228,6 +229,21 @@ html[data-theme="dark"] .text-\[\#C7C7CC\]                { color: rgba(235,235,
 /* ---------- Borders / Divider ---------- */
 html[data-theme="dark"] .border-slate-100                 { border-color: rgba(255,255,255,0.06) !important; }
 html[data-theme="dark"] .border-slate-200                 { border-color: rgba(255,255,255,0.10) !important; }
+/* Am 23.12.2026 nachgetragen: diese Klassen kamen mit den Blöcken und dem
+   Papierkorb dazu, standen aber nie hier. Folge: die gestoppte Zeit im
+   Block-Lauf war dunkel auf dunkel — unsichtbar —, und Trennlinien leuchteten
+   weiss. Wer eine NEUE feste Farbe ins JSX schreibt, trägt sie hier ein. */
+html[data-theme="dark"] .border-\[\#E5E5EA\],
+html[data-theme="dark"] .border-\[\#E5E5EA\]\/60          { border-color: rgba(255,255,255,0.10) !important; }
+/* Die Trennlinie aller Listen. 40 % Hellgrau war auf Weiss eine Haarlinie, auf
+   der dunklen Karte ein greller Strich. */
+html[data-theme="dark"] .border-\[\#C6C6C8\]\/40,
+html[data-theme="dark"] .border-\[\#C6C6C8\]\/30          { border-color: rgba(255,255,255,0.09) !important; }
+html[data-theme="dark"] .divide-\[\#C6C6C8\]\/40 > :not([hidden]) ~ :not([hidden]),
+html[data-theme="dark"] .divide-\[\#C6C6C8\]\/30 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255,255,255,0.09) !important; }
+html[data-theme="dark"] .border-\[\#C7C7CC\]              { border-color: rgba(255,255,255,0.28) !important; }
+html[data-theme="dark"] .border-slate-200\/50             { border-color: rgba(255,255,255,0.08) !important; }
+html[data-theme="dark"] .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255,255,255,0.06) !important; }
 html[data-theme="dark"] .border-slate-200\/60             { border-color: rgba(255,255,255,0.08) !important; }
 html[data-theme="dark"] .border-slate-200\/30             { border-color: rgba(255,255,255,0.05) !important; }
 html[data-theme="dark"] .border-slate-300                 { border-color: rgba(255,255,255,0.16) !important; }
@@ -235,6 +251,13 @@ html[data-theme="dark"] .border-slate-300                 { border-color: rgba(2
 /* ---------- Akzent-Backgrounds (Pastell → glow) ---------- */
 html[data-theme="dark"] .bg-amber-50,
 html[data-theme="dark"] .bg-amber-50\/80                  { background-color: rgba(255,159,10,0.18) !important; }
+html[data-theme="dark"] .bg-amber-50\/70                  { background-color: rgba(255,159,10,0.16) !important; }
+html[data-theme="dark"] .bg-amber-100\/60                 { background-color: rgba(255,159,10,0.20) !important; }
+html[data-theme="dark"] .bg-orange-100                    { background-color: rgba(255,159,10,0.26) !important; }
+html[data-theme="dark"] .bg-red-50,
+html[data-theme="dark"] .bg-\[\#FFF2F2\],
+html[data-theme="dark"] .bg-rose-50\/60                   { background-color: rgba(255,69,58,0.18) !important; }
+html[data-theme="dark"] .border-\[\#FFD0D0\]              { border-color: rgba(255,69,58,0.35) !important; }
 html[data-theme="dark"] .bg-amber-100                     { background-color: rgba(255,159,10,0.26) !important; }
 html[data-theme="dark"] .bg-emerald-50,
 html[data-theme="dark"] .bg-emerald-50\/80                { background-color: rgba(48,209,88,0.18) !important; }
@@ -306,7 +329,9 @@ html[data-theme="dark"] .border-violet-200                { border-color: rgba(1
 /* Akzent-Text — heller fürs dunkle Umfeld */
 html[data-theme="dark"] .text-amber-700,
 html[data-theme="dark"] .text-amber-800,
-html[data-theme="dark"] .text-amber-900                   { color: #FF9F0A !important; }
+html[data-theme="dark"] .text-amber-900,
+html[data-theme="dark"] .text-amber-700\/70,
+html[data-theme="dark"] .text-orange-700                  { color: #FF9F0A !important; }
 html[data-theme="dark"] .text-emerald-600,
 html[data-theme="dark"] .text-emerald-700,
 html[data-theme="dark"] .text-emerald-800,
@@ -314,13 +339,16 @@ html[data-theme="dark"] .text-emerald-900                 { color: #30D158 !impo
 html[data-theme="dark"] .text-rose-600,
 html[data-theme="dark"] .text-rose-700,
 html[data-theme="dark"] .text-rose-800,
-html[data-theme="dark"] .text-rose-900                    { color: #FF453A !important; }
+html[data-theme="dark"] .text-rose-900,
+html[data-theme="dark"] .text-rose-700\/90,
+html[data-theme="dark"] .text-\[\#C62828\]                { color: #FF453A !important; }
 html[data-theme="dark"] .text-sky-600,
 html[data-theme="dark"] .text-sky-700,
 html[data-theme="dark"] .text-sky-800,
 html[data-theme="dark"] .text-sky-900                     { color: #0A84FF !important; }
 html[data-theme="dark"] .text-violet-700,
 html[data-theme="dark"] .text-purple-700,
+html[data-theme="dark"] .text-violet-800,
 html[data-theme="dark"] .text-purple-800                  { color: #BF5AF2 !important; }
 
 /* ---------- Hover / Active ---------- */

@@ -278,30 +278,35 @@ function seed() {
     user_data_snapshots: [{ user_id: ME, updated_at: now, data: {
       migrated_to_tables: true, athletes: [], programs: [], sessions: [], exercises: [], competitions: [], trainingPlans: [],
     } }],
-    // Fünf gefahrene Block-Durchläufe, damit die Liste Kennzahlen zeigt
-    // (Bestzeit, Schnitt, Quote) statt nur den leeren Zustand.
+    // Block-Durchläufe — dieselben 15 wie in der iPhone-Demo (AppData.swift).
+    //
+    // ⚠️ Die Menge ist Absicht: die Übersicht nach einem Lauf erscheint erst ab
+    // zehn Wertungen. Mit den drei Läufen, die hier bis zum 23.12.2026 standen,
+    // war sie im Web gar nicht prüfbar — und wurde deshalb nie angesehen.
+    // „Anfang" hat zehn (Übersicht kommt), „Schluss" fünf (Übersicht kommt nicht).
+    // KEIN Lauf trägt `entries`: so schreibt das Erfassen seit dem 21.12.2026.
     block_runs: [
-      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
-        block_id: 'b1', block_name: 'Anfang', date: isoDaysAgo(2), seconds: 43.2, target_seconds: 45,
-        entries: [{ cross: 1 }, {}, {}], ok: true, notes: '', created_by: ME,
-        created_at: new Date(Date.now() - 2 * 86400000).toISOString(), deleted_at: null },
-      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
-        block_id: 'b1', block_name: 'Anfang', date: isoDaysAgo(6), seconds: 47.9, target_seconds: 45,
-        entries: [], ok: false, notes: 'Steiger gewackelt', created_by: ME,
-        created_at: new Date(Date.now() - 6 * 86400000).toISOString(), deleted_at: null },
-      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
-        block_id: 'b1', block_name: 'Anfang', date: isoDaysAgo(9), seconds: 45.5, target_seconds: 45,
-        entries: [{}, { circle: 1 }, { wave: 1 }], ok: false, notes: '', created_by: ME,
-        created_at: new Date(Date.now() - 9 * 86400000).toISOString(), deleted_at: null },
-      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
-        block_id: 'b2', block_name: 'Schluss', date: isoDaysAgo(3), seconds: 36.8, target_seconds: 38,
-        entries: [], ok: true, notes: '', created_by: ME,
-        created_at: new Date(Date.now() - 3 * 86400000).toISOString(), deleted_at: null },
-      { id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
-        block_id: 'b2', block_name: 'Schluss', date: isoDaysAgo(11), seconds: null, target_seconds: 38,
-        entries: [], ok: true, notes: 'ohne Uhr gefahren', created_by: ME,
-        created_at: new Date(Date.now() - 11 * 86400000).toISOString(), deleted_at: null },
-    ],
+      ['b1', 'Anfang', 2, 41.8, 45, true],
+      ['b1', 'Anfang', 5, 42.4, 45, true],
+      ['b1', 'Anfang', 9, 43.2, 45, true, 'sauber durch'],
+      ['b1', 'Anfang', 13, 44.1, 45, true],
+      ['b1', 'Anfang', 17, 45.5, 45, false, 'Steiger gewackelt'],
+      ['b1', 'Anfang', 23, 44.8, 45, true],
+      ['b1', 'Anfang', 30, 46.3, 45, false],
+      ['b1', 'Anfang', 37, 47.1, 45, true],
+      ['b1', 'Anfang', 45, 47.9, 45, false],
+      ['b1', 'Anfang', 58, 49.0, 45, false],
+      ['b2', 'Schluss', 3, 36.8, 38, true],
+      ['b2', 'Schluss', 8, 37.2, 38, true],
+      ['b2', 'Schluss', 16, 38.6, 38, false],
+      ['b2', 'Schluss', 27, 37.9, 38, true],
+      ['b2', 'Schluss', 41, null, 38, true, 'ohne Uhr gefahren'],
+    ].map(([block, name, tage, sek, soll, ok, notiz = '']) => ({
+      id: uuid(), athlete_id: A1, program_id: 'p0000000-0000-4000-8000-000000000001',
+      block_id: block, block_name: name, date: isoDaysAgo(tage), seconds: sek,
+      target_seconds: soll, entries: [], ok, notes: notiz, created_by: ME,
+      created_at: new Date(Date.now() - tage * 86400000).toISOString(), deleted_at: null,
+    })),
     clubs: [{ id: uuid(), name: 'RKV Denkendorf', normalized: 'rkv denkendorf', usage_count: 5 }],
     uci_exercises: [],          // leer → App nimmt das eingebaute Reglement
     // Grundübungen — die Ebene über dem Reglement. Ohne sie wäre im Demo
