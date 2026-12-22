@@ -223,3 +223,50 @@ export function blockModusMerken(id, modus) {
   try { localStorage.setItem(MODUS_KEY + id, modus === 'geklappt' ? 'geklappt' : 'zeit'); }
   catch { /* localStorage evtl. blockiert */ }
 }
+
+/**
+ * Ab so vielen Wertungen davor lohnt der Vergleich nach einem Lauf.
+ *
+ * Ruben am 19.12.2026: „Das Ganze aber erst, wenn man 10 Wertungen hat."
+ */
+export const BILANZ_SCHWELLE = 10;
+
+/**
+ * Was ein frisch gesicherter Lauf gegen die Läufe davor hergibt — oder null,
+ * wenn es noch zu wenig zu vergleichen gibt.
+ *
+ * Verglichen wird immer gegen den Stand VOR diesem Lauf: sonst zöge die neue
+ * Zeit den Schnitt mit, gegen den sie sich messen soll.
+ *
+ * @param vorher Die Läufe dieses Blocks VOR dem neuen, jüngster zuerst.
+ */
+export function blockBilanz({ vorher = [], name = '', sollzeit = null,
+                              zeit = null, versuche = [] } = {}) {
+  if (zeit != null) {
+    const zeiten = vorher.map(r => Number(r.seconds))
+      .filter(s => Number.isFinite(s) && s > 0);
+    if (zeiten.length < BILANZ_SCHWELLE) return null;
+    const zehn = zeiten.slice(0, BILANZ_SCHWELLE);
+    return {
+      name, sollzeit, zeit,
+      schnitt10: zehn.reduce((a, b) => a + b, 0) / zehn.length,
+      bestzeit: Math.min(...zeiten),
+      letzte: zeiten[0],
+      neueBestzeit: zeit < Math.min(...zeiten),
+      geklappt: null, gesamt: null, quote10: null,
+      wertungen: zeiten.length,
+    };
+  }
+  if (!versuche.length) return null;
+  const beurteilt = vorher.map(r => r.ok).filter(v => v === true || v === false);
+  if (beurteilt.length < BILANZ_SCHWELLE) return null;
+  const zehn = beurteilt.slice(0, BILANZ_SCHWELLE);
+  return {
+    name, sollzeit, zeit: null,
+    schnitt10: null, bestzeit: null, letzte: null, neueBestzeit: false,
+    geklappt: versuche.filter(v => v === 'success').length,
+    gesamt: versuche.length,
+    quote10: zehn.filter(Boolean).length / zehn.length,
+    wertungen: beurteilt.length,
+  };
+}

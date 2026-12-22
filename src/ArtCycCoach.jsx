@@ -25,7 +25,7 @@ import { STATUS } from './ui/tokens.js';
 import { submitFeedback, getFeedback, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, fileToBase64 } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
-import { blockId, zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt,
+import { blockId, zeitText, zeitAbweichung, zeitLesen, blockBilanz, blockUebungen, blockIntakt,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken } from './lib/bloecke.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
@@ -20264,6 +20264,9 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   const [notiz, setNotiz] = useState('');
   const [sichert, setSichert] = useState(false);
   const [fehler, setFehler] = useState('');
+  // Die kurze Übersicht nach dem Sichern — steht nur, wenn es genug zu
+  // vergleichen gibt.
+  const [bilanz, setBilanz] = useState(null);
 
   // Alle Blöcke, die zum gewählten Sportler gehören.
   const verfuegbar = useMemo(() => {
@@ -20324,6 +20327,12 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
     setSichert(true); setFehler('');
     // Läuft die Uhr noch, zählt der Stand in diesem Moment.
     const sek = sekunden != null ? sekunden : (laeuft ? uhr : null);
+    // Die Maßstäbe für die Bilanz stammen vom Stand VOR diesem Lauf — jüngster
+    // zuerst, genau wie die Liste der Durchläufe sie zeigt.
+    const vorher = (data.blockRuns || [])
+      .filter(r => r.block_id === block.id)
+      .slice().sort((x, y) => (y.date || '').localeCompare(x.date || '')
+        || (y.created || '').localeCompare(x.created || ''));
     const neu = (werte) => ({
       id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : uid(),
       athlete_id: athleteId,
@@ -20367,7 +20376,14 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
       for (const lauf of laeufe) onBlockRunChanged({ ...lauf, created_at: jetzt });
     }
     setSichert(false);
-    onDone();
+    // Erst ab zehn Wertungen gibt es etwas zu vergleichen; davor geht es wie
+    // bisher direkt zurück.
+    const b = blockBilanz({
+      vorher, name: block.name || t('block.ofBlock'), sollzeit: block.targetSec ?? null,
+      zeit: modus === 'zeit' ? sek : null,
+      versuche: modus === 'zeit' ? [] : versuche,
+    });
+    if (b) setBilanz(b); else onDone();
   };
 
   // Einen Block wegnehmen: beim freien Block samt seiner Huelle, beim
@@ -20666,6 +20682,94 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
           className="w-full py-3.5 rounded-2xl text-[16px] font-semibold text-white bg-[#FF9500] active:opacity-80 disabled:opacity-30">
           {sichert ? '…' : t('block.save')}
         </button>
+      </div>
+
+      {/* Die Bilanz liegt über der Fahr-Seite: sie gehört zu dem Lauf, der
+          eben gesichert wurde. Weg damit heißt weg von hier. */}
+      {bilanz && <BlockBilanzBlatt bilanz={bilanz} onClose={() => { setBilanz(null); onDone(); }} />}
+    </div>
+  );
+}
+
+/**
+ * Was nach dem Sichern kurz zu sehen ist: wie dieser Lauf dasteht.
+ *
+ * Ruben am 19.12.2026: „in dem Moment, wo man einen Block abschließt mit der
+ * Zeit, dass man wie so eine kurze Übersicht sieht, wie man im Vergleich ist,
+ * zum Beispiel zum Schnitt +3 … Das Ganze aber erst, wenn man 10 Wertungen
+ * hat." Spiegel von BlockBilanzView.
+ */
+function BlockBilanzBlatt({ bilanz, onClose }) {
+  const { t } = useI18n();
+  useZurueckSchliesst(true, onClose);
+
+  // Ein Maßstab, die Zahl dahinter, und wie weit dieser Lauf daneben liegt.
+  const Zeile = ({ titel, massstab }) => {
+    if (massstab == null || !(massstab > 0) || bilanz.zeit == null) return null;
+    const d = bilanz.zeit - massstab;
+    const gleich = Math.abs(d) < 0.05;
+    return (
+      <div className="px-4 py-3 flex items-center gap-3 border-t border-[#E5E5EA] first:border-t-0">
+        <span className="text-[15px] text-[#3C3C43] flex-1">{titel}</span>
+        <span className="text-[15px] text-[#8E8E93] tabular-nums">{zeitText(massstab, true)}</span>
+        {/* Ampelmitte auf einer Zahl: langsamer = rot, schneller = grün.
+            Gleichstand bleibt grau, sonst färbte sich eine Null. */}
+        <span className={'text-[13px] font-semibold tabular-nums w-[62px] text-right '
+          + (gleich ? 'text-[#8E8E93]' : d > 0 ? 'text-[#FF3B30]' : 'text-[#34C759]')}>
+          {gleich ? '±0,0' : zeitAbweichung(d)}
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+      onClick={onClose}>
+      <div className="bg-[#F2F2F7] rounded-3xl sm:rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl"
+        onClick={ev => ev.stopPropagation()}>
+        <div className="px-5 pt-5 pb-4 text-center bg-white">
+          <div className="text-[13px] text-[#8E8E93] truncate mb-1">{bilanz.name}</div>
+          <div className="text-[46px] font-semibold tabular-nums leading-none">
+            {bilanz.zeit != null ? zeitText(bilanz.zeit, true) : `${bilanz.geklappt}/${bilanz.gesamt}`}
+          </div>
+          {bilanz.zeit == null && (
+            <div className="text-[13px] text-[#8E8E93] mt-1">{t('block.worked')}</div>
+          )}
+          {bilanz.neueBestzeit && (
+            // Die einzige Stelle, an der die Bilanz jubelt — und sie steht
+            // neben der Zahl, nicht auf ihr.
+            <div className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#34C759]">
+              <Trophy size={15} /> {t('block.bilanz.newBest')}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white mt-3">
+          {bilanz.zeit != null ? (<>
+            <Zeile titel={t('block.bilanz.vsAvg')} massstab={bilanz.schnitt10} />
+            <Zeile titel={t('block.best')} massstab={bilanz.bestzeit} />
+            <Zeile titel={t('block.bilanz.vsLast')} massstab={bilanz.letzte} />
+            <Zeile titel={t('block.targetTime')} massstab={bilanz.sollzeit} />
+          </>) : (
+            <div className="px-4 py-3 flex items-center gap-3">
+              <span className="text-[15px] text-[#3C3C43] flex-1">{t('block.bilanz.vsRate')}</span>
+              <span className="text-[15px] text-[#8E8E93] tabular-nums">
+                {Math.round(bilanz.quote10 * 100)} %
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="px-5 py-3 text-[12px] text-[#8E8E93] leading-snug">
+          {t('block.bilanz.hint', { n: bilanz.wertungen })}
+        </div>
+
+        <div className="px-4 pb-4">
+          <button onClick={onClose}
+            className="w-full py-3 rounded-2xl text-[16px] font-semibold text-white bg-[#FF9500] active:opacity-80">
+            {t('common.done')}
+          </button>
+        </div>
       </div>
     </div>
   );
