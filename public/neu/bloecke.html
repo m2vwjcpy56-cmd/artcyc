@@ -227,7 +227,7 @@
       ArtCyc — Kunstrad Coach.
       <a href="https://artcyc.app" style="color:#8E8E93; text-decoration:underline;">artcyc.app</a>
     </p>
-    <p style="margin:10px 0 0 0; font-size:12px; line-height:19px; color:#6B7280;">
+    <p id="mailfuss" style="margin:10px 0 0 0; font-size:12px; line-height:19px; color:#6B7280;">
       Du bekommst diese Nachricht, weil du ein ArtCyc-Konto hast.
       <a href="{{abmelden}}" style="color:#6B7280; text-decoration:underline;">Keine Nachrichten mehr</a>
     </p>
@@ -236,5 +236,16 @@
 </table>
 </td></tr>
 </table>
+
+<!-- ⚠️ Diese Datei ist ZWEIERLEI: die Webseite unter /neu/bloecke UND der
+     Rundbrief. Der Abmelde-Hinweis gehört nur in die Mail — im Browser ist
+     {{abmelden}} ein toter Link, weil ihn dort niemand ersetzt. In einer Mail
+     läuft kein JavaScript, also bleibt er dort stehen; im Browser nicht. -->
+<script>
+  (function () {
+    var fuss = document.getElementById('mailfuss');
+    if (fuss) fuss.style.display = 'none';
+  })();
+</script>
 </body>
 </html>
