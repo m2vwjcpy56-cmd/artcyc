@@ -61,6 +61,10 @@
       "destination": "/zaehlbrett/index.html"
     },
     {
+      "source": "/neu/bloecke",
+      "destination": "/neu/bloecke.html"
+    },
+    {
       "source": "/ski",
       "destination": "/ski.html"
     },
