@@ -5404,6 +5404,7 @@ function usePullToRefresh(onRefresh, enabled = true) {
 const VIEW_PFADE = {
   dashboard: '',
   training: 'training',
+  trainingwahl: 'erfassen-waehlen',
   erfassen: 'erfassen',
   blockfahren: 'blockfahren',
   blockdurchlaeufe: 'blockdurchlaeufe',
@@ -5632,6 +5633,9 @@ export default function App() {
   // Übung, die nach einem Ansichtswechsel direkt im Detail geöffnet werden soll
   // (z. B. Tipp auf eine Übung im Trainings-Rückblick auf dem Dashboard).
   const [focusExerciseId, setFocusExerciseId] = useState(null);
+  // Was in der gemeinsamen Auswahl angetippt wurde (Konzept vom 21.12.2026).
+  const [wahlUebung, setWahlUebung] = useState(null);
+  const [wahlBlock, setWahlBlock] = useState(null);
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -7102,7 +7106,7 @@ export default function App() {
   // oben. „einstellungen", „sportler", „rueckmeldungen" und „gruppen" stehen
   // bewusst nicht drin — die gehören dem Konto, nicht einem Sportler (und die
   // Rückmeldungen haben ihren eigenen Streifen).
-  const sportlerSeiten = ['dashboard', 'training', 'erfassen', 'blockfahren', 'blockdurchlaeufe', 'blockstats', 'trainingsplan',
+  const sportlerSeiten = ['dashboard', 'training', 'trainingwahl', 'erfassen', 'blockfahren', 'blockdurchlaeufe', 'blockstats', 'trainingsplan',
                           'uebungen', 'wettkampf', 'mauteimport', 'export'];
 
   // View dispatcher
@@ -7122,8 +7126,14 @@ export default function App() {
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
-  else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} onDone={() => setView('training')} />;
-  else if (view === 'blockfahren') viewEl = <BlockFahren data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
+  // Die gemeinsame Auswahl vor dem Erfassen. Sie merkt sich nichts — was
+  // gewählt wurde, reicht sie als `preselect` an die passende Ansicht weiter.
+  else if (view === 'trainingwahl') viewEl = <TrainingWahl data={effectiveData} selectedAthleteId={selectedAthleteId}
+    onUebung={(ex) => { setWahlUebung(ex.id); setWahlBlock(null); setView('erfassen'); }}
+    onBlock={(paar) => { setWahlBlock(paar); setWahlUebung(null); setView('blockfahren'); }}
+    onDone={() => setView('training')} />;
+  else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} preselect={wahlUebung} onDone={() => { setWahlUebung(null); setView('training'); }} />;
+  else if (view === 'blockfahren') viewEl = <BlockFahren data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={() => setView('blockdurchlaeufe')} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
@@ -8787,8 +8797,9 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
           onClose={() => setErfassenOpen(false)}
           message="Was möchtest du erfassen?"
           actions={[
-            { icon: Dumbbell, label: 'Wiederholung erfassen', sublabel: 'Geklappt / nicht — fürs Training', onClick: () => setView('erfassen') },
-            { icon: Layers, label: 'Block fahren', sublabel: 'Teil des Programms am Stück — Zeit und Abzüge', onClick: () => setView('blockfahren') },
+            // EIN Einstieg für Übungen UND Blöcke — die Auswahl stellt die
+            // Weiche (Konzept vom 21.12.2026, Variante C).
+            { icon: Dumbbell, label: 'Training erfassen', sublabel: 'Übung oder Block — die Auswahl entscheidet', onClick: () => setView('trainingwahl') },
             ...(onNewRueckmeldung ? [{ icon: MessageCircle, label: t('dash.addFeedback'), sublabel: t('fb.problem') + ' · ' + t('fb.advice'), onClick: () => onNewRueckmeldung() }] : []),
           ]}
         />
@@ -10878,8 +10889,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
           onClose={() => setErfassenOpen(false)}
           message="Was möchtest du erfassen?"
           actions={[
-            { icon: Dumbbell, label: 'Wiederholung erfassen', sublabel: 'Versuche einer Übung — Geklappt / Nicht', onClick: () => setView('erfassen') },
-            { icon: Layers, label: 'Block fahren', sublabel: 'Teil des Programms am Stück — Zeit und Abzüge', onClick: () => setView('blockfahren') },
+            { icon: Dumbbell, label: 'Training erfassen', sublabel: 'Übung oder Block — die Auswahl entscheidet', onClick: () => setView('trainingwahl') },
             { icon: FileText, label: 'Trainingsprogramm erfassen', sublabel: 'Ganzes Programm mit Abzügen werten', onClick: () => { setRunPdf(null); setRunEditorOpen(true); } },
             // PDF ist ein eigener Weg: Datei direkt hier wählen, der Editor
             // importiert sie beim Öffnen (vorher öffnete beides nur das Formular).
@@ -20228,15 +20238,17 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
  *
  * Spiegel von BlockRideView (ErfassenView.swift).
  */
-function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId = null, onBlockRunChanged = null }) {
+function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId = null, onBlockRunChanged = null, preselect = null }) {
   const { t } = useI18n();
   const athleteId = selectedAthleteId || null;
   // „Block anlegen muss gleich hier gehen." (Ruben, 21.12.2026)
   const [anlegen, setAnlegen] = useState(false);
   const [bearbeiten, setBearbeiten] = useState(null);
   const [loeschen, setLoeschen] = useState(null);
-  const [blockId_, setBlockId] = useState(null);
-  const [programId, setProgramId] = useState(null);
+  // `preselect` kommt aus der gemeinsamen Auswahl: dann geht der Block gleich
+  // auf, statt noch einmal in der Liste zu stehen.
+  const [blockId_, setBlockId] = useState(preselect ? preselect.block.id : null);
+  const [programId, setProgramId] = useState(preselect ? preselect.programm.id : null);
   const [laeuft, setLaeuft] = useState(false);
   const [startZeit, setStartZeit] = useState(null);
   const [verstrichen, setVerstrichen] = useState(0);
@@ -21229,7 +21241,140 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
   );
 }
 
-function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null }) {
+/**
+ * Die gemeinsame Auswahl vor dem Erfassen: Blöcke UND Übungen in einer Liste.
+ *
+ * Konzept vom 21.12.2026, Variante C — es gibt bewusst KEINEN Reiter „Übung |
+ * Block". Was man wählt, entscheidet, welche Erfassung aufgeht; der häufigste
+ * Fall (eine Übung, dreimal probiert) bleibt damit genauso kurz wie vorher.
+ * Ruben am 22.12.: „zuletzt benutzte zuerst."
+ *
+ * Spiegel von `ExercisePicker` in ErfassenView.swift.
+ */
+function TrainingWahl({ data, selectedAthleteId = null, onUebung, onBlock, onDone }) {
+  const { t } = useI18n();
+  const [suche, setSuche] = useState('');
+  const q = suche.trim().toLowerCase();
+
+  const uebungen = useMemo(() =>
+    exercisesForAthlete(data.exercises || [], selectedAthleteId).filter(e => e.active),
+    [data.exercises, selectedAthleteId]);
+
+  const bloecke = useMemo(() => {
+    const raus = [];
+    for (const p of (data.programs || [])) {
+      if (p.athlete_id && selectedAthleteId && p.athlete_id !== selectedAthleteId) continue;
+      for (const b of (p.blocks || [])) raus.push({ programm: p, block: b });
+    }
+    return raus;
+  }, [data.programs, selectedAthleteId]);
+
+  // Wann zuletzt benutzt — je Übung aus den Sessions, je Block aus den Läufen.
+  const zuletzt = useMemo(() => {
+    const u = new Map(), b = new Map();
+    for (const s of (data.sessions || [])) {
+      if (!s.exerciseId || !s.date) continue;
+      if ((u.get(s.exerciseId) || '') < s.date) u.set(s.exerciseId, s.date);
+    }
+    for (const r of (data.blockRuns || [])) {
+      if (!r.block_id || !r.date) continue;
+      if ((b.get(r.block_id) || '') < r.date) b.set(r.block_id, r.date);
+    }
+    return { u, b };
+  }, [data.sessions, data.blockRuns]);
+
+  // Gemischt, neueste zuerst, höchstens acht.
+  const letzte = useMemo(() => {
+    const alle = [];
+    for (const e of uebungen) {
+      const d = zuletzt.u.get(e.id);
+      if (d) alle.push({ art: 'uebung', id: e.id, datum: d, uebung: e });
+    }
+    for (const paar of bloecke) {
+      const d = zuletzt.b.get(paar.block.id);
+      if (d) alle.push({ art: 'block', id: paar.block.id, datum: d, ...paar });
+    }
+    return alle.sort((x, y) => y.datum.localeCompare(x.datum)).slice(0, 8);
+  }, [uebungen, bloecke, zuletzt]);
+
+  // ⚠️ Beim Suchen zählt NICHT, was oben in „Zuletzt verwendet" steht — der
+  // Abschnitt ist dann ausgeblendet, und ein gerade gefahrener Block wäre
+  // sonst über die Suche gar nicht mehr zu finden.
+  const obenDrin = q ? new Set() : new Set(letzte.map(x => x.art + x.id));
+  const passt = (text) => !q || String(text || '').toLowerCase().includes(q);
+  const restBloecke = bloecke.filter(p => !obenDrin.has('block' + p.block.id) && passt(p.block.name));
+  const restUebungen = uebungen
+    .filter(e => !obenDrin.has('uebung' + e.id)
+      && (passt(localizedExerciseName(e)) || passt(e.uci_code)))
+    .sort((a, b) => localizedExerciseName(a).localeCompare(localizedExerciseName(b), 'de'));
+
+  const blockZeile = (paar) => (
+    <IOSListRow key={'b' + paar.block.id} onClick={() => onBlock(paar)}
+      trailing={<ChevronRight size={16} className="text-[#C7C7CC]" />}>
+      <div className="flex items-center gap-2.5 min-w-0">
+        <Layers size={17} className="text-[#FF9500] shrink-0" />
+        <div className="min-w-0">
+          <div className="text-[15px] truncate">{paar.block.name || t('block.ofBlock')}</div>
+          <div className="text-[12px] text-[#8E8E93] truncate">
+            {[(istBlockHuelle(paar.programm) ? t('block.freeform') : (paar.programm.name || '')),
+              t('block.exCount', { n: (paar.block.codes || []).length })]
+              .filter(Boolean).join(' · ')}
+          </div>
+        </div>
+      </div>
+    </IOSListRow>
+  );
+  const uebungsZeile = (e) => (
+    <IOSListRow key={'u' + e.id} onClick={() => onUebung(e)}
+      trailing={e.uci_code
+        ? <span className="text-[12px] text-[#8E8E93] tabular-nums">{e.uci_code}</span>
+        : <ChevronRight size={16} className="text-[#C7C7CC]" />}>
+      <div className="flex items-center gap-2.5 min-w-0">
+        <Dumbbell size={17} className="text-[#8E8E93] shrink-0" />
+        <span className="text-[15px] truncate">{localizedExerciseName(e)}</span>
+      </div>
+    </IOSListRow>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
+      <div className="max-w-2xl mx-auto space-y-5 pb-10">
+        <header className="flex items-center gap-1 -ml-1">
+          <button onClick={onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
+            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+          </button>
+          <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('pick.title')}</h1>
+        </header>
+
+        <input value={suche} onChange={e => setSuche(e.target.value)}
+          placeholder={t('picker.search')}
+          className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-[15px] outline-none
+                     focus:ring-2 focus:ring-amber-500 placeholder:text-[#C7C7CC]" />
+
+        {!q && letzte.length > 0 && (
+          <IOSList header={t('picker.recent')}>
+            {letzte.map(x => x.art === 'block' ? blockZeile(x) : uebungsZeile(x.uebung))}
+          </IOSList>
+        )}
+        {restBloecke.length > 0 && (
+          <IOSList header={t('block.section')}>{restBloecke.map(blockZeile)}</IOSList>
+        )}
+        {restUebungen.length > 0 && (
+          <IOSList header={letzte.length > 0 && !q ? t('picker.all') : t('picker.exercises')}>
+            {restUebungen.map(uebungsZeile)}
+          </IOSList>
+        )}
+        {q && restBloecke.length === 0 && restUebungen.length === 0 && (
+          <div className="bg-white rounded-2xl p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <div className="text-[15px] text-[#8E8E93]">{t('picker.none')}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null, preselect = null }) {
   const { t } = useI18n();
   // Nur die Übungen dieses Sportlers plus die Konto-Übungen — nicht mehr die
   // gesamte Liste des Kontos (Ruben, 14.12.).
@@ -21279,7 +21424,10 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null 
   }, []);
   // Default-Übung: Entwurf → zuletzt erfasste → häufigst-trainierte → erste der Liste
   const [exerciseId, setExerciseId] = useState(
-    bootDraft?.exerciseId || lastUsedId ||
+    // Was in der gemeinsamen Auswahl angetippt wurde, schlägt alles andere —
+    // auch einen alten Entwurf. Wer gerade „Maute-Sprung" gewählt hat, will
+    // nicht die Übung von vorgestern vorfinden.
+    preselect || bootDraft?.exerciseId || lastUsedId ||
     (exerciseSort.trained[0] && exerciseSort.trained[0].id) ||
     (activeExercises[0] && activeExercises[0].id) || ''
   );
