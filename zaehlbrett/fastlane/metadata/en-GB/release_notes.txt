@@ -1,0 +1,3 @@
+New: Zählbrett now supports more currencies. In Settings under “Currency” you can switch to Swiss franc, British pound, US dollar, Polish złoty, Czech, Danish, Swedish or Norwegian krone or Hungarian forint, each with its own notes and coins. Saved counts keep their currency, in the PDF and in the spreadsheet too.
+
+Also: saved counts are clearer when opened – notes and coins shown separately with count and subtotal, side by side on iPad.

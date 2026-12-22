@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import StoreKit
 
 /// Meldet die eigenen Plugins an.
 ///
@@ -12,6 +13,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(CloudStorePlugin())
         bridge?.registerPluginInstance(AppearancePlugin())
         bridge?.registerPluginInstance(ConfirmPlugin())
+        bridge?.registerPluginInstance(ReviewPlugin())
         // Kein Scroll-Balken am Rand – die Liste ist kurz, er stört nur.
         webView?.scrollView.showsVerticalScrollIndicator = false
         webView?.scrollView.showsHorizontalScrollIndicator = false
@@ -87,6 +89,33 @@ public class ConfirmPlugin: CAPPlugin, CAPBridgedPlugin {
                     : rect
             }
             vc.present(sheet, animated: true)
+        }
+    }
+}
+
+/// Bitte um eine Bewertung im App Store.
+///
+/// iOS entscheidet selbst, ob das Fenster wirklich kommt (höchstens dreimal im
+/// Jahr, nie in TestFlight-Builds). Die Web-Seite ruft das nur nach einigen
+/// gespeicherten Zählungen auf, also wenn die App schon geholfen hat.
+@objc(ReviewPlugin)
+public class ReviewPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ReviewPlugin"
+    public let jsName = "Review"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func request(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            if let scene = self?.bridge?.viewController?.view.window?.windowScene {
+                if #available(iOS 16.0, *) {
+                    AppStore.requestReview(in: scene)
+                } else {
+                    SKStoreReviewController.requestReview(in: scene)
+                }
+            }
+            call.resolve()
         }
     }
 }

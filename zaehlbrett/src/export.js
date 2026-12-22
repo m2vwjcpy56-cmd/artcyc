@@ -9,12 +9,8 @@ import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 
 const isNative = Capacitor.isNativePlatform();
 
-const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
-const fmt = (cents) => eur.format(cents / 100);
-// Für Tabellen: ohne Tausenderpunkt und ohne €-Zeichen, damit Numbers und
-// Excel (deutsch) die Zahl als Zahl erkennen und rechnen können.
-const plain = (cents) => (cents / 100).toFixed(2).replace(".", ",");
-export const denomName = (d) => (d.c >= 100 ? d.c / 100 + " €" : d.c + " ct");
+import { CURRENCY_CODES, getCurrency, formatMoney, plainMoney, denomName } from "./currencies.js";
+// Jede Zählung trägt ihre Währung mit (`cur`), ältere ohne Feld sind Euro.
 
 const pad = (n) => String(n).padStart(2, "0");
 const dateDE = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
@@ -24,15 +20,27 @@ const longDate = (d) =>
   d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 // ---- CSV ----
-export function buildCsv(history, notes, coins) {
-  const denoms = notes.concat(coins);
-  const head = ["Datum", "Uhrzeit", ...denoms.map((d) => "Anzahl " + denomName(d)),
-    "Scheine (€)", "Münzen (€)", "Gesamt (€)", "Wechselgeld (€)", "Einnahmen (€)"];
+// Eine Spalte je Stückelung aller Währungen, die in den Zählungen vorkommen
+// (bei nur Euro also wie bisher). Die Beträge stehen ohne Zeichen da, die
+// Spalte „Währung“ sagt, worin.
+export function buildCsv(history) {
+  const used = CURRENCY_CODES.filter((code) => history.some((h) => getCurrency(h.cur).code === code));
+  const cols = [];
+  used.forEach((code) => {
+    const cur = getCurrency(code);
+    // Bei mehreren Währungen den Code dazu, sonst gäbe es z. B. „10 kr“ doppelt (SEK, NOK).
+    const tag = used.length > 1 ? " (" + code + ")" : "";
+    cur.notes.concat(cur.coins).forEach((d) => cols.push({ code, d, label: "Anzahl " + denomName(cur, d) + tag }));
+  });
+  const head = ["Datum", "Uhrzeit", "Währung", ...cols.map((x) => x.label),
+    "Scheine", "Münzen", "Gesamt", "Wechselgeld", "Einnahmen"];
   const rows = history.map((h) => {
+    const cur = getCurrency(h.cur);
     const d = new Date(h.at);
     const c = h.counts || {};
     const float = h.float || 0;
-    return [dateDE(d), timeDE(d), ...denoms.map((x) => String(c[x.c] || 0)),
+    const plain = (v) => plainMoney(cur, v);
+    return [dateDE(d), timeDE(d), cur.code, ...cols.map((x) => (x.code === cur.code ? String(c[x.d.c] || 0) : "")),
       plain(h.notes), plain(h.coins), plain(h.total), plain(float), plain(h.total - float)];
   });
   // Semikolon und Dezimalkomma: so öffnet deutsches Excel die Datei richtig.
@@ -43,7 +51,9 @@ export function buildCsv(history, notes, coins) {
 export const SITE_URL = "https://artcyc.app/zaehlbrett";
 
 // ---- Text ----
-export function buildText(h, notes, coins) {
+export function buildText(h) {
+  const cur = getCurrency(h.cur);
+  const fmt = (v) => formatMoney(cur, v);
   const d = new Date(h.at);
   const c = h.counts || {};
   const lines = [`Kassenzählung ${dateDE(d)}, ${timeDE(d)} Uhr`, ""];
@@ -51,11 +61,11 @@ export function buildText(h, notes, coins) {
     const used = list.filter((x) => c[x.c]);
     if (!used.length) return;
     lines.push(title);
-    used.forEach((x) => lines.push(`${c[x.c]} × ${denomName(x)} = ${fmt(c[x.c] * x.c)}`));
+    used.forEach((x) => lines.push(`${c[x.c]} × ${denomName(cur, x)} = ${fmt(c[x.c] * x.c)}`));
     lines.push(`${title} gesamt: ${fmt(sum)}`, "");
   };
-  part("Scheine", notes, h.notes);
-  part("Münzen", coins, h.coins);
+  part("Scheine", cur.notes, h.notes);
+  part("Münzen", cur.coins, h.coins);
   lines.push(`Gesamtsumme: ${fmt(h.total)}`);
   if (h.float) {
     lines.push(`Abzgl. Wechselgeld: ${fmt(h.float)}`, `Einnahmen: ${fmt(h.total - h.float)}`);
@@ -65,7 +75,8 @@ export function buildText(h, notes, coins) {
 }
 
 // ---- PDF ----
-export async function buildPdf(h, notes, coins, version) {
+export async function buildPdf(h, version) {
+  const cur = getCurrency(h.cur);
   // jsPDF erst bei Bedarf laden: hält den Start der App schnell.
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -73,8 +84,10 @@ export async function buildPdf(h, notes, coins, version) {
   const c = h.counts || {};
   const L = 20, R = 190, W = R - L;
   const green = [14, 106, 85], ink = [22, 32, 27], grey = [110, 120, 115], line = [215, 222, 218];
-  // Standardschrift kennt kein „−“ (U+2212): normales Minus verwenden.
-  const money = (cents) => fmt(cents).replace("−", "-");
+  // Die Standardschrift kennt nur westeuropäische Zeichen: „−“ wird zum
+  // normalen Minus, ł und č verlieren ihr Häkchen (zł → zl, Kč → Kc).
+  const safe = (t) => t.replace(/−/g, "-").replace(/ł/g, "l").replace(/č/g, "c").replace(/\u202f/g, " ");
+  const money = (v) => safe(formatMoney(cur, v));
 
   doc.setProperties({ title: `Kassenbericht ${dateDE(d)}`, creator: "Zählbrett" });
 
@@ -104,7 +117,7 @@ export async function buildPdf(h, notes, coins, version) {
     list.forEach((x) => {
       const n = c[x.c] || 0;
       doc.setFont("helvetica", n ? "bold" : "normal").setFontSize(11).setTextColor(...(n ? ink : grey));
-      doc.text(denomName(x), L + 4, y);
+      doc.text(safe(denomName(cur, x)), L + 4, y);
       doc.text(String(n), colCount, y, { align: "right" });
       doc.text(money(n * x.c), colAmt, y, { align: "right" });
       y += 2.6; rule(y); y += 4.4;
@@ -114,8 +127,8 @@ export async function buildPdf(h, notes, coins, version) {
     doc.text(money(sum), colAmt, y, { align: "right" });
     y += 9;
   };
-  section("Scheine", notes, h.notes);
-  section("Münzen", coins, h.coins);
+  section("Scheine", cur.notes, h.notes);
+  section("Münzen", cur.coins, h.coins);
 
   // Summen
   rule(y - 4, ink, 0.4);

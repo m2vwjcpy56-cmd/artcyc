@@ -92,6 +92,10 @@ h2 { font-family: var(--font-display); font-size: 13px; text-transform: uppercas
 .gold { background: radial-gradient(circle at 35% 30%, #F1D57A, #BE9531); }
 .bi1 { background: radial-gradient(circle, #D9DCDC 0 52%, #D7B551 53% 100%); }
 .bi2 { background: radial-gradient(circle, #E3C565 0 52%, #C9CDCD 53% 100%); }
+.silver { background: radial-gradient(circle at 35% 30%, #EEF0F0, #A7ACAD); color: #22282A; }
+.note.long { font-size: 12px; letter-spacing: -0.02em; }
+.set-select { appearance: none; -webkit-appearance: none; height: 38px; max-width: 55%; border-radius: 10px; border: 1px solid var(--line); background: var(--sunken); color: var(--fg); padding: 0 12px; font: 600 15px var(--font-body); text-align: right; text-align-last: right; }
+.set-select:focus { outline: 2px solid var(--accent); background: var(--surface); }
 .stepper { display: flex; align-items: center; gap: 6px; justify-self: start; }
 .stepper button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--sunken); color: var(--fg); font-size: 20px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .stepper button:active { transform: scale(0.92); }
@@ -124,8 +128,14 @@ textarea:focus { outline: 2px solid var(--accent); }
 .hist-head .ht { font-weight: 600; text-align: right; grid-row: 1 / span 2; grid-column: 2; align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .chip { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--sunken); }
 .hist-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
-.bd { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; background: var(--sunken); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
-.bd span:nth-child(even) { text-align: right; font-weight: 600; }
+.bd { display: grid; gap: 10px; font-size: 14px; }
+.bd-group, .bd-foot { background: var(--sunken); border-radius: 10px; padding: 8px 12px 10px; display: grid; gap: 5px 14px; align-content: start; }
+.bd-group { grid-template-columns: 1fr auto auto; }
+.bd-foot { grid-template-columns: 1fr auto; }
+.bd-head { grid-column: 1 / -1; display: flex; justify-content: space-between; padding-bottom: 5px; margin-bottom: 1px; border-bottom: 1px solid var(--line);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.bd-n { color: var(--muted); text-align: right; }
+.bd-a, .bd-foot span:nth-child(even) { text-align: right; font-weight: 600; }
 .hist-body pre { margin: 0; background: var(--sunken); border-radius: 10px; padding: 10px 12px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-x: auto; }
 .empty { padding: 18px 14px; color: var(--muted); font-size: 14px; }
 .foot-note { font-size: 12px; color: var(--muted); padding: 0 4px; }
@@ -158,6 +168,8 @@ button { -webkit-user-select: none; user-select: none; touch-action: manipulatio
   .wrap > .sec-notes { grid-column: 1; }
   .wrap > .sec-coins { grid-column: 2; }
   .bar-in { max-width: 1040px; }
+  .bd { grid-template-columns: 1fr 1fr; }
+  .bd-foot { grid-column: 1 / -1; }
 }
 
 /* Farbe: grüne Summenkarte, farbige Plus/Minus, gezählte Zeilen leicht grün. */
@@ -229,7 +241,6 @@ div.set-row:active { background: none; }
 .segmented button { border: 0; border-radius: 8px; padding: 8px 6px; background: none; color: var(--fg); font: 600 14px var(--font-body); cursor: pointer; }
 .segmented button[aria-checked="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); color: var(--accent); }
 .segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.bd .bd-line { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 3px 0; }
 .sheet:focus { outline: none; }
 .actions .push-right { margin-left: auto; }
 .set-row .share-ic { color: var(--accent); flex-shrink: 0; }

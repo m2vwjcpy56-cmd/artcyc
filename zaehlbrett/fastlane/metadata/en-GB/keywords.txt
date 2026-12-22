@@ -1,0 +1,1 @@
+zaehlbrett,cash,count,money,coins,notes,till,register,float,drawer,banknotes,cashup,euro,pound
