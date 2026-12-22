@@ -21,6 +21,7 @@
 //   dismissNotice(id)            -> Promise<void>
 // =============================================================
 
+import { heuteISO } from './datum.js';
 import { supabase } from './supabase.js';
 
 export const RULES_LANG_KEY = 'artcyc:rulesLang';   // 'auto' | 'de' | 'en' | 'fr'
@@ -70,7 +71,7 @@ async function ladeVersionen() {
       .order('valid_from');
     if (error || !Array.isArray(data) || data.length === 0) return null;
     VERSIONEN = data;
-    AKTIV = jahrgangFuer(new Date().toISOString().slice(0, 10)) || AKTIV;
+    AKTIV = jahrgangFuer(heuteISO()) || AKTIV;
     return VERSIONEN;
   } catch {
     return null;

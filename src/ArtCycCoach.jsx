@@ -1,3 +1,4 @@
+import { heuteISO, tagISO } from './lib/datum.js';
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -18,7 +19,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRun, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -3551,8 +3552,8 @@ function generateExerciseInsight(exercise, sessions, t, programs, competitions) 
 
   // Trend: letzte 4 Wochen vs. vorherige 4 Wochen
   const now = Date.now();
-  const recentStart = new Date(now - 28 * 86400000).toISOString().slice(0, 10);
-  const olderStart  = new Date(now - 56 * 86400000).toISOString().slice(0, 10);
+  const recentStart = tagISO(new Date(now - 28 * 86400000));
+  const olderStart  = tagISO(new Date(now - 56 * 86400000));
   const recentEntries = exSessions.filter(s => (s.date || '') >= recentStart).flatMap(s => s.entries || []);
   const olderEntries  = exSessions.filter(s => (s.date || '') >= olderStart && (s.date || '') < recentStart).flatMap(s => s.entries || []);
   const recentRate = recentEntries.length >= 5 ? Math.round(recentEntries.filter(e => e === 'success').length / recentEntries.length * 100) : null;
@@ -3986,7 +3987,9 @@ async function parseMauteXlsx(file) {
     if (!rawDate) continue;
     let dateStr;
     if (rawDate instanceof Date) {
-      dateStr = rawDate.toISOString().slice(0, 10);
+      // Excel liefert Mitternacht der Ortszeit (je nach Fassung ein paar Sekunden
+      // davor) — eine Stunde Luft, dann den Ortstag nehmen.
+      dateStr = tagISO(new Date(rawDate.getTime() + 3600000));
     } else if (typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
       dateStr = rawDate.slice(0, 10);
     } else if (typeof rawDate === 'string' && /^\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}/.test(rawDate)) {
@@ -4119,7 +4122,7 @@ function buildChatAppData(appData, extra = {}) {
 // mitzuschicken, obwohl dem Modell nur 200 gezeigt werden.
 function coachExerciseStats(exercises, sessions) {
   const TAG_MS = 86400000;
-  const tagStr = (versatz) => new Date(Date.now() - versatz * TAG_MS).toISOString().slice(0, 10);
+  const tagStr = (versatz) => tagISO(new Date(Date.now() - versatz * TAG_MS));
   const d30 = tagStr(30), d60 = tagStr(60);
   const quoteAus = (liste) => {
     const alle = liste.flatMap(s => s.entries || []);
@@ -4604,7 +4607,7 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
       exercise_code: ex ? (ex.uci_code || null) : null,
       fehlerbild: fehler,
       handlungsanweisung: (p.handlungsanweisung || '').trim() || null,
-      given_on: (p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) ? p.date : new Date().toISOString().slice(0, 10),
+      given_on: (p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) ? p.date : heuteISO(),
       given_by: (p.givenBy || '').trim() || null,
       feedback_type: 'coach',
     });
@@ -4622,7 +4625,7 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
       const { error } = await insertSession({
         athlete_id: null,
         exercise_id: p.exerciseId,
-        date: p.date || new Date().toISOString().slice(0, 10),
+        date: p.date || heuteISO(),
         entries,
         notes: p.notes || '',
         exercise_name: ex ? ex.name : '',
@@ -4634,7 +4637,7 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
     }
     const newSession = {
       id: uid(),
-      date: p.date || new Date().toISOString().slice(0, 10),
+      date: p.date || heuteISO(),
       exerciseId: p.exerciseId,
       exerciseName: ex ? ex.name : '',
       entries,
@@ -8582,7 +8585,7 @@ function trainingWeekStreak(sessions) {
   };
   const set = new Set((sessions || []).filter(s => s.date && (s.entries || []).length).map(s => wk(s.date)));
   if (set.size === 0) return 0;
-  const curMon = wk(new Date().toISOString().slice(0, 10));
+  const curMon = wk(heuteISO());
   const cursor = new Date(curMon + 'T00:00:00Z');
   if (!set.has(curMon)) cursor.setUTCDate(cursor.getUTCDate() - 7); // laufende Woche darf leer sein
   let n = 0;
@@ -8612,11 +8615,11 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
     if (season === 'all') return { from: null, to: null, label: 'Alle Zeit' };
     if (season === '90d') {
       const d = new Date(today); d.setDate(d.getDate() - 89);
-      return { from: d.toISOString().slice(0, 10), to: null, label: 'Letzte 90 Tage' };
+      return { from: tagISO(d), to: null, label: 'Letzte 90 Tage' };
     }
     if (season === '30d') {
       const d = new Date(today); d.setDate(d.getDate() - 29);
-      return { from: d.toISOString().slice(0, 10), to: null, label: 'Letzte 30 Tage' };
+      return { from: tagISO(d), to: null, label: 'Letzte 30 Tage' };
     }
     // Year filter
     return { from: season + '-01-01', to: season + '-12-31', label: season };
@@ -8746,8 +8749,8 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
         end.setDate(end.getDate() - i * 7);
         const start = new Date(end);
         start.setDate(start.getDate() - 6);
-        const startStr = start.toISOString().slice(0, 10);
-        const endStr = end.toISOString().slice(0, 10);
+        const startStr = tagISO(start);
+        const endStr = tagISO(end);
         const weekSessions = sessions.filter(s => s.date >= startStr && s.date <= endStr);
         const weekEntries = weekSessions.flatMap(s => s.entries);
         const ws = weekEntries.filter(e => e === 'success').length;
@@ -8804,8 +8807,8 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
     const comp = [...monthly.keys()].sort().map(k => monthly.get(k));
     const all = data.sessions || [];
     const now = Date.now();
-    const cut4 = new Date(now - 28 * 86400000).toISOString().slice(0, 10);
-    const cut8 = new Date(now - 56 * 86400000).toISOString().slice(0, 10);
+    const cut4 = tagISO(new Date(now - 28 * 86400000));
+    const cut8 = tagISO(new Date(now - 56 * 86400000));
     const agg = (f) => { let s = 0, tt = 0; for (const x of all) { if (!f(x.date || '')) continue; for (const e of (x.entries || [])) { tt++; if (e === 'success') s++; } } return { s, t: tt }; };
     const a = agg(d => d >= cut4), b = agg(d => d >= cut8 && d < cut4);
     const r4 = a.t > 0 ? Math.round(a.s / a.t * 100) : null, rp = b.t > 0 ? Math.round(b.s / b.t * 100) : null;
@@ -9472,7 +9475,7 @@ function TrainingHeatmap({ sessions }) {
       for (let d = 0; d < 7; d++) {
         const day = new Date(startMonday);
         day.setDate(startMonday.getDate() + w * 7 + d);
-        const dayStr = day.toISOString().slice(0, 10);
+        const dayStr = tagISO(day);
         const future = day > today;
         const data = byDate.get(dayStr) || { sessions: 0, entries: 0 };
         if (data.sessions > 0) totalDaysActive++;
@@ -9838,17 +9841,17 @@ function aggregateDay(items) {
 
 // „Heute" / „Gestern" / kurzes Datum als Tages-Überschrift.
 function dayHeading(iso) {
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const today = heuteISO();
+  const yesterday = tagISO(new Date(Date.now() - 86400000));
   if (iso === today) return 'Heute';
   if (iso === yesterday) return 'Gestern';
   return formatDateShort(iso);
 }
 
 function groupSessionsByDate(sessions) {
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const yesterdayIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  const weekAgoIso = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  const todayIso = heuteISO();
+  const yesterdayIso = tagISO(new Date(Date.now() - 86400000));
+  const weekAgoIso = tagISO(new Date(Date.now() - 7 * 86400000));
   const today = [];
   const yesterday = [];
   const week = [];
@@ -10015,7 +10018,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
   const rangeFrom = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const iso = (d) => d.toISOString().slice(0, 10);
+    const iso = (d) => tagISO(d);
     if (filterRange === '7d')        { const d = new Date(today); d.setDate(d.getDate() - 6);  return iso(d); }
     if (filterRange === '30d')       { const d = new Date(today); d.setDate(d.getDate() - 29); return iso(d); }
     if (filterRange === '90d')       { const d = new Date(today); d.setDate(d.getDate() - 89); return iso(d); }
@@ -10186,7 +10189,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
       cursor.setHours(0, 0, 0, 0);
       const set = new Set(dayStrs);
       for (let i = 0; i < 365; i++) {
-        const k = cursor.toISOString().slice(0, 10);
+        const k = tagISO(cursor);
         if (set.has(k)) { streak += 1; cursor.setDate(cursor.getDate() - 1); }
         else break;
       }
@@ -10224,8 +10227,8 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
     // Zeitfenster für „letzte 4 Wochen" + Trend (4 Wochen davor) als ISO-Datum.
     const dayMs = 86400000;
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const recentFrom = new Date(today.getTime() - 28 * dayMs).toISOString().slice(0, 10);
-    const prevFrom = new Date(today.getTime() - 56 * dayMs).toISOString().slice(0, 10);
+    const recentFrom = tagISO(new Date(today.getTime() - 28 * dayMs));
+    const prevFrom = tagISO(new Date(today.getTime() - 56 * dayMs));
     const byEx = new Map();
     for (const s of (data.sessions || [])) {
       if (!s.exerciseId) continue;
@@ -10535,7 +10538,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
     let runs = baseRuns.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     if (runProgramFilter) runs = runs.filter(c => c.program_id === runProgramFilter);
     if (runRange) {
-      if (runRange.slice(-1) === 'd') { const dt = new Date(); dt.setDate(dt.getDate() - Number(runRange.slice(0, -1))); const cutoff = dt.toISOString().slice(0, 10); runs = runs.filter(c => (c.date || '') >= cutoff); }
+      if (runRange.slice(-1) === 'd') { const dt = new Date(); dt.setDate(dt.getDate() - Number(runRange.slice(0, -1))); const cutoff = tagISO(dt); runs = runs.filter(c => (c.date || '') >= cutoff); }
       else if (runRange[0] === 'y') { const y = runRange.slice(1); runs = runs.filter(c => (c.date || '').slice(0, 4) === y); }
     }
     const inRange = (v, [lo, hi]) => (lo == null || v >= lo) && (hi == null || v <= hi);
@@ -10820,7 +10823,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
         {totalCount > 0 && (() => {
           const pm = new Map((data.programs || []).map(p => [p.id, p]));
           const cut = new Date(); cut.setMonth(cut.getMonth() - 12);
-          const cutoff = cut.toISOString().slice(0, 10);
+          const cutoff = tagISO(cut);
           const runs = (data.competitions || []).filter(c => (c.kind || 'wettkampf') === 'training')
             .map(c => ({ date: c.date || '', v: compFinalScore(programForCompetition(c, pm), c) }))
             .filter(x => x.v != null).sort((a, b) => a.date.localeCompare(b.date));
@@ -11215,7 +11218,7 @@ function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
   const { t } = useI18n();
   useZurueckSchliesst(true, onClose);
   const exercise = exercises.find(e => e.id === session.exerciseId);
-  const [date, setDate] = useState(session.date || new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(session.date || heuteISO());
   const [entries, setEntries] = useState(session.entries || []);
   const [notes, setNotes] = useState(session.notes || '');
   const [withRope, setWithRope] = useState(
@@ -11548,7 +11551,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   const { t } = useI18n();
   useEdgeSwipeBack(onBack);
   const plans = data.trainingPlans || [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = heuteISO();
   const athleteId = data._viewingAthleteId || null;
   // Wie beim Erfassen: seine Übungen plus die Konto-Übungen.
   const activeExercises = exercisesForAthlete(data.exercises || [], athleteId)
@@ -13480,7 +13483,7 @@ function BackupSettings({ data, setData }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'artcyc-coach-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.download = 'artcyc-coach-backup-' + heuteISO() + '.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -13615,7 +13618,7 @@ function buildExerciseScreenModel(exercise, data, ropeFilter = null, period = '6
   // So fließen bei Übungen mit sehr vielen Serien die ältesten nicht mehr in die Quote ein.
   const PERIOD_DAYS = { '4w': 28, '3m': 91, '6m': 183 };
   const windowStart = PERIOD_DAYS[period]
-    ? new Date(now - PERIOD_DAYS[period] * 86400000).toISOString().slice(0, 10)
+    ? tagISO(new Date(now - PERIOD_DAYS[period] * 86400000))
     : null;
   const windowed = windowStart ? perSession.filter(s => s.date >= windowStart) : perSession;
   const periodHasData = windowed.length > 0;
@@ -13630,7 +13633,7 @@ function buildExerciseScreenModel(exercise, data, ropeFilter = null, period = '6
 
   const agg = (arr) => arr.reduce((a, s) => ({ success: a.success + s.success, total: a.total + s.total }), { success: 0, total: 0 });
   // "4 Wochen"-Kennzahl (eigene Karte) — bleibt fix auf 28 Tage.
-  const cut4 = new Date(now - 28 * 86400000).toISOString().slice(0, 10);
+  const cut4 = tagISO(new Date(now - 28 * 86400000));
   const w4 = agg(perSession.filter(s => s.date >= cut4));
   const successRateLast4Weeks = w4.total > 0 ? Math.round((w4.success / w4.total) * 100) : null;
   // Trend-Richtung: gewählte Periode vs. der gleich lange Zeitraum davor (wie native).
@@ -13638,8 +13641,8 @@ function buildExerciseScreenModel(exercise, data, ropeFilter = null, period = '6
   let successDelta = null, prevPeriodRate = null;
   if (PERIOD_DAYS[period]) {
     const pd = PERIOD_DAYS[period];
-    const cutCur = new Date(now - pd * 86400000).toISOString().slice(0, 10);
-    const cutPrev = new Date(now - pd * 2 * 86400000).toISOString().slice(0, 10);
+    const cutCur = tagISO(new Date(now - pd * 86400000));
+    const cutPrev = tagISO(new Date(now - pd * 2 * 86400000));
     const curAgg = agg(perSession.filter(s => s.date >= cutCur));
     const prevAgg = agg(perSession.filter(s => s.date >= cutPrev && s.date < cutCur));
     const curRate = curAgg.total > 0 ? Math.round((curAgg.success / curAgg.total) * 100) : null;
@@ -13664,7 +13667,7 @@ function buildExerciseScreenModel(exercise, data, ropeFilter = null, period = '6
     const d = new Date(iso + 'T00:00:00');
     const dow = (d.getDay() + 6) % 7; // Montag = 0
     d.setDate(d.getDate() - dow);
-    return d.toISOString().slice(0, 10);
+    return tagISO(d);
   };
 
   const buckets = new Map();
@@ -14064,7 +14067,7 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onS
   const [due, setDue] = useState(() => {
     if (existing) return existing.due_date;
     const d = new Date(); d.setMonth(d.getMonth() + 2);
-    return d.toISOString().slice(0, 10);
+    return tagISO(d);
   });
   const [lenient, setLenient] = useState(existing ? existing.counting === 'lenient' : false);
   const [rope, setRope] = useState(existing ? (existing.rope === true ? 'with' : existing.rope === false ? 'without' : 'any') : 'any');
@@ -14136,7 +14139,7 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onS
 
           <div>
             <label className="text-[13px] font-medium text-slate-600">{t('goal.due')}</label>
-            <input type="date" value={due} min={new Date().toISOString().slice(0, 10)}
+            <input type="date" value={due} min={heuteISO()}
               onChange={e => setDue(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px]" />
           </div>
@@ -18842,7 +18845,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   // Statistik-Überblick (Parität zu iOS „Statistiken"): 6 KPIs über den gewählten Zeitraum.
   const statCut = statRange === 'all' ? null
     : statRange === 'ytd' ? (new Date().getFullYear() + '-01-01')
-    : (() => { const d = new Date(); d.setMonth(d.getMonth() - (statRange === 'm12' ? 12 : 6)); return d.toISOString().slice(0, 10); })();
+    : (() => { const d = new Date(); d.setMonth(d.getMonth() - (statRange === 'm12' ? 12 : 6)); return tagISO(d); })();
   const inStatRange = (dt) => !statCut || (dt || '') >= statCut;
   const statPrograms = new Map((data.programs || []).map(p => [p.id, p]));
   const statFinals = (isTraining) => (data.competitions || [])
@@ -20327,9 +20330,15 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   // geklappt. Das mit den Werten würde ich erstmal rausnehmen.")
   const [modus, setModus] = useState('zeit');
   const [versuche, setVersuche] = useState([]);
-  const [datum, setDatum] = useState(new Date().toISOString().slice(0, 10));
+  const [datum, setDatum] = useState(heuteISO());
   const [notiz, setNotiz] = useState('');
   const [sichert, setSichert] = useState(false);
+  // Riegel neben dem Zustand: `sichert` gilt erst nach dem nächsten Rendern.
+  // Drei Tipps im selben Augenblick sicherten deshalb dreimal (23.12.2026).
+  const sicherRiegel = useRef(false);
+  // Die Kennungen dieses Versuchs. Sie überleben einen fehlgeschlagenen
+  // Anlauf, damit ein zweiter Tipp dieselben Zeilen meint, keine neuen.
+  const laufIds = useRef([]);
   const [fehler, setFehler] = useState('');
   // Die kurze Übersicht nach dem Sichern — steht nur, wenn es genug zu
   // vergleichen gibt.
@@ -20373,6 +20382,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
     && (modus === 'zeit' ? (sekunden != null || laeuft) : versuche.length > 0);
 
   const zuruecksetzen = () => {
+    laufIds.current = [];
     setBlockId(null); setProgramId(null);
     setLaeuft(false); setStartZeit(null); setVerstrichen(0);
     setZeit(''); setVersuche([]); setFehler('');
@@ -20390,7 +20400,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   };
 
   const sichern = async () => {
-    if (!block || sichert) return;
+    if (!block || sicherRiegel.current) return;
+    sicherRiegel.current = true;
     setSichert(true); setFehler('');
     // Läuft die Uhr noch, zählt der Stand in diesem Moment.
     const sek = sekunden != null ? sekunden : (laeuft ? uhr : null);
@@ -20400,8 +20411,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
       .filter(r => r.block_id === block.id)
       .slice().sort((x, y) => (y.date || '').localeCompare(x.date || '')
         || (y.created || '').localeCompare(x.created || ''));
-    const neu = (werte) => ({
-      id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : uid(),
+    const neu = (werte, n = 0) => ({
+      id: (laufIds.current[n] ||= (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : uid()),
       athlete_id: athleteId,
       program_id: programm ? programm.id : null,
       block_id: block.id,
@@ -20420,18 +20431,17 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
     // sie nicht dreimal in der Liste steht.
     const laeufe = modus === 'zeit'
       ? [neu({ seconds: sek, notes: notiz.trim() })]
-      : versuche.map((v, n) => neu({ ok: v === 'success', notes: n === 0 ? notiz.trim() : '' }));
+      : versuche.map((v, n) => neu({ ok: v === 'success', notes: n === 0 ? notiz.trim() : '' }, n));
 
     // Mit Konto: die Zeile gehört in die eigene Tabelle. Ein Fehler wird NICHT
     // still geschluckt — am 12.12.2026 ging so ein Training verloren.
     if (data.migrated_to_tables) {
-      for (const lauf of laeufe) {
-        const { error } = await insertBlockRun(lauf);
-        if (error) {
-          setFehler(error.message || String(error));
-          setSichert(false);
-          return;   // Bildschirm bleibt stehen, nichts ist weg
-        }
+      const { error } = await insertBlockRuns(laeufe);
+      if (error) {
+        setFehler(error.message || String(error));
+        setSichert(false);
+        sicherRiegel.current = false;
+        return;   // Bildschirm bleibt stehen, nichts ist weg
       }
     }
 
@@ -21579,7 +21589,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
     return null;
   });
 
-  const [date, setDate] = useState(bootDraft?.date || new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(bootDraft?.date || heuteISO());
   // Zuletzt erfasste Übung — wer mehrere Serien derselben Übung nacheinander einträgt,
   // soll nicht jedes Mal neu wählen (Parität zur nativen App: lastUsedExercise).
   const lastUsedId = useMemo(() => {
@@ -23125,7 +23135,7 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
       newComps.push({
         id: uid(),
         name: p.wettbewerb || 'Wettkampf',
-        date: p.datum || new Date().toISOString().slice(0, 10),
+        date: p.datum || heuteISO(),
         location: p.ort || '',
         host: p.ausrichter || '',
         start_nr: p.startnr || '',
@@ -23500,7 +23510,7 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
                 <FileText size={18} className="text-[#FF9500] shrink-0" />
                 <span><span className="block text-[15px] font-medium">{t('competition.recordSheet')}</span><span className="block text-[12px] text-slate-500">{t('competition.perExercise')}</span></span>
               </button>
-              <button onClick={() => { setPendingPdf(null); setChooser(false); setEndForm({ name: '', date: new Date().toISOString().slice(0, 10), location: '', endergebnis: '' }); }} className="w-full text-left px-4 py-3 rounded-xl bg-slate-50 active:bg-slate-100 flex items-center gap-3">
+              <button onClick={() => { setPendingPdf(null); setChooser(false); setEndForm({ name: '', date: heuteISO(), location: '', endergebnis: '' }); }} className="w-full text-left px-4 py-3 rounded-xl bg-slate-50 active:bg-slate-100 flex items-center gap-3">
                 <Trophy size={18} className="text-[#FF9500] shrink-0" />
                 <span><span className="block text-[15px] font-medium">{t('competition.scoreOnly')}</span><span className="block text-[12px] text-slate-500">{t('competition.scoreOnlyHint')}</span></span>
               </button>
@@ -23539,7 +23549,7 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
                   onClick={() => {
                     const score = Number(String(endForm.endergebnis).replace(',', '.'));
                     if (!endForm.name.trim() || !isFinite(score)) return;
-                    const comp = { id: uid(), name: endForm.name.trim(), date: endForm.date || new Date().toISOString().slice(0, 10), location: endForm.location.trim() || null, kind: 'wettkampf', athlete_id: data._viewingAthleteId || null, table1: [], table2: [], pdf_ref: { endergebnis: score } };
+                    const comp = { id: uid(), name: endForm.name.trim(), date: endForm.date || heuteISO(), location: endForm.location.trim() || null, kind: 'wettkampf', athlete_id: data._viewingAthleteId || null, table1: [], table2: [], pdf_ref: { endergebnis: score } };
                     setData({ ...data, competitions: [...(data.competitions || []), comp] });
                     setEndForm(null);
                   }}
@@ -23560,7 +23570,7 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
               genau wie in der nativen App. */}
           {(() => {
             const cut = new Date(); cut.setMonth(cut.getMonth() - 12);
-            const cutoff = cut.toISOString().slice(0, 10);
+            const cutoff = tagISO(cut);
             const recent = withFinal.filter(x => (x.c.date || '') >= cutoff);
             const avg12 = recent.length ? recent.reduce((s, x) => s + x.final, 0) / recent.length : null;
             return (
@@ -24282,7 +24292,7 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
   const initVal = (key, fallback) => (draft && key in draft) ? draft[key] : fallback;
 
   const [name, setName] = useState(() => initVal('name', (competition && competition.name) || ''));
-  const [date, setDate] = useState(() => initVal('date', (competition && competition.date) || new Date().toISOString().slice(0, 10)));
+  const [date, setDate] = useState(() => initVal('date', (competition && competition.date) || heuteISO()));
   const [location, setLocation] = useState(() => initVal('location', (competition && competition.location) || ''));
   const [host, setHost] = useState(() => initVal('host', (competition && competition.host) || ''));
   const [startNr, setStartNr] = useState(() => initVal('startNr', (competition && competition.start_nr) || ''));
@@ -28151,7 +28161,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
   const [onlyTraining, setOnlyTraining] = useState(false);
   const fileRef = useRef(null);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = heuteISO();
 
   // Schon vorhanden? Gleicher Name UND gleicher Tag — Wettkämpfe wiederholen sich
   // jedes Jahr, der Name allein sagt nichts.
@@ -28820,7 +28830,7 @@ function ExportTraining({ data }) {
     const ath = athleteFilter ? athletes.find(a => a.id === athleteFilter) : null;
     const filename = 'Training_' +
       (ath ? ath.name.replace(/\s+/g, '_') : 'alle') +
-      '_' + new Date().toISOString().slice(0, 10) + '.csv';
+      '_' + heuteISO() + '.csv';
     downloadCSV(rows, filename);
   };
 
@@ -28910,7 +28920,7 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
   const final = compFinalScore(program, c);
   const rowCount = Math.max(30, exercises.length);
   const fullDate = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : (iso || ''); };
-  const today = fullDate(new Date().toISOString().slice(0, 10));
+  const today = fullDate(heuteISO());
 
   // Persönliche Bestleistung VOR diesem Wettkampf — wie auf dem Papierbogen, wo sie als
   // Vergleichswert eingetragen wird. Nur echte Wettkämpfe desselben Sportlers.

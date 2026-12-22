@@ -1420,9 +1420,17 @@ export async function fetchBlockRuns() {
   return data || [];
 }
 
-export async function insertBlockRun(run) {
-  const { data, error } = await supabase.from('block_runs').insert(run).select(BLOCK_RUN_COLS).single();
-  return { data, error };
+/// Einen oder mehrere Durchläufe sichern — alle zusammen oder keinen.
+///
+/// Einzeln eingefügt blieb nach einem Netzabbruch die erste Hälfte stehen, und
+/// der zweite Versuch legte sie noch einmal an. Steht die Kennung schon in der
+/// Tabelle (23505), kam nur die Antwort nicht mehr durch: das ist ein Erfolg.
+export async function insertBlockRuns(runs) {
+  try {
+    const { error } = await supabase.from('block_runs').insert(runs);
+    if (error && error.code === '23505') return { error: null };
+    return { error };
+  } catch (e) { return { error: e }; }
 }
 
 /// Einen Durchlauf entfernen — mitsamt den Versuchen, die er erzeugt hat.

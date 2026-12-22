@@ -1,3 +1,4 @@
+import { tagISO } from './datum.js';
 // =============================================================
 // DEMO-BACKEND — nur für die lokale Entwicklung (`npm run dev`, /web?demo)
 // =============================================================
@@ -48,7 +49,7 @@ function rng(seed) {   // deterministisch, damit Tests reproduzierbar sind
 }
 function isoDaysAgo(n) {
   const d = new Date(); d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return tagISO(d);
 }
 function uuid() {
   return (crypto && crypto.randomUUID) ? crypto.randomUUID()
