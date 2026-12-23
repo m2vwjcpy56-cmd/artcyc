@@ -5285,7 +5285,8 @@ function useEdgeSwipeBack(onBack, enabled = true) {
     const THRESH = 72;   // nötige Wischdistanz nach rechts
     let sx = 0, sy = 0, tracking = false, fired = false;
     const ts = (e) => {
-      if (e.touches.length !== 1) { tracking = false; return; }
+      // Unter einem offenen Blatt geht nichts zurück: Sonst nimmt der Wisch das Getippte mit.
+      if (e.touches.length !== 1 || offeneOverlays > 0) { tracking = false; return; }
       const t = e.touches[0];
       if (t.clientX > EDGE) { tracking = false; return; }
       sx = t.clientX; sy = t.clientY; tracking = true; fired = false;
@@ -5588,6 +5589,8 @@ function hintergrundFreigeben() {
  * Vordergrund habe. Das ist an vielen Punkten im System so." — Beides hängt
  * an derselben Bedingung („ein Overlay ist offen"), deshalb an derselben
  * Stelle: sonst laufen die zwei Listen auseinander.
+ *
+ * Gibt `schliessen` false zurück, bleibt das Overlay offen (Rückfrage verneint).
  */
 function useZurueckSchliesst(offen, schliessen) {
   useEffect(() => {
@@ -5631,7 +5634,12 @@ function useZurueckSchliesst(offen, schliessen) {
       const oben = obersteMarke();
       if (oben === marke || overlayVerwaist.has(oben)) return;
       eigenerEintrag = false;
-      zuRef.current();
+      if (zuRef.current() !== false) return;
+      // Bleibt offen: Der Eintrag ist verbraucht, das nächste Zurück braucht wieder einen.
+      try {
+        window.history.pushState({ artcycOverlay: marke }, '', window.location.href);
+        eigenerEintrag = true;
+      } catch { /* egal */ }
     };
     window.addEventListener('popstate', zurueck);
     return () => {
@@ -14331,6 +14339,14 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry, open, exercise?.id, exercise?.name, group?.id]);
 
+  // Eingetipptes geht nie ohne Rückfrage verloren, auch nicht über die Zurück-Taste.
+  const schliessen = () => {
+    if (JSON.stringify(stand) !== JSON.stringify(anfang.current) && !confirm(t('competition.discardChanges'))) return false;
+    onClose();
+    return true;
+  };
+  useZurueckSchliesst(open, schliessen);
+
   if (!open) return null;
   const canSave = (fehlerbild.trim() || handlung.trim()) && !busy && !!athlet;
   const athletName = (athleten || []).find(a => a.id === athlet)?.name || '';
@@ -14365,10 +14381,6 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     if (res.error) { setErr(feedbackFehler(res.error, t, 'fb.saveFailed')); setBusy(false); return; }
     neueId.current = null;
     setBusy(false); onSaved();
-  };
-  // Eingetipptes geht nie ohne Rückfrage verloren.
-  const schliessen = () => {
-    if (JSON.stringify(stand) === JSON.stringify(anfang.current) || confirm(t('competition.discardChanges'))) onClose();
   };
 
   return (
