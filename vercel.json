@@ -2,6 +2,15 @@
   "redirects": [
     {
       "source": "/av",
+      "has": [
+        { "type": "query", "key": "type", "value": "recovery" },
+        { "type": "query", "key": "token", "value": "(?<token>.+)" }
+      ],
+      "destination": "/web?token_hash=:token&type=recovery",
+      "statusCode": 307
+    },
+    {
+      "source": "/av",
       "destination": "https://cpxsfctijcsezkspjlxy.supabase.co/auth/v1/verify",
       "statusCode": 307
     },
