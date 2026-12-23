@@ -1,5 +1,5 @@
 // node docs/feedbackeintrag-test.mjs — Feedback ändern sendet nur, was angefasst wurde. Ohne Browser.
-import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback } from '../src/lib/feedbackeintrag.js';
+import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer } from '../src/lib/feedbackeintrag.js';
 let ok = 0, n = 0; const t = (name, w, mehr) => { n++; if (w) ok++; else console.log('FALSCH', name, mehr === undefined ? '' : JSON.stringify(mehr)); };
 const gleich = (name, a, b) => t(name, JSON.stringify(a) === JSON.stringify(b), a);
 const NOTEN = ['r_technik', 'r_programm'], ICH = 'konto-ich';
@@ -31,4 +31,10 @@ gleich('Note geändert, Note weg', patch(fremd, { noten: { r_technik: 0, r_progr
 
 gleich('neu: alle Felder', neuesFeedback({ athlet: 'A', uebung: 'E1', fehlerbild: ' a', handlung: '', datum: '', gruppe: '', geber: 'me', geberName: 'weg', dartfish: '', noten: { r_technik: 0 } }, { uebung: ex, ich: ICH, heute: '2026-12-23' }),
   { athlete_id: 'A', exercise_ref: 'E1', exercise_name: 'Sattelstand', exercise_code: '1103a', fehlerbild: 'a', handlungsanweisung: '', given_on: '2026-12-23', group_id: null, given_by_user: ICH, given_by: '', dartfish_url: '', r_technik: null });
+const regel = { id: 'zufall', name: 'Drehsprung', uci_code: '1175a' };
+gleich('aus dem Reglement: nur Name und Nummer', uebungFuer(regel, [ex]), { id: null, name: 'Drehsprung', uci_code: '1175a' });
+gleich('aus dem Reglement, der Sportler hat sie: seine', uebungFuer({ ...regel, uci_code: '1103A ' }, [ex]), ex);
+gleich('eigene Übung', uebungFuer(ex, [ex]), ex);
+gleich('eigene ohne Nummer, danach anderer Sportler: nur der Name', uebungFuer({ id: 'E9', name: 'Kür' }, [ex]), { id: null, name: 'Kür' });
+t('nichts gewählt', uebungFuer(null, [ex]) === null);
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);

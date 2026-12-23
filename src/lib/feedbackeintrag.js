@@ -22,6 +22,18 @@ export const formularAus = (e, noten, tag, ich) => ({
   noten: Object.fromEntries(noten.map(k => [k, e[k] || 0])),
 });
 
+/**
+ * Die gewählte Übung, wie sie am Feedback stehen soll. Gibt es sie bei diesem Sportler (Kennung, sonst
+ * Nummer), dann diese. Sonst nur Name und Nummer, ohne Kennung: aus dem Reglement gewählt legt das
+ * keine Übung an, und die Übung eines anderen Sportlers wird nicht angehängt.
+ */
+export function uebungFuer(gewaehlt, liste) {
+  if (!gewaehlt) return null;
+  const nr = (e) => text(e.uci_code).toLowerCase();
+  return liste.find(e => gewaehlt.id && e.id === gewaehlt.id) || liste.find(e => nr(gewaehlt) && nr(e) === nr(gewaehlt))
+    || { id: null, name: gewaehlt.name, uci_code: gewaehlt.uci_code };
+}
+
 const uebungsFelder = (ex) => ({ exercise_ref: ex?.id || null, exercise_name: ex?.name || '', exercise_code: ex?.uci_code || '' });
 const geberFelder = (f, ich) => (f.geber === 'me' ? { given_by_user: ich || null, given_by: '' } : { given_by_user: null, given_by: text(f.geberName) });
 

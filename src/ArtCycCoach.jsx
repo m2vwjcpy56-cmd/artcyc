@@ -28,12 +28,13 @@ import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mi
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, planAbgleich, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
+import { supabase, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
-import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback } from './lib/feedbackeintrag.js';
+import { juengsterTag } from './lib/gruppen';
+import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, fileToBase64 } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
@@ -14258,6 +14259,8 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   const [geberName, setGeberName] = useState('');
   const [dartfish, setDartfish] = useState('');
   const [exRef, setExRef] = useState('');
+  const [exGewaehlt, setExGewaehlt] = useState(null);   // die Übung zu exRef, auch aus dem Reglement
+  const [exWahl, setExWahl] = useState(false);
   const [ratings, setRatings] = useState({});
   const [notenOffen, setNotenOffen] = useState(false);
   const [gruppen, setGruppen] = useState([]);
@@ -14272,9 +14275,14 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   useEffect(() => {
     if (!open) return undefined;
     let ab = false;
-    fetchGroups().then(g => { if (!ab) setGruppen(g || []); });
+    // Zur Wahl stehen meine Gruppen, und die, die schon am Feedback steht.
+    (async () => {
+      const alle = await fetchGroups();
+      const meine = await fetchMyGroups(alle);
+      if (!ab) setGruppen(alle.filter(g => meine.includes(g) || g.id === entry?.group_id));
+    })();
     return () => { ab = true; };
-  }, [open]);
+  }, [open, entry?.group_id]);
 
   // Beim Öffnen steht der Sportler auf dem, der von außen kommt — beim
   // Bearbeiten auf dem der Rückmeldung. Danach darf das Feld ihn ändern.
@@ -14304,7 +14312,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
       setGruppe(group?.id || ''); setGeber('me'); setGeberName('');
       setDartfish(''); setExRef(exercise?.id || ''); setRatings({}); setNotenOffen(false);
     }
-    setErr('');
+    setErr(''); setExGewaehlt(null); setExWahl(false);
     neueId.current = null;
   }, [entry, open, exercise?.id, group?.id]);
 
@@ -14313,7 +14321,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   const athletName = (athleten || []).find(a => a.id === athlet)?.name || '';
   // Übung: fest vorgegeben (Aufruf aus der Übung) oder hier wählbar.
   const waehlbar = uebungenFuerFeedback(exercises, athlet || null);
-  const wahl = (!entry && exercise) || waehlbar.find(e => e.id === exRef) || null;
+  const wahl = (!entry && exercise) || (exRef && exRef !== GESPEICHERT ? uebungFuer(exGewaehlt, waehlbar) : null);
   // Was am Feedback steht, auch wenn es in keiner Liste vorkommt.
   const steht = entry ? fbUebung(entry, exercise ? [exercise] : (exercises || [])) : null;
   const stehtText = (steht && (steht.name || (steht.code && `${t('prog.noShort')} ${steht.code}`)))
@@ -14366,14 +14374,14 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
 
           {!exercise && (
             <IOSList header={t('log.exercise')} footer={t('fb.noExerciseFooter')}>
-              <div className="px-4 py-3">
-                <select value={exRef} onChange={e => setExRef(e.target.value)}
-                  className="w-full bg-transparent text-[15px] outline-none">
-                  {entry && war.current?.uebung === GESPEICHERT && <option value={GESPEICHERT}>{stehtText}</option>}
-                  <option value="">{t('fb.noExercise')}</option>
-                  {waehlbar.filter(e => !entry || e.id !== entry.exercise_ref).map(e => <option key={e.id} value={e.id}>{localizedExerciseName(e)}</option>)}
-                </select>
-              </div>
+              <button onClick={() => setExWahl(true)}
+                className="w-full px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
+                <span className="flex-1 text-[15px]">
+                  {exRef === GESPEICHERT ? stehtText : wahl ? localizedExerciseName(wahl) : t('fb.noExercise')}
+                </span>
+                {wahl && wahl.uci_code && <span className="text-[12px] text-[#8E8E93]">{t('prog.noShort')} {wahl.uci_code}</span>}
+                <ChevronRight size={16} className="text-[#C7C7CC]" />
+              </button>
             </IOSList>
           )}
           {exercise && <div className="text-[12px] text-[#8E8E93] px-4 -mb-2">{entry ? stehtText : exercise.name}</div>}
@@ -14453,14 +14461,24 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
         </div>
       </div>
 
-      {athletWahl && (
-        <NamenWahl
-          titel={t('fb.forWhomPick')}
-          leute={athleten || []}
-          gewaehlt={athlet}
-          onWahl={id => { setAthlet(id); setAthletWahl(false); }}
-          onZu={() => setAthletWahl(false)} />
-      )}
+      {/* Ein Tipp neben ein Auswahlblatt schließt nur das Blatt, nicht das Formular. */}
+      <div onClick={e => e.stopPropagation()}>
+        {athletWahl && (
+          <NamenWahl
+            titel={t('fb.forWhomPick')}
+            leute={athleten || []}
+            gewaehlt={athlet}
+            onWahl={id => { setAthlet(id); setAthletWahl(false); }}
+            onZu={() => setAthletWahl(false)} />
+        )}
+        <ExercisePickerSheet
+          open={exWahl}
+          title={t('log.exercise')}
+          exercises={waehlbar}
+          onOhne={() => { setExRef(''); setExGewaehlt(null); }}
+          onClose={() => setExWahl(false)}
+          onPick={(ex, ausRegeln) => { setExRef(ausRegeln ? 'nr:' + ex.uci_code : ex.id); setExGewaehlt(ex); }} />
+      </div>
     </div>
   );
 }
@@ -14769,7 +14787,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         nummer: b.name && nummer ? nummer : '',
         schnitt: anzahl ? summe / anzahl : 0,
         noten,
-        letzter: b.eintraege[0] ? fbTag(b.eintraege[0]) : null,
+        letzter: juengsterTag(b.eintraege, fbTag),
       };
     });
     // Zuletzt Besprochenes nach oben. Das ist der Ersatz für den Zeitstrahl-
@@ -15752,7 +15770,7 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
   useEffect(() => {
     if (gruppen) return;
     let ab = false;
-    fetchGroups().then(g => { if (!ab) setSelbstGeladen(g || []); });
+    fetchMyGroups().then(g => { if (!ab) setSelbstGeladen(g); });
     return () => { ab = true; };
   }, [gruppen]);
   const hatGruppen = (gruppen || selbstGeladen).length > 0;
@@ -15831,8 +15849,8 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   useEffect(() => {
     let ab = false;
     (async () => {
-      const gs = await fetchGroups();
-      if (!ab) setGruppen(gs || []);
+      const gs = await fetchMyGroups();
+      if (!ab) setGruppen(gs);
       // Wie viele Übungsnamen noch keiner Übung zugeordnet sind. Steht als
       // Karte über den eigenen Rückmeldungen — sonst fände das Werkzeug
       // niemand, und die 170 Altlasten blieben für immer liegen.
@@ -15975,7 +15993,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     // nur REIN Anzeige!"
     <GruppenView myUserId={myUserId} myAthleteId={myAthleteId} exercises={exercises}
       startGroupId={wahl === 'verwalten' ? null : wahl} kopf={streifen} onBack={onBack}
-      nurAnzeige={wahl !== 'verwalten'} />
+      onGeladen={setGruppen} nurAnzeige={wahl !== 'verwalten'} />
   );
 }
 
@@ -16084,7 +16102,7 @@ function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@
 /// tritt. Ohne die beiden verhält sich die Ansicht wie vorher — der eigene
 /// Einstieg über die Gruppenliste bleibt also erhalten.
 function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
-                       startGroupId = null, kopf = null, nurAnzeige = false }) {
+                       startGroupId = null, kopf = null, onGeladen = null, nurAnzeige = false }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState([]);
   const [mitglieder, setMitglieder] = useState([]);
@@ -16192,10 +16210,14 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   useZurueckSchliesst(!!nachnameFuer, () => setNachnameFuer(null));
 
   const load = useCallback(async () => {
-    const [g, m] = await Promise.all([fetchGroups(), fetchGroupMembers()]);
-    setGruppen(g || []); setMitglieder(m || []);
-    setNamen(await fetchAthleteNames((m || []).map(x => x.athlete_id)));
-  }, []);
+    const m = await fetchGroupMembers();
+    const g = await fetchMyGroups(null, m);
+    setGruppen(g); setMitglieder(m || []);
+    if (onGeladen) onGeladen(g);   // die Reiter oben: gelöscht, umbenannt, neu
+    // Dazulegen statt ersetzen: Die Namen aus fetchGroupMemberNames können schon da sein.
+    const ausProfil = await fetchAthleteNames((m || []).map(x => x.athlete_id));
+    setNamen(vorher => ({ ...vorher, ...ausProfil }));
+  }, [onGeladen]);
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
@@ -16275,7 +16297,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const meine = (g) => mitgliederVon(g.id).find(m => m.user_id === myUserId) || null;
   const leitet = (g) => g.created_by === myUserId || ['leiter', 'trainer'].includes(meine(g)?.role);
   const verwaltet = (g) => g.created_by === myUserId || meine(g)?.role === 'leiter';
-  const mitgliedName = (m) => namen[m.athlete_id] || '—';
+  // Wer kein Sportlerprofil hat, steht mit dem Namen seines Kontos da, wie am iPhone.
+  const mitgliedName = (m) => namen[m.athlete_id] || profilNamen[m.user_id] || '—';
   /// Fehlt der Nachname? In der Optimierten Förderung stehen drei Sportler
   /// namens „Simon" und zwei namens „Hannah" — ohne Nachnamen lassen sich
   /// deren Rückmeldungen später nicht mehr auseinanderhalten.
@@ -16293,7 +16316,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   /// Er zeigt, wen man beim letzten Lehrgang übersehen hat.
   const standVon = (m) => {
     const liste = rueck.filter(f => f.athlete_id === m.athlete_id);
-    return { anzahl: liste.length, letzter: liste[0] ? fbTag(liste[0]) : null };
+    return { anzahl: liste.length, letzter: juengsterTag(liste, fbTag) };
   };
   const tagText = (k) => (k === heuteIso() ? t('date.today')
     : k === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(k));
@@ -16516,7 +16539,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             [String(rueck.length), t(rueck.length === 1 ? 'fb.countLabelOne' : 'fb.countLabel')],
             [String(uebungen), t('group.statExercises')],
             [String(ohne), t('group.statWithout')],
-            [rueck[0] ? formatDateShort(fbTag(rueck[0])) : '—', t('group.statLatest')],
+            [rueck.length ? formatDateShort(juengsterTag(rueck, fbTag)) : '—', t('group.statLatest')],
           ];
           const ersterSportler = mitProfil[0];
           return (
@@ -19410,7 +19433,8 @@ function useKeyboardInset() {
   return inset;
 }
 
-function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], athleteId = null, title = 'Übung wählen' }) {
+// `onOhne`: bietet zusätzlich „Ohne Übung“ an (Feedback zum ganzen Training).
+function ExercisePickerSheet({ open, onClose, onPick, onOhne = null, exercises, programs = [], athleteId = null, title }) {
   const { t } = useI18n();
   const kbInset = useKeyboardInset();
   const [query, setQuery] = useState('');
@@ -19470,6 +19494,12 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-4">
+          {onOhne && (
+            <button onClick={() => { onOhne(); onClose(); }}
+              className="w-full text-left px-4 py-3 bg-white dark:bg-white/5 rounded-2xl text-[15px] active:bg-[#D1D1D6]/40">
+              {t('fb.noExercise')}
+            </button>
+          )}
           <div>
             <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] px-3 font-medium mb-1">{t('exercises.mine')}</div>
             <div className="bg-white dark:bg-white/5 rounded-2xl overflow-hidden">

@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { normClub } from './clubs.js';
 import { aufsetzen, gleicherWert, grundlage, istVersuche, versucheVon } from './warteschlange.js';
 import { alsPaar } from './bogenkopie.js';
+import { meineGruppen } from './gruppen.js';
 import { createDemoClient, demoRequested } from './demoBackend.js';
 
 // Anon-Key ist explizit als public gedacht und durch Row Level Security
@@ -598,6 +599,17 @@ export async function fetchGroups() {
     .order('created_at', { ascending: false });
   if (error) { console.warn('groups fetch fehlgeschlagen:', error.message); return []; }
   return data || [];
+}
+
+/** Die Gruppen, in denen ich bin. `fetchGroups` gibt einem Admin alle: gut für Namen, falsch für Listen. */
+export async function fetchMyGroups(alle = null, mitglieder = null) {
+  const ich = currentUserId();
+  const [g, m, profile] = await Promise.all([
+    alle || fetchGroups(),
+    mitglieder || fetchGroupMembers(),
+    ich ? supabase.from('athletes').select('id, auth_user_id').eq('auth_user_id', ich) : { data: [] },
+  ]);
+  return meineGruppen(g, m, ich, profile.data);
 }
 
 // =============================================================
