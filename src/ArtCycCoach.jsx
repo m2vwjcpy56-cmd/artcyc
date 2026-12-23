@@ -1,6 +1,6 @@
 import { heuteISO, tagISO } from './lib/datum.js';
 import { entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, loescheKontoEntwuerfe, verschiebeEntwuerfe,
-         uebernimmAlten, uhrAusEntwurf, entwuerfe, neueKennung } from './lib/entwurf.js';
+         uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -20129,6 +20129,12 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
         && ids.every(x => (data.blockRuns || []).some(l => l.id === x))) {
       loescheEntwurf(myUserId, athleteId, e.id);
       return null;
+    }
+    // Vom Entwurf bleibt nur die vergessene Uhr: leeres Formular mit dem Datum von
+    // heute, übrig ist der Hinweis zur Uhr.
+    if (e && nurVergesseneUhr(e)) {
+      loescheEntwurf(myUserId, athleteId, e.id);
+      return { startZeit: e.startZeit, modus: e.modus };
     }
     return e;
   };

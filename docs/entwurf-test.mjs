@@ -72,6 +72,13 @@ t('Uhr nach 1 min läuft weiter', E.uhrAusEntwurf({ startZeit: J - 60 }, J).laeu
 t('Uhr nach 11 min vergessen', E.uhrAusEntwurf({ startZeit: J - 660 }, J).vergessen);
 t('Uhr aus der Zukunft vergessen', E.uhrAusEntwurf({ startZeit: J + 60 }, J).vergessen);
 t('ohne Uhr', !E.uhrAusEntwurf({}, J).vergessen);
+const lange = { startZeit: J - 660, verstrichen: 0, versuche: [], notiz: ' ' };
+t('nur vergessene Uhr: nichts zu retten', E.nurVergesseneUhr(lange, J));
+t('Uhr läuft noch: bleibt', !E.nurVergesseneUhr({ ...lange, startZeit: J - 60 }, J));
+t('vorher Gestopptes bleibt', !E.nurVergesseneUhr({ ...lange, verstrichen: 41.8 }, J));
+t('Versuche bleiben', !E.nurVergesseneUhr({ ...lange, versuche: ['success'] }, J));
+t('Notiz bleibt', !E.nurVergesseneUhr({ ...lange, notiz: 'x' }, J));
+t('ohne Uhr nichts wegwerfen', !E.nurVergesseneUhr({ verstrichen: 0 }, J));
 globalThis.localStorage = { getItem() { throw new Error('zu'); }, setItem() { throw new Error('zu'); }, removeItem() { throw new Error('zu'); } };
 t('gesperrter Speicher wirft nicht', E.sichereEntwurf('U1', 'a1', u('1', 'A')) === false && !E.neuesterEntwurf('U1', 'a1'));
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);

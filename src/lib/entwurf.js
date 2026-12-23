@@ -154,3 +154,7 @@ export function uhrAusEntwurf(e, jetzt = jetztSek()) {
     ? { laeuft: true, startZeit: e.startZeit, vergessen: false }
     : { laeuft: false, startZeit: null, vergessen: true };
 }
+
+/** Nur eine vergessene Uhr und sonst nichts: davon ist nichts zu retten. */
+export const nurVergesseneUhr = (e, jetzt = jetztSek()) => uhrAusEntwurf(e, jetzt).vergessen
+  && !(e.verstrichen > 0) && !(e.versuche || []).length && !(e.notiz || '').trim();
