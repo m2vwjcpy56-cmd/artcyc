@@ -658,7 +658,7 @@ export async function sportlerprofilEntfernen() {
 // Varianten. Rückmeldungen hängen oft daran statt an einer Nummer: von 173
 // Einträgen 54 an einer Grundübung und nur 3 an einer Übungsnummer.
 
-/// Die Grundübungen selbst — für den Picker.
+/// Die Grundübungen selbst — für den Picker. null bei Fehler.
 export async function fetchBaseExercises() {
   const { data, error } = await supabase
     .from('base_exercises')
@@ -666,7 +666,7 @@ export async function fetchBaseExercises() {
     // Reglement — es ist das, was die Fahrer sagen (Ruben, 18.12.2026).
     .select('code, name_de, name_en, name_fr, discipline, kind, aliases')
     .order('name_de');
-  if (error) { console.warn('base_exercises:', error.message); return []; }
+  if (error) { console.warn('base_exercises:', error.message); return null; }
   return data || [];
 }
 

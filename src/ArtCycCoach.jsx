@@ -3410,6 +3410,14 @@ function exercisesForAthlete(exercises, athleteId) {
   return [...seine, ...konto];
 }
 
+// Zur Wahl für ein Feedback: dieselben, dazu die aus dem eigenen Konto des Sportlers.
+// Die Datenbank liefert auch die Übungen anderer Sportler, die gehören hier nicht hin.
+function uebungenFuerFeedback(exercises, athleteId) {
+  const nr = (e) => String(e.uci_code || '').trim().toLowerCase();
+  const liste = exercisesForAthlete(exercises, athleteId), da = new Set(liste.map(nr).filter(Boolean));
+  return [...liste, ...(exercises || []).filter(e => athleteId && e.athlete_id === athleteId && !liste.includes(e) && !da.has(nr(e)))];
+}
+
 // Wie viele Programme/Übungen sind doppelt? Zähl-Vorschau für die Bestätigung.
 // Zählt ausschließlich EIGENE (schreibbare) Einträge.
 function analyzeDuplicates(data, myUserId) {
@@ -14199,7 +14207,8 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   const [fremd, setFremd] = useState(false);
   const [geberName, setGeberName] = useState('');
   const [dartfish, setDartfish] = useState('');
-  const [exRef, setExRef] = useState('');
+  const [uebung, setUebung] = useState(null);   // { id, name, uci_code, base_code } oder null
+  const [uebungWahl, setUebungWahl] = useState(false);
   const [ratings, setRatings] = useState({});
   const [notenOffen, setNotenOffen] = useState(false);
   const [gruppen, setGruppen] = useState([]);
@@ -14208,6 +14217,9 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   // Kennung einer neu angelegten Rückmeldung — bleibt über einen fehlgeschlagenen
   // Versuch hinweg stehen, damit der zweite Anlauf dieselbe Zeile trifft.
   const neueId = useRef(null);
+  // Das Formular, wie es beim Öffnen stand. Beim Ändern geht nur hinaus, was davon abweicht:
+  // Sonst war die Übung weg, sobald sie nicht in der eigenen Liste stand.
+  const anfang = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -14233,49 +14245,51 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   }, [open, entry?.id, athleteId]);
 
   useEffect(() => {
-    if (entry) {
-      setFehlerbild(entry.fehlerbild || ''); setHandlung(entry.handlungsanweisung || '');
-      setDatum(fbTag(entry) || heuteIso());
-      setGruppe(entry.group_id || '');
-      setFremd(!!(entry.given_by && !entry.given_by_user));
-      setGeberName(entry.given_by || '');
-      setDartfish(entry.dartfish_url || '');
-      setExRef(entry.exercise_ref || '');
-      setRatings(Object.fromEntries(FB_RATINGS.map(r => [r.key, entry[r.key] || 0])));
-      setNotenOffen(FB_RATINGS.some(r => (entry[r.key] || 0) > 0));
-    } else {
-      setFehlerbild(''); setHandlung(''); setDatum(heuteIso());
-      setGruppe(group?.id || ''); setFremd(false); setGeberName('');
-      setDartfish(''); setExRef(exercise?.id || ''); setRatings({}); setNotenOffen(false);
-    }
-    setErr('');
+    const f = entry ? {
+      fehlerbild: entry.fehlerbild || '', handlung: entry.handlungsanweisung || '',
+      datum: fbTag(entry) || heuteIso(), gruppe: entry.group_id || '',
+      fremd: !!(entry.given_by && !entry.given_by_user), geberName: entry.given_by || '',
+      dartfish: entry.dartfish_url || '',
+      uebung: fbUebung(entry) || entry.base_code
+        ? { id: entry.exercise_ref, name: entry.exercise_name, uci_code: entry.exercise_code, base_code: entry.base_code } : null,
+      ratings: Object.fromEntries(FB_RATINGS.map(r => [r.key, entry[r.key] || 0])),
+    } : {
+      fehlerbild: '', handlung: '', datum: heuteIso(), gruppe: group?.id || '',
+      fremd: false, geberName: '', dartfish: '', uebung: exercise || null, ratings: {},
+    };
+    anfang.current = f;
+    setFehlerbild(f.fehlerbild); setHandlung(f.handlung); setDatum(f.datum); setGruppe(f.gruppe);
+    setFremd(f.fremd); setGeberName(f.geberName); setDartfish(f.dartfish); setUebung(f.uebung);
+    setRatings(f.ratings); setNotenOffen(Object.values(f.ratings).some(n => n > 0));
+    setErr(''); setUebungWahl(false);
     neueId.current = null;
-  }, [entry, open, exercise?.id, group?.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry, open, exercise?.id, exercise?.name, group?.id]);
 
   if (!open) return null;
   const canSave = (fehlerbild.trim() || handlung.trim()) && !busy && !!athlet;
   const athletName = (athleten || []).find(a => a.id === athlet)?.name || '';
-  // Übung: fest vorgegeben (Aufruf aus der Übung) oder hier wählbar.
-  const wahl = exercise || (exercises || []).find(e => e.id === exRef) || null;
+  // Übung: beim Anlegen fest vorgegeben (Aufruf aus der Übung) oder hier wählbar.
+  const fest = !entry && exercise ? exercise : null;
+  const geblieben = uebung === anfang.current?.uebung;   // noch die vom Öffnen
+  const uebungText = entry && geblieben
+    ? (fbUebung(entry, exercises || [])?.name || (entry.exercise_code && `${t('prog.noShort')} ${entry.exercise_code}`)
+      || (entry.base_code && grunduebungName(entry.base_code)) || t('fb.noExercise'))
+    : (uebung ? localizedExerciseName(uebung) : t('fb.noExercise'));
 
   const save = async () => {
     if (!canSave) return;
     setBusy(true); setErr('');
     const { data: { user } } = await angemeldet();
-    const payload = {
-      athlete_id: athlet,
-      exercise_ref: wahl?.id || null,
-      exercise_name: wahl?.name || '',
-      exercise_code: wahl?.uci_code || '',
-      fehlerbild: fehlerbild.trim(),
-      handlungsanweisung: handlung.trim(),
-      given_on: datum || heuteIso(),
-      group_id: gruppe || null,
-      given_by_user: fremd ? null : (user?.id || null),
-      given_by: fremd ? geberName.trim() : '',
-      dartfish_url: dartfish.trim(),
-      ...Object.fromEntries(FB_RATINGS.map(r => [r.key, ratings[r.key] || null])),
-    };
+    const payload = feedbackFelder({
+      athlet, fehlerbild, handlung, datum, gruppe, fremd, geberName, dartfish, ratings,
+      uebung: geblieben ? uebung : uebungDesSportlers(uebung, uebungenFuerFeedback(exercises, athlet)),
+    }, user?.id);
+    if (entry) {
+      const war = feedbackFelder({ ...anfang.current, athlet: entry.athlete_id }, user?.id);
+      for (const k of Object.keys(payload)) if (payload[k] === war[k]) delete payload[k];
+      if (!Object.keys(payload).length) { setBusy(false); onSaved(); return; }
+    }
     // Beim Anlegen trägt die Rückmeldung ihre Kennung von hier. Scheitert der
     // erste Versuch (Verbindung), legt ein zweiter Klick auf Speichern dieselbe
     // Zeile an statt einer zweiten.
@@ -14314,18 +14328,20 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
             </IOSList>
           )}
 
-          {!exercise && (
-            <IOSList header={t('log.exercise')} footer={t('fb.noExerciseFooter')}>
-              <div className="px-4 py-3">
-                <select value={exRef} onChange={e => setExRef(e.target.value)}
-                  className="w-full bg-transparent text-[15px] outline-none">
-                  <option value="">{t('fb.noExercise')}</option>
-                  {(exercises || []).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-                </select>
-              </div>
+          {fest ? (
+            <div className="text-[12px] text-[#8E8E93] px-4 -mb-2">{localizedExerciseName(fest) || `${t('prog.noShort')} ${fest.uci_code}`}</div>
+          ) : (
+            <IOSList header={t('log.exercise')} footer={uebung ? null : t('fb.noExerciseFooter')}>
+              <button onClick={() => setUebungWahl(true)}
+                className="w-full px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
+                <span className={'flex-1 text-[15px] ' + (uebung ? '' : 'text-[#8E8E93]')}>{uebungText}</span>
+                {uebung?.uci_code && (
+                  <span className="text-[12px] text-[#8E8E93] shrink-0">{t('prog.noShort')} {uebung.uci_code}</span>
+                )}
+                <ChevronRight size={16} className="text-[#C7C7CC] shrink-0" />
+              </button>
             </IOSList>
           )}
-          {exercise && <div className="text-[12px] text-[#8E8E93] px-4 -mb-2">{exercise.name}</div>}
 
           <IOSList header={'✗ ' + t('fb.problem')}>
             <div className="px-4 py-3">
@@ -14400,14 +14416,190 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
         </div>
       </div>
 
-      {athletWahl && (
-        <NamenWahl
-          titel={t('fb.forWhomPick')}
-          leute={athleten || []}
-          gewaehlt={athlet}
-          onWahl={id => { setAthlet(id); setAthletWahl(false); }}
-          onZu={() => setAthletWahl(false)} />
-      )}
+      {/* Ein Tipp neben ein Auswahlblatt schließt nur das Blatt, nicht das Formular. */}
+      <div onClick={e => e.stopPropagation()}>
+        {athletWahl && (
+          <NamenWahl
+            titel={t('fb.forWhomPick')}
+            leute={athleten || []}
+            gewaehlt={athlet}
+            onWahl={id => { setAthlet(id); setAthletWahl(false); }}
+            onZu={() => setAthletWahl(false)} />
+        )}
+        {uebungWahl && (
+          <UebungsWahl athleteId={athlet || null} exercises={exercises}
+            onWahl={ex => { setUebung(ex); setUebungWahl(false); }}
+            onZu={() => setUebungWahl(false)} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Was am Feedback gespeichert wird. Eine Übung aus dem Reglement oder eine Grundübung legt
+ *  keine eigene Übung an: Name, Nummer und Grundübung stehen am Feedback selbst. */
+const feedbackFelder = (f, ich) => ({
+  athlete_id: f.athlet,
+  // „fbx:“ sind Übungen, die nur in der Anzeige existieren
+  exercise_ref: (f.uebung?.id && !String(f.uebung.id).startsWith('fbx:') && f.uebung.id) || null,
+  exercise_name: f.uebung?.name || '',
+  exercise_code: f.uebung?.uci_code || '',
+  base_code: f.uebung?.base_code || null,
+  fehlerbild: f.fehlerbild.trim(),
+  handlungsanweisung: f.handlung.trim(),
+  given_on: f.datum || heuteIso(),
+  group_id: f.gruppe || null,
+  given_by_user: f.fremd ? null : (ich || null),
+  given_by: f.fremd ? f.geberName.trim() : '',
+  dartfish_url: f.dartfish.trim(),
+  ...Object.fromEntries(FB_RATINGS.map(r => [r.key, f.ratings[r.key] || null])),
+});
+
+/** Gibt es die gewählte Übung bei diesem Sportler (Kennung, sonst Nummer), dann seine. Die
+ *  Übung eines anderen wird nie angehängt, von ihr bleiben nur Name und Nummer. */
+function uebungDesSportlers(gewaehlt, liste) {
+  if (!gewaehlt) return null;
+  const nr = (e) => String(e.uci_code || '').trim().toLowerCase();
+  const seine = liste.find(e => gewaehlt.id && e.id === gewaehlt.id) || liste.find(e => nr(gewaehlt) && nr(e) === nr(gewaehlt));
+  return seine ? { ...seine, base_code: gewaehlt.base_code || seine.base_code } : { ...gewaehlt, id: null };
+}
+
+/** Feedback nach Übung gebündelt, in der Reihenfolge der Einträge. Geschlüsselt wird über die
+ *  AUFGELÖSTE Übung, nicht über den gespeicherten Text: in den Altdaten stehen 68
+ *  Schreibweisen für ein paar Dutzend Übungen. */
+function feedbackNachUebung(eintraege, exercises) {
+  const buckets = new Map();
+  for (const f of eintraege) {
+    const u = fbUebung(f, exercises);
+    const code = ((u && u.code) || '').trim();
+    const name = ((u && u.name) || '').trim();
+    const key = code ? `nr:${code}` : (name ? `nm:${exerciseBaseKey(name)}` : '__ohne');
+    if (!buckets.has(key)) buckets.set(key, { key, name, code, eintraege: [] });
+    const b = buckets.get(key);
+    if (!b.name && name) b.name = name;     // den sprechendsten Titel behalten
+    if (!b.code && code) b.code = code;
+    b.eintraege.push(f);
+  }
+  return [...buckets.values()];
+}
+
+/** Die Übung eines Bündels, wie ein neues Feedback sie braucht, um daneben zu stehen. */
+function uebungAusBuendel(b, exercises, athleteId) {
+  if (b.key === '__ohne') return null;
+  const ex = uebungenFuerFeedback(exercises, athleteId).find(e => (b.code
+    ? (e.uci_code || '').trim() === b.code : b.eintraege.some(f => f.exercise_ref === e.id)));
+  const grund = new Set(b.eintraege.map(f => f.base_code).filter(Boolean));
+  return {
+    id: ex?.id || null, name: ex?.name || b.name, uci_code: b.code,
+    base_code: ex?.base_code || (grund.size === 1 ? [...grund][0] : null),
+  };
+}
+
+// Die Übung zu einem Feedback wählen: Grundübungen und Reglement, wie am iPhone. Bis
+// 23.12.2026 standen hier nur die eigenen Übungen, und wer eine Gruppe leitet, hat keine.
+// Oben steht, wozu dieser Sportler schon Feedback hat. Darum geht es meistens wieder.
+function UebungsWahl({ athleteId, exercises, onWahl, onZu }) {
+  const { t } = useI18n();
+  useZurueckSchliesst(true, onZu);
+  const kbInset = useKeyboardInset();
+  const [suche, setSuche] = useState('');
+  const [disziplin, setDisziplin] = useState('1er');
+  const [zuletzt, setZuletzt] = useState([]);
+  const [grund, setGrund] = useState(null);   // null = lädt noch
+  const [fehler, setFehler] = useState(false);
+  const laden = useCallback(async () => {
+    const [fb, g] = await Promise.all([fetchFeedback(athleteId), fetchBaseExercises()]);
+    if (fb) {
+      const seine = feedbackNachUebung(fb.filter(f => f.athlete_id === athleteId), exercises || [])
+        .map(b => uebungAusBuendel(b, exercises, athleteId)).filter(Boolean);
+      setZuletzt(seine);
+      const d = { 2: '2er', 4: '4er', 6: '6er' }[(seine.find(u => u.uci_code)?.uci_code || '')[0]];
+      if (d) setDisziplin(d);
+    }
+    if (g) setGrund(g);
+    setFehler(!fb || !g);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [athleteId]);
+  useEffect(() => { laden(); }, [laden]);
+
+  const q = suche.trim();
+  const passt = (name, nr) => !q || exerciseMatches(q, name, nr);
+  const schonDa = new Set(zuletzt.map(u => u.id).filter(Boolean));
+  const eigene = uebungenFuerFeedback(exercises, athleteId)
+    .filter(e => e.active !== false && !schonDa.has(e.id) && passt(e.name, e.uci_code));
+  // Gebräuchliche Namen mitsuchen: „Lenkerdrehung“ steht in keinem Reglement.
+  const grundTreffer = (grund || []).filter(b => (!b.discipline || b.discipline === disziplin)
+    && passt([b.name_de, b.name_en, b.name_fr, ...(b.aliases || [])].filter(Boolean).join(' '), ''));
+  const zeile = (u, key) => (
+    <button key={key} onClick={() => onWahl(u)}
+      className="w-full px-4 py-3 text-left flex items-center gap-3 active:opacity-60">
+      <span className="flex-1 min-w-0 text-[15px] truncate">{localizedExerciseName(u)}</span>
+      {u.uci_code && <span className="text-[12px] text-[#8E8E93] shrink-0">{t('prog.noShort')} {u.uci_code}</span>}
+    </button>
+  );
+  const zuletztTreffer = zuletzt.filter(u => passt(localizedExerciseName(u), u.uci_code));
+
+  return (
+    <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onZu}>
+      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md h-[85vh] flex flex-col"
+        style={kbInset > 0 ? { marginBottom: kbInset, height: 'calc(100dvh - ' + kbInset + 'px - 16px)' } : undefined}
+        onClick={e => e.stopPropagation()}>
+        <div className="px-4 py-3 flex items-center justify-between">
+          <h3 className="font-semibold text-[17px]">{t('log.exercise')}</h3>
+          <button onClick={onZu} className="p-1 text-[#8E8E93] active:opacity-60" aria-label={t('common.close')}>
+            <X size={20} />
+          </button>
+        </div>
+        <div className="px-4 pb-3 space-y-2.5">
+          <div className="rounded-2xl bg-black/5 dark:bg-white/10 px-3.5 flex items-center gap-2">
+            <Search size={16} className="text-[#8E8E93] shrink-0" />
+            <input value={suche} onChange={e => setSuche(e.target.value)} placeholder={t('fblink.searchPlaceholder')}
+              className="flex-1 min-w-0 bg-transparent py-2.5 text-[16px] outline-none placeholder:text-[#8E8E93]" />
+            {suche && (
+              <button onClick={() => setSuche('')} className="p-1 text-[#8E8E93] active:opacity-60"
+                aria-label={t('common.remove')}><X size={15} /></button>
+            )}
+          </div>
+          <div className="bg-[#E5E5EA]/70 rounded-xl p-0.5 flex">
+            {DISCIPLINES.map(d => (
+              <button key={d.id} onClick={() => setDisziplin(d.id)}
+                className={'flex-1 py-1.5 text-[13px] font-medium rounded-[10px] transition '
+                  + (disziplin === d.id ? 'ios-seg-active' : 'text-[#3C3C43]')}>{d.id}</button>
+            ))}
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto px-3 pb-6 space-y-5">
+          {fehler && <LadeHinweis onNochmal={laden} />}
+          {!q && (
+            <IOSList>
+              <button onClick={() => onWahl(null)} className="w-full px-4 py-3 text-left text-[15px] active:opacity-60">
+                {t('fb.noExercise')}
+              </button>
+            </IOSList>
+          )}
+          {zuletztTreffer.length > 0 && (
+            <IOSList header={t('fblink.recent')}>{zuletztTreffer.map((u, i) => zeile(u, 'z' + i))}</IOSList>
+          )}
+          {eigene.length > 0 && (
+            <IOSList header={t('fb.ownExercises')}>
+              {eigene.map(e => zeile({ id: e.id, name: e.name, uci_code: e.uci_code, base_code: e.base_code }, e.id))}
+            </IOSList>
+          )}
+          {grundTreffer.length > 0 && (
+            <IOSList header={t('reglement.baseSection')}>
+              {grundTreffer.map(b => zeile({ id: null, name: b.name_de || b.code, uci_code: '', base_code: b.code }, b.code))}
+            </IOSList>
+          )}
+          <div className="space-y-1.5">
+            <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] px-4 font-medium">{t('fb.fromRules')}</div>
+            {q.length < 2
+              ? <div className="px-4 text-[13px] text-[#8E8E93]">{t('fblink.searchHint')}</div>
+              : <UciPicker discipline={disziplin} suche={q}
+                  onSelect={e => onWahl({ id: null, name: e.n, uci_code: e.c, base_code: null })} />}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -14685,27 +14877,13 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
   }, [treffer]);
 
-  /// Nach Übung gruppiert. Geschlüsselt wird über die AUFGELÖSTE Übung, nicht
-  /// über den gespeicherten Text: in den Altdaten stehen 68 Schreibweisen für
-  /// ein paar Dutzend Übungen.
+  /// Nach Übung gruppiert.
   // Bewusst über ALLE Zeilen, nicht über die Suchtreffer: Die Übungsliste ist
   // jetzt die Seite selbst. Eine Suche darf sie nicht zusammenschrumpfen —
   // gesucht wird flach (siehe unten), und wer eine Übung offen hat, soll dort
   // ihre ganze Geschichte sehen, nicht einen Ausschnitt.
   const bloecke = useMemo(() => {
-    const buckets = new Map();
-    for (const f of alle) {
-      const u = fbUebung(f, exercises);
-      const code = ((u && u.code) || '').trim();
-      const name = ((u && u.name) || '').trim();
-      const key = code ? `nr:${code}` : (name ? `nm:${exerciseBaseKey(name)}` : '__ohne');
-      if (!buckets.has(key)) buckets.set(key, { key, name, code, eintraege: [] });
-      const b = buckets.get(key);
-      if (!b.name && name) b.name = name;     // den sprechendsten Titel behalten
-      if (!b.code && code) b.code = code;
-      b.eintraege.push(f);
-    }
-    const liste = [...buckets.values()].map(b => {
+    const liste = feedbackNachUebung(alle, exercises).map(b => {
       let summe = 0, anzahl = 0;
       const noten = [];
       for (const r of FB_RATINGS) {
@@ -14856,11 +15034,9 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // ---------------------------------------------------------------
   if (offeneUebung) {
     const b = offeneUebung;
-    // Die passende Übungszeile für den Editor, damit „Neu" hier schon die
-    // richtige Übung trägt — sonst tippt man sie zum zweiten Mal.
-    const exZeile = b.code
-      ? (exercises || []).find(e => (e.uci_code || '').trim() === b.code) || null
-      : null;
+    // Die Übung dieser Seite für den Editor, damit „Neu" hier schon die richtige
+    // trägt — auch wenn es sie nur als Name am Feedback gibt.
+    const exZeile = uebungAusBuendel(b, exercises, athleteId);
     return (
       <div className="space-y-5">
         <header className="pt-2 px-1">
@@ -14965,7 +15141,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             // Wettkampf. Vorher stand hier ein dünner Textlink — Ruben
             // (15.12.) fand die Stelle schlicht nicht: „muss es auch direkt
             // irgendwo ne Funktion geben … genau wie an anderen Stellen".
-            <button onClick={() => { setEditEntry(null); setEditorOpen(true); }}
+            <button onClick={() => { setEditEntry(null); setEditorExercise(null); setEditorOpen(true); }}
               className="px-3.5 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold flex items-center gap-1 active:scale-95 transition shrink-0">
               <Plus size={15} strokeWidth={2.6} /> {t('fb.new')}
             </button>
@@ -19502,10 +19678,12 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
   );
 }
 
+// `suche`: Das Suchfeld steht schon außen (Übung zum Feedback). Dann bleibt hier nur die Liste.
 function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, usedCodes = null,
-                     zeilen = null, zielIndex = -1, ageClass = 'elite' }) {
+                     zeilen = null, zielIndex = -1, ageClass = 'elite', suche = null }) {
   const { t } = useI18n();
-  const [query, setQuery] = useState('');
+  const [eingabe, setQuery] = useState('');
+  const query = suche ?? eingabe;
   const haveIt = (code) => !!(existingCodes && existingCodes.has(String(code || '').trim().toLowerCase()));
   // Schon im Programm? Geprueft wird der STAMM — 1124c und 1124d schliessen
   // einander aus, nicht nur zweimal dasselbe `c` (Regel 2 in uciRules).
@@ -19629,6 +19807,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
 
   return (
     <div>
+      {suche === null && (<>
       <label className="text-sm font-medium block mb-1.5">UCI-Übung suchen</label>
       <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -19636,6 +19815,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
           placeholder={t('reglement.searchShort')}
           className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
       </div>
+      </>)}
 
       {selected && (
         <div className="mt-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-sm">
@@ -19644,6 +19824,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
         </div>
       )}
 
+      {suche === null && (<>
       <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
         {istZweier && chip(t('prog.filter.twoWheels'), radFilter === 'zwei',
           () => setRadFilter(radFilter === 'zwei' ? 'alle' : 'zwei'))}
@@ -19663,6 +19844,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
           {t('prog.filterCount', { n: filtered.length })}
         </span>
       </div>
+      </>)}
       {kontiStand.length > 0 && (
         <div className="mt-1 text-xs text-slate-400">
           {kontiStand.map(({ k, benutzt }) =>
@@ -19693,7 +19875,8 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
         </div>
       )}
 
-      <div className="mt-2 border border-slate-200 rounded-xl max-h-64 overflow-y-auto">
+      <div className={suche === null ? 'mt-2 border border-slate-200 rounded-xl max-h-64 overflow-y-auto'
+        : 'bg-white rounded-2xl overflow-hidden'}>
         {filtered.length === 0 ? (
           <div className="p-4 text-sm text-slate-500 text-center">
             {filterAktiv ? t('prog.noMatchFiltered') : t('exercises.notFound')}
@@ -19743,7 +19926,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
           })
         )}
       </div>
-      <p className="text-xs text-slate-400 mt-1">{filtered.length} von {getUciDb().filter(e => e.d === discipline).length} Übungen aus {discipline}</p>
+      {suche === null && <p className="text-xs text-slate-400 mt-1">{filtered.length} von {getUciDb().filter(e => e.d === discipline).length} Übungen aus {discipline}</p>}
     </div>
   );
 }
