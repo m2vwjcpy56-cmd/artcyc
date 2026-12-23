@@ -12442,9 +12442,9 @@ function TrashSettings({ bare = false }) {
             <div key={it.table + it.id} className="px-4 py-2.5 flex items-center gap-2.5 border-t border-[#E5E5EA]/60">
               <span className="text-[10px] font-semibold uppercase tracking-wide text-[#8E8E93] bg-[#8E8E93]/12 rounded px-1.5 py-0.5 shrink-0 min-w-[74px] text-center">{t(art[it.kind])}</span>
               <span className="flex flex-col min-w-0 flex-1">
-                <span className="text-[14px] text-[#1C1C1E] truncate">{zeile(it)}</span>
+                <span className="text-[14px] leading-snug text-[#1C1C1E] break-words">{zeile(it)}</span>
                 {/* Wessen Eintrag? Ein Trainer sieht hier auch Gelöschtes seiner Sportler. */}
-                <span className="text-[11px] text-[#8E8E93] truncate">
+                <span className="text-[11px] text-[#8E8E93]">
                   {it.athlete ? it.athlete + ' · ' : ''}{t('trash.deletedWhen', { when: tageHerText(it.deleted_at, t) })}
                 </span>
               </span>
