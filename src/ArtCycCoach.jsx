@@ -16466,6 +16466,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const meine = (g) => mitgliederVon(g.id).find(m => m.user_id === myUserId) || null;
   const leitet = (g) => g.created_by === myUserId || ['leiter', 'trainer'].includes(meine(g)?.role);
   const verwaltet = (g) => g.created_by === myUserId || meine(g)?.role === 'leiter';
+  // Leitung und Trainer sind meist selbst nicht zum Fahren da: Ohne Feedback fehlt ihnen nichts.
+  const fuehrt = (m) => ['leiter', 'trainer'].includes(m.role);
   // Ohne Sportlerprofil oder ohne Namen darin: der Name am Konto, wie am iPhone (memberName).
   const mitgliedName = (m) => namen[m.athlete_id] || profilNamen[m.user_id]
     || (namenDa === offen ? '—' : '…');
@@ -16489,6 +16491,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     const liste = rueck.filter(f => f.athlete_id === m.athlete_id);
     return { anzahl: liste.length, letzter: liste[0] ? fbTag(liste[0]) : null };
   };
+  // Eine Leitung, zu der nichts weiter zu sagen ist: Dann steht nur die Rolle da.
+  const ohneAlles = (m) => fuehrt(m) && !!m.athlete_id && rueckDa
+    && !brauchtNachname(m) && standVon(m).anzahl === 0;
   const tagText = (k) => (k === heuteIso() ? t('date.today')
     : k === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(k));
 
@@ -16637,7 +16642,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const detail = gruppen.find(g => g.id === offen);
   if (detail) {
     const ms = [...mitgliederVon(detail.id)].sort((a, b) => {
-      const al = ['leiter', 'trainer'].includes(a.role), bl = ['leiter', 'trainer'].includes(b.role);
+      const al = fuehrt(a), bl = fuehrt(b);
       if (al !== bl) return al ? -1 : 1;
       return mitgliedName(a).localeCompare(mitgliedName(b));
     });
@@ -16690,12 +16695,12 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
 
         {leitet(detail) && (() => {
           // Reihenfolge nach dem, was ein Lehrgangsleiter zuerst braucht:
-          // erst die Wege (Übersicht, ganzer Verlauf), dann die Zahlen, dann
+          // erst der Weg in den ganzen Verlauf, dann die Zahlen, dann
           // die Namen. Bis 11.12.2026 stand hier ein fünf Einträge langer
           // Rückmeldungs-Strom VOR der Mitgliederliste — die Namen, also das
           // eigentliche Arbeitsmittel, lagen weit unterhalb des Bildrands.
           const mitProfil = ms.filter(m => m.athlete_id);
-          const ohne = mitProfil.filter(m => standVon(m).anzahl === 0).length;
+          const ohne = mitProfil.filter(m => !fuehrt(m) && standVon(m).anzahl === 0).length;
           const uebungen = new Set(
             rueck.map(f => f.exercise_id || f.uci_code || f.exercise_name).filter(Boolean)
           ).size;
@@ -16710,34 +16715,25 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             [rueckDa ? String(ohne) : '…', t('group.statWithout')],
             [!rueckDa ? '…' : rueck[0] ? formatDateShort(fbTag(rueck[0])) : '—', t('group.statLatest')],
           ];
-          const ersterSportler = mitProfil[0];
           return (
             <>
-              <div className="flex flex-col sm:flex-row gap-2">
-                {ersterSportler && (
-                  <button onClick={() => setZeigeSportler({ athleteId: ersterSportler.athlete_id, name: mitgliedName(ersterSportler) })}
-                    className="flex-1 px-4 py-3 rounded-2xl bg-[#FF9500] text-white text-[15px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition">
-                    <BarChart3 size={17} strokeWidth={2.4} /> {t('group.openOverview')}
-                  </button>
-                )}
-                {rueck.length > 0 && (
-                  // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
-                  // damit sie nicht erst auffällt, wenn man schon drin ist.
-                  <button onClick={() => {
-                      setFeedQ(''); setZeigeFeed(true);
-                      markFeedbackSeen('group:' + detail.id);
-                    }}
-                    className="flex-1 card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
-                    <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
-                    {t('fb.showAll').replace('{n}', rueck.length)}
-                    {neuInGruppe > 0 && (
-                      <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
-                        +{neuInGruppe}
-                      </span>
-                    )}
-                  </button>
-                )}
-              </div>
+              {rueck.length > 0 && (
+                // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
+                // damit sie nicht erst auffällt, wenn man schon drin ist.
+                <button onClick={() => {
+                    setFeedQ(''); setZeigeFeed(true);
+                    markFeedbackSeen('group:' + detail.id);
+                  }}
+                  className="w-full card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
+                  <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
+                  {t('fb.showAll').replace('{n}', rueck.length)}
+                  {neuInGruppe > 0 && (
+                    <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
+                      +{neuInGruppe}
+                    </span>
+                  )}
+                </button>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {kacheln.map(([wert, label]) => (
                   <div key={label} className="card-surface rounded-2xl px-4 py-4">
@@ -16760,10 +16756,10 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                   className="flex-1 text-left active:opacity-60 disabled:opacity-100">
                   <div className="text-[15px]">{mitgliedName(m)}</div>
                   <div className="text-[12px] text-[#8E8E93]">
-                    {['leiter', 'trainer'].includes(m.role) && (
-                      <span className="text-[#FF9500] font-semibold">{t(groupRoleKey(m.role))} · </span>
+                    {fuehrt(m) && (
+                      <span className="text-[#FF9500] font-semibold">{t(groupRoleKey(m.role))}{ohneAlles(m) ? '' : ' · '}</span>
                     )}
-                    {!m.athlete_id ? t('group.noAthlete') : (() => {
+                    {ohneAlles(m) ? null : !m.athlete_id ? t('group.noAthlete') : (() => {
                       // Steht VOR dem Rückmeldungs-Stand: ein Name, der sich
                       // nicht zuordnen lässt, wiegt schwerer als die Frage, ob
                       // schon jemand eine Rückmeldung bekommen hat.
