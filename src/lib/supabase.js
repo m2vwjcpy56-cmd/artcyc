@@ -381,7 +381,7 @@ export async function pushCloudSnapshot(appData) {
 export async function fetchProfiles() {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, role, display_name');
+    .select('id, role, display_name, last_name');
   if (error) {
     console.warn('Profiles fetch fehlgeschlagen:', error.message);
     return [];
@@ -937,7 +937,10 @@ export async function fetchAthleteNames(ids) {
     .from('athletes').select('id, name, last_name').in('id', liste);
   if (error) { console.warn('athlete names fehlgeschlagen:', error.message); return {}; }
   const out = {};
-  for (const a of (data || [])) out[a.id] = [a.name, a.last_name].filter(Boolean).join(' ');
+  for (const a of (data || [])) {
+    const n = [a.name, a.last_name].filter(Boolean).join(' ').trim();
+    if (n) out[a.id] = n;   // wie unten: ein leerer Name ist keiner
+  }
   return out;
 }
 

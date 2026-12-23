@@ -15969,7 +15969,13 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState([]);
   const [mitglieder, setMitglieder] = useState([]);
-  const [namen, setNamen] = useState({});
+  // Namen der Mitglieder aus zwei Quellen, getrennt gehalten: die Sportlerzeilen, die ich
+  // lesen darf (eine Gruppenleitung oft nur die eigene), und die Namen, die die Datenbank
+  // der Leitung für ihre Gruppe gibt. Bis 23.12.2026 lagen beide in EINEM Topf, und je nach
+  // Weg überschrieb die erste Quelle die zweite: statt der Namen standen Striche da.
+  const [zeilenNamen, setZeilenNamen] = useState({});
+  const [gruppenNamen, setGruppenNamen] = useState({});
+  const namen = useMemo(() => ({ ...gruppenNamen, ...zeilenNamen }), [gruppenNamen, zeilenNamen]);
   const [offen, setOffen] = useState(startGroupId); // id der geöffneten Gruppe
   // Wechselt der Streifen die Gruppe, muss die Detailansicht mitziehen.
   // Beim Wechsel auf einen Gruppen-Chip die Gruppe öffnen — beim Wechsel auf
@@ -16072,12 +16078,22 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const [nachnameFuer, setNachnameFuer] = useState(null); // { mitglied, name, eingabe }
   useZurueckSchliesst(!!nachnameFuer, () => setNachnameFuer(null));
 
-  const load = useCallback(async () => {
+  const ladeGruppen = useCallback(async () => {
     const [g, m] = await Promise.all([fetchGroups(), fetchGroupMembers()]);
     setGruppen(g || []); setMitglieder(m || []);
-    setNamen(await fetchAthleteNames((m || []).map(x => x.athlete_id)));
+    const n = await fetchAthleteNames((m || []).map(x => x.athlete_id));
+    setZeilenNamen(v => ({ ...v, ...n }));
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { ladeGruppen(); }, [ladeGruppen]);
+  // Fremde Sportlerzeilen darf eine Leitung nicht lesen, sonst stünde überall „—".
+  // Siehe fetchGroupMemberNames.
+  const ladeNamen = useCallback(async (gid) => {
+    const n = await fetchGroupMemberNames(gid);
+    setGruppenNamen(v => ({ ...v, ...n }));
+  }, []);
+  useEffect(() => { ladeNamen(offen); }, [offen, ladeNamen]);
+  // Nach jeder Änderung beides: sonst steht ein nachgetragener Nachname nicht da.
+  const load = () => Promise.all([ladeGruppen(), ladeNamen(offen)]);
 
   useEffect(() => {
     fetchMyAthleteProfiles().then(p => {
@@ -16156,7 +16172,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const meine = (g) => mitgliederVon(g.id).find(m => m.user_id === myUserId) || null;
   const leitet = (g) => g.created_by === myUserId || ['leiter', 'trainer'].includes(meine(g)?.role);
   const verwaltet = (g) => g.created_by === myUserId || meine(g)?.role === 'leiter';
-  const mitgliedName = (m) => namen[m.athlete_id] || '—';
+  // Ohne Sportlerprofil oder ohne Namen darin: der Name am Konto, wie am iPhone (memberName).
+  const mitgliedName = (m) => namen[m.athlete_id] || profilNamen[m.user_id] || '—';
   /// Fehlt der Nachname? In der Optimierten Förderung stehen drei Sportler
   /// namens „Simon" und zwei namens „Hannah" — ohne Nachnamen lassen sich
   /// deren Rückmeldungen später nicht mehr auseinanderhalten.
@@ -16169,7 +16186,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     const n = namen[m.athlete_id];
     return !!m.athlete_id && !!n && !n.includes(' ');
   };
-  const sportlerName = (aid) => namen[aid] || null;
+  const sportlerName = (aid) => namen[aid]
+    || profilNamen[mitglieder.find(m => m.athlete_id === aid)?.user_id] || null;
   /// Anzahl und jüngster Tag je Mitglied. Der Tag ist das eigentlich Nützliche:
   /// Er zeigt, wen man beim letzten Lehrgang übersehen hat.
   const standVon = (m) => {
@@ -16199,23 +16217,6 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const ladeEinladungen = useCallback(async (gid) => {
     setEinladungen(gid ? await fetchGroupInvites(gid) : []);
   }, []);
-  // Namen der Mitglieder nachholen: fremde Sportlerzeilen darf eine Leitung
-  // nicht lesen, sonst stünde überall „—". Siehe fetchGroupMemberNames.
-  useEffect(() => {
-    if (!offen) return;
-    let ab = false;
-    fetchGroupMemberNames(offen).then(zusatz => {
-      if (ab) return;
-      // Die Namen aus `athletes` haben Vorrang, der Zusatz füllt nur Lücken.
-      setNamen(vorher => {
-        const next = { ...zusatz };
-        for (const [k, v] of Object.entries(vorher)) if (v) next[k] = v;
-        return next;
-      });
-    });
-    return () => { ab = true; };
-  }, [offen]);
-
   useEffect(() => {
     const g = gruppen.find(x => x.id === offen);
     if (!g || !(g.created_by === myUserId
@@ -16267,7 +16268,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           athleteId: m.athlete_id, name: mitgliedName(m), anzahl: standVon(m).anzahl,
         }))
       : [];
-    return <RueckmeldungenView athleteId={zeigeSportler.athleteId} titel={zeigeSportler.name}
+    return <RueckmeldungenView athleteId={zeigeSportler.athleteId}
+      titel={sportlerName(zeigeSportler.athleteId) || zeigeSportler.name}
       exercises={exercises} group={g}
       fremd={!myAthleteId || zeigeSportler.athleteId !== myAthleteId}
       mitglieder={wechselbar} onWechsel={(m) => setZeigeSportler({ athleteId: m.athleteId, name: m.name })}
