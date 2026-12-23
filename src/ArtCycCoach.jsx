@@ -7118,7 +7118,8 @@ export default function App() {
   // sondern auch, wie sie heißen und wie er wechselt. Muss vor `nav` stehen —
   // der Punkt „Meine Profile" liest es mit.
   const istReinerTrainer = athletesGeladen && isCoach && !myAthleteId;
-  const alterStand = athletesGeladen && !geladen.athletes;   // aus dem Vorrat, auch im WLAN ohne Internet
+  // Mindestens eine Liste stammt noch aus dem Vorrat, auch im WLAN ohne Internet.
+  const alterStand = Object.keys(abrufe.current).some(k => k.startsWith('vorrat:') && !geladen[k.slice(7)]);
   // Export ist jetzt eine Sektion innerhalb der Einstellungen, nicht mehr im Nav.
   // `desktopOnly` heißt: nur in der Seitenleiste. Die Mobil-Leiste bleibt bei den
   // vier Tabs der nativen App — sonst wandern dort Einträge hinein, die es auf
