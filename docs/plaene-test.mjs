@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, planAbgleich, vormerken } from '../src/lib/plaene.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
 
@@ -58,6 +58,73 @@ await abgleichen(wege({ grund: () => ({ disziplin: '1er' }) }));
 t('… legt aber ein neues an', server.disziplin === '1er' && istLeer(offen));
 server = null; offen = null; r = await abgleichen(wege());
 t('nichts vorgemerkt, keine Zeile: es entsteht auch keine', r.stand === null && server === null);
+
+// ── Derselbe Plan auf beiden Seiten (Fälle wie in der Selbstprüfung am iPhone, 16 ff.)
+const P = (mehr) => ({ id: 'p', name: 'Plan', items: [{ id: 'i1', label: 'A', doneCounts: { mo: 2 } }], logged: { 'mo|x|0': {} }, runs: [{ id: 'r1' }], ...mehr });
+const dienstag = P({ name: 'Umbenannt', neuesFeld: 1, items: [{ id: 'i1', label: 'A', doneCounts: { mo: 5, di: 3 } }, { id: 'i2', label: 'B' }],
+  logged: { 'mo|x|0': {}, 'di|x|0': { repCount: 4 } }, runs: [{ id: 'r1' }, { id: 'r2' }] });
+const mitDone = (p, dc) => ({ ...p, items: p.items.map(i => (i.id === 'i1' ? { ...i, doneCounts: { ...i.doneCounts, ...dc } } : i)) });
+// Wie die App: was angezeigt wird, was vorgemerkt ist, was am Server steht.
+let zeigt;
+const tippe = fn => { const neu = kopie(fn(zeigt)); offen = kopie(vormerken(offen, { plaene: { [neu.id]: neu }, vorher: [zeigt] })); zeigt = neu; };
+const sende = async (mehr) => { const zeige = s => { zeigt = kopie(anwenden(s, offen)).trainingPlans.find(p => p.id === 'p'); };
+  const e = await abgleichen(wege({ schreib: o => { offen = kopie(o); }, zeige, ...mehr })); if (e.stand) zeige(e.stand); return e; };
+const anfang = (hier, dort) => { zeigt = kopie(hier); offen = null; server = { trainingPlans: [kopie(dort)] }; netz = 'da'; };
+const dort = () => server.trainingPlans.find(p => p.id === 'p');
+const kommtAn = { aendere: async s => { server = kopie(s); return { error: { message: 'Failed to fetch' } }; } };   // … aber die Antwort nicht
+const scheitert = { aendere: async () => ({ error: { message: 'Failed to fetch' } }) };
+
+anfang(P(), dienstag); tippe(p => mitDone(p, { mi: 1 })); await sende();
+t('ein Haken auf altem Stand nimmt nichts zurück', j(dort()) === j(mitDone(dienstag, { mi: 1 })));
+t('die Anzeige zeigt den gemeinsamen Stand, nichts wartet', j(zeigt) === j(dort()) && istLeer(offen));
+
+anfang(P(), dienstag); tippe(p => ({ ...p, logged: {}, runs: undefined })); tippe(p => mitDone(p, { mi: 1 }));
+netz = 'weg'; await sende(); netz = 'da'; offen = kopie(offen); zeigt = null; await sende();
+t('ohne Netz und neu geladen: hier Zurückgenommenes bleibt weg, der Rest bleibt', j(Object.keys(dort().logged)) === j(['di|x|0']) && j(dort().runs) === j([{ id: 'r2' }])
+  && j(dort().items[0].doneCounts) === j({ mo: 5, di: 3, mi: 1 }) && dort().items.length === 2);
+
+anfang(dienstag, { ...P({ items: [{ id: 'i2', label: 'B' }], runs: undefined }), logged: {} }); tippe(p => ({ ...p, runs: [...p.runs, { id: 'r3' }] })); await sende();
+t('dort Gelöschtes kommt nicht wieder', j([dort().items.map(i => i.id), dort().logged, dort().runs.map(r => r.id)]) === j([['i2'], {}, ['r3']]));
+anfang(P(), P({ items: [{ id: 'i2' }, { id: 'i1', label: 'A', doneCounts: { mo: 2 } }] })); tippe(p => mitDone(p, { mi: 1 })); await sende();
+t('Reihenfolge vom Server', j(dort().items.map(i => i.id)) === j(['i2', 'i1']));
+anfang(P(), mitDone(P(), { mo: 9 })); tippe(p => mitDone(p, { mo: 3 })); await sende();
+t('beide am selben Wert: der hiesige gilt', dort().items[0].doneCounts.mo === 3);
+anfang(P(), mitDone(P(), { mo: 9 })); tippe(p => mitDone(p, { mo: 3 })); tippe(p => mitDone(p, { mo: 2 })); await sende();
+t('getippt und gleich zurückgenommen: der andere Wert bleibt', dort().items[0].doneCounts.mo === 9);
+
+for (const geladen of [false, true]) {
+  anfang(P(), dienstag); tippe(p => mitDone(p, { mi: 2, do: 1 })); await sende(kommtAn);
+  t('Antwort verloren: der Plan wartet, die Anzeige ist schon gemeinsam', dort().items[0].doneCounts.mi === 2 && !istLeer(offen) && zeigt.runs.length === 2);
+  if (geladen) {   // die Datenbank gibt Schlüssel in anderer Reihenfolge zurück
+    offen = kopie(offen); server.trainingPlans[0] = Object.fromEntries(Object.entries(dort()).reverse());
+  }
+  tippe(p => ({ ...mitDone(p, { mi: 1, do: undefined }), runs: p.runs.filter(r => r.id !== 'r2') })); await sende();
+  t('… die Rücknahme danach gilt' + (geladen ? ' (neu geladen)' : ''), j(dort().items[0].doneCounts) === j({ mo: 5, di: 3, mi: 1 }) && dort().runs.length === 1 && istLeer(offen));
+}
+anfang(P(), dienstag); tippe(p => mitDone(p, { mi: 1 })); await sende(scheitert);
+server.trainingPlans[0] = mitDone({ ...dienstag, runs: [...dienstag.runs, { id: 'r9' }] }, { do: 7 }); await sende();
+t('zweimal angesetzt, dazwischen ging es dort weiter', j(dort().items[0].doneCounts) === j({ mo: 5, di: 3, do: 7, mi: 1 }) && dort().runs.length === 3);
+anfang(P(), dienstag); tippe(p => mitDone(p, { mi: 1, so: 1 }));
+await sende({ aendere: async s => { server = kopie(s); tippe(p => ({ ...mitDone(p, { mi: 2, so: undefined }), runs: p.runs.filter(r => r.id !== 'r2') })); return { error: null }; } });
+t('beim Senden weitergetippt: wartet, der gemeinsame Stand bleibt stehen', offen.plaene.p.items[0].doneCounts.mi === 2 && zeigt.items.length === 2 && zeigt.runs.length === 1);
+server.trainingPlans[0] = mitDone(dort(), { do: 1 }); await sende();
+t('… und setzt auf dem Gesendeten auf', j(dort().items[0].doneCounts) === j({ mo: 5, di: 3, mi: 2, do: 1 }) && dort().runs.length === 1 && istLeer(offen));
+
+server = { trainingPlans: [] }; offen = null; zeigt = { id: 'p', name: 'Neu', items: [] };
+offen = vormerken(null, { plaene: { p: zeigt }, vorher: [] }); await sende(kommtAn);
+server.trainingPlans[0] = { ...dort(), runs: [{ id: 'vomIphone' }] }; await sende();
+t('neu angelegt, Antwort verloren: ein Durchgang vom iPhone bleibt', dort().runs.length === 1 && istLeer(offen));
+anfang(P(), dienstag); offen = { plaene: { p: P({ name: 'alt vorgemerkt' }) }, felder: {} }; await sende();
+t('ältere Vormerkung ohne Grundlage: ersetzt wie bisher', j(dort()) === j(P({ name: 'alt vorgemerkt' })));
+anfang(P(), dienstag); offen = vormerken(vormerken(null, { plaene: { p: null }, vorher: [P()] }), { plaene: { p: P() }, vorher: [] }); await sende();
+t('gelöscht und wieder eingespielt: genau dieser Stand', j(dort()) === j(P()));
+// Zwei offene Fenster teilen sich die Vormerkung, nicht die Anzeige.
+anfang(P(), P()); netz = 'weg'; tippe(p => mitDone(p, { mi: 1 })); zeigt = P(); tippe(p => ({ ...p, name: 'Fenster 2' })); netz = 'da'; await sende();
+t('zweites Fenster überschreibt die Vormerkung des ersten nicht', dort().name === 'Fenster 2' && dort().items[0].doneCounts.mi === 1);
+t('Werte ohne Kennung gelten als Ganzes', j(planAbgleich({ idx: [0, 1, 2] }, { idx: [0, 5] }, { idx: [0, 1] })) === j({ idx: [0, 1, 2] })
+  && j(planAbgleich({ idx: [0, 1], n: 2 }, { idx: [0, 5] }, { idx: [0, 1] })) === j({ idx: [0, 5], n: 2 }));
+const start = P(), jetzt = P({ items: [...P().items, { id: 'neu' }], runs: [{ id: 'r1' }, { id: 'r2' }] });
+t('offenes Formular behält Nachgeladenes', j(planAbgleich({ ...start, name: 'N' }, jetzt, start)) === j({ ...jetzt, name: 'N' }));
 
 t('Felder: nur geänderte', j(anwenden({ x: 1, y: 2, trainingPlans: [A] }, { felder: { y: 3 } })) === j({ x: 1, y: 3, trainingPlans: [A] }));
 t('erledigt: Gelöschtes zählt', istLeer(erledigt({ plaene: { a: null } }, { plaene: { a: null } })));

@@ -1,10 +1,10 @@
 // Trainingspläne liegen im Snapshot (user_data_snapshots.data.trainingPlans), den
 // Web und iPhone teilen. Hier steht nur die Logik — geprüft in docs/plaene-test.mjs.
 //
-// Gemeinsame Festlegung mit dem iPhone: vor jedem Schreiben FRISCH lesen, darin nur
-// die selbst geänderten Pläne nach id ersetzen, alles andere so lassen, wie der
-// Server es hat. Bis 23.12.2026 schickte ein offener Tab den ganzen Stand vom
-// Morgen zurück und nahm dem iPhone Pläne, Durchgänge und Abhak-Zähler wieder weg.
+// Gemeinsame Festlegung mit dem iPhone: vor jedem Schreiben FRISCH lesen und nur die
+// EIGENE Änderung darauflegen, auch innerhalb eines Plans (planAbgleich). Bis
+// 23.12.2026 schickte ein offener Tab den Stand vom Morgen zurück und nahm dem
+// iPhone Pläne, Durchgänge und Abhak-Zähler wieder weg.
 
 /** Änderungen { id: Objekt | null } auf eine Liste legen: ersetzen, anhängen, streichen. */
 export function einarbeiten(liste, aenderungen) {
@@ -30,6 +30,45 @@ export function aenderungen(alt, neu) {
   return aus;
 }
 
+const istObjekt = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+// Die Datenbank gibt Schlüssel in eigener Reihenfolge zurück.
+const ordne = (x) => (Array.isArray(x) ? x.map(ordne)
+  : istObjekt(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, ordne(x[k])])) : x);
+const gleich = (a, b) => JSON.stringify(ordne(a ?? null)) === JSON.stringify(ordne(b ?? null));
+const leerWie = (x) => (Array.isArray(x) ? [] : istObjekt(x) ? {} : undefined);
+const mitId = (liste, x) => (x?.id != null && Array.isArray(liste) ? liste.find(y => y?.id === x.id) : undefined);
+
+/**
+ * Legt die Änderung `basis` → `neu` auf den Stand `alt`: Objekte je Feld, Listen je id,
+ * Listen ohne Kennungen als Ganzes. Beide Seiten am selben Wert: der hiesige gilt.
+ * Spiegel von planAbgleich in AppData.swift.
+ */
+export function planAbgleich(neu, alt, basis) {
+  if (gleich(neu, basis)) return alt;
+  if (neu === undefined) {
+    // Hier ganz geleert, etwa der einzige Haken zurückgenommen: was dort dazukam, bleibt.
+    const leer = leerWie(basis), rest = leer && planAbgleich(leer, alt, basis);
+    return gleich(rest, leer) ? undefined : rest;
+  }
+  const dort = alt ?? leerWie(neu);
+  if (istObjekt(neu) && istObjekt(dort)) {
+    return Object.fromEntries([...new Set([...Object.keys(dort), ...Object.keys(neu)])]
+      .map(k => [k, planAbgleich(neu[k], dort[k], basis?.[k])]).filter(([, v]) => v !== undefined));
+  }
+  if (Array.isArray(neu) && Array.isArray(dort)) {
+    return [
+      ...dort.flatMap(x => {
+        const hier = mitId(neu, x), war = mitId(basis, x);
+        if (hier) return [planAbgleich(hier, x, war)];
+        return war || x?.id == null ? [] : [x];
+      }),
+      // Dort gelöscht und hier nicht angefasst: bleibt weg.
+      ...neu.filter(x => !mitId(dort, x) && !(mitId(basis, x) && gleich(x, mitId(basis, x)))),
+    ];
+  }
+  return neu;
+}
+
 // Ein Plan gehört dem Konto, nicht dem Sportler. Für den eigenen Sportler stehen
 // Markierungen („Tag|Übung|Seil“) und Durchgänge dort, wo das iPhone sie sucht. Für
 // betreute hängt die Kennung am Schlüssel, und ihre Durchgänge liegen in „runsBetreut“:
@@ -39,51 +78,82 @@ export const istMarkeVon = (key, tag, betreut) => key.startsWith(tag + '|')
   && (betreut ? key.endsWith('|' + betreut) : key.split('|').length < 4);
 
 // Vorgemerkt: { plaene: { id: Plan | null }, felder: { name: Wert }, anlegen: true }
+//   basis:    { id: Plan | null } Stand, auf dem die Änderung aufsetzt; null = hier neu.
+//             Fehlt er (ältere Fassung), ersetzt der Plan den am Server.
+//   gesendet: { id: Plan } zuletzt abgeschickt, Antwort steht aus
 export const istLeer = (offen) => !offen || (!offen.anlegen
   && !Object.keys(offen.plaene || {}).length && !Object.keys(offen.felder || {}).length);
 
-export const vormerken = (offen, neu) => ({
-  ...offen, ...neu,
-  plaene: { ...offen?.plaene, ...neu.plaene },
-  felder: { ...offen?.felder, ...neu.felder },
-});
+/** @param vorher Pläne, bevor hier geändert wurde */
+export function vormerken(offen, { vorher, ...neu }) {
+  const plaene = { ...offen?.plaene }, basis = { ...offen?.basis };
+  for (const [id, plan] of Object.entries(neu.plaene || {})) {
+    const war = mitId(vorher, { id }) ?? null;
+    if (plan && plaene[id]) { plaene[id] = planAbgleich(plan, plaene[id], war); continue; }
+    if (vorher && plan && !(id in plaene)) basis[id] = war; else delete basis[id];
+    plaene[id] = plan;
+  }
+  return { ...offen, ...neu, plaene, basis, felder: { ...offen?.felder, ...neu.felder } };
+}
 
 /** Vorgemerktes auf einen Stand legen. */
-export const anwenden = (stand, offen) => ({
-  ...stand, ...offen?.felder,
-  ...(Object.keys(offen?.plaene || {}).length ? { trainingPlans: einarbeiten(stand?.trainingPlans, offen.plaene) } : {}),
-});
+export function anwenden(stand, offen) {
+  const plaene = Object.entries(offen?.plaene || {}).map(([id, plan]) => {
+    const dort = mitId(stand?.trainingPlans, { id });
+    if (!plan || !dort) return [id, plan];
+    // Das letzte Schreiben kam doch an, nur die Antwort nicht.
+    if (offen.gesendet?.[id] && gleich(dort, offen.gesendet[id])) return [id, planAbgleich(plan, dort, dort)];
+    return [id, id in (offen.basis || {}) ? planAbgleich(plan, dort, offen.basis[id]) : plan];
+  });
+  return { ...stand, ...offen?.felder,
+    ...(plaene.length ? { trainingPlans: einarbeiten(stand?.trainingPlans, Object.fromEntries(plaene)) } : {}) };
+}
 
-/** Angekommenes streichen. Was seither neu geändert wurde, bleibt vorgemerkt. */
+/** Angekommenes streichen. Was seither neu geändert wurde, bleibt vorgemerkt und
+ *  setzt jetzt auf dem Gesendeten auf. */
 export function erledigt(offen, gesendet) {
   const ohne = (jetzt, weg) => Object.fromEntries(Object.entries(jetzt || {})
     .filter(([k, v]) => !(k in (weg || {})) || JSON.stringify(v) !== JSON.stringify(weg[k])));
-  return { plaene: ohne(offen.plaene, gesendet.plaene), felder: ohne(offen.felder, gesendet.felder) };
+  const plaene = ohne(offen.plaene, gesendet.plaene), basis = {};
+  for (const id of Object.keys(plaene)) {
+    if (id in (gesendet.plaene || {})) basis[id] = gesendet.plaene[id];
+    else if (id in (offen.basis || {})) basis[id] = offen.basis[id];
+  }
+  return { plaene, basis, felder: ohne(offen.felder, gesendet.felder) };
 }
 
 /**
- * Einmal abgleichen: lesen, Eigenes einsetzen, schreiben.
+ * Einmal abgleichen: lesen, Eigenes daraufsetzen, schreiben.
  *
  * @param lies    () => Vorgemerktes     aktueller Stand
  * @param schreib (Vorgemerktes) => void
  * @param hole    async () => { data: Zeile | null, error }
+ * @param zeige   (Stand) => void        vor dem Schreiben: der gemeinsame Stand
  * @param aendere async (Stand) => { error }   vorhandene Zeile ändern
  * @param lege    async (Stand) => { error }   neue Zeile; darf keine vorhandene ersetzen
  * @param grund   () => Stand            für den Fall, dass es noch keine Zeile gibt
  * @returns { stand } nach dem Abgleich (null: es gibt keine Zeile) oder { error }
  */
-export async function abgleichen({ lies, schreib, hole, aendere, lege, grund }) {
-  const offen = lies();
+export async function abgleichen({ lies, schreib, hole, zeige = () => {}, aendere, lege, grund }) {
   const { data: zeile, error } = await hole();
   if (error) return { error };   // nicht gelesen → nicht schreiben, es bleibt vorgemerkt
+  const offen = lies();          // erst jetzt: beim Lesen kann getippt worden sein
   if (istLeer(offen)) return { stand: zeile ? zeile.data || {} : null };
   const stand = anwenden(zeile ? zeile.data || {} : grund(), offen);
   if (zeile && istLeer({ ...offen, anlegen: false })) {
-    schreib(erledigt(lies(), offen));   // die Zeile gibt es schon: der Server gewinnt
+    schreib(erledigt(offen, offen));   // die Zeile gibt es schon: der Server gewinnt
     return { stand };
   }
+  // Ab hier setzt weiteres Tippen auf dem gemeinsamen Stand auf. Er ist deshalb das
+  // Vorgemerkte und wird vor dem Senden angezeigt.
+  const geaendert = Object.keys(offen.plaene || {}).filter(id => offen.plaene[id]);
+  const aus = (s) => Object.fromEntries(geaendert.map(id => [id, mitId(s?.trainingPlans, { id }) ?? null]));
+  const unterwegs = { ...offen, plaene: { ...offen.plaene, ...aus(stand) },
+    basis: { ...offen.basis, ...aus(zeile?.data) }, gesendet: aus(stand) };
+  schreib(unterwegs);
+  zeige(stand);
   const { error: nein } = await (zeile ? aendere(stand) : lege(stand));
   if (nein) return { error: nein };
-  schreib(erledigt(lies(), offen));
+  schreib(erledigt(lies(), unterwegs));
   return { stand };
 }

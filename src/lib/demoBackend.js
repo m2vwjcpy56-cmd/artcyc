@@ -425,11 +425,16 @@ class Query {
     return this;
   }
   // Schwaches Netz nachstellen, in der Konsole: `demoNetz = 'weg'` (jede Anfrage
-  // scheitert) oder `demoNetz = 3000` (jede dauert drei Sekunden).
+  // scheitert), `'stumm'` (Schreiben kommt an, nur die Antwort nicht) oder
+  // `demoNetz = 3000` (jede dauert drei Sekunden).
   then(res, rej) {
     const netz = typeof window === 'undefined' ? null : window.demoNetz;
     const warten = netz > 0 ? new Promise(r => setTimeout(r, netz)) : Promise.resolve();
-    return warten.then(() => (netz === 'weg' ? { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } } : this.run())).then(res, rej);
+    return warten.then(() => {
+      const antwort = netz === 'weg' ? null : this.run();
+      return antwort && (netz !== 'stumm' || this.op === 'select') ? antwort
+        : { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } };
+    }).then(res, rej);
   }
 
   run() {
@@ -466,7 +471,8 @@ class Query {
       }
       persist();
     } else if (this.op === 'update') {
-      for (let i = 0; i < rows.length; i++) if (match(rows[i])) { rows[i] = { ...rows[i], ...this.payload }; out.push(rows[i]); }
+      // Kopie: sonst teilten sich „Server“ und Anzeige dieselben Objekte.
+      for (let i = 0; i < rows.length; i++) if (match(rows[i])) { rows[i] = { ...rows[i], ...clone(this.payload) }; out.push(rows[i]); }
       persist();
     } else if (this.op === 'delete') {
       const keep = [];

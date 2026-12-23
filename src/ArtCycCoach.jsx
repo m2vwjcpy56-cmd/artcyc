@@ -23,7 +23,7 @@ import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, schluessel, schreibeUm, schreibSpeicher, unterschied } from './lib/warteschlange.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen } from './lib/bogenentwurf.js';
-import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, vormerken } from './lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, planAbgleich, vormerken } from './lib/plaene.js';
 import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
@@ -6237,9 +6237,22 @@ export default function App() {
     const lauf = snapshotKette.current.then(async () => {
       if (!snapshotKey || outboxKeyJetzt.current !== outboxKey) return { error: { message: 'Konto gewechselt' } };
       const lies = () => liesSpeicher(snapshotKey, null);
+      const zeige = (roh) => {
+        const stand = anwenden(migrateExerciseLabels(roh).data, lies());
+        // Einmal umgezogen bleibt umgezogen, auch wenn der Snapshot es nicht weiß.
+        if (dataJetzt.current?.migrated_to_tables) stand.migrated_to_tables = true;
+        if (dataJetzt.current && JSON.stringify(ohneTabellen(dataJetzt.current)) !== JSON.stringify(ohneTabellen(stand))) {
+          setActiveDb(stand.uci_custom);
+          setzeData(stand);
+        }
+        return stand;
+      };
       const r = await abgleichen({
-        lies, schreib: (o) => schreibSpeicher(snapshotKey, o),
-        hole: async () => mitZeitgrenze(leseSnapshot()),
+        lies, zeige, schreib: (o) => schreibSpeicher(snapshotKey, o),
+        hole: async () => {
+          const zeile = await mitZeitgrenze(leseSnapshot());
+          return outboxKeyJetzt.current === outboxKey ? zeile : { error: { message: 'Konto gewechselt' } };
+        },
         aendere: async (stand) => mitZeitgrenze(aendereSnapshot(stand)),
         lege: async (stand) => mitZeitgrenze(legeSnapshotAn(stand)),
         grund: () => ohneTabellen(dataJetzt.current || {}),
@@ -6247,13 +6260,7 @@ export default function App() {
       if (outboxKeyJetzt.current !== outboxKey) return { error: { message: 'Konto gewechselt' } };
       setCloudStatus(r.error && !istLeer(lies()) ? 'error' : 'idle');
       if (!r.stand) return r;
-      const stand = anwenden(migrateExerciseLabels(r.stand).data, lies());
-      // Einmal umgezogen bleibt umgezogen, auch wenn der Snapshot es nicht weiß.
-      if (dataJetzt.current?.migrated_to_tables) stand.migrated_to_tables = true;
-      if (dataJetzt.current && JSON.stringify(ohneTabellen(dataJetzt.current)) !== JSON.stringify(ohneTabellen(stand))) {
-        setActiveDb(stand.uci_custom);
-        setzeData(stand);
-      }
+      const stand = zeige(r.stand);
       try { await storage.set(userDataKey, JSON.stringify(ohneTabellen(stand))); } catch { /* nur der Vorrat für ohne Netz */ }
       return { stand };
     });
@@ -6274,10 +6281,10 @@ export default function App() {
     const plaene = aenderungen(alt, fn(alt));
     if (!Object.keys(plaene).length) return;
     setzeData({ ...dataJetzt.current, trainingPlans: einarbeiten(alt, plaene) });
-    snapshotAendern({ plaene });
+    snapshotAendern({ plaene, vorher: alt });
   }, [setzeData, snapshotAendern]);
   // Nachsenden, was liegen blieb; beim Zurückkommen auf den Tab holen, was das
-  // iPhone inzwischen geändert hat. Programme gleich mit: ihre Blöcke gehen als
+  // iPhone inzwischen geändert hat. Programme gleich mit: ihre Übungen gehen als
   // ganze Liste hinaus.
   useEffect(() => {
     if (!snapshotKey) return undefined;
@@ -6305,8 +6312,9 @@ export default function App() {
       if (r && r.value) {
         try { localData = migrateExerciseLabels(JSON.parse(r.value)).data; } catch (_) { localData = null; }
       }
-      const offen = () => liesSpeicher(snapshotKey, null);
-      setzeData(localData ? anwenden(localData, offen()) : null);
+      // Vorgemerktes ist, was dieser Browser zuletzt zeigte: hier gibt es nichts abzugleichen.
+      const offen = { ...liesSpeicher(snapshotKey, null), basis: null, gesendet: null };
+      setzeData(localData ? anwenden(localData, offen) : null);
 
       // 2. Serverstand holen. Er gewinnt; nur was hier noch wartet, liegt obenauf.
       const { stand, error } = await snapshotAbgleich();
@@ -11500,6 +11508,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
   // (asynchronen) Store schreiben, sonst überholen sich Eingaben (verwürfelte
   // Buchstaben). Persistenz erst bei „Fertig".
   const [draft, setDraft] = useState(null);
+  const draftVon = useRef(null);   // der Plan, wie er beim Öffnen des Editors war
   const [pickerItemId, setPickerItemId] = useState(null); // Übungs-Picker für welchen Eintrag
   const [deleteProtocol, setDeleteProtocol] = useState(null); // Protokoll-Tag zum Löschen
   const plan = plans.find(p => p.id === selectedId) || null;
@@ -11604,9 +11613,9 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
 
   const createPlan = () => {
     const p = { id: uid(), name: 'Neuer Plan', items: [] };
-    setSelectedId(p.id); setDraft(clone(p)); setEditing(true);
+    draftVon.current = null; setSelectedId(p.id); setDraft(clone(p)); setEditing(true);
   };
-  const startEdit = () => { if (plan) { setDraft(clone(plan)); setEditing(true); } };
+  const startEdit = () => { if (plan) { draftVon.current = plan; setDraft(clone(plan)); setEditing(true); } };
   // Speichern: für Einträge mit Protokoll-Modus (2/3) ohne verknüpfte Übung wird
   // im Hintergrund eine eigene Übung angelegt (bzw. unsere Auto-Übung mit den
   // Eintrags-Einstellungen synchronisiert), damit das Protokollieren (Kacheln,
@@ -11639,17 +11648,12 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
       return { ...it, logMode: mode, loggable: true, exerciseId: exId };
     });
     setData({ ...data, exercises: exs });
-    // Der Entwurf kennt nur Name und Einträge. Durchgänge, Protokoll und Zähler
-    // können während des Bearbeitens dazugekommen sein.
+    // Durchgänge, Protokoll, Zähler und Einträge können während des Bearbeitens
+    // dazugekommen sein.
     planAendern(alle => {
       const jetzt = alle.find(p => p.id === draft.id);
       if (!jetzt) return [...alle, { ...draft, items }];
-      const zaehler = new Map((jetzt.items || []).map(it => [it.id, it]));
-      const neu = { ...jetzt, name: draft.name, items: items.map(it => {
-        const z = zaehler.get(it.id);
-        return z ? { ...z, ...it, doneCounts: z.doneCounts, doneDates: z.doneDates } : it;
-      }) };
-      return alle.map(p => (p === jetzt ? neu : p));
+      return alle.map(p => (p === jetzt ? planAbgleich({ ...draft, items }, jetzt, draftVon.current) : p));
     });
     setEditing(false); setDraft(null);
   };
