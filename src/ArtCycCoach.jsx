@@ -7004,6 +7004,7 @@ export default function App() {
       <div
         className="ios-header-bg sm:hidden px-4 pb-3 flex items-center justify-between gap-2 sticky top-0 z-30"
         style={{
+          height: 'var(--kopf)',
           paddingTop: 'calc(env(safe-area-inset-top) + 0.75rem)',
           backdropFilter: 'blur(20px) saturate(180%)',
           WebkitBackdropFilter: 'blur(20px) saturate(180%)'
@@ -19035,7 +19036,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
   return (
     <div className="min-h-screen bg-[#F2F2F7] pb-12">
       {/* iOS Large-Title Header mit Action-Bar */}
-      <div className="sticky top-0 z-10 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between">
+      <div className="sticky top-[var(--kopf)] z-10 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between">
         <button onClick={onCancel} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">
           Abbrechen
         </button>
@@ -22564,7 +22565,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   return (
     <div className="-mx-3 sm:mx-0">
       {/* iOS Header */}
-      <div className="sticky top-0 z-10 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between">
+      <div className="sticky top-[var(--kopf)] z-10 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between">
         <button onClick={onCancel} className="text-[17px] text-[#007AFF] active:opacity-60 flex items-center -ml-1">
           <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> Zurück
         </button>
@@ -25062,7 +25063,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   return (
     <div className="-mx-3 sm:mx-0">
       {/* iOS Sticky Top-Bar */}
-      <div className="sticky top-0 z-20 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between border-b border-black/5 dark:border-white/5">
+      <div className="sticky top-[var(--kopf)] z-20 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between border-b border-black/5 dark:border-white/5">
         <button onClick={handleCancel} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">
           {t('common.cancel')}
         </button>
@@ -25106,7 +25107,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
           - Programm da + offener Import-Preview → eindeutige „Vorschau, noch nicht übernommen"-Karte
           - Programm da, Werte bereits aktiv → normale Score-Card */}
       {program && importPreview ? (
-        <div className="sticky top-[52px] z-10 px-3 pt-2 pb-2 ios-header-bg backdrop-blur-xl space-y-1.5">
+        <div className="sticky top-[calc(var(--kopf)+52px)] z-10 px-3 pt-2 pb-2 ios-header-bg backdrop-blur-xl space-y-1.5">
           <div className={'rounded-2xl px-3 py-2 flex items-center gap-2 shadow-[0_4px_12px_rgba(0,0,0,0.15)] ' +
             (duplicateCompetition
               ? 'bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-900/60'
@@ -25135,7 +25136,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
           </div>
         </div>
       ) : program && (
-        <div className="sticky top-[52px] z-10 px-3 pt-2 pb-2 ios-header-bg backdrop-blur-xl">
+        <div className="sticky top-[calc(var(--kopf)+52px)] z-10 px-3 pt-2 pb-2 ios-header-bg backdrop-blur-xl">
           <div className="bg-slate-900 text-white rounded-2xl px-3 py-2 grid grid-cols-3 items-center gap-2 shadow-[0_4px_12px_rgba(0,0,0,0.15)]">
             <div className="text-center">
               <div className="text-[10px] text-slate-400 uppercase tracking-wide leading-tight">{t('competition.tabled')}</div>

@@ -132,6 +132,11 @@ button, a, [role="button"] {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Höhe der App-Kopfzeile, die es nur auf schmalen Schirmen gibt. Was beim Rollen oben klebt,
+   klebt an ihr; mit top: 0 lag „Speichern" darunter. */
+:root { --kopf: calc(env(safe-area-inset-top) + 60px); }
+@media (min-width: 640px) { :root { --kopf: 0px; } }
+
 /* iOS-Style Header-Background (Light: hellgrau-transparent) */
 .ios-header-bg {
   background: rgba(var(--ac-page-rgb), 0.78);
