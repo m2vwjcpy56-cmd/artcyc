@@ -190,7 +190,7 @@ function zeichenVon(boegen, n, ex, i) {
   return { zellen, sum, avg, stufen: zellen.flatMap(schwStufen) };
 }
 
-// „Höchste Abzüge" (nach Dieter Mautes Wettkampfstatistik): Ø Abzug pro Übung über alle
+// „Höchste Abzüge", wie in der Wettkampfstatistik-Vorlage: Ø Abzug pro Übung über alle
 // Wettkämpfe, absteigend — plus Trainings-Erfolgsquote zum Vergleich, Abzugs-Serie und
 // Schwierigkeits-Histogramm. Platzhalter-Namen („Übung 12") werden über die Punktfolge
 // hergeleitet; Einträge ohne Nummer werden mit gleichnamigen MIT Nummer zusammengeführt
