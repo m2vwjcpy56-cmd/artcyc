@@ -462,6 +462,14 @@ export const REGEL_ARTIKEL = {
   schluss_position: '8.2.011',
 };
 
+// Text je Regel, dieselben wie am iPhone. Die Zahlen dazu stehen in `werte`.
+export const REGEL_TEXT = {
+  count_max: 'rule.count', duplicate_stem: 'rule.dupStem', wrong_discipline: 'rule.discipline', follow_up: 'rule.followUp',
+  too_many_standdrehung: 'rule.standdrehung', too_many_einzeln: 'rule.einzeln',
+  two_split_min: 'rule.oneWheelMin', two_split_max: 'rule.oneWheelMax', two_split_no_two: 'rule.needBoth',
+  wheel_change: 'rule.wheelChange', schluss_position: 'rule.schluss', underfilled: 'rule.underfilled',
+};
+
 // Pflicht-Folgeübungen — Art. 8.2.028 „Übergänge":
 //   „Ist die Endstellung eine Steigerposition, muss in dieser Steigerart die
 //    Folgeübung gefahren werden. Beginn und Ende eines Überganges ist die in
@@ -556,7 +564,7 @@ export function validateProgram(program, options = {}) {
   const caps = MAX_EXERCISES[discipline];
   const cap = caps ? caps[grenzen] : null;
   if (cap != null && exercises.length > cap) {
-    pushErr(errors, 'count_max', `Zu viele Übungen: ${exercises.length} / max. ${cap} (${discipline}, ${ageClass}).`);
+    pushErr(errors, 'count_max', `Zu viele Übungen: ${exercises.length} / max. ${cap} (${discipline}, ${ageClass}).`, { werte: { n: exercises.length, max: cap } });
   }
 
   // Regel 2 — identische Stamm-Codes nicht doppelt
@@ -567,7 +575,7 @@ export function validateProgram(program, options = {}) {
     if (seenStems.has(stem)) {
       pushErr(errors, 'duplicate_stem',
         `Übungsnummer ${stem} kommt mehrfach vor (Position ${seenStems.get(stem) + 1} und ${idx + 1}).`,
-        { exerciseIndex: idx, exerciseCode: ex.code,
+        { exerciseIndex: idx, exerciseCode: ex.code, werte: { nr: stem },
           positions: [seenStems.get(stem) + 1, idx + 1] });
     } else {
       seenStems.set(stem, idx);
@@ -582,7 +590,7 @@ export function validateProgram(program, options = {}) {
       if (!String(code).startsWith(expectedPrefix)) {
         pushErr(errors, 'wrong_discipline',
           `Übung ${code} passt nicht zur Disziplin ${discipline}.`,
-          { exerciseIndex: idx, exerciseCode: code, positions: [idx + 1] });
+          { exerciseIndex: idx, exerciseCode: code, werte: { nr: code }, positions: [idx + 1] });
       }
     });
   }
@@ -606,7 +614,7 @@ export function validateProgram(program, options = {}) {
         `Nach dem Übergang ${ex.code} (Position ${idx + 1}) muss eine Übung aus ${erlaubt.join(', ')} folgen — dort endet der Übergang.`,
         // Beide Zeilen: der Übergang UND die Zeile, die ihm folgen müsste. Sonst
         // merkt die Vorschau nicht, dass die Kandidatin selbst die falsche ist.
-        { exerciseIndex: idx, exerciseCode: ex.code,
+        { exerciseIndex: idx, exerciseCode: ex.code, werte: { nr: ex.code, folge: erlaubt.join(', ') },
           positions: next ? [idx + 1, n + 1] : [idx + 1] });
     }
   });
@@ -621,7 +629,7 @@ export function validateProgram(program, options = {}) {
       .filter(({ ex }) => k.enthaelt(ex && ex.code));
     if (treffer.length > k.max) {
       pushErr(errors, k.rule, `${treffer.length} ${k.label} — höchstens ${k.max} erlaubt.`,
-        { positions: treffer.map(({ idx }) => idx + 1) });
+        { werte: { n: treffer.length, max: k.max }, positions: treffer.map(({ idx }) => idx + 1) });
     }
   });
 
@@ -636,11 +644,11 @@ export function validateProgram(program, options = {}) {
     if (range) {
       if (onOne.length < range.min) {
         pushErr(errors, 'two_split_min',
-          `2er: mindestens ${range.min} Übungen auf einem Rad erforderlich (aktuell: ${onOne.length}).`);
+          `2er: mindestens ${range.min} Übungen auf einem Rad erforderlich (aktuell: ${onOne.length}).`, { werte: { n: onOne.length, max: range.min } });
       }
       if (onOne.length > range.max) {
         pushErr(errors, 'two_split_max',
-          `2er: höchstens ${range.max} Übungen auf einem Rad (aktuell: ${onOne.length}).`);
+          `2er: höchstens ${range.max} Übungen auf einem Rad (aktuell: ${onOne.length}).`, { werte: { n: onOne.length, max: range.max } });
       }
       if (onTwo === 0 && exercises.length > 0) {
         pushErr(errors, 'two_split_no_two',
@@ -668,7 +676,7 @@ export function validateProgram(program, options = {}) {
     if (wechsel.length > 1) {
       pushErr(errors, 'wheel_change',
         `${wechsel.length} Radwechsel (Position ${wechsel.join(', ')}) — erlaubt ist nur einer. Die Übungen auf einem Rad müssen am Stück stehen.`,
-        { positions: wechsel });
+        { werte: { n: wechsel.length }, positions: wechsel });
     }
   }
 
@@ -695,6 +703,7 @@ export function validateProgram(program, options = {}) {
     warnings.push({
       rule: 'underfilled',
       message: `Nur ${exercises.length} von max. ${cap} Übungen genutzt — taktisch ggf. suboptimal.`,
+      werte: { n: exercises.length, max: cap },
     });
   }
 

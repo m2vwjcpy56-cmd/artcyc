@@ -29,7 +29,7 @@ import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
-import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
+import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -43,7 +43,7 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
          istBlockHuelle, blockModus, blockModusMerken } from './lib/bloecke.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile } from './lib/ziele.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
-import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL } from './lib/uciRules.js';
+import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL, REGEL_TEXT } from './lib/uciRules.js';
 
 // =============================================================
 // Haptisches Feedback + Tap-Animation
@@ -2404,10 +2404,10 @@ function loadPdfJs() {
           window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
           resolve(window.pdfjsLib);
         } else {
-          reject(new Error('pdfjsLib nicht verfügbar nach Laden'));
+          reject(new Error(tJetzt('import.pdfOnline')));
         }
       };
-      s2.onerror = () => reject(new Error('PDF-Bibliothek konnte nicht geladen werden'));
+      s2.onerror = () => reject(new Error(tJetzt('import.pdfOnline')));
       document.head.appendChild(s2);
     };
     s.onerror = () => {
@@ -2419,10 +2419,10 @@ function loadPdfJs() {
           window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
           resolve(window.pdfjsLib);
         } else {
-          reject(new Error('pdfjsLib nicht verfügbar'));
+          reject(new Error(tJetzt('import.pdfOnline')));
         }
       };
-      s2.onerror = () => reject(new Error('PDF-Bibliothek konnte nicht geladen werden (cdnjs)'));
+      s2.onerror = () => reject(new Error(tJetzt('import.pdfOnline')));
       document.head.appendChild(s2);
     };
     document.head.appendChild(s);
@@ -2705,7 +2705,7 @@ const EDGE_SLOTS = [{ kind: 'pre' }, { kind: 'post' }];
 // wie Anfahren/Abfahren sagen nicht, wo im Bogen man gerade ist.
 function edgeLabel(kind, exerciseCount) {
   const n = Math.max(1, Number(exerciseCount || 0));
-  return kind === 'pre' ? 'Vor Übung 1' : `Nach Übung ${n}`;
+  return kind === 'pre' ? tJetzt('edge.pre') : tJetzt('edge.post', { n });
 }
 
 // Position eines Randabzugs in der Wertungstabelle (hinter den Übungen).
@@ -2772,7 +2772,7 @@ function DeductionBars({ series }) {
     <div className="space-y-1.5">
       <div className="text-[11px] h-4 leading-4 truncate">
         {sel
-          ? <span className="text-[#3C3C43] font-medium">{sel.name || 'Wettkampf'} <span className="text-[#8E8E93] font-normal">· {formatDateShort(sel.date)} · −{zahlText(sel.ded)}</span></span>
+          ? <span className="text-[#3C3C43] font-medium">{sel.name || t('nav.wettkampf')} <span className="text-[#8E8E93] font-normal">· {formatDateShort(sel.date)} · −{zahlText(sel.ded)}</span></span>
           : <span className="text-[#C7C7CC]">{t('chart.tapBarDeduction')}</span>}
       </div>
       {/* Maus: Drüberfahren scrubbt (wie nativ), Verlassen setzt zurück. Touch: Klick toggelt. */}
@@ -2805,9 +2805,9 @@ function CompMetricChart({ compList }) {
   const [metric, setMetric] = useState('abzug');
   const [sel, setSel] = useState(null);
   const METRICS = [
-    { key: 'abzug', label: 'Abzug' }, { key: 'cross', label: 'Kreuz' },
-    { key: 'wave', label: 'Welle' }, { key: 'bar', label: 'Strich' },
-    { key: 'circle', label: 'Sturz' }, { key: 'schw', label: 'Schwierigkeit' },
+    { key: 'abzug', label: t('common.deduction') }, { key: 'cross', label: t('mark.cross') },
+    { key: 'wave', label: t('mark.wave') }, { key: 'bar', label: t('mark.bar') },
+    { key: 'circle', label: t('mark.circle') }, { key: 'schw', label: t('detail.difficulty') },
   ];
   // Je KG gemittelt wie im Endergebnis (exerciseCompRows: 1–4 KG bzw. Gesamt-Modus).
   const val = (c) => {
@@ -2821,7 +2821,7 @@ function CompMetricChart({ compList }) {
       default: return abzugVon(a);
     }
   };
-  const series = [...compList].reverse().map(c => ({ name: c.competition.name || 'Wettkampf', date: c.competition.date, v: val(c) }));
+  const series = [...compList].reverse().map(c => ({ name: c.competition.name || t('nav.wettkampf'), date: c.competition.date, v: val(c) }));
   const realMax = Math.max(...series.map(s => s.v), 0);
   const max = Math.max(realMax, metric === 'abzug' ? 0.5 : 1);
   const fmt = (v) => metric === 'abzug' ? '−' + zahlText(v) : (metric === 'schw' ? Math.round(v) + ' %' : anzahlText(v));
@@ -3348,18 +3348,17 @@ function appendCompetitionInsight(lines, exercise, programs, competitions, train
   // Sortiert nach gesamtem Punkt-Beitrag (count × weight) — Stürze haben
   // mehr Gewicht als Kreuze, daher landet '○' bei gleich vielen Vorkommen oben.
   const symbols = [
-    { keySingular: 'Kreuz',  keyPlural: 'Kreuze',  sym: 'x', count: stats.cross,  weight: 0.2 },
-    { keySingular: 'Welle',  keyPlural: 'Wellen',  sym: '~', count: stats.wave,   weight: 0.5 },
-    { keySingular: 'Maute',  keyPlural: 'Mauten',  sym: '|', count: stats.bar,    weight: 1.0 },
-    { keySingular: 'Sturz',  keyPlural: 'Stürze',  sym: '○', count: stats.circle, weight: 2.0 },
+    { name: 'mark.cross',  sym: 'x', count: stats.cross,  weight: 0.2 },
+    { name: 'mark.wave',   sym: '~', count: stats.wave,   weight: 0.5 },
+    { name: 'mark.bar',    sym: '|', count: stats.bar,    weight: 1.0 },
+    { name: 'mark.circle', sym: '○', count: stats.circle, weight: 2.0 },
   ].filter(s => s.count > 0);
 
   if (symbols.length > 0) {
     const top = [...symbols].sort((a, b) => (b.count * b.weight) - (a.count * a.weight))[0];
     const avgPerWk = zahlText(top.count / stats.wettkaempfe, 1);
-    const name = top.count === 1 ? top.keySingular : top.keyPlural;
     lines.push(t('aiInsight.compTopSymbol', {
-      name, sym: top.sym, total: anzahlText(top.count), avg: avgPerWk, n: stats.wettkaempfe
+      name: t(top.name), sym: top.sym, total: anzahlText(top.count), avg: avgPerWk, n: stats.wettkaempfe
     }));
   }
 
@@ -3400,26 +3399,16 @@ function formatDateShort(iso) {
   return m[3] + '.' + m[2] + '.' + m[1].slice(2);
 }
 
-const MONTHS_DE_SHORT = ['', 'Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-// „2026-07-20" -> „20. Jul 2026" (große, gut lesbare Primärzeile)
-function formatDateLong(iso) {
-  if (!iso) return '';
-  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return iso;
-  const mm = parseInt(m[2], 10);
-  return m[3] + '. ' + (MONTHS_DE_SHORT[mm] || m[2]) + ' ' + m[1];
-}
-
 function statusLabel(ex, status) {
   if (status === 'success') {
-    return (ex && ex.success_label) || 'Geklappt';
+    return (ex && ex.success_label) || tJetzt('log.success');
   }
   if (status === 'third') {
-    return (ex && ex.third_label) || 'Mittel';
+    return (ex && ex.third_label) || tJetzt('exercise.thirdDefault');
   }
   // fail — ohne eigenen Namen nie „Gefährlich": so heißt meist schon die dritte, dann stünden
   // zwei gleiche Knöpfe da.
-  return (ex && ex.fail_label) || 'Nicht geklappt';
+  return (ex && ex.fail_label) || tJetzt('log.fail');
 }
 
 // =============================================================
@@ -3503,12 +3492,12 @@ function KategorienSheet({ open, mode, labels = {}, reihe = [], onChange, onClos
                 <span className="flex-1 text-[15px] truncate">{labels[rolle] || rolle}</span>
                 <span className="text-[13px] text-[#8E8E93] tabular-nums">{i + 1}</span>
                 <button onClick={() => move(i, -1)} disabled={i === 0}
-                  aria-label="nach oben"
+                  aria-label={t('common.moveUp')}
                   className="p-1.5 rounded-full disabled:opacity-25 active:bg-black/[0.06] dark:active:bg-white/10">
                   <ChevronUp size={18} />
                 </button>
                 <button onClick={() => move(i, 1)} disabled={i === order.length - 1}
-                  aria-label="nach unten"
+                  aria-label={t('common.moveDown')}
                   className="p-1.5 rounded-full disabled:opacity-25 active:bg-black/[0.06] dark:active:bg-white/10">
                   <ChevronDown size={18} />
                 </button>
@@ -3549,7 +3538,7 @@ function computeLastTrainingRecap(data, maxDaysAgo = 3) {
     if (String(s.date).slice(0, 10) !== lastDate) continue;
     sessionCount++;
     const id = s.exerciseId || s.exerciseName || '?';
-    const name = (exMap.get(s.exerciseId) || {}).name || s.exerciseName || 'Übung';
+    const name = (exMap.get(s.exerciseId) || {}).name || s.exerciseName || tJetzt('log.exercise');
     const r = byEx.get(id) || { id, name, total: 0, success: 0, ropeTotal: 0, ropeSuccess: 0, noRopeTotal: 0, noRopeSuccess: 0 };
     for (const e of (s.entries || [])) {
       r.total++; const ok = e === 'success'; if (ok) r.success++;
@@ -3938,7 +3927,7 @@ async function callChatApi(messages, appData, userName, lang, extra = {}) {
     const txt = await res.text();
     let detail = txt;
     try { const j = JSON.parse(txt); detail = j.error || txt; } catch {}
-    throw new Error('Coach nicht erreichbar (' + res.status + '): ' + detail);
+    throw new Error(tJetzt('chat.unreachable') + ' (' + res.status + ') ' + detail);
   }
   return await res.json();
 }
@@ -3997,7 +3986,7 @@ async function callChatApiStream(messages, appData, userName, lang, callbacks, e
     const txt = await res.text().catch(() => '');
     let detail = txt;
     try { const j = JSON.parse(txt); detail = j.error || txt; } catch {}
-    throw new Error('Coach nicht erreichbar (' + res.status + '): ' + detail);
+    throw new Error(tJetzt('chat.unreachable') + ' (' + res.status + ') ' + detail);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder('utf-8');
@@ -4223,7 +4212,7 @@ const chatFelder = (fields) => Object.fromEntries(['withRope', 'notes', 'date', 
 // 23.12.2026 änderte „alle Trainings dieser Übung“ direkt in der Datenbank die
 // Trainings ALLER Sportler, auf die jemand Zugriff hat.
 async function applyChatAction(action, data, setData, athleteId = null, t = (k) => k) {
-  if (!action || !action.tool) return 'Keine Aktion.';
+  if (!action || !action.tool) return t('chat.none');
   const p = action.params || {};
   // Gemeint sein kann nur eine Übung dieses Sportlers. Andere kennt der Coach nicht.
   const gemeint = (id) => uebungenVon({ ...data, _viewingAthleteId: athleteId }).find(e => e.id === id);
@@ -4232,12 +4221,12 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
   // nicht, und raten wäre hier besonders schlecht (das Ziel landete beim
   // Falschen).
   if (action.tool === 'propose_set_goal') {
-    if (!athleteId) return '⚠ Kein Sportler ausgewählt — Ziele hängen an einem Sportler.';
+    if (!athleteId) return '⚠ ' + t('coach.errNoAthlete');
     const ex = gemeint(p.exerciseId);
-    if (!ex) return '⚠ Übung nicht gefunden (ID: ' + (p.exerciseId || '—') + ')';
+    if (!ex) return '⚠ ' + t('coach.errNoExercise');
     const quote = Number(p.targetRate);
-    if (!Number.isFinite(quote) || quote < 1 || quote > 100) return '⚠ Zielquote muss zwischen 1 und 100 liegen.';
-    if (!p.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(p.dueDate)) return '⚠ Keine gültige Frist angegeben.';
+    if (!Number.isFinite(quote) || quote < 1 || quote > 100) return '⚠ ' + t('coach.errRate');
+    if (!p.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(p.dueDate)) return '⚠ ' + t('coach.errDue');
     const seil = ex.has_rope_variant && typeof p.rope === 'boolean' ? p.rope : null;
     // Startquote festhalten: ohne sie gibt es keine Plan-Linie und die Karte
     // kann später nicht sagen, ob jemand vor oder hinter dem Plan liegt.
@@ -4257,19 +4246,19 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
       note: p.note || da?.note || null, start_rate: startQuote,
     }, da);
     window.dispatchEvent(new Event(ZIELE_EVENT));   // die Ansicht hinter dem Chat ist noch offen
-    if (error) return error.code === '23505' ? '⚠ Dafür gibt es schon ein Ziel.' : '⚠ DB-Fehler: ' + error.message;
-    const seilText = seil === true ? ' · mit Seil' : seil === false ? ' · ohne Seil' : '';
-    return (da ? '✓ Ziel ersetzt: ' : '✓ Ziel gesetzt: ') + ex.name + ' · ' + Math.round(quote) + ' % bis ' + p.dueDate + seilText;
+    if (error) return '⚠ ' + (error.code === '23505' ? t('goal.exists') : t('coach.errSave') + ' ' + error.message);
+    const seilText = seil === true ? ' · ' + t('log.withRope') : seil === false ? ' · ' + t('log.withoutRope') : '';
+    return '✓ ' + t(da ? 'chat.goalReplaced' : 'chat.goalSet', { name: ex.name, rate: Math.round(quote), date: formatDateShort(p.dueDate) }) + seilText;
   }
 
   // Rückmeldung notieren.
   if (action.tool === 'propose_create_feedback') {
-    if (!athleteId) return '⚠ Kein Sportler ausgewählt — Feedback hängt an einem Sportler.';
+    if (!athleteId) return '⚠ ' + t('coach.errNoAthlete');
     const fehler = (p.fehlerbild || '').trim();
-    if (!fehler) return '⚠ Ohne Fehlerbild kein Feedback.';
+    if (!fehler) return '⚠ ' + t('coach.errNoFault');
     const ex = p.exerciseId ? gemeint(p.exerciseId) : null;
     const name = ex ? ex.name : (p.exerciseName || '').trim();
-    if (!name) return '⚠ Zu welcher Übung? Die Übung fehlt.';
+    if (!name) return '⚠ ' + t('chat.noExercise');
     const { error } = await addFeedback({
       athlete_id: athleteId,
       exercise_ref: ex ? ex.id : null,
@@ -4281,18 +4270,18 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
       given_by: (p.givenBy || '').trim() || null,
       feedback_type: 'coach',
     });
-    if (error) return '⚠ DB-Fehler: ' + error.message;
-    return '✓ Feedback notiert: ' + name;
+    if (error) return '⚠ ' + t('coach.errSave') + ' ' + error.message;
+    return '✓ ' + t('chat.fbSaved', { name });
   }
 
   if (action.tool === 'propose_create_session') {
     const ex = gemeint(p.exerciseId);
-    if (!athleteId) return '⚠ Kein Sportler ausgewählt — ein Training hängt an einem Sportler.';
-    if (!ex) return '⚠ Übung nicht gefunden (ID: ' + (p.exerciseId || '—') + ')';
+    if (!athleteId) return '⚠ ' + t('coach.errNoAthlete');
+    if (!ex) return '⚠ ' + t('coach.errNoExercise');
     const entries = Array.isArray(p.entries) ? p.entries : [];
     const withRope = (ex && ex.has_rope_variant) ? (typeof p.withRope === 'boolean' ? p.withRope : null) : null;
     const succ = entries.filter(x => x === 'success').length;
-    const ropeTag = withRope === true ? ' · mit Seil' : withRope === false ? ' · ohne Seil' : '';
+    const ropeTag = withRope === true ? ' · ' + t('log.withRope') : withRope === false ? ' · ' + t('log.withoutRope') : '';
     const newSession = {
       id: uid(),
       date: p.date || heuteISO(),
@@ -4304,16 +4293,16 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
       athleteId,
     };
     setData({ ...data, sessions: [...(data.sessions || []), newSession] });
-    return '✓ Session angelegt: ' + (ex ? ex.name : 'Übung') + ' · ' + t('n.attempts', { n: entries.length }) + ' (' + t('n.made', { n: succ }) + ')' + ropeTag;
+    return '✓ ' + t('chat.sessionMade', { name: ex.name }) + ' · ' + t('n.attempts', { n: entries.length }) + ' (' + t('n.made', { n: succ }) + ')' + ropeTag;
   }
   if (data._isReadOnly && ['propose_update_session', 'propose_bulk_update_sessions', 'propose_delete_session'].includes(action.tool)) {
-    return '⚠ Die Trainings dieses Sportlers kannst du nur ansehen.';
+    return '⚠ ' + t('chat.readOnly');
   }
   if (action.tool === 'propose_update_session') {
     const fields = chatFelder(p.fields);
     const fieldList = Object.keys(fields).join(', ');
     if (!fieldList) {
-      return '⚠ KI-Coach hat keine Feld-Änderungen angegeben — bitte konkreter fragen (z. B. „setze withRope auf true").';
+      return '⚠ ' + t('chat.noChange');
     }
     let updated = 0;
     const next = (data.sessions || []).map(s => {
@@ -4322,15 +4311,15 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
     });
     setData({ ...data, sessions: next });
     return updated > 0
-      ? '✓ Session aktualisiert (' + fieldList + ')'
-      : '⚠ Session nicht gefunden (ID: ' + (p.sessionId || '—') + ')';
+      ? '✓ ' + t('chat.sessionsChanged', { n: updated })
+      : '⚠ ' + t('chat.noSession');
   }
   if (action.tool === 'propose_bulk_update_sessions') {
     const filter = p.filter || {};
     const fields = chatFelder(p.fields);
     const fieldList = Object.keys(fields).join(', ');
     if (!fieldList) {
-      return '⚠ KI-Coach hat keine Feld-Änderungen angegeben.';
+      return '⚠ ' + t('chat.noChange');
     }
     let updated = 0;
     const next = (data.sessions || []).map(s => {
@@ -4341,14 +4330,14 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
     });
     setData({ ...data, sessions: next });
     return updated > 0
-      ? '✓ ' + updated + ' Sessions aktualisiert (' + fieldList + ')'
-      : '⚠ Keine passenden Sessions gefunden';
+      ? '✓ ' + t('chat.sessionsChanged', { n: updated })
+      : '⚠ ' + t('chat.noSession');
   }
   if (action.tool === 'propose_delete_session') {
     const before = (data.sessions || []).length;
     const next = (data.sessions || []).filter(s => s.id !== p.sessionId);
     setData({ ...data, sessions: next });
-    return next.length < before ? '✓ Session gelöscht' : '⚠ Session nicht gefunden';
+    return next.length < before ? '✓ ' + t('chat.sessionDeleted') : '⚠ ' + t('chat.noSession');
   }
   if (action.tool === 'propose_create_exercise') {
     const newEx = {
@@ -4363,13 +4352,13 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
       has_rope_variant: !!p.has_rope_variant,
     };
     setData({ ...data, exercises: [...(data.exercises || []), { ...newEx, id: uid() }] });
-    return '✓ Übung „' + newEx.name + '" angelegt';
+    return '✓ ' + t('chat.exerciseMade', { name: newEx.name });
   }
   if (action.tool === 'propose_update_exercise') {
     const fields = p.fields || {};
     const fieldList = Object.keys(fields).filter(k => fields[k] !== undefined).join(', ');
     if (!fieldList) {
-      return '⚠ KI-Coach hat keine Feld-Änderungen angegeben — bitte konkreter fragen.';
+      return '⚠ ' + t('chat.noChange');
     }
     let updated = 0;
     const ziel = gemeint(p.exerciseId);
@@ -4379,10 +4368,10 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
     });
     setData({ ...data, exercises: next });
     return updated > 0
-      ? '✓ Übung aktualisiert (' + fieldList + ')'
-      : '⚠ Übung nicht gefunden (ID: ' + (p.exerciseId || '—') + ')';
+      ? '✓ ' + t('chat.exerciseChanged', { name: ziel.name })
+      : '⚠ ' + t('coach.errNoExercise');
   }
-  return '⚠ Aktion „' + action.tool + '" nicht erkannt';
+  return '⚠ ' + t('chat.notYet');
 }
 
 function FloatingChat({ data, setData, profile, open, onClose, athleteId, athleteName, athleteDiscipline }) {
@@ -4462,7 +4451,7 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
       setBusy(false);
       setPhase('');
       setStreamingText('');
-      setErr('Antwort wurde unterbrochen — bitte nochmal probieren.');
+      setErr(t('chat.cut'));
     }, 60000);
     try {
       const result = await callChatApiStream(next, { ...data, _viewingAthleteId: athleteId }, profile?.display_name, lang, {
@@ -4493,13 +4482,13 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
       if (partialText) {
         const isLoadFailed = /load failed|networkerror|failed to fetch/i.test(e.message || '');
         const suffix = isLoadFailed
-          ? '\n\n_(Verbindung wurde abgebrochen — frag noch mal nach falls die Antwort unvollständig wirkt.)_'
-          : '\n\n_(Antwort wurde unterbrochen.)_';
+          ? '\n\n_(' + t('offline.nothingTitle') + '. ' + t('chat.cut') + ')_'
+          : '\n\n_(' + t('chat.cut') + ')_';
         setMessages([...next, { role: 'assistant', content: partialText + suffix }]);
       } else {
         const msg = e.message || String(e);
         const friendly = /load failed|networkerror|failed to fetch/i.test(msg)
-          ? 'Verbindung unterbrochen. Bitte nochmal probieren — meist hilft schon Reload.'
+          ? t('chat.cut')
           : msg;
         setErr(friendly);
       }
@@ -4516,10 +4505,10 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
     // Pending-Action sofort wegnehmen + temporäres Status-Pending zeigen
     const action = pendingAction.action;
     setPendingAction(null);
-    setMessages(m => [...m, { role: 'system', content: '⏳ Wird ausgeführt…' }]);
+    setMessages(m => [...m, { role: 'system', content: '⏳ ' + t('chat.running') }]);
     const result = pendingAction.athleteId === athleteId
       ? await applyChatAction(action, data, setData, athleteId, t)
-      : '⚠ Der Sportler wurde gewechselt — frag bitte noch einmal.';
+      : '⚠ ' + t('chat.switched');
     // Letzte Status-Message durch das echte Ergebnis ersetzen
     setMessages(m => [...m.slice(0, -1), { role: 'system', content: result }]);
     // Ziel/Rückmeldung frisch nachladen, damit die nächste Frage den neuen
@@ -4535,7 +4524,7 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
   };
 
   const denyAction = () => {
-    setMessages([...messages, { role: 'system', content: 'Aktion abgebrochen.' }]);
+    setMessages([...messages, { role: 'system', content: t('chat.cancelled') }]);
     setPendingAction(null);
   };
 
@@ -4629,7 +4618,7 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
                   );
                 }
                 const isUser = m.role === 'user';
-                const content = m.content || (m.action ? 'Vorschlag siehe unten' : '…');
+                const content = m.content || (m.action ? t('chat.below') : '…');
                 return (
                   <div key={i} className={'flex ' + (isUser ? 'justify-end' : 'justify-start')}>
                     <div className={(isUser
@@ -5523,7 +5512,7 @@ export default function App() {
           if (otpErr) {
             // Ungültig/abgelaufen → raus aus dem Recovery-Modus, Fehler auf dem Login zeigen.
             setRecoveryMode(false);
-            setRecoveryLinkError('Der Reset-Link ist abgelaufen oder ungültig. Bitte fordere einen neuen an.');
+            setRecoveryLinkError(tJetzt('link.expired'));
           } else {
             setRecoveryMode(true);
           }
@@ -5536,7 +5525,7 @@ export default function App() {
         if (MAGIC_TOKEN_HASH) {
           try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* keine alte Session */ }
           const { error: otpErr } = await supabase.auth.verifyOtp({ token_hash: MAGIC_TOKEN_HASH, type: 'magiclink' });
-          if (otpErr) setRecoveryLinkError('Der Login-Link ist abgelaufen oder wurde schon benutzt. Bitte erzeuge in der Admin-Ansicht einen neuen.');
+          if (otpErr) setRecoveryLinkError(tJetzt('link.expired'));
           try { window.history.replaceState({}, document.title, window.location.pathname); } catch { /* ignore */ }
         }
         // Fehler-Links (z. B. abgelaufener Reset-Link) kommen als Query UND/ODER Hash:
@@ -5548,8 +5537,8 @@ export default function App() {
           const code = errParams.get('error_code') || errParams.get('error') || '';
           setRecoveryLinkError(
             code === 'otp_expired'
-              ? 'Der Link ist abgelaufen oder wurde schon benutzt. Bitte fordere einen neuen Link an.'
-              : (errParams.get('error_description') || 'Der Link ist ungültig.').replace(/\+/g, ' ')
+              ? tJetzt('link.expired')
+              : (errParams.get('error_description') || tJetzt('link.invalid')).replace(/\+/g, ' ')
           );
           window.history.replaceState({}, document.title, window.location.pathname);
         }
@@ -6617,7 +6606,7 @@ export default function App() {
   }, [outboxCount > 0]);
 
   const resetAll = useCallback(() => {
-    if (confirm('Wirklich ALLES lokale Daten zurücksetzen? (Account bleibt bestehen)')) {
+    if (confirm(tJetzt('settings.resetLocal'))) {
       if (userDataKey) localStorage.removeItem(userDataKey);
       window.location.reload();
     }
@@ -7061,7 +7050,7 @@ export default function App() {
       <aside className="hidden sm:flex sm:flex-col w-64 bg-white/80 backdrop-blur-xl border-r border-slate-200/60 p-4 gap-1 sticky top-0 h-screen overflow-y-auto">
         <div className="flex items-start justify-between px-2 py-3 mb-2">
           <Brand size="md" />
-          <button onClick={() => setView('einstellungen')} title="Einstellungen"
+          <button onClick={() => setView('einstellungen')} title={t('nav.einstellungen')}
             className={'p-2 rounded-full transition ' + (view === 'einstellungen' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100')}>
             <SettingsIcon size={18} />
           </button>
@@ -7073,7 +7062,7 @@ export default function App() {
             className={'mx-2 mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] self-start active:opacity-70 ' +
               (isOwnAthlete ? 'text-[#8E8E93]' : 'bg-[#FF9500]/12 text-[#FF9500] font-medium')}>
             {selectedAthlete.type === 'team' ? <Users size={12} strokeWidth={2.2} /> : isOwnAthlete ? null : <Crown size={12} strokeWidth={2.2} />}
-            <span className="truncate max-w-[150px]">{selectedAthlete.type === 'team' ? selectedAthlete.name : isOwnAthlete ? selectedAthlete.name : 'Trainer: ' + selectedAthlete.name}</span>
+            <span className="truncate max-w-[150px]">{selectedAthlete.type === 'team' ? selectedAthlete.name : isOwnAthlete ? selectedAthlete.name : t('nav.coachOf', { name: selectedAthlete.name })}</span>
             {availableAthletes.length > 1 && <ChevronRight size={12} strokeWidth={2.6} className="rotate-90 opacity-60" />}
           </button>
         )}
@@ -7141,7 +7130,7 @@ export default function App() {
                       <div className="flex-1 min-w-0">
                         <div className="text-[15px] font-medium truncate">{a.name}</div>
                         <div className="text-[12px] text-[#8E8E93]">
-                          {isTeam ? ('Team' + (a.discipline ? ' · ' + a.discipline : '')) : isMe ? 'mein Profil' : 'als Trainer'}
+                          {isTeam ? (t('athletes.tagTeam') + (a.discipline ? ' · ' + a.discipline : '')) : isMe ? t('nav.myProfile') : t('nav.asCoach')}
                         </div>
                       </div>
                       {isSel && <Check size={18} className="text-[#FF9500]" />}
@@ -7788,17 +7777,17 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
   // Code aus der Bestätigungs-Mail einlösen — bestätigt die Adresse und meldet an.
   const confirmWithCode = async () => {
     const token = code.replace(/\s+/g, '');
-    if (!validEmail || token.length < 6) { setErr('Bitte E-Mail und den Code aus der Mail eingeben.'); return; }
+    if (!validEmail || token.length < 6) { setErr(t('auth.codeNeeded')); return; }
     setBusy(true); setErr(''); setInfo('');
     try {
       // 'signup' ist der Typ der Bestätigungs-Mail; 'email' deckt Alt-Mails mit ab.
       let res = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'signup' });
       if (res.error) res = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'email' });
       if (res.error) throw res.error;
-      setInfo('Danke — deine E-Mail ist bestätigt.');
+      setInfo(t('login.confirmDone'));
       setConfirmOpen(false); setCode('');
     } catch (e) {
-      setErr(e.message || 'Der Code stimmt nicht oder ist abgelaufen. Lass dir die Mail neu schicken.');
+      setErr(t(/fetch|network|load failed/i.test(e.message || '') ? 'offline.kept' : 'auth.codeWrong'));
     } finally { setBusy(false); }
   };
 
@@ -7812,10 +7801,10 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
         options: { emailRedirectTo: window.location.origin },
       });
       if (error) throw error;
-      setInfo('Mail ist unterwegs. Achtung: nur der neueste Link bzw. Code gilt.');
+      setInfo(t('auth.mailSent'));
       setConfirmOpen(true);
     } catch (e) {
-      setErr(e.message || 'Konnte die Mail nicht senden.');
+      setErr(t('auth.mailFailed') + (e.message ? ' ' + e.message : ''));
     } finally { setBusy(false); }
   };
 
@@ -8065,7 +8054,7 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
 
           <div>
             <label className="auth-label block mb-2 px-1">
-              {t('auth.password')} {mode === 'signup' && <span className="text-[#C7C7CC]">(min. 10)</span>}
+              {t('auth.password')} {mode === 'signup' && <span className="text-[#C7C7CC]">{t('auth.minChars')}</span>}
             </label>
             <div className="relative">
               <KeyRound size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8E8E93]" />
@@ -8100,7 +8089,7 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
                 className="w-full px-4 py-3 bg-white dark:bg-white/10 rounded-2xl text-[19px] tracking-[0.3em] text-center font-semibold outline-none focus:ring-2 focus:ring-[#FF9500]/40" />
               <button type="button" onClick={confirmWithCode} disabled={busy || code.replace(/\s+/g, '').length < 6}
                 className="w-full bg-[#FF9500] text-white py-3 rounded-full font-semibold text-[15px] active:scale-[0.98] transition disabled:opacity-40">
-                E-Mail bestätigen
+                {t('auth.notConfirmedYet')}
               </button>
               <button type="button" onClick={resendConfirm} disabled={busy}
                 className="w-full text-[14px] text-[#007AFF] py-1 active:opacity-60 disabled:opacity-50 font-medium">
@@ -8196,7 +8185,7 @@ function SetNewPasswordScreen({ onDone }) {
       // anderen Browser/Gerät geöffnet → PKCE-Verifier fehlt). Klar erklären.
       const noSession = /session|auth|jwt|token|not.*authenticated|missing|unauthor/i.test(String(lastErr.message || ''));
       setErr(noSession
-        ? 'Der Reset-Link konnte nicht verarbeitet werden — bitte öffne ihn auf demselben Gerät/Browser, auf dem du ihn angefordert hast, oder fordere einen neuen an.'
+        ? t('pw.linkFailed')
         : (lastErr.message || t('validation.genericError')));
       setBusy(false);
       return;
@@ -8220,13 +8209,13 @@ function SetNewPasswordScreen({ onDone }) {
 
         {done ? (
           <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 text-emerald-900 dark:text-emerald-300 text-[14px] rounded-2xl p-4 text-center">
-            ✓ Passwort geändert. Du wirst angemeldet…
-          </div>
+              ✓ {t('pw.changed')}
+            </div>
         ) : (
           <form onSubmit={submit} className="space-y-3">
             <div>
               <label className="auth-label block mb-2 px-1">
-                {t('auth.newPassword')} <span className="text-[#C7C7CC]">(min. 10)</span>
+                {t('auth.newPassword')} <span className="text-[#C7C7CC]">{t('auth.minChars')}</span>
               </label>
               <div className="relative">
                 <KeyRound size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8E8E93]" />
@@ -8259,13 +8248,11 @@ function SetNewPasswordScreen({ onDone }) {
 
             <button type="submit" disabled={!canSubmit || busy}
               className="bg-[#FF9500] text-white px-5 py-3.5 rounded-full font-semibold w-full text-[15px] active:scale-[0.98] transition shadow-[0_4px_14px_rgba(255,149,0,0.35)] disabled:opacity-40 disabled:shadow-none">
-              {busy ? '…' : 'Passwort speichern'}
+              {busy ? '…' : t('pw.save')}
             </button>
 
             <button type="button" onClick={() => onDone && onDone()} disabled={busy}
-              className="text-[14px] text-[#8E8E93] block mx-auto mt-2 active:opacity-60 disabled:opacity-50">
-              Abbrechen
-            </button>
+              className="text-[14px] text-[#8E8E93] block mx-auto mt-2 active:opacity-60 disabled:opacity-50">{t('common.cancel')}</button>
           </form>
         )}
       </div>
@@ -8286,7 +8273,7 @@ function SetupScreen({ onStart }) {
           <Trophy className="text-amber-400" size={26} />
         </div>
         <h1 className="text-[28px] font-bold tracking-tight mb-1">ArtCyc Coach</h1>
-        <p className="text-[#8E8E93] text-[15px] mb-7">Trainings- und Wettkampf-Tool für Kunstradsport</p>
+        <p className="text-[#8E8E93] text-[15px] mb-7">{t('auth.appTagline')}</p>
         <button onClick={onStart}
           className="bg-slate-900 text-white px-5 py-3.5 rounded-2xl font-semibold w-full active:scale-[0.98] transition shadow-sm">
           {t('common.start')}
@@ -8339,14 +8326,14 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
   const [chartExId, setChartExId] = useState(null); // gewählte Übung im Erfolgsquoten-Chart (null = meist-trainierte)
   const seasonRange = useMemo(() => {
     const today = new Date();
-    if (season === 'all') return { from: null, to: null, label: 'Alle Zeit' };
+    if (season === 'all') return { from: null, to: null, label: t('dashboard.range.all') };
     if (season === '90d') {
       const d = new Date(today); d.setDate(d.getDate() - 89);
-      return { from: tagISO(d), to: null, label: 'Letzte 90 Tage' };
+      return { from: tagISO(d), to: null, label: t('season.last90') };
     }
     if (season === '30d') {
       const d = new Date(today); d.setDate(d.getDate() - 29);
-      return { from: tagISO(d), to: null, label: 'Letzte 30 Tage' };
+      return { from: tagISO(d), to: null, label: t('season.last30') };
     }
     // Year filter
     return { from: season + '-01-01', to: season + '-12-31', label: season };
@@ -8438,11 +8425,10 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
       const b = byMonth.get(ym);
       for (const e of (s.entries || [])) { b.attempts++; if (e === 'success') b.success++; }
     }
-    const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
     return [...byMonth.keys()].sort().slice(-8).map(ym => {
       const b = byMonth.get(ym);
       return {
-        label: MON[Number(ym.slice(5, 7)) - 1] || ym.slice(5, 7),
+        label: monatKurz(ym.slice(5, 7)),
         attempts: b.attempts, success: b.success,
         rate: b.attempts > 0 ? b.success / b.attempts * 100 : null,
       };
@@ -8583,11 +8569,11 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
         <ActionSheet
           open={erfassenOpen}
           onClose={() => setErfassenOpen(false)}
-          message="Was möchtest du erfassen?"
+          message={t('dash.addTitle')}
           actions={[
             // EIN Einstieg für Übungen UND Blöcke — die Auswahl stellt die
             // Weiche (Konzept vom 21.12.2026, Variante C).
-            { icon: Dumbbell, label: 'Training erfassen', sublabel: 'Übung oder Block — die Auswahl entscheidet', onClick: () => onErfassen() },
+            { icon: Dumbbell, label: t('dash.addTrainingTitle'), sublabel: t('dash.addTrainingSub'), onClick: () => onErfassen() },
             ...(onNewRueckmeldung ? [{ icon: MessageCircle, label: t('dash.addFeedback'), sublabel: t('fb.problem') + ' · ' + t('fb.advice'), onClick: () => onNewRueckmeldung() }] : []),
           ]}
         />
@@ -8631,7 +8617,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
             <div className="card-surface rounded-[22px] p-4 space-y-2">
               {/* Titel, darunter die Übung — Kunstrad-Namen sind lang, nebeneinander bräche der Titel um. */}
               <div className="space-y-0.5">
-                <h2 className="text-[15px] font-semibold flex items-center gap-2"><TrendingUp size={16} className="text-[#FF9500] shrink-0" /> Erfolgsquote</h2>
+                <h2 className="text-[15px] font-semibold flex items-center gap-2"><TrendingUp size={16} className="text-[#FF9500] shrink-0" /> {t('detail.successRate')}</h2>
                 {trainEx && (trainExOptions.length > 1 ? (
                   // Ein nacktes <select> wird in jedem Browser so breit wie die
                   // LÄNGSTE Option — der Pfeil stand deshalb weit rechts, los-
@@ -8676,7 +8662,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
                 <div className="absolute inset-0 flex">
                   {trainMonthly.map((m, i) => (
                     <button key={i} type="button" onClick={() => setBarSel(barSel === i ? null : i)} className="flex-1 min-w-0"
-                      aria-label={m.label + ': ' + (m.rate != null ? Math.round(m.rate) + ' %, ' + m.success + ' von ' + m.attempts : 'keine Versuche')} />
+                      aria-label={m.label + ': ' + (m.rate != null ? Math.round(m.rate) + ' %, ' + t('chart.madeOf', { ok: m.success, all: m.attempts }) : t('chart.noAttempts'))} />
                   ))}
                 </div>
               </div>
@@ -8716,7 +8702,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
                   <button key={c.id} onClick={() => setView('wettkampf')}
                     className="w-full text-left px-4 py-3 flex items-center justify-between gap-2 border-b border-[#C6C6C8]/40 last:border-0 active:bg-[#D1D1D6]/30 transition">
                     <span className="min-w-0">
-                      <span className="block text-[15px] font-medium truncate">{c.name || 'Wettkampf'}</span>
+                      <span className="block text-[15px] font-medium truncate">{c.name || t('nav.wettkampf')}</span>
                       <span className="block text-[12px] text-[#8E8E93] truncate">{formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
@@ -8735,7 +8721,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
         {/* Lange nicht trainiert — sekundär, nur als Disclosure */}
         {neglected.length > 0 && (
           <div className="card-surface rounded-[22px] p-4 space-y-2">
-            <DisclosureToggle open={dashNeglectOpen} onToggle={() => setDashNeglectOpen(v => !v)} labelOpen="Lange nicht trainiert ausblenden" labelClosed={`Lange nicht trainiert (${neglected.length})`} />
+            <DisclosureToggle open={dashNeglectOpen} onToggle={() => setDashNeglectOpen(v => !v)} labelOpen={t('dash.neglectedHide')} labelClosed={t('dash.neglected') + ' (' + neglected.length + ')'} />
             {dashNeglectOpen && (
               <div className="-mx-1">
                 {neglected.slice(0, 6).map(({ ex, days }) => (
@@ -8788,7 +8774,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
       {/* Saison-Filter — iOS Pills, scrollable */}
       <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1" data-no-swipe="true">
         {[
-          { id: 'all', label: 'Alle Zeit' },
+          { id: 'all', label: t('dashboard.range.all') },
           ...availableYears.map(y => ({ id: y, label: y })),
           { id: '90d', label: '90 Tage' },
           { id: '30d', label: '30 Tage' }
@@ -8966,7 +8952,7 @@ function DeductionTrendChart({ series }) {
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" preserveAspectRatio="none" role="img"
-        aria-label="Abzug je Wettkampf im Zeitverlauf">
+        aria-label={t('stats.deductionOverTime')}>
         <defs>
           <linearGradient id="dedFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#AF52DE" stopOpacity="0.28" />
@@ -9140,8 +9126,8 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
   return (
     <section>
       <div className="flex items-center justify-between mb-2 px-4">
-        <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">Wettkampf-Verlauf</div>
-        <button onClick={onTapWettkampf} className="text-[13px] text-[#007AFF] font-medium active:opacity-60">Alle ansehen ›</button>
+        <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">{t('dashboard.competitionHistory')}</div>
+        <button onClick={onTapWettkampf} className="text-[13px] text-[#007AFF] font-medium active:opacity-60">{t('dashboard.viewAll')} ›</button>
       </div>
       <div className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] px-3 py-3">{chart}</div>
     </section>
@@ -9539,7 +9525,7 @@ function aggregateDay(items) {
       const cur = m.get(key);
       cur.attempts += att; cur.success += succ;
     } else {
-      m.set(key, { key, exId: s.exerciseId || null, name: s.exerciseName || 'Übung',
+      m.set(key, { key, exId: s.exerciseId || null, name: s.exerciseName || tJetzt('log.exercise'),
                    rope: s.withRope === true, attempts: att, success: succ });
       order.push(key);
     }
@@ -9568,8 +9554,6 @@ function groupSessionsByDate(sessions) {
   const week = [];
   // Alles ab >7 Tagen wird nach Monat gebucketed (z. B. „Mai 2026", „April 2026")
   const monthMap = new Map(); // key: 'YYYY-MM', value: { label, items: [] }
-  const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
-                      'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   for (const s of sessions) {
     const d = s.date || '';
     if (d === todayIso) today.push(s);
@@ -9578,8 +9562,7 @@ function groupSessionsByDate(sessions) {
     else if (d) {
       const ym = d.slice(0, 7); // 'YYYY-MM'
       if (!monthMap.has(ym)) {
-        const [year, month] = ym.split('-');
-        const monthLabel = monthNames[Number(month) - 1] + ' ' + year;
+        const monthLabel = monatUndJahr(ym);
         monthMap.set(ym, { key: ym, label: monthLabel, items: [] });
       }
       monthMap.get(ym).items.push(s);
@@ -9598,7 +9581,7 @@ function groupSessionsByExercise(sessions) {
     if (!byEx.has(key)) {
       byEx.set(key, {
         exerciseId: s.exerciseId,
-        exerciseName: s.exerciseName || 'Übung',
+        exerciseName: s.exerciseName || tJetzt('log.exercise'),
         items: [],
         totalEntries: 0,
         totalSuccess: 0,
@@ -9720,7 +9703,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
   const indexedAll = useMemo(() => (
     (data.sessions || []).map((s, i) => {
       const ex = s.exerciseId ? exerciseMap.get(s.exerciseId) : null;
-      const resolvedName = s.exerciseName || (ex && ex.name) || 'Übung';
+      const resolvedName = s.exerciseName || (ex && ex.name) || t('log.exercise');
       return { ...s, _origIdx: i, exerciseName: resolvedName };
     })
   ), [data.sessions, exerciseMap]);
@@ -9805,7 +9788,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         className="w-full text-left px-4 py-3 hover:bg-slate-50 active:bg-slate-100 transition flex items-center gap-3 border-b border-slate-100 last:border-0">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-medium text-[15px] truncate">{s.exerciseName || 'Übung'}</span>
+            <span className="font-medium text-[15px] truncate">{s.exerciseName || tJetzt('log.exercise')}</span>
             {s.withRope === true && (
               <span className="text-[10px] font-medium text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-full shrink-0">{t('exercise.rope')}</span>
             )}
@@ -9885,7 +9868,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     const map = new Map();
     for (const s of indexedAll) {
       if (s.exerciseId && !map.has(s.exerciseId)) {
-        map.set(s.exerciseId, s.exerciseName || 'Übung');
+        map.set(s.exerciseId, s.exerciseName || tJetzt('log.exercise'));
       }
     }
     return Array.from(map, ([id, name]) => ({ id, name }));
@@ -10050,7 +10033,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         trailing={<div className="flex items-center gap-2 shrink-0">{!ex._feedbackOnly && total > 0 && renderRateTrend({ recSucc, recTot, prevSucc, prevTot, allRate: rate, allTotal: total })}<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" /></div>}>
         <div className="flex items-start gap-2 min-w-0">
           <span className="font-medium text-[15px] leading-snug line-clamp-2">{localizedExerciseName(ex)}</span>
-          {ex.active === false && <IOSTag color="gray">archiviert</IOSTag>}
+          {ex.active === false && <IOSTag color="gray">{t('exercises.archived')}</IOSTag>}
         </div>
         <div className="text-[13px] text-[#8E8E93] mt-1 flex items-center gap-3 tabular-nums">
           {!ex._feedbackOnly && sessions > 0 && (
@@ -10110,7 +10093,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         {pendingDeleteExercise && (
           <DeleteConfirmModal
             title={t('exercises.deleteTitle')}
-            message={'„' + pendingDeleteExercise.name + '" wird in den Papierkorb verschoben und ist dort 30 Tage wiederherstellbar. Erfasste Sessions bleiben erhalten.'}
+            message={t('exercises.toTrash', { name: pendingDeleteExercise.name })}
             onConfirm={() => removeExercise(pendingDeleteExercise.id)}
             onCancel={() => setPendingDeleteExercise(null)}
           />
@@ -10230,7 +10213,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         onBack={() => setViewRunId(null)}
         onEdit={data._isReadOnly ? undefined : () => setEditRunId(c.id)}
         onDelete={data._isReadOnly ? undefined : () => {
-          if (!confirm('„' + (c.name || 'Training') + '" wird in den Papierkorb verschoben und ist dort 30 Tage wiederherstellbar.')) return;
+          if (!confirm(t('common.toTrash', { name: c.name || t('nav.training') }))) return;
           setData({ ...data, competitions: (data.competitions || []).filter(x => x.id !== c.id) });
           setViewRunId(null);
         }}
@@ -10244,7 +10227,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     const baseRuns = (data.competitions || []).filter(c => (c.kind || 'wettkampf') === 'training');
     // Programme, die in den Wertungen vorkommen (für den Programm-Filter)
     const runPrograms = [];
-    { const seen = new Set(); for (const c of baseRuns) { const pid = c.program_id; if (pid && !seen.has(pid)) { seen.add(pid); runPrograms.push({ id: pid, name: (programMap.get(pid) && programMap.get(pid).name) || 'Training' }); } } }
+    { const seen = new Set(); for (const c of baseRuns) { const pid = c.program_id; if (pid && !seen.has(pid)) { seen.add(pid); runPrograms.push({ id: pid, name: (programMap.get(pid) && programMap.get(pid).name) || t('nav.training') }); } } }
     const dedOf = (c) => compTotalDeduction(programForCompetition(c, programMap), c);
     const aufOf = (c) => { const p = programForCompetition(c, programMap); return p ? (p.exercises || []).reduce((s, e) => s + Number(e.points || 0), 0) : 0; };
     // Jahre, die in den Wertungen vorkommen (für den Zeitraum-Filter)
@@ -10292,7 +10275,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           <div className="flex items-center justify-between">
             <span className="text-[14px] font-medium text-slate-700">{label}</span>
             <span className={'text-[13px] tabular-nums ' + (act ? 'text-[#FF9500] font-semibold' : 'text-slate-400')}>
-              {act ? fmtNum(cur[0]) + ' – ' + fmtNum(cur[1]) : 'Alle'}
+              {act ? fmtNum(cur[0]) + ' – ' + fmtNum(cur[1]) : t('range.all')}
             </span>
           </div>
           <DualRange min={lo} max={hi} low={cur[0]} high={cur[1]} active={act}
@@ -10316,7 +10299,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           )}
         </header>
         {baseRuns.length === 0 ? (
-          <EmptyState title={t('training.noRuns')} hint="Werte ein Trainingsprogramm wie einen Wertungsbogen." />
+          <EmptyState title={t('training.noRuns')} hint={t('training.scoreRunHint')} />
         ) : (<>
           {runFilterOpen && (
             <div className="space-y-2.5">
@@ -10329,18 +10312,18 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                 )}
                 <select value={runRange} onChange={e => setRunRange(e.target.value)} className={selCls}>
                   <option value="">{t('scope.total')}</option>
-                  <option value="28d">4 Wo.</option>
-                  <option value="90d">3 Mon.</option>
-                  <option value="180d">6 Mon.</option>
-                  <option value="365d">12 Mon.</option>
+                  <option value="28d">{t('period.4w')}</option>
+                  <option value="90d">{t('period.3m')}</option>
+                  <option value="180d">{t('period.6m')}</option>
+                  <option value="365d">{t('period.12m')}</option>
                   {runYears.length > 0 && <optgroup label={t('range.year')}>{runYears.map(y => <option key={y} value={'y' + y}>{y}</option>)}</optgroup>}
                 </select>
                 {filtersActive && <button onClick={resetRunFilters} className="text-[13px] font-medium text-[#FF3B30] px-2 active:opacity-60">{t('common.reset')}</button>}
               </div>
               <div className="space-y-2 max-w-[440px]">
-                {rangeRow('Ergebnis', ergB, runErg, setRunErg)}
-                {rangeRow('Aufgestellt', aufB, runAuf, setRunAuf)}
-                {rangeRow('Abzug', abzB, runAbz, setRunAbz)}
+                {rangeRow(t('common.result'), ergB, runErg, setRunErg)}
+                {rangeRow(t('competition.tabled'), aufB, runAuf, setRunAuf)}
+                {rangeRow(t('common.deduction'), abzB, runAbz, setRunAbz)}
               </div>
             </div>
           )}
@@ -10354,8 +10337,8 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                   <button key={c.id} onClick={() => setViewRunId(c.id)}
                     className={'w-full text-left px-4 py-3 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/30 transition ' + (i > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
                     <span className="min-w-0">
-                      <span className="block text-[15px] font-semibold">{formatDateLong(c.date)}</span>
-                      <span className="block text-[12px] text-[#8E8E93] truncate">{c.name || (programMap.get(c.program_id) && programMap.get(c.program_id).name) || 'Training'}</span>
+                      <span className="block text-[15px] font-semibold">{datumLang(c.date)}</span>
+                      <span className="block text-[12px] text-[#8E8E93] truncate">{c.name || (programMap.get(c.program_id) && programMap.get(c.program_id).name) || t('nav.training')}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
                       {v != null && <span className="text-[14px] font-bold tabular-nums text-slate-900 dark:text-white">{zahlText(v)}</span>}
@@ -10444,7 +10427,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                 <button key={c.id} onClick={() => setViewRunId(c.id)}
                   className="w-full px-4 py-2.5 flex items-center justify-between gap-2 border-t border-[#C6C6C8]/40 active:bg-[#D1D1D6]/30">
                   <span className="min-w-0 text-left">
-                    <span className="block text-[14px] font-medium truncate">{c.name || 'Training'}</span>
+                    <span className="block text-[14px] font-medium truncate">{c.name || t('nav.training')}</span>
                     <span className="block text-[12px] text-[#8E8E93]">{formatDateShort(c.date)}</span>
                   </span>
                   <span className="flex items-center gap-1.5 shrink-0">
@@ -10457,7 +10440,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
               {runs.length > 3 && (
                 <button onClick={() => setRunsListOpen(true)}
                   className="w-full px-4 py-2.5 border-t border-[#C6C6C8]/40 text-[13px] font-medium text-[#007AFF] active:opacity-60 flex items-center justify-center gap-1">
-                  Alle {runs.length} Trainings-Wertungen anzeigen <ChevronRight size={14} strokeWidth={2.4} />
+                  {t('training.showAllRuns', { n: runs.length })} <ChevronRight size={14} strokeWidth={2.4} />
                 </button>
               )}
             </>);
@@ -10551,9 +10534,9 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
               <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={best ? zahlText(best.v) : '—'}
                 sub={best ? formatDateShort(best.date) : '—'} />
               <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg != null ? zahlText(avg) : '—'}
-                sub={recent.length === 1 ? '1 Trainingsprogramm' : recent.length + ' Trainingsprogramme'} />
+                sub={t('n.runs', { n: recent.length })} />
               <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={last ? zahlText(last.v) : '—'}
-                sub={last ? formatDateShort(last.date) : 'noch keine Wertung'} />
+                sub={last ? formatDateShort(last.date) : t('stats.noScoreYet')} />
               <MetricCard accent="sky" icon={Target} label={t('common.scores')} value={String(runs.length)}
                 sub={t('training.runs')} subLines={2} />
             </div>
@@ -10611,7 +10594,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
             }
           }
           return (
-            <IOSList header={t('exercises.countHeading', { n: groups.length })} footer="Quote = letzte 4 Wochen, Pfeil = Trend zu den 4 Wochen davor. Gedämpfte Werte sind die Gesamtquote (länger nicht trainiert). Varianten sind gebündelt — tippen zum Aufklappen.">
+            <IOSList header={t('exercises.countHeading', { n: groups.length })} footer={t('training.rateFooter')}>
               {els}
             </IOSList>
           );
@@ -10672,13 +10655,13 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         <ActionSheet
           open={erfassenOpen}
           onClose={() => setErfassenOpen(false)}
-          message="Was möchtest du erfassen?"
+          message={t('dash.addTitle')}
           actions={[
-            { icon: Dumbbell, label: 'Training erfassen', sublabel: 'Übung oder Block — die Auswahl entscheidet', onClick: () => onErfassen() },
-            { icon: FileText, label: 'Trainingsprogramm erfassen', sublabel: 'Ganzes Programm mit Abzügen werten', onClick: () => { setRunPdf(null); setRunEditorOpen(true); } },
+            { icon: Dumbbell, label: t('dash.addTrainingTitle'), sublabel: t('dash.addTrainingSub'), onClick: () => onErfassen() },
+            { icon: FileText, label: t('dash.addRun'), sublabel: t('dash.addRunSub'), onClick: () => { setRunPdf(null); setRunEditorOpen(true); } },
             // PDF ist ein eigener Weg: Datei direkt hier wählen, der Editor
             // importiert sie beim Öffnen (vorher öffnete beides nur das Formular).
-            { icon: Upload, label: 'PDF importieren', sublabel: 'Wertungsbericht-PDF als Training',
+            { icon: Upload, label: t('dash.addPdf'), sublabel: t('dash.addPdfSub'),
               pickFile: true, onPick: (f) => { setRunPdf(f); setRunEditorOpen(true); } },
           ]}
         />
@@ -10763,7 +10746,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           />
           <StatCard
             icon={Dumbbell}
-            label="Sessions"
+            label={t('dashboard.sessions')}
             value={trainTopStats.sessionCount}
             sub={trainTopStats.exCount + ' Übungen'}
             color="violet"
@@ -11046,7 +11029,7 @@ function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
 
             <button onClick={() => setEntries(entries.slice(0, -1))} disabled={entries.length === 0}
               className="text-xs text-slate-500 disabled:opacity-50">
-              ← Letzte entfernen
+              {t('log.removeLast')}
             </button>
 
             {/* Taktische Aufwertung: was je gelungenem Versuch erreicht wurde. */}
@@ -11195,13 +11178,13 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
       )}
       {coaches.map(c => {
         const p = profilesById.get(c.coach_id);
-        const name = p?.display_name || 'Trainer';
+        const name = p?.display_name || t('group.roleTrainer');
         return (
           <div key={c.coach_id} className="px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="font-medium text-[15px] truncate">{name}</div>
-                <div className="text-[11px] text-[#8E8E93]">verknüpft seit {fmtDateTime(c.added_at)}</div>
+                <div className="text-[11px] text-[#8E8E93]">{t('coaches.since', { date: fmtDateTime(c.added_at) })}</div>
               </div>
               <button onClick={() => setPendingRemove({ id: c.coach_id, name })} disabled={busy}
                 className="text-[14px] text-[#FF3B30] px-3 py-1.5 rounded-full font-medium active:opacity-50 disabled:opacity-40 shrink-0">
@@ -11331,7 +11314,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   // zählt nicht. Gleiches Format/Feld wie die native App (geteilter Snapshot-Blob).
   const logFromMarks = (marks) => {
     if (!marks || Object.keys(marks).length === 0) return [];
-    const exName = (id) => { const ex = (data.exercises || []).find(e => e.id === id); return ex ? localizedExerciseName(ex) : 'Übung'; };
+    const exName = (id) => { const ex = (data.exercises || []).find(e => e.id === id); return ex ? localizedExerciseName(ex) : t('log.exercise'); };
     const byDate = new Map();
     for (const s of (data.sessions || [])) {
       if (s.date === today) continue;
@@ -11434,7 +11417,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
       if (!existing && uebungenDa) {   // sonst legte er für jede, die nur noch nicht geladen ist, eine gleichen Namens an
         exId = uid();
         exs.push({
-          id: exId, name: (it.label || '').trim() || 'Übung', active: true,
+          id: exId, name: (it.label || '').trim() || t('log.exercise'), active: true,
           category_mode: catMode, third_label: third, has_rope_variant: !!it.hasRope,
           points: 0, default_series: Number(it.reps) || 10, _autoFromPlan: true,
           created: new Date().toISOString()
@@ -11646,7 +11629,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     persistDoneBuf(); rerender(); scheduleDoneFlush();
     const reps = Number(it.reps || 0);
     if (delta > 0 && reps > 0 && next - runBase(runKeyCheck(it.id)) === reps) {
-      setCelebrate({ id: it.id, title: (it.label || '').trim() || 'Übung', reps });
+      setCelebrate({ id: it.id, title: (it.label || '').trim() || t('log.exercise'), reps });
       setTimeout(() => setCelebrate(c => (c && c.id === it.id) ? null : c), 1700);
     }
   };
@@ -11812,7 +11795,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     const usedUp = exBase(exId, !!it.hasRope);
     if (reps > 0 && alleVersuche(exId, it.hasRope).length - usedUp === reps) {
       const ex = uebungVon(it);
-      const title = (it.label || '').trim() || (ex ? localizedExerciseName(ex) : 'Übung');
+      const title = (it.label || '').trim() || (ex ? localizedExerciseName(ex) : t('log.exercise'));
       setCelebrate({ id: it.id, title, reps });
       setTimeout(() => setCelebrate(c => (c && c.id === it.id) ? null : c), 1700);
     }
@@ -11859,19 +11842,19 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
         <header className="flex items-center gap-1 -ml-1">
           <button onClick={editing ? finishEdit : (selectedId ? () => setSelectedId(null) : onBack)}
             className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
-            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {editing ? 'Fertig' : (selectedId ? 'Pläne' : t('common.back'))}
+            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {editing ? t('common.done') : (selectedId ? t('plan.plans') : t('common.back'))}
           </button>
-          <h1 className="text-[28px] font-bold tracking-tight ml-2 truncate">{editing && draft ? draft.name : (plan ? plan.name : 'Trainingsplan')}</h1>
+          <h1 className="text-[28px] font-bold tracking-tight ml-2 truncate">{editing && draft ? draft.name : (plan ? plan.name : t('training.plan'))}</h1>
         </header>
 
         {(!plan && !editing) ? (
           <>
             {plans.length === 0 ? (
               <div className="card-surface rounded-[22px] p-6 text-center text-[15px] text-slate-400">
-                Noch kein Trainingsplan. Lege einen an mit den Übungen, die du immer machst — und protokolliere geeignete direkt mit.
-              </div>
+              {t('plan.empty')}
+            </div>
             ) : (
-              <IOSList header="Deine Pläne">
+              <IOSList header={t('plan.yourPlans')}>
                 {plans.map(p => (
                   <IOSListRow key={p.id} onClick={() => { setSelectedId(p.id); setEditing(false); }}
                     trailing={<ChevronRight size={18} className="text-[#C7C7CC]" />}>
@@ -11923,7 +11906,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                       <div className="grid grid-cols-3 gap-1.5">
                         {(() => {
                           const cur = it.logMode || (it.loggable ? '2' : 'check');
-                          return [['check', 'Abhaken'], ['2', 'Geklappt / Nicht'], ['3', '3 Kategorien']].map(([m, lbl]) => (
+                          return [['check', t('plan.modeCheck')], ['2', t('exercise.mode2')], ['3', t('exercise.mode3')]].map(([m, lbl]) => (
                             <button key={m} type="button" onClick={() => setItemMode(it, m)}
                               className={'py-2 px-1 rounded-lg text-[12px] font-medium border transition active:scale-95 ' +
                                 (cur === m ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white text-slate-600 border-slate-300')}>
@@ -11954,7 +11937,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                               <button type="button" onClick={() => setPickerItemId(it.id)}
                                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-[13px] bg-white outline-none flex items-center justify-between gap-2 active:opacity-70">
                                 <span className={'truncate ' + (linked ? 'text-slate-800' : 'text-slate-400')}>
-                                  {linked ? ('Verknüpft: ' + localizedExerciseName(le)) : 'Optional: mit bestehender Übung verknüpfen'}
+                                  {linked ? t('plan.linkedTo', { name: localizedExerciseName(le) }) : t('plan.linkOptional')}
                                 </span>
                                 <Search size={14} className="text-slate-400 shrink-0" />
                               </button>
@@ -11973,14 +11956,14 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
             </button>
             <div className="flex gap-2">
               <button onClick={finishEdit} className="flex-1 bg-[#FF9500] text-white py-3 rounded-full font-semibold active:scale-95 transition">{t('common.done')}</button>
-              <button onClick={() => { if (confirm('Plan „' + draft.name + '" löschen?')) deletePlan(draft.id); }}
+              <button onClick={() => { if (confirm(t('plan.deleteAsk', { name: draft.name }))) deletePlan(draft.id); }}
                 className="px-4 py-3 rounded-full text-rose-600 font-medium border border-rose-200 bg-rose-50 active:bg-rose-100"><Trash2 size={16} /></button>
             </div>
           </>
         ) : (
           <>
             <div className="flex justify-end -mt-2">
-              <button onClick={startEdit} className="text-[15px] text-[#007AFF] font-medium active:opacity-60 flex items-center gap-1"><Edit2 size={15} /> Bearbeiten</button>
+              <button onClick={startEdit} className="text-[15px] text-[#007AFF] font-medium active:opacity-60 flex items-center gap-1"><Edit2 size={15} /> {t('common.edit')}</button>
             </div>
             {(plan.items || []).length === 0 ? (
               <div className="card-surface rounded-[22px] p-6 text-center text-[15px] text-slate-400">{t('plan.noEntries')}</div>
@@ -12016,14 +11999,14 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                               <ChevronRight size={14} className="text-slate-400 shrink-0" />
                             </button>
                           ) : (
-                            <div className="text-[15px] font-medium truncate">{(it.label || '').trim() || (ex ? localizedExerciseName(ex) : 'Eintrag ' + (i + 1))}</div>
+                            <div className="text-[15px] font-medium truncate">{(it.label || '').trim() || (ex ? localizedExerciseName(ex) : t('plan.entryN', { n: i + 1 }))}</div>
                           )}
                           {ex && (it.label || '').trim() && (
                             <div className="text-[13px] text-slate-500 truncate flex items-center gap-1">
                               <Dumbbell size={12} className="text-[#FF9500] shrink-0" /> {localizedExerciseName(ex)}
                             </div>
                           )}
-                          {it.reps != null && <div className="text-[12px] text-slate-400 tabular-nums">Anzahl: {it.reps}</div>}
+                          {it.reps != null && <div className="text-[12px] text-slate-400 tabular-nums">{t('common.count')}: {it.reps}</div>}
                         </div>
                         {it.loggable && ex && (
                           <div className="text-[13px] font-semibold tabular-nums shrink-0 text-slate-400">
@@ -12060,7 +12043,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                           {ex.has_rope_variant && (
                             <div className="mb-2.5">
                               <span className={'inline-block px-2.5 py-1 rounded-full text-[12px] font-medium ' + (ropeOn ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800')}>
-                                {ropeOn ? 'Mit Seil' : 'Ohne Seil'}
+                                {ropeOn ? t('log.withRope') : t('log.withoutRope')}
                               </span>
                             </div>
                           )}
@@ -12112,7 +12095,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                       )}
                       {complete && (
                         <div className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#FF9500]">
-                          <Trophy size={13} strokeWidth={2.6} /> Anzahl erreicht ({entries.length}/{it.reps})
+                          <Trophy size={13} strokeWidth={2.6} /> {t('plan.reached', { ist: entries.length, soll: it.reps })}
                         </div>
                       )}
                       {it.loggable && !ex && (
@@ -12145,7 +12128,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                 })}
               </div>
             )}
-            <div className="text-[12px] text-slate-400 px-1">„Geklappt/Nicht" wird direkt als Training für die verknüpfte Übung gespeichert (Datum heute) und fließt in die Statistiken.</div>
+            <div className="text-[12px] text-slate-400 px-1">{t('plan.logFooter')}</div>
 
             {/* Durchgang abschließen — steht unten, wo man nach dem Plan ankommt. */}
             {(plan.items || []).length > 0 && (() => {
@@ -12180,8 +12163,8 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                   </button>
                   <p className="text-[12px] text-slate-400 leading-snug">
                     {r.any
-                      ? 'Speichert den Durchgang und stellt die Zähler auf 0, damit du den Plan gleich noch einmal durchgehen kannst.'
-                      : 'Sobald du etwas erfasst hast, kannst du den Durchgang hier abschließen.'}
+                      ? t('plan.finishRunFooter')
+                      : t('plan.finishRunEmpty')}
                   </p>
                 </div>
               );
@@ -12194,7 +12177,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                 <div className="card-surface rounded-[22px] divide-y divide-black/5 dark:divide-white/10">
                   {runsToday.map((r, i) => (
                     <div key={r.id} className="flex items-center gap-2 px-4 py-3">
-                      <span className="text-[15px] font-medium text-slate-800 dark:text-slate-100">Durchgang {i + 1}</span>
+                      <span className="text-[15px] font-medium text-slate-800 dark:text-slate-100">{t('plan.runN', { n: i + 1 })}</span>
                       <span className="text-[12px] text-slate-400 tabular-nums">{runTime(r)}</span>
                       <div className="flex-1" />
                       {r.total > 0 && versucheText(r, uebungenIm(r, runsToday[i - 1]))}
@@ -12226,7 +12209,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
           <div className="acc-celebrate flex items-center gap-2.5 px-5 py-3 rounded-full text-white shadow-[0_10px_34px_rgba(255,149,0,0.5)]"
             style={{ background: 'linear-gradient(135deg,#FFB23E 0%,#FF9500 45%,#FF6A00 100%)' }}>
             <Trophy size={20} strokeWidth={2.4} />
-            <span className="text-[15px] font-semibold truncate max-w-[60vw]">{celebrate.title} geschafft! · {celebrate.reps}×</span>
+            <span className="text-[15px] font-semibold truncate max-w-[60vw]">{t('plan.celebrate', { name: celebrate.title })} · {celebrate.reps}×</span>
             <Sparkles size={16} className="acc-spark" />
           </div>
         </div>
@@ -12236,10 +12219,10 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
       <ActionSheet
         open={!!deleteProtocol}
         onClose={() => setDeleteProtocol(null)}
-        title={deleteProtocol ? `Protokoll vom ${formatDateShort(deleteProtocol.date)} löschen?` : ''}
-        message="Das Protokoll dieses Tages wird entfernt."
+        title={deleteProtocol ? t('plan.protocolDeleteTitle', { date: formatDateShort(deleteProtocol.date) }) : ''}
+        message={t('plan.protocolDeleteMessage')}
         actions={[
-          { label: 'Protokoll löschen', sublabel: 'Die Trainingsdaten dieses Tages', destructive: true, onClick: () => doDeleteProtocol(deleteProtocol) },
+          { label: t('common.deleteLog'), sublabel: t('plan.protocolDeleteText'), destructive: true, onClick: () => doDeleteProtocol(deleteProtocol) },
         ]}
       />
 
@@ -12825,7 +12808,7 @@ function SettingsView({ data, setData, planAendern, onResetAll, profile, setProf
       <IOSList header={t('settings.diagnoseTitle')} footer={t('settings.diagnoseFooter')}>
         <IOSListRow
           onClick={async () => {
-            if (!confirm('App-Cache leeren und neu laden?\n\nDeine Daten bleiben — nur der lokale Cache (Service Worker + Browser) wird zurückgesetzt.')) return;
+            if (!confirm(t('settings.clearCacheConfirm'))) return;
             try {
               if ('serviceWorker' in navigator) {
                 const regs = await navigator.serviceWorker.getRegistrations();
@@ -12847,9 +12830,9 @@ function SettingsView({ data, setData, planAendern, onResetAll, profile, setProf
         <IOSListRow
           onClick={() => {
             const { programs: fixedProgs, fixed } = deriveExerciseNames(data.programs || []);
-            if (fixed === 0) { alert('Keine herleitbaren Namen gefunden.\n\nTipp: Importiere zuerst bei EINEM Wettkampf das Wertungsbogen-PDF mit Namen — danach lassen sich gleiche Programme (identische Punktfolge) automatisch ergänzen.'); return; }
+            if (fixed === 0) { alert(t('settings.namesNone')); return; }
             setData({ ...data, programs: fixedProgs });
-            alert(fixed + ' Übungsname(n) aus passenden Programmen ergänzt.');
+            alert(t('settings.namesDone', { n: fixed }));
           }}
           trailing={<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />}>
           <span className="flex items-center gap-3">
@@ -13076,7 +13059,7 @@ function FeedbackModal({ onClose }) {
       .then(r => {
         setList(getFeedback());
         if (r && r.ok && !r.mail_sent) {
-          setMailWarning(r.mail_error || 'Mail wurde nicht verschickt — Resend-API-Key fehlt oder Empfänger ist nicht freigeschaltet (Resend Test-Modus erlaubt nur Senden an die Resend-Account-Mail bis Domain verifiziert ist).');
+          setMailWarning(r.mail_error || '—');
         } else if (r && r.ok && r.attachment_warning) {
           setMailWarning(r.attachment_warning);
         }
@@ -13208,9 +13191,9 @@ function FeedbackModal({ onClose }) {
 
           {mailWarning && (
             <div className="bg-amber-50 text-amber-900 text-[13px] rounded-xl p-3 leading-snug">
-              <strong>⚠ Mail-Versand fehlgeschlagen:</strong>
+              <strong>⚠ {t('feedback.mailFailed')}</strong>
               <div className="mt-1 font-mono text-[12px] break-words">{mailWarning}</div>
-              <div className="mt-2">In der Cloud-DB ist das Feedback gespeichert. Mit „Per Mail senden" unten kannst du es manuell schicken.</div>
+              <div className="mt-2">{t('feedback.savedAnyway')}</div>
             </div>
           )}
 
@@ -13226,7 +13209,7 @@ function FeedbackModal({ onClose }) {
                     </span>
                     <span className="flex items-center gap-1.5 text-[11px] text-[#8E8E93]">
                       {e.synced
-                        ? <span className="text-[#34C759]" title="An Entwickler gesendet">✓</span>
+                        ? <span className="text-[#34C759]" title={t('feedback.sentToDev')}>✓</span>
                         : <span className="text-[#FF9500]" title={t('feedback.notSentYet')}>⏳</span>}
                       {new Date(e.created_at).toLocaleDateString()}
                     </span>
@@ -13296,18 +13279,18 @@ function BackupSettings({ data, setData, planAendern }) {
 
   const importAll = async (file) => {
     if (!file) return;
-    if (!confirm('Aktuelle App-Daten durch Backup ersetzen?\n\nAlle bestehenden Daten werden überschrieben!')) return;
+    if (!confirm(t('settings.restoreBackupConfirm'))) return;
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
       if (!parsed || !parsed.exercises || !parsed.sessions) {
-        throw new Error('Ungültiges Backup-Format');
+        throw new Error(t('import.unreadable'));
       }
       if (await setData(parsed) === false) return;   // Sicherung eines anderen Sportlers
       if (Array.isArray(parsed.trainingPlans)) planAendern(() => parsed.trainingPlans);
-      alert('Backup erfolgreich importiert.');
+      alert(t('settings.backupLoaded'));
     } catch (err) {
-      alert('Fehler: ' + (err.message || 'Backup konnte nicht geladen werden'));
+      alert(t('common.errorWith', { text: err.message || t('import.unreadable') }));
     }
   };
 
@@ -16026,6 +16009,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
 const MAIL_MUSTER = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@verein.de' }) {
+  const { t } = useI18n();
   const [entwurf, setEntwurf] = useState('');
   const feldRef = useRef(null);
 
@@ -16067,7 +16051,7 @@ function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@
             className={'inline-flex items-center gap-1 rounded-full pl-2.5 pr-1 py-1 text-[14px] max-w-full '
               + (ok ? 'bg-[#FF950022] text-[#FF9500]' : 'bg-[#FF3B3022] text-[#FF3B30]')}>
             <span className="truncate">{m}</span>
-            <button type="button" aria-label={`${m} entfernen`}
+            <button type="button" aria-label={t('common.removeName', { name: m })}
               onClick={(e) => { e.stopPropagation(); onChange(werte.filter((_, k) => k !== i)); }}
               className="shrink-0 w-[18px] h-[18px] rounded-full flex items-center justify-center active:opacity-60">
               <X size={12} strokeWidth={3} />
@@ -17616,9 +17600,9 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
     noRope: (mode === 'noRope' ? vm : buildExerciseScreenModel(exercise, data, false, period)).sessionsCount,
   };
 
-  const periodTabs = [['4w', '4 Wo.'], ['3m', '3 Mon.'], ['6m', '6 Mon.'], ['total', 'Gesamt']];
-  const periodLabel = (periodTabs.find(p => p[0] === period) || ['', 'Gesamt'])[1];
-  const modeLabel = mode === 'rope' ? ' (mit Seil)' : mode === 'noRope' ? ' (ohne Seil)' : '';
+  const periodTabs = [['4w', t('period.4w')], ['3m', t('period.3m')], ['6m', t('period.6m')], ['total', t('scope.total')]];
+  const periodLabel = (periodTabs.find(p => p[0] === period) || ['', t('scope.total')])[1];
+  const modeLabel = mode === 'rope' ? ' (' + t('log.withRope') + ')' : mode === 'noRope' ? ' (' + t('log.withoutRope') + ')' : '';
 
   const rate = vm.successRateCurrent || 0;
   const delta = vm.successDelta;
@@ -17636,9 +17620,9 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
           <div className="flex-1 min-w-0">
             <h1 className="text-[22px] font-bold tracking-tight leading-tight truncate">{localizedExerciseName(exercise)}</h1>
             <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-              {exercise.uci_code && <IOSTag color="blue">Nr. {exercise.uci_code}</IOSTag>}
-              {Number(exercise.points) > 0 && <span className="text-[12px] text-slate-500 font-medium tabular-nums">{zahlText(exercise.points, 1)} Pkt</span>}
-              {!exercise.active && <IOSTag color="gray">archiviert</IOSTag>}
+              {exercise.uci_code && <IOSTag color="blue">{t('prog.noShort')} {exercise.uci_code}</IOSTag>}
+              {Number(exercise.points) > 0 && <span className="text-[12px] text-slate-500 font-medium tabular-nums">{zahlText(exercise.points, 1)} {t('common.pts')}</span>}
+              {!exercise.active && <IOSTag color="gray">{t('exercises.archived')}</IOSTag>}
             </div>
           </div>
         </header>
@@ -17655,22 +17639,22 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
           <SegmentedControl value={period} onChange={changePeriod} options={periodTabs} />
           {exercise.has_rope_variant && (
             <SegmentedControl value={mode} onChange={setMode}
-              options={[['all', t('training.range.all'), modeCounts.all], ['rope', t('log.withRope'), modeCounts.rope], ['noRope', 'Ohne Seil', modeCounts.noRope]]} />
+              options={[['all', t('training.range.all'), modeCounts.all], ['rope', t('log.withRope'), modeCounts.rope], ['noRope', t('log.withoutRope'), modeCounts.noRope]]} />
           )}
 
           {!vm.periodHasData ? (
-            <EmptyState title="Keine Daten in diesem Zeitraum." />
+            <EmptyState title={t('common.noDataRange')} />
           ) : (<>
             {/* 02 — HERO: eine dominante KPI (A/B: Zahl Default, Ring optional) */}
-            <HeroKPI value={rate} delta={delta} deltaLabel={periodLabel} variant={kpiVariant} onVariantChange={changeKpi} eyebrow="Trainings-Erfolgsquote"
+            <HeroKPI value={rate} delta={delta} variant={kpiVariant} onVariantChange={changeKpi} eyebrow={t('exercise.successRate')}
               totalLine={`${vm.totalSuccess} / ${t('n.attempts', { n: vm.totalAttempts })}${kpiVariant === 'number' ? ' · ' + periodLabel : ''}`}
-              footerLeft={`Zuletzt ${formatDateShort(vm.lastSessionDate)}`}
+              footerLeft={t('n.last', { date: formatDateShort(vm.lastSessionDate) })}
               footerRight={`${vm.lastSessionRate} %${kpiVariant === 'number' ? ' · ' + vm.lastSessionFraction : ''}`} />
 
             {/* 03 — QUICK INSIGHTS (3 gleichrangig) */}
             <div className="grid grid-cols-3 gap-3">
               <MetricCard label={t('exercise.lastSession')} value={vm.lastSessionRate + ' %'} sub={vm.lastSessionFraction} />
-              <MetricCard label="4 Wochen" value={vm.successRateLast4Weeks == null ? '—' : vm.successRateLast4Weeks + ' %'} sub="Erfolg" />
+              <MetricCard label={t('range.4weeks')} value={vm.successRateLast4Weeks == null ? '—' : vm.successRateLast4Weeks + ' %'} sub={t('common.success')} />
               <MetricCard label={t('dashboard.sessions')} value={String(vm.sessionsCount)} sub={t('n.attempts', { n: vm.totalAttempts })} />
             </div>
 
@@ -17695,7 +17679,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                 {is3 && <StatusLegendToggle active={showHit} onClick={() => setShowHit(v => !v)} color={STATUS.hit} label={statusLabel(exercise, 'third')} />}
                 <StatusLegendToggle active={showDanger} onClick={() => setShowDanger(v => !v)} color={STATUS.danger} label={statusLabel(exercise, 'fail')} />
               </div>
-              <DisclosureToggle open={showComp} onToggle={() => setShowComp(v => !v)} labelOpen="Verteilung ausblenden" labelClosed="Verteilung anzeigen" />
+              <DisclosureToggle open={showComp} onToggle={() => setShowComp(v => !v)} labelOpen={t('exercise.hideDistribution')} labelClosed={t('exercise.showDistribution')} />
               {showComp && comp.length > 0 && (
                 <div className="space-y-2">
                   <svg viewBox="0 0 320 90" className="w-full" preserveAspectRatio="none">
@@ -17715,7 +17699,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
             </div>
 
             {/* 07 — LETZTE SESSIONS */}
-            <IOSList header="Letzte Sessions">
+            <IOSList header={t('exercise.lastSessions')}>
               {(showAll ? vm.allSessions : vm.recentSessionsLimited).map((s, i) => (
                 <button key={s.session.id || i} type="button"
                   onClick={canEditSessions ? () => setEditingSession(s.session) : undefined}
@@ -17735,7 +17719,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
             </IOSList>
             {vm.allSessions.length > 5 && (
               <button onClick={() => setShowAll(v => !v)} className="w-full text-[15px] font-medium text-[#007AFF] active:opacity-60 py-1">
-                {showAll ? 'Weniger anzeigen' : 'Alle Sessions anzeigen (' + vm.allSessions.length + ')'}
+                {showAll ? t('common.showLess') : t('exercise.showAllSessions', { n: vm.allSessions.length })}
               </button>
             )}
           </>)}
@@ -17754,7 +17738,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
             {compOpen && (
               <div className="space-y-3">
                 <div className="bg-[#E5E5EA] dark:bg-white/10 rounded-lg p-0.5 flex gap-0.5">
-                  {[['gesamt', 'Gesamt'], ['training', 'Training'], ['wettkampf', 'Wettkampf']].map(([v, lbl]) => (
+                  {[['gesamt', t('scope.total')], ['training', t('nav.training')], ['wettkampf', t('nav.wettkampf')]].map(([v, lbl]) => (
                     <button key={v} onClick={() => setCompScope(v)}
                       className={'flex-1 py-1 rounded-md text-[12px] font-medium transition ' + (compScope === v ? 'ios-seg-active' : 'text-[#3C3C43] dark:text-slate-300 active:opacity-70')}>
                       {lbl}
@@ -17763,11 +17747,11 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                 </div>
                 {compStats.wettkaempfe > 0 ? (<>
                 <div className="grid grid-cols-4 gap-2 text-center">
-                  {[['Kreuz', compStats.cross, false], ['Welle', compStats.wave, false], ['Strich', compStats.bar, false], ['Sturz', compStats.circle, true]].map(([sym, n, danger], i) => (
+                  {[[t('mark.cross'), compStats.cross, false], [t('mark.wave'), compStats.wave, false], [t('mark.bar'), compStats.bar, false], [t('mark.circle'), compStats.circle, true]].map(([sym, n, danger], i) => (
                     <div key={i} className={'rounded-xl py-2.5 ' + (danger ? 'bg-rose-50 border border-rose-100' : 'bg-slate-100')}>
                       <div className={'text-[11px] font-bold leading-none ' + (danger ? 'text-rose-600' : 'text-slate-500')}>{sym}</div>
                       <div className={'font-bold text-[17px] leading-tight mt-1 tabular-nums ' + (danger ? 'text-rose-700' : 'text-slate-900')}>Ø {zahlText(compStats.wettkaempfe ? n / compStats.wettkaempfe : 0, 1)}</div>
-                      <div className={'text-[10px] leading-tight tabular-nums ' + (danger ? 'text-rose-400' : 'text-slate-400')}>{anzahlText(n)} gesamt</div>
+                      <div className={'text-[10px] leading-tight tabular-nums ' + (danger ? 'text-rose-400' : 'text-slate-400')}>{t('common.nTotal', { n: anzahlText(n) })}</div>
                     </div>
                   ))}
                 </div>
@@ -17778,7 +17762,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                   return (
                     <div className="bg-amber-50 border border-amber-100 rounded-2xl py-3 px-4 flex items-baseline justify-between">
                       <div>
-                        <div className="text-[12px] text-amber-900 font-medium">Ø Abzug / Wertung</div>
+                        <div className="text-[12px] text-amber-900 font-medium">{t('exercise.avgDeduction')}</div>
                         {dedSchw > 0 && <div className="text-[10px] text-amber-700/70">{t('exercise.inclDifficulty')}</div>}
                       </div>
                       <div className="font-bold text-[22px] text-slate-900 dark:text-white tabular-nums">−{zahlText(avgDed)}</div>
@@ -17825,14 +17809,14 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                           <div className="text-xs text-slate-500 tabular-nums">{formatDateShort(c.competition.date)}</div>
                         </div>
                         <div className="flex flex-wrap gap-1 text-xs justify-end shrink-0 max-w-[55%]">
-                          {totalSymbols === 0 && !hasMod ? <span className="text-emerald-700 font-medium">✓ sauber</span> : (
+                          {totalSymbols === 0 && !hasMod ? <span className="text-emerald-700 font-medium">✓ {t('block.clean')}</span> : (
                             <>
                               {xSum > 0 && <span className="bg-slate-100 px-1.5 py-0.5 rounded"><strong>x</strong>×{xSum}</span>}
                               {wSum > 0 && <span className="bg-slate-100 px-1.5 py-0.5 rounded"><strong>~</strong>×{wSum}</span>}
                               {bSum > 0 && <span className="bg-slate-100 px-1.5 py-0.5 rounded"><strong>|</strong>×{bSum}</span>}
                               {cSum > 0 && <span className="bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded"><strong>○</strong>×{cSum}</span>}
-                              {schwPct > 0 && <span className="bg-violet-100 text-violet-800 px-1.5 py-0.5 rounded">Schw −{schwPct}%</span>}
-                              {taktPts > 0 && <span className="bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded">Takt {zahlText(taktPts, 1)}</span>}
+                              {schwPct > 0 && <span className="bg-violet-100 text-violet-800 px-1.5 py-0.5 rounded">{t('common.diffShort')} −{schwPct}%</span>}
+                              {taktPts > 0 && <span className="bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded">{t('editor.tacticalShort')} {zahlText(taktPts, 1)}</span>}
                             </>
                           )}
                         </div>
@@ -17901,8 +17885,8 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                   className="bg-transparent text-[15px] text-[#8E8E93] text-right outline-none w-16 tabular-nums" />}>
                 {t('exercise.defaultSeries')}</IOSListRow>
             </>) : (<>
-              <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{is3 ? '3 Kategorien' : 'Geklappt / Nicht'}</span>}>{t('exercise.statusMode')}</IOSListRow>
-              <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{exercise.has_rope_variant ? 'Ja' : 'Nein'}</span>}>{t('exercise.ropeVariant')}</IOSListRow>
+              <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{is3 ? t('exercise.mode3') : t('exercise.mode2')}</span>}>{t('exercise.statusMode')}</IOSListRow>
+              <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{exercise.has_rope_variant ? t('common.yes') : t('common.no')}</span>}>{t('exercise.ropeVariant')}</IOSListRow>
               <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{exercise.default_series ?? 10}</span>}>{t('exercise.defaultSeries')}</IOSListRow>
             </>)}
             <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{(data.sessions || []).filter(s => s.exerciseId === exercise.id).length}</span>}>{t('exercise.trainingSessions')}</IOSListRow>
@@ -17922,8 +17906,8 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
           <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('common.manage')}</div>
 
           <IOSList>
-            {onEdit && !data._isReadOnly && <IOSListRow onClick={onEdit} trailing={<ChevronRight size={18} className="text-[#C7C7CC]" />}><span className="flex items-center gap-3"><Edit2 size={17} className="text-[#007AFF]" /> Bearbeiten</span></IOSListRow>}
-            {onArchive && !data._isReadOnly && <IOSListRow onClick={onArchive} trailing={<ChevronRight size={18} className="text-[#C7C7CC]" />}><span className="flex items-center gap-3"><Lock size={17} className="text-[#FF9500]" /> {exercise.active ? 'Übung archivieren' : 'Übung reaktivieren'}</span></IOSListRow>}
+            {onEdit && !data._isReadOnly && <IOSListRow onClick={onEdit} trailing={<ChevronRight size={18} className="text-[#C7C7CC]" />}><span className="flex items-center gap-3"><Edit2 size={17} className="text-[#007AFF]" /> {t('common.edit')}</span></IOSListRow>}
+            {onArchive && !data._isReadOnly && <IOSListRow onClick={onArchive} trailing={<ChevronRight size={18} className="text-[#C7C7CC]" />}><span className="flex items-center gap-3"><Lock size={17} className="text-[#FF9500]" /> {exercise.active ? t('exercise.archiveAction') : t('exercise.reactivateAction')}</span></IOSListRow>}
             {onDelete && !data._isReadOnly && <IOSListRow onClick={onDelete}><span className="flex items-center gap-3 text-[#FF3B30]"><Trash2 size={17} /> {t('exercises.delete')}</span></IOSListRow>}
           </IOSList>
 
@@ -17941,14 +17925,14 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
               {importStatus === 'error' && <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-sm text-rose-900">✗ {importMsg}</div>}
               {importStatus === 'preview' && importPreview && (
                 <div className="bg-slate-50 rounded-xl p-3 space-y-2">
-                  <div className="text-sm">✓ <strong>{t('n.sessions', { n: importPreview.sessions.length })}</strong> erkannt ({importPreview.sessions[0]?.date} – {importPreview.sessions[importPreview.sessions.length - 1]?.date}).</div>
+                  <div className="text-sm">✓ <strong>{t('n.sessions', { n: importPreview.sessions.length })}</strong> {t('import.foundRange', { von: formatDateShort(importPreview.sessions[0]?.date), bis: formatDateShort(importPreview.sessions[importPreview.sessions.length - 1]?.date) })}</div>
                   <div className="flex gap-2 pt-1 flex-wrap">
                     <button onClick={() => {
                       const existing = (data.sessions || []).filter(s => s.exerciseId !== exercise.id);
                       const newSessions = importPreview.sessions.map((s, idx) => ({ id: 'imp_' + exercise.id + '_' + idx + '_' + Date.now(), exerciseId: exercise.id, athleteId: data._viewingAthleteId || null, date: s.date, entries: s.entries }));
                       setData({ ...data, sessions: [...existing, ...newSessions] });
                       setImportStatus(null); setImportPreview(null);
-                    }} className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium">Ersetzen ({importPreview.sessions.length})</button>
+                    }} className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium">{t('common.replace')} ({importPreview.sessions.length})</button>
                     <button onClick={() => {
                       const newSessions = importPreview.sessions.map((s, idx) => ({ id: 'imp_' + exercise.id + '_' + idx + '_' + Date.now(), exerciseId: exercise.id, athleteId: data._viewingAthleteId || null, date: s.date, entries: s.entries }));
                       setData({ ...data, sessions: [...(data.sessions || []), ...newSessions] });
@@ -17965,12 +17949,12 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                     onChange={async (e) => {
                       const file = e.target.files && e.target.files[0];
                       if (!file) return;
-                      setImportStatus('parsing'); setImportMsg('Lese XLSX…');
+                      setImportStatus('parsing'); setImportMsg(t('import.readingFile'));
                       try {
                         const result = await parseMauteXlsx(file);
-                        if (result.sessions.length === 0) { setImportStatus('error'); setImportMsg('Keine Sessions erkannt — Spalten Datum/Geklappt/Getroffen/Gefährlich prüfen.'); return; }
+                        if (result.sessions.length === 0) { setImportStatus('error'); setImportMsg(t('import.noSessions')); return; }
                         setImportPreview(result); setImportStatus('preview');
-                      } catch (err) { setImportStatus('error'); setImportMsg('Fehler: ' + (err.message || 'Datei konnte nicht gelesen werden')); }
+                      } catch (err) { setImportStatus('error'); setImportMsg(t('common.errorWith', { text: err.message || t('import.unreadable') })); }
                       finally { e.target.value = ''; }
                     }} className="hidden" />
                 </label>
@@ -18052,7 +18036,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
   })();
 
   const sessionRate = (r) =>rateCls(r);
-  const periodTabs = [['4w', '4 Wo.'], ['3m', '3 Mon.'], ['6m', '6 Mon.'], ['total', 'Gesamt']];
+  const periodTabs = [['4w', t('period.4w')], ['3m', t('period.3m')], ['6m', t('period.6m')], ['total', t('scope.total')]];
   const periodLabel = (periodTabs.find(p => p[0] === trendPeriod) || ['', 'Gesamt'])[1];
 
   // Trend als ZAHLEN statt Diagramm: pro Bucket (Woche/Monat) Quote, Versuche,
@@ -18093,10 +18077,10 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
           <div className="flex-1 min-w-0">
             <h1 className="text-[22px] font-bold tracking-tight leading-tight truncate">{localizedExerciseName(exercise)}</h1>
             <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-              {exercise.uci_code && <IOSTag color="blue">Nr. {exercise.uci_code}</IOSTag>}
+              {exercise.uci_code && <IOSTag color="blue">{t('prog.noShort')} {exercise.uci_code}</IOSTag>}
               {Number(exercise.points) > 0 && <span className="text-[12px] text-slate-500 font-medium tabular-nums">{Number(exercise.points).toFixed(1)} Pkt</span>}
               {is3 && <IOSTag color="orange">{exercise.third_label}</IOSTag>}
-              {!exercise.active && <IOSTag color="gray">archiviert</IOSTag>}
+              {!exercise.active && <IOSTag color="gray">{t('exercises.archived')}</IOSTag>}
             </div>
           </div>
         </header>
@@ -18319,7 +18303,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
             </div>
 
             {/* 07 — LETZTE SESSIONS (5) + CTA */}
-            <IOSList header="Letzte Sessions">
+            <IOSList header={t('exercise.lastSessions')}>
               {sessionRows(showAllSessions ? vm.allSessions : vm.recentSessionsLimited)}
             </IOSList>
             {vm.allSessions.length > 5 && (
@@ -18344,7 +18328,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
             {compOpen && (
               <div className="card-surface rounded-[22px] p-4 space-y-3">
                 <div className="bg-[#E5E5EA] dark:bg-white/10 rounded-lg p-0.5 flex gap-0.5">
-                  {[['gesamt', 'Gesamt'], ['training', 'Training'], ['wettkampf', 'Wettkampf']].map(([v, lbl]) => (
+                  {[['gesamt', t('scope.total')], ['training', t('nav.training')], ['wettkampf', t('nav.wettkampf')]].map(([v, lbl]) => (
                     <button key={v} onClick={() => setCompScope(v)}
                       className={'flex-1 py-1 rounded-md text-[12px] font-medium transition ' + (compScope === v ? 'ios-seg-active' : 'text-[#3C3C43] dark:text-slate-300 active:opacity-70')}>
                       {lbl}
@@ -18353,7 +18337,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
                 </div>
                 {compStats.wettkaempfe > 0 ? (<>
                 <div className="grid grid-cols-4 gap-2 text-center">
-                  {[['Kreuz', compStats.cross, false], ['Welle', compStats.wave, false], ['Strich', compStats.bar, false], ['Sturz', compStats.circle, true]].map(([sym, n, danger], i) => (
+                  {[[t('mark.cross'), compStats.cross, false], [t('mark.wave'), compStats.wave, false], [t('mark.bar'), compStats.bar, false], [t('mark.circle'), compStats.circle, true]].map(([sym, n, danger], i) => (
                     <div key={i} className={'rounded-xl py-2.5 ' + (danger ? 'bg-rose-50 border border-rose-100' : 'bg-slate-100')}>
                       <div className={'text-[11px] font-bold leading-none ' + (danger ? 'text-rose-600' : 'text-slate-500')}>{sym}</div>
                       <div className={'font-bold text-[17px] leading-tight mt-1 tabular-nums ' + (danger ? 'text-rose-700' : 'text-slate-900')}>Ø {(compStats.wettkaempfe ? n / compStats.wettkaempfe : 0).toFixed(1)}</div>
@@ -18368,7 +18352,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
                   return (
                     <div className="bg-amber-50 border border-amber-100 rounded-2xl py-3 px-4 flex items-baseline justify-between">
                       <div>
-                        <div className="text-[12px] text-amber-900 font-medium">Ø Abzug / Wertung</div>
+                        <div className="text-[12px] text-amber-900 font-medium">{t('exercise.avgDeduction')}</div>
                         {dedSchw > 0 && <div className="text-[10px] text-amber-700/70">{t('exercise.inclDifficulty')}</div>}
                       </div>
                       <div className="font-bold text-[22px] text-slate-900 dark:text-white tabular-nums">−{avgDed.toFixed(2)}</div>
@@ -18415,13 +18399,13 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
                           <div className="text-xs text-slate-500 tabular-nums">{formatDateShort(c.competition.date)}</div>
                         </div>
                         <div className="flex flex-wrap gap-1 text-xs justify-end shrink-0 max-w-[55%]">
-                          {totalSymbols === 0 && !hasMod ? <span className="text-emerald-700 font-medium">✓ sauber</span> : (
+                          {totalSymbols === 0 && !hasMod ? <span className="text-emerald-700 font-medium">✓ {t('block.clean')}</span> : (
                             <>
                               {xSum > 0 && <span className="bg-slate-100 px-1.5 py-0.5 rounded"><strong>x</strong>×{xSum}</span>}
                               {wSum > 0 && <span className="bg-slate-100 px-1.5 py-0.5 rounded"><strong>~</strong>×{wSum}</span>}
                               {bSum > 0 && <span className="bg-slate-100 px-1.5 py-0.5 rounded"><strong>|</strong>×{bSum}</span>}
                               {cSum > 0 && <span className="bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded"><strong>○</strong>×{cSum}</span>}
-                              {schwPct > 0 && <span className="bg-violet-100 text-violet-800 px-1.5 py-0.5 rounded">Schw −{schwPct}%</span>}
+                              {schwPct > 0 && <span className="bg-violet-100 text-violet-800 px-1.5 py-0.5 rounded">{t('common.diffShort')} −{schwPct}%</span>}
                               {taktPts > 0 && <span className="bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded">Takt {taktPts.toFixed(1)}</span>}
                             </>
                           )}
@@ -18456,14 +18440,14 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
               {importStatus === 'error' && <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-sm text-rose-900">✗ {importMsg}</div>}
               {importStatus === 'preview' && importPreview && (
                 <div className="bg-slate-50 rounded-xl p-3 space-y-2">
-                  <div className="text-sm">✓ <strong>{t('n.sessions', { n: importPreview.sessions.length })}</strong> erkannt ({importPreview.sessions[0]?.date} – {importPreview.sessions[importPreview.sessions.length - 1]?.date}).</div>
+                  <div className="text-sm">✓ <strong>{t('n.sessions', { n: importPreview.sessions.length })}</strong> {t('import.foundRange', { von: formatDateShort(importPreview.sessions[0]?.date), bis: formatDateShort(importPreview.sessions[importPreview.sessions.length - 1]?.date) })}</div>
                   <div className="flex gap-2 pt-1 flex-wrap">
                     <button onClick={() => {
                       const existing = (data.sessions || []).filter(s => s.exerciseId !== exercise.id);
                       const newSessions = importPreview.sessions.map((s, idx) => ({ id: 'imp_' + exercise.id + '_' + idx + '_' + Date.now(), exerciseId: exercise.id, athleteId: null, date: s.date, entries: s.entries }));
                       setData({ ...data, sessions: [...existing, ...newSessions] });
                       setImportStatus(null); setImportPreview(null);
-                    }} className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium">Ersetzen ({importPreview.sessions.length})</button>
+                    }} className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium">{t('common.replace')} ({importPreview.sessions.length})</button>
                     <button onClick={() => {
                       const newSessions = importPreview.sessions.map((s, idx) => ({ id: 'imp_' + exercise.id + '_' + idx + '_' + Date.now(), exerciseId: exercise.id, athleteId: null, date: s.date, entries: s.entries }));
                       setData({ ...data, sessions: [...(data.sessions || []), ...newSessions] });
@@ -18480,12 +18464,12 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
                     onChange={async (e) => {
                       const file = e.target.files && e.target.files[0];
                       if (!file) return;
-                      setImportStatus('parsing'); setImportMsg('Lese XLSX…');
+                      setImportStatus('parsing'); setImportMsg(t('import.readingFile'));
                       try {
                         const result = await parseMauteXlsx(file);
-                        if (result.sessions.length === 0) { setImportStatus('error'); setImportMsg('Keine Sessions erkannt — Spalten "Datum/Geklappt/Getroffen/Gefährlich" prüfen.'); return; }
+                        if (result.sessions.length === 0) { setImportStatus('error'); setImportMsg(t('import.noSessions')); return; }
                         setImportPreview(result); setImportStatus('preview');
-                      } catch (err) { setImportStatus('error'); setImportMsg('Fehler: ' + (err.message || 'Datei konnte nicht gelesen werden')); }
+                      } catch (err) { setImportStatus('error'); setImportMsg(t('common.errorWith', { text: err.message || t('import.unreadable') })); }
                       finally { e.target.value = ''; }
                     }} className="hidden" />
                 </label>
@@ -18495,8 +18479,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
 
           <div className="card-surface rounded-[22px] p-3 space-y-2">
             <button onClick={onEdit} className="w-full bg-slate-900 text-white px-4 py-3 rounded-xl font-medium flex items-center justify-center gap-2 active:opacity-80">
-              <Edit2 size={16} /> Bearbeiten
-            </button>
+              <Edit2 size={16} /> {t('common.edit')}</button>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={onArchive} className="bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-xl font-medium text-sm flex items-center justify-center gap-2 active:opacity-60">
                 <Archive size={14} /> {exercise.active ? 'Archivieren' : 'Aktivieren'}
@@ -18635,7 +18618,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
       ? calcExerciseCompetitionStats(ex, data.programs || [], (data.competitions || []).filter(c => (c.kind || 'wettkampf') !== 'training')).wettkaempfe
       : 0;
     const nTr = compStats.wettkaempfe - nWk;
-    const countLabel = [nWk > 0 ? nWk + '× Wettkampf' : null, nTr > 0 ? nTr + '× Training' : null].filter(Boolean).join(' · ');
+    const countLabel = [nWk > 0 ? t('n.inCompetitions', { n: nWk }) : null, nTr > 0 ? t('n.inTraining', { n: nTr }) : null].filter(Boolean).join(' · ');
     const trainStats = calcExerciseTrainingStats(ex, data.sessions || []);
     const rateColor = rateCls(trainStats.rate);
     return (
@@ -18654,21 +18637,21 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <h3 className="font-medium text-[15px] text-[#000] truncate">{localizedExerciseName(ex)}</h3>
           {ex.uci_code && <IOSTag color="blue">{ex.uci_code}</IOSTag>}
-          {ex.category_mode === 3 && <IOSTag color="orange">3-Status</IOSTag>}
-          {!ex.active && <IOSTag color="gray">archiviert</IOSTag>}
+          {ex.category_mode === 3 && <IOSTag color="orange">{t('exercise.mode3')}</IOSTag>}
+          {!ex.active && <IOSTag color="gray">{t('exercises.archived')}</IOSTag>}
           {ex._feedbackOnly && <IOSTag color="purple">{t('exercises.feedbackOnly')}</IOSTag>}
-          {(() => { const n = fbByBase.get(exerciseBaseKey(ex.name))?.count || 0; return n > 0 ? <IOSTag color="green">{n}× Feedback</IOSTag> : null; })()}
+          {(() => { const n = fbByBase.get(exerciseBaseKey(ex.name))?.count || 0; return n > 0 ? <IOSTag color="green">{t('n.feedbackX', { n: n })}</IOSTag> : null; })()}
         </div>
         <div className="text-[13px] text-[#8E8E93] mt-0.5 flex items-center gap-1.5 flex-wrap">
-          {Number(ex.points) > 0 && <span className="font-medium">{zahlText(ex.points, 1)} Pkt</span>}
+          {Number(ex.points) > 0 && <span className="font-medium">{zahlText(ex.points, 1)} {t('common.pts')}</span>}
           {compStats.wettkaempfe > 0 && (
             <>
               {Number(ex.points) > 0 && <span>·</span>}
               <span>{countLabel}</span>
               <span>·</span>
               {!avgDeduction
-                ? <span className="text-[#34C759]">Ø sauber ✓</span>
-                : <span>Ø −{zahlText(avgDeduction)} Pkt</span>}
+                ? <span className="text-[#34C759]">{t('stats.avgClean')}</span>
+                : <span>Ø −{zahlText(avgDeduction)} {t('common.pts')}</span>}
             </>
           )}
         </div>
@@ -18743,7 +18726,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
         {pendingDelete && (
           <DeleteConfirmModal
             title={t('exercises.deleteTitle')}
-            message={'„' + pendingDelete.name + '" wird in den Papierkorb verschoben und ist dort 30 Tage wiederherstellbar. Erfasste Sessions bleiben erhalten.'}
+            message={t('exercises.toTrash', { name: pendingDelete.name })}
             onConfirm={() => remove(pendingDelete.id)}
             onCancel={() => setPendingDelete(null)}
           />
@@ -18819,9 +18802,9 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
               <div className="text-[12px] uppercase tracking-wide text-slate-400 font-medium">{t('stats.overview')}</div>
               <select value={statRange} onChange={e => setStatRange(e.target.value)}
                 className="text-[13px] font-semibold text-[#FF9500] bg-transparent outline-none">
-                <option value="m6">6 Monate</option>
-                <option value="m12">12 Monate</option>
-                <option value="ytd">Dieses Jahr</option>
+                <option value="m6">{t('range.m6')}</option>
+                <option value="m12">{t('range.m12')}</option>
+                <option value="ytd">{t('training.range.thisYear')}</option>
                 <option value="all">{t('range.all')}</option>
               </select>
             </div>
@@ -18830,15 +18813,15 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
               <MetricCard accent="sky" icon={Dumbbell} label={t('stats.avgTraining')} value={statFmt(statAvg(statTr))} sub={t('n.trainings', { n: statTr.length })} />
               <MetricCard accent="violet" icon={TrendingUp} label={t('stats.avgDeduction')} value={statFmt(statAvg(statDeds))} sub={t('common.perCompetition')} />
               <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={statWk.length ? zahlText(Math.max(...statWk)) : '—'} sub={t('common.points')} />
-              <MetricCard accent="sky" icon={Dumbbell} label="Sessions" value={String(statSessions.length)} sub={t('common.inPeriod')} />
+              <MetricCard accent="sky" icon={Dumbbell} label={t('dashboard.sessions')} value={String(statSessions.length)} sub={t('common.inPeriod')} />
               <MetricCard accent="emerald" icon={Activity} label={t('common.series')} value={statStreak > 0 ? String(statStreak) : '—'} sub={t(statStreak === 1 ? 'common.week' : 'common.weeks').trim()} />
             </div>
             {/* Wettkampf vs. Training — die Zeile, die nativ unter den Kacheln steht. */}
             {statWk.length > 0 && statTr.length > 0 && (() => {
               const d = statAvg(statWk) - statAvg(statTr);
-              const txt = Math.abs(d) < 0.05 ? 'gleich stark wie im Training'
-                : d < 0 ? zahlText(Math.abs(d)) + ' Pkt schwächer als im Training'
-                : zahlText(d) + ' Pkt stärker als im Training';
+              const txt = Math.abs(d) < 0.05 ? t('stats.sameAsTraining')
+                : d < 0 ? t('stats.weakerBy', { x: zahlText(Math.abs(d)) })
+                : t('stats.strongerBy', { x: zahlText(d) });
               return (
                 <div className="card-surface rounded-[22px] px-4 py-3 flex items-center gap-3">
                   <Activity size={17} className="text-[#FF9500] shrink-0" />
@@ -18855,7 +18838,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
           <section className="space-y-2 pt-1">
             <div className="text-[12px] uppercase tracking-wide text-slate-400 font-medium px-1">{t('common.history')}</div>
             <SegmentedControl value={statVerlauf} onChange={setStatVerlauf}
-              options={[['ergebnis', 'Ergebnis'], ['abzug', 'Abzug']]} />
+              options={[['ergebnis', t('common.result')], ['abzug', t('common.deduction')]]} />
             <div className="card-surface rounded-[22px] p-3">
               {statVerlauf === 'ergebnis' ? (
                 <CompetitionTrendChart competitions={statCompsWk} programs={data.programs || []}
@@ -18917,7 +18900,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
                     <option value="name">{t('sort.byName')}</option>
                   </select>
                 </div>
-                <IOSList footer="Tippe auf eine Übung um Statistik (Training + Wettkampf) zu sehen.">
+                <IOSList footer={t('exercises.tapHint')}>
                   {sortForStats(activeExercises).map(renderExerciseRow)}
                 </IOSList>
               </>
@@ -19066,14 +19049,10 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
     <div className="min-h-screen bg-[#F2F2F7] pb-12">
       {/* iOS Large-Title Header mit Action-Bar */}
       <div className="sticky top-[var(--kopf)] z-10 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between">
-        <button onClick={onCancel} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">
-          Abbrechen
-        </button>
-        <h1 className="font-semibold text-[17px]">{exercise ? 'Übung bearbeiten' : 'Neue Übung'}</h1>
+        <button onClick={onCancel} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
+        <h1 className="font-semibold text-[17px]">{exercise ? t('exercise.editTitle') : t('exercises.new')}</h1>
         <button onClick={save} disabled={!canSave}
-          className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
-          Fertig
-        </button>
+          className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">{t('common.done')}</button>
       </div>
 
       <div className="max-w-2xl mx-auto px-3 py-4 space-y-5">
@@ -19141,7 +19120,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
 
         {/* UCI-Suche */}
         {mode === 'uci' && (
-          <IOSList header="UCI-Übung">
+          <IOSList header={t('uci.title')}>
             <div className="px-4 py-3 flex items-center gap-3">
               <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">{t('pdfImport.discipline')}</label>
               <select value={uciDisc} onChange={e => { setUciDisc(e.target.value); setUciCode(''); setName(''); }}
@@ -19158,14 +19137,14 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
 
         {/* Name — bei Reglement-Übungen fest (keine Schreibvarianten mehr), sonst frei. */}
         {(mode === 'uci' && uciCode) ? (
-          <IOSList header="Name" footer="Name und Punkte kommen aus dem Reglement.">
+          <IOSList header={t('fb.fromNamePlaceholder')} footer={t('reglement.nameFixed')}>
             <div className="px-4 py-3 flex items-center justify-between gap-3">
               <span className="text-[15px]">{name}</span>
               <Lock size={14} className="text-[#C7C7CC] shrink-0" />
             </div>
           </IOSList>
         ) : mode === 'custom' && (
-          <IOSList header="Name">
+          <IOSList header={t('fb.fromNamePlaceholder')}>
             <div className="px-4 py-3">
               <input value={name} onChange={e => setName(e.target.value)}
                 placeholder={t('plan.blockPlaceholder')}
@@ -19210,12 +19189,12 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
             Statistik/Gruppierung/Feedback korrekt verknüpft. */}
         {mode === 'custom' && (
           <IOSList
-            header="UCI-Zuordnung (optional)"
-            footer="Ordne diese Übung der passenden Reglement-Übung zu — dein Name bleibt erhalten. Hilfreich, wenn der Name (z. B. aus Feedback) nicht exakt dem UCI-Namen entspricht.">
+            header={t('uci.title') + ' ' + t('common.optionalShort')}
+            footer={t('exercise.linkFooter')}>
             {uciCode ? (
               <div className="px-4 py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[15px]">{t('common.assigned')} <span className="font-medium">Nr. {uciCode}</span></div>
+                  <div className="text-[15px]">{t('common.assigned')} <span className="font-medium">{t('prog.noShort')} {uciCode}</span></div>
                   <div className="text-[13px] text-[#8E8E93] truncate">
                     {(() => { const u = getUciDb().find(e => e.c === uciCode); return u ? u.n : (uciDisc || ''); })()}
                   </div>
@@ -19240,7 +19219,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
                         className={'w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/40 ' + (i > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
                         <span className="min-w-0">
                           <span className="block text-[14px] truncate">{u.n}</span>
-                          <span className="block text-[12px] text-[#8E8E93]">Nr. {u.c} · {u.d} · {zahlKurz(u.p)} Pkt</span>
+                          <span className="block text-[12px] text-[#8E8E93]">{t('prog.noShort')} {u.c} · {u.d} · {zahlKurz(u.p)} {t('common.pts')}</span>
                         </span>
                         <Plus size={15} className="text-[#FF9500] shrink-0" />
                       </button>
@@ -19254,23 +19233,21 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
 
         {/* Status-Modus */}
         <IOSList
-          header="Status-Modus"
-          footer={Number(statusMode) === 3
-            ? 'Für Risiko-Übungen wie den Maute-Sprung. Die dritte Kategorie ist eine Sonderform von „nicht geklappt" — z. B. wenn die Übung nicht geklappt UND zusätzlich gefährlich war (Sturz).'
-            : 'Wähle 3 Kategorien, wenn du z. B. „gefährliche" Versuche getrennt auswerten willst.'}>
+          header={t('exercise.statusMode')}
+          footer={Number(statusMode) === 3 ? t('exercise.mode3Hint') : t('exercise.mode2Hint')}>
           <IOSListRow
             onClick={() => setStatusMode(2)}
             trailing={Number(statusMode) === 2 ? <Check size={20} strokeWidth={2.8} className="text-[#FF9500]" /> : <span className="w-5" />}>
-            <span className="text-[15px]">2 Kategorien <span className="text-[#8E8E93]">(Geklappt / Nicht)</span></span>
+            <span className="text-[15px]">{t('exercise.twoCats')} <span className="text-[#8E8E93]">({t('exercise.mode2')})</span></span>
           </IOSListRow>
           <IOSListRow
             onClick={() => setStatusMode(3)}
             trailing={Number(statusMode) === 3 ? <Check size={20} strokeWidth={2.8} className="text-[#FF9500]" /> : <span className="w-5" />}>
-            <span className="text-[15px]">3 Kategorien <span className="text-[#8E8E93]">(+ z. B. Gefährlich)</span></span>
+            <span className="text-[15px]">{t('exercise.mode3')} <span className="text-[#8E8E93]">{t('exercise.categoriesExample')}</span></span>
           </IOSListRow>
           {Number(statusMode) === 3 && (
             <div className="px-4 py-3 flex items-center gap-3">
-              <label className="text-[15px] text-[#3C3C43] w-36 shrink-0">3. Kategorie</label>
+              <label className="text-[15px] text-[#3C3C43] w-36 shrink-0">{t('exercise.thirdName')}</label>
               <input value={thirdLabel} onChange={e => setThirdLabel(e.target.value)}
                 placeholder={t('exercises.thirdLabelPlaceholder')}
                 className="flex-1 bg-transparent text-[15px] outline-none placeholder:text-[#C7C7CC] text-right" />
@@ -19297,7 +19274,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
           onClose={() => setKatOffen(false)} />
 
         {/* Mit-Seil-Variante — iOS Toggle */}
-        <IOSList footer="Beim Protokollieren kannst du dann pro Serie wählen ob mit oder ohne Seil trainiert wurde — z. B. für den Maute-Sprung. Statistiken werden getrennt ausgewertet.">
+        <IOSList footer={t('exercise.ropeFooter')}>
           <div className="px-4 py-3 flex items-center gap-3">
             <span className="flex-1 text-[15px]">{t('exercises.ropeVariantLabel')}</span>
             <IOSToggle checked={hasRopeVariant} onChange={setHasRopeVariant} />
@@ -19495,12 +19472,12 @@ function ExercisePickerSheet({ open, onClose, onPick, onOhne = null, exercises, 
             <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] px-3 font-medium mb-1">{t('exercises.mine')}</div>
             <div className="bg-white dark:bg-white/5 rounded-2xl overflow-hidden">
               {mine.length === 0 ? (
-                <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{q ? 'Keine Treffer.' : 'Noch keine Übungen.'}</div>
+                <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{q ? t('common.noMatches') : t('exercises.none')}</div>
               ) : mine.map((ex, i) => (
                 <button key={ex.id} onClick={() => { onPick(ex, false); onClose(); }}
                   className={'w-full text-left px-4 py-3 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/40 ' + (i > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
                   <span className="text-[15px] truncate">{localizedExerciseName(ex)}</span>
-                  {ex.uci_code && <span className="text-[12px] text-[#8E8E93] shrink-0">Nr. {ex.uci_code}</span>}
+                  {ex.uci_code && <span className="text-[12px] text-[#8E8E93] shrink-0">{t('prog.noShort')} {ex.uci_code}</span>}
                 </button>
               ))}
             </div>
@@ -19513,7 +19490,7 @@ function ExercisePickerSheet({ open, onClose, onPick, onOhne = null, exercises, 
                   <button key={u.c} onClick={() => { onPick(fromUci(u), true); onClose(); }}
                     className={'w-full text-left px-4 py-3 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/40 ' + (i > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
                     <span className="text-[15px] truncate">{u.n}</span>
-                    <span className="text-[12px] text-[#8E8E93] shrink-0">Nr. {u.c}</span>
+                    <span className="text-[12px] text-[#8E8E93] shrink-0">{t('prog.noShort')} {u.c}</span>
                   </button>
                 ))}
               </div>
@@ -19530,7 +19507,7 @@ function ExercisePickerSheet({ open, onClose, onPick, onOhne = null, exercises, 
                     className={'w-full text-left px-4 py-3 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/40 ' + (i > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
                     <span className="min-w-0">
                       <span className="block text-[15px] truncate">{u.n}</span>
-                      <span className="block text-[12px] text-[#8E8E93]">Nr. {u.c} · {u.d} · {zahlKurz(u.p)} Pkt</span>
+                      <span className="block text-[12px] text-[#8E8E93]">{t('prog.noShort')} {u.c} · {u.d} · {zahlKurz(u.p)} {t('common.pts')}</span>
                     </span>
                     <Plus size={16} className="text-[#FF9500] shrink-0" />
                   </button>
@@ -19671,7 +19648,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
 
   return (
     <div>
-      <label className="text-sm font-medium block mb-1.5">UCI-Übung suchen</label>
+      <label className="text-sm font-medium block mb-1.5">{t('uci.exerciseSearch')}</label>
       <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input value={query} onChange={e => setQuery(e.target.value)}
@@ -19681,8 +19658,8 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
 
       {selected && (
         <div className="mt-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-sm">
-          <div className="font-medium text-emerald-900">✓ Ausgewählt: {selected.n}</div>
-          <div className="text-xs text-emerald-700">Nr. {selected.c} · {zahlKurz(selected.p)} Pkt.</div>
+          <div className="font-medium text-emerald-900">✓ {t('picker.chosen', { name: selected.n })}</div>
+          <div className="text-xs text-emerald-700">{t('prog.noShort')} {selected.c} · {zahlKurz(selected.p)} {t('common.pts')}</div>
         </div>
       )}
 
@@ -19719,7 +19696,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
         <div className="mt-2 p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/40 text-sm">
           <div className="font-medium text-amber-900 dark:text-amber-200">{t('prog.ruleWarnTitle')}</div>
           <ul className="mt-1 list-disc pl-4 text-[13px] text-amber-900/90 dark:text-amber-200/90">
-            {frage.warn.map((f, i) => <li key={i}>{f.message}</li>)}
+            {frage.warn.map((f, i) => <li key={i}>{regelText(t, f)}</li>)}
           </ul>
           <div className="mt-1.5 text-[12px] text-amber-900/70 dark:text-amber-200/70">{t('prog.ruleWarnNote')}</div>
           <div className="mt-2 flex gap-2">
@@ -19768,7 +19745,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium truncate">{e.n}</div>
                     <div className={'text-xs ' + (drin ? 'text-[#3B82F6]' : 'text-slate-500')}>
-                      Nr. {e.c}{zusatz.length ? ' · ' + zusatz.join(' · ') : ''}
+                      {t('prog.noShort')} {e.c}{zusatz.length ? ' · ' + zusatz.join(' · ') : ''}
                     </div>
                   </div>
                   {/* Regelwidrig heisst nicht gesperrt: statt der Punktzahl steht
@@ -19777,7 +19754,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
                     <AlertTriangle size={14} className="text-amber-500 shrink-0" />
                   )}
                   <span className="bg-sky-100 text-sky-700 text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap">
-                    {zahlKurz(e.p)} Pkt
+                    {zahlKurz(e.p)} {t('common.pts')}
                   </span>
                 </div>
               </button>
@@ -19785,7 +19762,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
           })
         )}
       </div>
-      <p className="text-xs text-slate-400 mt-1">{filtered.length} von {getUciDb().filter(e => e.d === discipline).length} Übungen aus {discipline}</p>
+      <p className="text-xs text-slate-400 mt-1">{t('picker.countOf', { ist: filtered.length, all: getUciDb().filter(e => e.d === discipline).length, disc: discipline })}</p>
     </div>
   );
 }
@@ -19868,7 +19845,7 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
         {groups.length === 0 ? (
           <div className="text-center text-slate-400 text-[15px] pt-10">{t('exercises.notFoundDot')}</div>
         ) : groups.map(g => (
-          <IOSList key={g.d} header={'Disziplin ' + g.d + ' · ' + g.items.length}>
+          <IOSList key={g.d} header={t('pdfImport.discipline') + ' ' + g.d + ' · ' + g.items.length}>
             {g.items.map(e => {
               const exists = existingByCode.get(e.c);
               return (
@@ -19879,7 +19856,7 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
                   <div className="min-w-0">
                     <div className="text-[15px] truncate">{e.n}</div>
                     <div className="text-[12px] text-slate-400 tabular-nums mt-0.5">
-                      UCI {e.c} · {zahlKurz(e.p)} Pkt{exists ? ' · bereits in deiner Liste' : ''}
+                      {t('prog.noShort')} {e.c} · {zahlKurz(e.p)} {t('common.pts')}{exists ? ' · ' + t('picker.already') : ''}
                     </div>
                   </div>
                 </IOSListRow>
@@ -21753,7 +21730,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
           </header>
           <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center">
             <Dumbbell size={32} className="mx-auto text-slate-300 mb-3" />
-            <h3 className="font-semibold mb-1">Keine aktiven Übungen</h3>
+            <h3 className="font-semibold mb-1">{t('log.noActiveExercises')}</h3>
             <p className="text-sm text-slate-500 mb-4">{t('programs.addFromReglement')}</p>
             <button onClick={() => setAddOpen(true)}
               className="bg-[#FF9500] text-white px-5 py-2.5 rounded-xl font-medium inline-flex items-center gap-1.5 active:opacity-60">
@@ -21878,7 +21855,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
                 // Fest der oben gewählte Sportler: gespeichert wird nur dessen Bestand —
                 // ein anderer Sportler hier ging beim Speichern still verloren.
                 <div className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 text-slate-700">
-                  {lockedAthlete.name}{lockedAthlete.type === 'team' ? ' (Team)' : ''}
+                  {lockedAthlete.name}{lockedAthlete.type === 'team' ? ' ' + t('common.teamTag') : ''}
                 </div>
               ) : (
                 <select value={athleteId} onChange={e => setAthleteId(e.target.value)}
@@ -21886,7 +21863,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
                   <option value="">{t('log.athleteNone')}</option>
                   {athletes.map(a => (
                     <option key={a.id} value={a.id}>
-                      {a.name}{a.type === 'team' ? ' (Team)' : ''}
+                      {a.name}{a.type === 'team' ? ' ' + t('common.teamTag') : ''}
                     </option>
                   ))}
                 </select>
@@ -21898,7 +21875,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
               (wie im Wertungs-Tool); ohne hinterlegte Skala Fallback auf Zähler. */}
           {isTacticalErf && gelungene.length > 0 && (
             <div>
-              <label className="text-sm font-medium block mb-1.5">{t('editor.tacticalUpgradeTitle')} <span className="font-normal text-slate-400">(optional)</span></label>
+              <label className="text-sm font-medium block mb-1.5">{t('editor.tacticalUpgradeTitle')} <span className="font-normal text-slate-400">{t('common.optionalShort')}</span></label>
               <div className="space-y-3">
                 {gelungene.map(i => (
                   <div key={i}>
@@ -22058,7 +22035,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
       const dup = list.find(p => p.id !== prog.id && ownsProgramForWrite(p, myUserId) && sameAthlete(p, prog) && sameContent(p, prog));
       if (dup) {
         // Nicht still verwerfen — sonst wirkt „Fertig" wie kaputt.
-        alert('„' + (dup.name || 'Programm') + '" hat schon genau diese Übungen — es wurde kein zweites Programm angelegt. Ändere mindestens eine Übung oder ordne es einem anderen Sportler zu.');
+        alert(t('programs.sameExists', { name: dup.name || t('detail.program') }));
         return false;   // Editor bleibt offen, nichts geht verloren
       }
     }
@@ -22151,7 +22128,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
         {pendingDeleteExercise && (
           <DeleteConfirmModal
             title={t('exercises.deleteTitle')}
-            message={'„' + pendingDeleteExercise.name + '" wird in den Papierkorb verschoben und ist dort 30 Tage wiederherstellbar. Erfasste Sessions bleiben erhalten.'}
+            message={t('exercises.toTrash', { name: pendingDeleteExercise.name })}
             onConfirm={() => removeExercise(pendingDeleteExercise.id)}
             onCancel={() => setPendingDeleteExercise(null)}
           />
@@ -22184,7 +22161,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
   })();
   const lastUsedLine = (id) => {
     const d = lastUsedByProgram.get(id);
-    return d ? 'Zuletzt verwendet: ' + formatDateShort(d) : 'Noch nicht verwendet';
+    return d ? t('programs.lastUsed', { date: formatDateShort(d) }) : t('programs.neverUsed');
   };
   // Programm des letzten Wettkampfs (nach Datum) — wird oben prominent gezeigt.
   const lastCompetition = competitions.length
@@ -22256,7 +22233,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
         onClick={() => setEditId(p.id)}
         trailing={
           <div className="flex items-center gap-1 shrink-0">
-            <button title="Duplizieren" onClick={(e) => { e.stopPropagation(); duplicateProgram(p); }}
+            <button title={t('common.duplicate')} onClick={(e) => { e.stopPropagation(); duplicateProgram(p); }}
               className="p-2 text-[#8E8E93] active:bg-[#D1D1D6]/40 rounded-full">
               <Copy size={16} />
             </button>
@@ -22289,12 +22266,12 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
       </header>
 
       {programs.length === 0 ? (
-        <EmptyState title={t('programs.none')} hint="Lege über Neu dein erstes Wettkampf-Programm an." />
+        <EmptyState title={t('programs.none')} hint={t('programs.createFirst')} />
       ) : (
         <>
           {currentProgram ? (
             <>
-              <IOSList header="Aktuelles Programm" footer={lastCompetition ? `Vom Wettkampf am ${formatDateShort(lastCompetition.date) || '—'}` : null}>
+              <IOSList header={t('programs.current')} footer={lastCompetition ? t('programs.fromComp', { date: formatDateShort(lastCompetition.date) || '—' }) : null}>
                 {renderProgramRow(currentProgram)}
               </IOSList>
               {otherPrograms.length > 0 && (
@@ -22302,7 +22279,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
                   <button
                     onClick={() => setShowAllProgramsSheet(true)}
                     className="text-[14px] text-[#007AFF] font-medium active:opacity-50 inline-flex items-center gap-1">
-                    Alle Programme verwalten ({programs.length})
+                    {t('programs.manageAll', { n: programs.length })}
                     <ChevronRight size={14} strokeWidth={2.4} />
                   </button>
                 </div>
@@ -22333,16 +22310,16 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
 
       {exerciseList.length > 0 && (
         <IOSList
-          header="Übungen mit Wettkampfdaten"
+          header={t('programs.withData')}
           footer={currentProgram
-            ? 'Erst die Übungen des aktuellen Programms, dann weitere mit Daten aus anderen Wettkämpfen.'
+            ? t('programs.withDataFooter')
             : null}>
           {exerciseList.map(({ ex, stats, inCurrent }) => {
             const positions = stats.count || 0;
-            const meta = (ex.uci_code ? ('Nr. ' + ex.uci_code) : (ex.points ? zahlText(ex.points, 1) + ' Pkt' : ''));
+            const meta = (ex.uci_code ? (t('prog.noShort') + ' ' + ex.uci_code) : (ex.points ? zahlText(ex.points, 1) + ' ' + t('common.pts') : ''));
             const statsLine = stats.wettkaempfe > 0
-              ? (stats.wettkaempfe + (stats.wettkaempfe === 1 ? ' Wettkampf' : ' Wettkämpfe') + ' · ' + positions + (positions === 1 ? ' Wertung' : ' Wertungen'))
-              : (inCurrent ? 'Noch keine Daten' : '');
+              ? (t('n.competitions', { n: stats.wettkaempfe }) + ' · ' + t('n.scores', { n: positions }))
+              : (inCurrent ? t('common.noDataYet') : '');
             return (
               <IOSListRow
                 key={ex.id}
@@ -22375,7 +22352,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
               <h2 className="text-[20px] font-bold tracking-tight">{t('programs.all')}</h2>
               <button
                 onClick={() => setShowAllProgramsSheet(false)}
-                aria-label="Schließen"
+                aria-label={t('common.close')}
                 className="p-2 -m-2 text-[#8E8E93] active:opacity-50 rounded-full">
                 <X size={22} strokeWidth={2.2} />
               </button>
@@ -22436,7 +22413,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
       {confirmCleanup && (
         <DeleteConfirmModal
           title={t('exercises.mergeDuplicates')}
-          message={`${dupInfo.programsBefore} → ${dupInfo.programsAfter} Programme und ${dupInfo.exercisesBefore} → ${dupInfo.exercisesAfter} Übungen. Programme mit identischer Übungsfolge und Übungen desselben Sportlers mit gleicher Übungsnummer werden zu jeweils einer zusammengeführt. Wettkämpfe, Ergebnisse und Trainings-Sessions bleiben erhalten und werden korrekt verknüpft.`}
+          message={t('programs.mergeAsk', { pa: dupInfo.programsBefore, pn: dupInfo.programsAfter, ua: dupInfo.exercisesBefore, un: dupInfo.exercisesAfter })}
           confirmLabel={t('athletes.merge')}
           onConfirm={async () => {
             setConfirmCleanup(false);
@@ -22454,6 +22431,12 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
 // =============================================================
 // PROGRAMM-EDITOR
 // =============================================================
+// Befund des Regelprüfers in der Sprache der App, mit den betroffenen Zeilen.
+function regelText(t, f) {
+  const text = REGEL_TEXT[f.rule] ? t(REGEL_TEXT[f.rule], f.werte) : f.message;
+  return text + (f.positions?.length ? ' (' + t('rule.line', { n: f.positions.join(', ') }) + ')' : '');
+}
+
 function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], defaultAthleteId = null, competitions = [] }) {
   const { t } = useI18n();
   const [confirmDel, setConfirmDel] = useState(false);
@@ -22523,7 +22506,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
     if (!file) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine && /\.pdf$/i.test(file.name || '')) {
       setImportStatus('error');
-      setImportMsg('PDF-Import braucht eine Internetverbindung — XML-Dateien gehen auch offline.');
+      setImportMsg(t('import.pdfOnline') + ' ' + t('programs.xmlOffline'));
       return;
     }
     if (exercises.length > 0 && !confirm(t('programImport.replace'))) {
@@ -22603,19 +22586,17 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
       {/* iOS Header */}
       <div className="sticky top-[var(--kopf)] z-10 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between">
         <button onClick={onCancel} className="text-[17px] text-[#007AFF] active:opacity-60 flex items-center -ml-1">
-          <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> Zurück
+          <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
         </button>
-        <h1 className="font-semibold text-[17px] truncate px-2">{program ? 'Programm' : 'Neues Programm'}</h1>
+        <h1 className="font-semibold text-[17px] truncate px-2">{program ? t('detail.program') : t('programs.new')}</h1>
         {/* Klammern nötig: save(asCopy) bekäme sonst das Klick-Event als asCopy übergeben. */}
         <button onClick={() => save()} disabled={!canSave}
-          className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
-          Fertig
-        </button>
+          className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">{t('common.done')}</button>
       </div>
 
       <div className="px-3 py-4 space-y-5">
         {/* Basis-Infos */}
-        <IOSList header="Programm">
+        <IOSList header={t('detail.program')}>
           <div className="px-4 py-3 flex items-center gap-3">
             <label className="text-[15px] text-[#3C3C43] w-24 shrink-0">{t('common.name')}</label>
             <input value={name} onChange={e => setName(e.target.value)}
@@ -22702,12 +22683,12 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
             <div className="flex items-center gap-2 mb-1.5">
               <AlertTriangle size={16} className="text-rose-700 shrink-0" />
               <div className="font-semibold text-[14px] text-rose-900">
-                {validation.errors.length === 1 ? 'Reglement-Fehler' : validation.errors.length + ' Reglement-Fehler'}
+                {t('programs.ruleErrors', { n: validation.errors.length })}
               </div>
             </div>
             <ul className="text-[13px] text-rose-800 space-y-0.5 leading-snug pl-1">
               {validation.errors.map((e, i) => (
-                <li key={i}>· {e.message}</li>
+                <li key={i}>· {regelText(t, e)}</li>
               ))}
             </ul>
           </div>
@@ -22720,7 +22701,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
             </div>
             <ul className="text-[13px] text-amber-800 space-y-0.5 leading-snug pl-1">
               {validation.warnings.map((w, i) => (
-                <li key={i}>· {w.message}</li>
+                <li key={i}>· {regelText(t, w)}</li>
               ))}
             </ul>
           </div>
@@ -22733,7 +22714,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
               {t('exercises.countHeading', { n: exercises.length })}
             </div>
             <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">
-              Σ {zahlText(total)} Pkt.
+              Σ {zahlText(total)} {t('common.pts')}
             </div>
           </div>
 
@@ -22836,8 +22817,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
                 <Copy size={16} /> {t('programs.saveAsCopy')}
               </button>
               <p className="text-[12px] text-[#8E8E93] px-2 mt-1.5 leading-snug">
-                Legt ein neues Programm mit diesen Übungen an — das Original bleibt unverändert.
-                Praktisch für Varianten, die sich in einer Übung unterscheiden.
+                {t('prog.saveAsCopyFooter')}
               </p>
             </>
           )}
@@ -23009,7 +22989,7 @@ function ProgrammExerciseRow({ ex, discipline, usedCodes, zeilen, zielIndex, age
               {/* Voller Name (umbrechend) — lange 2er-Übungen fangen ähnlich an. */}
               <div className={'text-[15px] leading-snug ' + (ex.marked ? 'font-semibold' : 'font-medium')}>{localizedExerciseName(ex)}</div>
               <div className="text-[12px] text-[#8E8E93]">
-                {ex.code ? 'Nr. ' + ex.code : 'Eigene'} · {zahlText(ex.points, 1)} Pkt.
+                {ex.code ? t('prog.noShort') + ' ' + ex.code : t('exercise.custom')} · {zahlText(ex.points, 1)} {t('common.pts')}
               </div>
             </>
           ) : (
@@ -23018,11 +22998,11 @@ function ProgrammExerciseRow({ ex, discipline, usedCodes, zeilen, zielIndex, age
         </div>
         <button onClick={() => setPickerOpen(!pickerOpen)}
           className="text-[13px] text-[#007AFF] font-medium px-2 py-1 active:opacity-60">
-          {ex.name ? 'Ändern' : 'Wählen'}
+          {ex.name ? t('chat.actChange') : t('common.choose')}
         </button>
         {/* Textmarker — „diese Übung ist neu bzw. anders" (Parität zur Wischgeste in
             der nativen App). Reine Planungshilfe, zählt nicht in die Wertung. */}
-        <button onClick={onToggleMark} title={ex.marked ? 'Markierung entfernen' : 'Übung markieren'}
+        <button onClick={onToggleMark} title={ex.marked ? t('prog.unmark') : t('prog.mark')}
           aria-pressed={!!ex.marked}
           className={'p-1.5 active:opacity-60 ' + (ex.marked ? 'text-[#2563EB]' : 'text-[#C7C7CC]')}>
           <Flag size={16} fill={ex.marked ? 'currentColor' : 'none'} />
@@ -23101,7 +23081,7 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
           selected: !dup, athleteId: defaultAthleteId
         });
       } catch (e) {
-        additions.push({ filename: file.name, parsed: null, duplicate: null, error: e.message || 'Fehler', selected: false });
+        additions.push({ filename: file.name, parsed: null, duplicate: null, error: e.message || t('import.pdfFailed'), selected: false });
       }
     }
     setItems(prev => [...prev, ...additions]);
@@ -23246,15 +23226,15 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
           {items.length === 0 && !busy && (
             <div className="text-center py-8">
               <FileText size={36} className="mx-auto text-slate-300 mb-3" />
-              <p className="text-sm text-slate-500 mb-4 px-6">Mehrere Wertungsberichts-PDFs auf einmal hochladen. Pro PDF wird ein eigener Wettkampf-Eintrag mit Programm angelegt.</p>
+              <p className="text-sm text-slate-500 mb-4 px-6">{t('bulk.intro')}</p>
               <label className="inline-flex bg-[#FF9500] text-white px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer items-center gap-1.5">
-                <FileText size={14} strokeWidth={2.4} /> PDFs auswählen
+                <FileText size={14} strokeWidth={2.4} /> {t('bulk.pick')}
                 <input type="file" accept="application/pdf" multiple
                   onChange={e => handleFiles(e.target.files)} className="hidden" />
               </label>
             </div>
           )}
-          {busy && <div className="text-center py-6 text-sm text-slate-500">⏳ Lese PDFs …</div>}
+          {busy && <div className="text-center py-6 text-sm text-slate-500">⏳ {t('import.readingFile')}</div>}
           {items.length > 0 && items.map((item, i) => (
             <div key={i} className={'rounded-xl border p-3 ' +
               (item.error ? 'bg-rose-50 border-rose-200 dark:bg-rose-950/30 dark:border-rose-900/40'
@@ -23281,18 +23261,18 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
                         {item.parsed.datum && formatDateShort(item.parsed.datum)}
                         {item.parsed.starter && ' · ' + item.parsed.starter}
                         {item.parsed.exerciseRows && ' · ' + t('n.exercises', { n: item.parsed.exerciseRows.length })}
-                        {typeof item.parsed.endergebnis === 'number' && ' · ' + zahlText(item.parsed.endergebnis) + ' Pkt'}
+                        {typeof item.parsed.endergebnis === 'number' && ' · ' + zahlText(item.parsed.endergebnis) + ' ' + t('common.pts')}
                       </div>
                       {item.duplicate && (
                         <div className="text-xs text-amber-800 dark:text-amber-200 mt-1.5 flex items-start gap-1">
                           <AlertTriangle size={12} className="shrink-0 mt-0.5" />
-                          <span>Bereits importiert — „{item.duplicate.name}" am {formatDateShort(item.duplicate.date)}</span>
+                          <span>{t('import.already')}: {t('import.nameOn', { name: item.duplicate.name, date: formatDateShort(item.duplicate.date) })}</span>
                         </div>
                       )}
                       {!lockedAthleteId && athletes && athletes.length > 1 && (
                         <select value={item.athleteId} onChange={e => setAthlete(i, e.target.value)}
                           className="mt-2 text-xs bg-white dark:bg-white/10 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 w-full text-slate-900 dark:text-slate-100">
-                          <option value="">— Sportler:in wählen —</option>
+                          <option value="">{t('bulk.chooseAthlete')}</option>
                           {athletes.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                         </select>
                       )}
@@ -23304,7 +23284,7 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
           ))}
           {items.length > 0 && !busy && (
             <label className="block text-center text-[14px] text-[#007AFF] cursor-pointer py-2 mt-2">
-              + weitere PDFs hinzufügen
+              {t('bulk.more')}
               <input type="file" accept="application/pdf" multiple
                 onChange={e => handleFiles(e.target.files)} className="hidden" />
             </label>
@@ -23424,7 +23404,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
         {confirmDeleteId && (
           <DeleteConfirmModal
             title={t('competition.deleteTitle')}
-            message={'„' + c.name + '" wird in den Papierkorb verschoben und ist dort 30 Tage wiederherstellbar.'}
+            message={t('common.toTrash', { name: c.name })}
             onConfirm={() => {
               const id = confirmDeleteId;
               setConfirmDeleteId(null);
@@ -23518,7 +23498,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
           <div className="font-medium text-[15px] truncate">{c.name}</div>
           <div className="text-[13px] text-[#8E8E93] mt-0.5 truncate">
             {formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}{athlete ? ' · ' + athlete.name : ''}
-            {avgDedEx != null && avgDedEx > 0 && <span className="text-slate-900 dark:text-white font-medium"> · Ø −{zahlText(avgDedEx)}/Üb.</span>}
+            {avgDedEx != null && avgDedEx > 0 && <span className="text-slate-900 dark:text-white font-medium"> · Ø −{t('stats.perEx', { x: zahlText(avgDedEx) })}</span>}
           </div>
         </IOSListRow>
       );
@@ -23551,7 +23531,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
               <h3 className="font-semibold text-[17px] px-1 pb-1">{t('competition.howToRecord')}</h3>
               <label className="w-full text-left px-4 py-3 rounded-xl bg-slate-50 active:bg-slate-100 flex items-center gap-3 cursor-pointer">
                 <Upload size={18} className="text-[#FF9500] shrink-0" />
-                <span><span className="block text-[15px] font-medium">PDF importieren</span><span className="block text-[12px] text-slate-500">{t('pdfImport.originalHint')}</span></span>
+                <span><span className="block text-[15px] font-medium">{t('dash.addPdf')}</span><span className="block text-[12px] text-slate-500">{t('pdfImport.originalHint')}</span></span>
                 <input type="file" accept="application/pdf" className="hidden"
                   onChange={e => {
                     const f = e.target.files && e.target.files[0];
@@ -23671,7 +23651,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
               <div className="card-surface rounded-[22px] p-4 space-y-1">
                 <h2 className="text-[15px] font-semibold flex items-center gap-2 mb-2"><TrendingDown size={16} className="text-[#FF3B30]" /> {t('competition.highestDeductions')}</h2>
                 <div className="bg-[#E5E5EA] dark:bg-white/10 rounded-lg p-0.5 flex gap-0.5 mb-2">
-                  {[['gesamt', 'Gesamt'], ['training', 'Training'], ['wettkampf', 'Wettkampf']].map(([v, lbl]) => (
+                  {[['gesamt', t('scope.total')], ['training', t('nav.training')], ['wettkampf', t('nav.wettkampf')]].map(([v, lbl]) => (
                     <button key={v} onClick={() => setDedScope(v)}
                       className={'flex-1 py-1 rounded-md text-[12px] font-medium transition ' + (dedScope === v ? 'ios-seg-active' : 'text-[#3C3C43] dark:text-slate-300 active:opacity-70')}>
                       {lbl}
@@ -23679,7 +23659,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                   ))}
                 </div>
                 {ranking.length === 0 && (
-                  <div className="py-3 text-[13px] text-[#8E8E93]">{dedScope === 'training' ? 'Noch keine Trainings erfasst.' : 'Keine Wertungen in diesem Bereich.'}</div>
+                  <div className="py-3 text-[13px] text-[#8E8E93]">{dedScope === 'training' ? t('competition.noTrainings') : t('exercise.noScopeData')}</div>
                 )}
                 {shown.map((r, i) => (
                   <div key={r.key} className={i > 0 ? 'border-t border-[#C6C6C8]/30' : ''}>
@@ -23689,8 +23669,8 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                       <div className="min-w-0 flex-1">
                         <div className="text-[14px] font-medium truncate">{r.name}</div>
                         <div className="text-[12px] text-[#8E8E93]">
-                          {r.competitions}× {dedScope === 'training' ? 'Training' : dedScope === 'wettkampf' ? 'Wettkampf' : 'gewertet'}
-                          {r.trainingRate != null && <> · Training <span className={rateCls(r.trainingRate)}>{r.trainingRate}%</span></>}
+                          {t(dedScope === 'training' ? 'n.inTraining' : dedScope === 'wettkampf' ? 'n.inCompetitions' : 'stats.scoredTimes', { n: r.competitions })}
+                          {r.trainingRate != null && <> · {t('nav.training')} <span className={rateCls(r.trainingRate)}>{r.trainingRate}%</span></>}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
@@ -23795,7 +23775,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                 {ranking.length > 5 && (
                   <button onClick={() => setShowAllDeductions(v => !v)}
                     className="w-full text-center text-[13px] font-medium text-[#FF9500] pt-2 active:opacity-60">
-                    {showAllDeductions ? 'Nur Top 5 anzeigen' : `Alle ${ranking.length} Übungen anzeigen`}
+                    {showAllDeductions ? t('stats.onlyTop') : t('prog.showAll', { n: ranking.length })}
                   </button>
                 )}
                 <p className="text-[11px] text-[#8E8E93] pt-1 leading-snug">{t('stats.deductionNote')}</p>
@@ -23805,7 +23785,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
 
           {/* LISTEN pro Jahr */}
           {years.map(year => (
-            <IOSList key={year} header={year === '—' ? 'Ohne Datum' : year}>
+            <IOSList key={year} header={year === '—' ? t('common.noDate') : year}>
               {byYear[year].map(compRow)}
             </IOSList>
           ))}
@@ -23910,7 +23890,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
 
           {/* Wettkampf-Listen pro Jahr (absteigend, neuestes Jahr oben) */}
           {years.map(year => (
-            <IOSList key={year} header={year === '—' ? 'Ohne Datum' : year}>
+            <IOSList key={year} header={year === '—' ? t('common.noDate') : year}>
               {byYear[year].map(({ c, final }) => {
                 const athlete = athletes.find(a => a.id === c.athlete_id);
                 return (
@@ -24016,7 +23996,7 @@ function parseWertungsbericht(text) {
   if (endM) result.endergebnis = num(endM[1]);
 
   if (!result.wettbewerb && !result.starter) {
-    result.errors.push('Konnte keine Wettkampf-Daten erkennen — ist das ein Wertungsbericht-PDF?');
+    result.errors.push(tJetzt('import.noCompData'));
   }
   return result;
 }
@@ -24057,9 +24037,9 @@ function ValidationCheck({ pdfRef, t1, t2, ende }) {
   // 1) ERGEBNIS-VERGLEICH je Kampfgericht: laut Bogen (ausgefahrene Punkte)
   //    vs. aktuell berechnet (aus den übernommenen/eingetippten Abzügen).
   const resultRows = [
-    { label: 'Kampfgericht 1', ist: t1.ergebnis, soll: pdfRef.kg1_ausgefahren },
-    { label: 'Kampfgericht 2', ist: t2.ergebnis, soll: pdfRef.kg2_ausgefahren },
-    { label: 'Endergebnis (Ø)', ist: ende, soll: pdfRef.endergebnis, strong: true },
+    { label: t('detail.kgN', { n: 1 }), ist: t1.ergebnis, soll: pdfRef.kg1_ausgefahren },
+    { label: t('detail.kgN', { n: 2 }), ist: t2.ergebnis, soll: pdfRef.kg2_ausgefahren },
+    { label: t('detail.finalAvg'), ist: ende, soll: pdfRef.endergebnis, strong: true },
   ].filter(r => has(r.soll));
 
   // 2) KLARTEXT-HINWEISE: woher die Abweichung kommt (Ausführung vs.
@@ -24069,14 +24049,14 @@ function ValidationCheck({ pdfRef, t1, t2, ende }) {
     if (has(sollAus)) {
       const d = tt.abzugAusfuehrung - sollAus;
       if (Math.abs(d) > TOL) hints.push(d > 0
-        ? `Kampfgericht ${n}: ${f(Math.abs(d))} Pkt zu viel Ausführungsabzug — vermutlich ein Fehlerzeichen (x ~ | ○) zu viel gezählt. Zeichen-Felder in KG${n} prüfen.`
-        : `Kampfgericht ${n}: ${f(Math.abs(d))} Pkt zu wenig Ausführungsabzug — vermutlich ein Fehlerzeichen übersehen. Zeichen-Felder in KG${n} prüfen.`);
+        ? t('check.execHigh', { kg: n, x: f(Math.abs(d)) })
+        : t('check.execLow', { kg: n, x: f(Math.abs(d)) }));
     }
     if (has(sollSchw)) {
       const d = tt.abzugSchwierigkeit - sollSchw;
       if (Math.abs(d) > TOL) hints.push(d > 0
-        ? `Kampfgericht ${n}: ${f(Math.abs(d))} Pkt zu viel Schwierigkeitsabzug — ein %-Abzug zu hoch. %-Auswahl in KG${n} prüfen.`
-        : `Kampfgericht ${n}: ${f(Math.abs(d))} Pkt zu wenig Schwierigkeitsabzug — ein %-Abzug fehlt oder zu niedrig. %-Auswahl in KG${n} prüfen.`);
+        ? t('check.diffHigh', { kg: n, x: f(Math.abs(d)) })
+        : t('check.diffLow', { kg: n, x: f(Math.abs(d)) }));
     }
   };
   addHints(1, t1, pdfRef.kg1_ausfuehrung, pdfRef.kg1_schwierigkeit);
@@ -24127,7 +24107,7 @@ function ValidationCheck({ pdfRef, t1, t2, ende }) {
       {comparison}
       <div className="flex items-start gap-2 mb-1.5 text-amber-900">
         <AlertTriangle size={16} className="text-amber-700 shrink-0 mt-0.5" />
-        <strong>{hints.length > 0 ? 'Das passt noch nicht zum Bogen:' : 'Ergebnis weicht vom Bogen ab'}</strong>
+        <strong>{hints.length > 0 ? t('check.notYet') : t('check.differs')}</strong>
       </div>
       {hints.length > 0 && (
         <ul className="space-y-1 ml-1 text-xs text-amber-900 list-none">
@@ -24176,10 +24156,10 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
   const schw = calcExerciseSchwierigkeit(e, ex);
   const total = exec + schw;
   const marks = [
-    { k: 'cross', label: 'Kreuz', w: zahlText(0.2, 1) },
-    { k: 'wave', label: 'Welle', w: zahlText(0.5, 1) },
-    { k: 'bar', label: 'Strich', w: zahlText(1, 1) },
-    { k: 'circle', label: 'Sturz', w: zahlText(2, 1) },
+    { k: 'cross', label: t('mark.cross'), w: zahlText(0.2, 1) },
+    { k: 'wave', label: t('mark.wave'), w: zahlText(0.5, 1) },
+    { k: 'bar', label: t('mark.bar'), w: zahlText(1, 1) },
+    { k: 'circle', label: t('mark.circle'), w: zahlText(2, 1) },
   ];
   const bump = () => { try { navigator.vibrate && navigator.vibrate(10); } catch { /* egal */ } setPulse(p => p + 1); };
   const seg = (on) => 'flex-1 py-2 rounded-xl text-sm font-semibold border ' + (on
@@ -24197,10 +24177,10 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
       {/* Kopf */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-black/5 dark:border-white/10 shrink-0">
         <button onClick={() => (idx > 0 ? setIdx(idx - 1) : onClose())} className="text-[#007AFF] text-[17px] active:opacity-60 px-1">
-          {idx > 0 ? 'Zurück' : 'Schließen'}
+          {idx > 0 ? t('common.back') : t('common.close')}
         </button>
         <div className="font-semibold text-[17px] text-slate-900 dark:text-white tabular-nums">
-          {edge ? 'Abzüge erfassen' : `Übung ${idx} / ${exs.length}`}
+          {edge ? t('editor.enterDeductions') : t('editor.exerciseOf', { ist: idx, all: exs.length })}
         </div>
         <button onClick={onClose} className="text-[#FF9500] text-[17px] font-semibold active:opacity-60 px-1">{t('common.done')}</button>
       </div>
@@ -24211,8 +24191,8 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
         </div>
         <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
           {!edge && (<>
-            {ex.code && <span className="font-mono">Nr. {ex.code} · </span>}
-            {zahlText(std, 1)} Pkt
+            {ex.code && <span className="font-mono">{t('prog.noShort')} {ex.code} · </span>}
+            {zahlText(std, 1)} {t('common.pts')}
           </>)}
           {total > 0 && <span className="text-slate-900 dark:text-white font-semibold ml-2 tabular-nums">Σ −{zahlText(total, 1)}</span>}
         </div>
@@ -24221,7 +24201,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
       {!gesamt && N > 1 && (
         <div className="flex gap-1.5 px-4 pt-3 shrink-0">
           {Array.from({ length: N }, (_, i) => i + 1).map(n => (
-            <button key={n} onClick={() => waehleKg(n)} className={seg(kg === n)}>{N > 2 ? 'KG' : 'Kampfgericht'} {n}</button>
+            <button key={n} onClick={() => waehleKg(n)} className={seg(kg === n)}>{N > 2 ? 'KG ' + n : t('detail.kgN', { n })}</button>
           ))}
         </div>
       )}
@@ -24259,7 +24239,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
         <div className="bg-white dark:bg-white/5 ring-1 ring-black/5 dark:ring-white/10 rounded-2xl p-3">
           <div className="flex justify-between items-center mb-2">
             <span className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wide">{t('detail.difficulty')}</span>
-            {schw > 0 && <span className="text-slate-900 dark:text-white text-xs font-semibold tabular-nums">−{zahlText(schw, 1)} Pkt</span>}
+            {schw > 0 && <span className="text-slate-900 dark:text-white text-xs font-semibold tabular-nums">−{zahlText(schw, 1)} {t('common.pts')}</span>}
           </div>
           {gesamt ? (
             <PanelTapButtons options={[10, 50, 100]} hits={e.schwHits || []} limit={N} onChange={(h) => onUpdateSchwHits(row, h)} fmt={(v) => v + ' %'} />
@@ -24290,7 +24270,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
               <div className="flex flex-wrap gap-1.5">
                 <button onClick={() => onUpdate(tapKg, row, 'taktischePunkte', '')}
                   className={'text-xs px-3 py-2 rounded-full font-medium border ' + (cur <= 0 || Math.abs(cur - std) < 0.001 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white/5 text-slate-300 border-white/10')}>
-                  Standard · {zahlText(std, 1)}
+                  {t('common.standard')} · {zahlText(std, 1)}
                 </button>
                 {scale.map(v => (
                   <button key={v} onClick={() => onUpdate(tapKg, row, 'taktischePunkte', String(Math.abs(v - std) < 0.001 ? '' : v))}
@@ -24916,15 +24896,15 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     if (!file) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setImportStatus('error');
-      setImportMsg('Der PDF-Import braucht eine Internetverbindung. Bitte online erneut versuchen.');
+      setImportMsg(t('import.pdfOnline'));
       return;
     }
     setImportStatus('parsing');
-    setImportMsg('Lade PDF…');
+    setImportMsg(t('import.readingFile'));
     try {
       // 1. Text-Extract für Stammdaten + Footer
       const fullText = await extractPdfText(file);
-      setImportMsg('Analysiere Wertungsbericht…');
+      setImportMsg(t('import.readingRows'));
       const parsed = parseWertungsbericht(fullText);
       if (parsed.errors.length > 0) {
         throw new Error(parsed.errors.join(', '));
@@ -24932,7 +24912,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
 
       // 2. Position-aware Parsing für Pro-Übung-Werte UND Footer
       try {
-        setImportMsg('Lese pro-Übung-Werte…');
+        setImportMsg(t('import.readingRows'));
         const items = await extractPdfItems(file);
         const rows = parseWertungsbogenRows(items);
         // Roh-Daten der Übungs-Zeilen speichern — Mapping passiert in applyImport
@@ -24970,10 +24950,10 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
 
       setImportPreview(parsed);
       setImportStatus('success');
-      setImportMsg('Wertungsbericht erkannt');
+      setImportMsg(t('import.recognizedShort'));
     } catch (err) {
       setImportStatus('error');
-      setImportMsg('Fehler: ' + (err.message || 'PDF konnte nicht verarbeitet werden'));
+      setImportMsg(t('common.errorWith', { text: err.message || t('import.pdfFailed') }));
     }
   };
 
@@ -24993,15 +24973,15 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
       const parsed = parseWertungsbericht(pasteText);
       if (parsed.errors.length > 0) {
         setImportStatus('error');
-        setImportMsg('Fehler: ' + parsed.errors.join(', '));
+        setImportMsg(t('common.errorWith', { text: parsed.errors.join(', ') }));
         return;
       }
       setImportPreview(parsed);
       setImportStatus('success');
-      setImportMsg('Wertungsbericht erkannt');
+      setImportMsg(t('import.recognizedShort'));
     } catch (err) {
       setImportStatus('error');
-      setImportMsg('Fehler: ' + (err.message || 'Text konnte nicht verarbeitet werden'));
+      setImportMsg(t('common.errorWith', { text: err.message || t('import.unreadable') }));
     }
   };
 
@@ -25135,7 +25115,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
               <div><h3 className="font-semibold dark:text-white">{t('editor.alreadyExists')}</h3></div>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
-              „{dupModal.name}" am {formatDateShort(dupModal.date)} ist schon angelegt. Was möchtest du tun?
+              {t('import.existsAsk', { name: dupModal.name, date: formatDateShort(dupModal.date) })}
             </p>
             <div className="space-y-2">
               <button onClick={applyAsReplacement} className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-medium text-sm">{t('common.replace')}</button>
@@ -25163,14 +25143,14 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
             <div className="flex-1 min-w-0">
               <div className={'text-[10px] uppercase tracking-wide font-semibold leading-tight ' +
                 (duplicateCompetition ? 'text-amber-700 dark:text-amber-300' : 'text-violet-700 dark:text-violet-300')}>
-                {duplicateCompetition ? 'Bereits importiert' : 'Vorschau · nicht übernommen'}
+                {duplicateCompetition ? t('import.already') : t('import.preview')}
               </div>
               <div className="text-[12px] text-slate-800 dark:text-violet-100 leading-tight truncate">
                 {duplicateCompetition
-                  ? '„' + duplicateCompetition.name + '" am ' + formatDateShort(duplicateCompetition.date)
+                  ? t('import.nameOn', { name: duplicateCompetition.name, date: formatDateShort(duplicateCompetition.date) })
                   : (typeof importPreview.endergebnis === 'number'
-                      ? 'PDF-Endergebnis: ' + zahlText(importPreview.endergebnis)
-                      : 'PDF erkannt — Werte unten übernehmen')}
+                      ? t('import.finalIs', { x: zahlText(importPreview.endergebnis) })
+                      : t('import.recognized'))}
               </div>
             </div>
             <button onClick={handleApplyImport}
@@ -25191,7 +25171,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                 Ergebnisse der tatsächlich gewerteten Kampfgerichte (1–4). */}
             <div className="text-center min-w-0">
               <div className="text-[10px] text-slate-400 uppercase tracking-wide leading-tight">
-                {abzugGesamt ? 'Gesamt-Abzug' : 'KG ' + Array.from({ length: N }, (_, k) => k + 1).join(' · ')}
+                {abzugGesamt ? t('editor.totalDeduction') : 'KG ' + Array.from({ length: N }, (_, k) => k + 1).join(' · ')}
               </div>
               <div className={'font-bold leading-tight tabular-nums ' + (N >= 3 && !abzugGesamt ? 'text-[11px]' : 'text-[13px]')}>
                 {abzugGesamt
@@ -25230,13 +25210,13 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
           {!importPreview && (
             <div className="space-y-2">
               <label className="bg-white dark:bg-white/10 border border-violet-300 dark:border-violet-700/60 text-violet-900 dark:text-violet-100 hover:bg-violet-50 dark:hover:bg-white/15 px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-1.5 justify-center cursor-pointer">
-                <FileText size={15} /> PDF importieren
+                <FileText size={15} /> {t('dash.addPdf')}
                 <input type="file" accept="application/pdf"
                   onChange={e => handlePdfImport(e.target.files && e.target.files[0])}
                   className="hidden" />
               </label>
               <p className="text-[11px] text-violet-900/70 dark:text-violet-200/70 leading-snug px-0.5">
-                {t('pdfImport.chooseThe')} <strong>{t('pdfImport.originalPdf')}</strong> (digital, nicht abfotografiert/eingescannt) — Stammdaten, Endergebnis und alle Übungen (bis 3 Kampfgerichte) werden in Sekunden gesetzt.
+                {t('pdfImport.chooseThe')} <strong>{t('pdfImport.originalPdf')}</strong> {t('import.digitalHint')}
               </p>
             </div>
           )}
@@ -25246,7 +25226,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
               <Loader2 size={18} className="animate-spin text-[#FF9500] shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[13px] font-medium text-violet-900 dark:text-violet-100 truncate">{importMsg || 'Wird gelesen …'}</div>
+                  <div className="text-[13px] font-medium text-violet-900 dark:text-violet-100 truncate">{importMsg || t('import.readingFile')}</div>
                   {scanProgress > 0 && <div className="text-[12px] font-semibold tabular-nums text-[#FF9500] shrink-0">{Math.round(scanProgress * 100)}%</div>}
                 </div>
                 <div className="mt-1.5 h-1.5 rounded-full bg-violet-200/60 dark:bg-white/10 overflow-hidden">
@@ -25298,9 +25278,9 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                   ? 'text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-900/60'
                   : 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-900/60')}>
                   {importPreview._scanChecksumOk
-                    ? '✓ Prüfsumme stimmt: Die gezählten Abzüge passen exakt zu den Summen auf dem Blatt.'
-                    : '⚠️ Prüfsumme weicht ab: Die gezählten Zeichen ergeben nicht ganz die Summen auf dem Blatt — bitte die Übungstabelle kurz gegenprüfen.'}
-                  {importPreview._scanLowConf > 0 && ` (${importPreview._scanLowConf} unsichere Zeile${importPreview._scanLowConf === 1 ? '' : 'n'})`}
+                    ? '✓ ' + t('scan.checksumOK')
+                  : '⚠️ ' + t('scan.checksumWarn')}
+                  {importPreview._scanLowConf > 0 && ' (' + t('import.unsure', { n: importPreview._scanLowConf }) + ')'}
                 </p>
               )}
               {importPreview._exDebug && !(importPreview._scanRows && importPreview._scanRows.length > 0) && (
@@ -25318,7 +25298,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                 <div className="text-xs bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-900/60 rounded-lg p-2 flex items-start gap-2">
                   <AlertTriangle size={14} className="text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
                   <div className="text-amber-900 dark:text-amber-200">
-                    <strong>{t('editor.alreadyImported')}</strong> „{duplicateCompetition.name}" am {formatDateShort(duplicateCompetition.date)} ist schon angelegt. Beim Übernehmen wird ein zweiter Eintrag erzeugt.
+                    <strong>{t('editor.alreadyImported')}</strong> {t('import.second', { name: duplicateCompetition.name, date: formatDateShort(duplicateCompetition.date) })}
                   </div>
                 </div>
               )}
@@ -25344,7 +25324,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
           Ausrichter hat. Der Name wird beim Sichern aus Programm und Datum
           gebildet. */}
       <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-5 space-y-3">
-        <h2 className="font-semibold mb-1">{istDurchlauf ? 'Trainingsdurchlauf' : 'Wettkampf'}</h2>
+        <h2 className="font-semibold mb-1">{istDurchlauf ? t('nav.training') : t('nav.wettkampf')}</h2>
         <div className="grid sm:grid-cols-2 gap-3">
           {!istDurchlauf && (
           <div>
@@ -25367,7 +25347,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
               className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
           <div>
-            <label className="text-xs font-medium text-slate-500 block mb-1">Ausrichter</label>
+            <label className="text-xs font-medium text-slate-500 block mb-1">{t('detail.host')}</label>
             <input value={host} onChange={e => setHost(e.target.value)}
               placeholder={t('field.hostPlaceholder')}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
@@ -25382,17 +25362,17 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
           {(athletes || []).length > 0 && (defaultAthleteId ? (
             // Fest der oben gewählte Sportler — gewechselt wird oben in der Leiste.
             <div>
-              <label className="text-xs font-medium text-slate-500 block mb-1">Sportler/Team</label>
+              <label className="text-xs font-medium text-slate-500 block mb-1">{t('detail.athleteTeam')}</label>
               <div className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 text-sm text-slate-700">
                 {((athletes || []).find(a => a.id === athleteId) || {}).name || '—'}
               </div>
             </div>
           ) : (
             <div>
-              <label className="text-xs font-medium text-slate-500 block mb-1">Sportler/Team</label>
+              <label className="text-xs font-medium text-slate-500 block mb-1">{t('detail.athleteTeam')}</label>
               <select value={athleteId} onChange={e => setAthleteId(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500">
-                <option value="">— Kein Sportler —</option>
+                <option value="">{t('log.athleteNone')}</option>
                 {athletes.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
             </div>
@@ -25429,12 +25409,12 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                 {!program && <option value="">{t('editor.chooseProgram')}</option>}
                 {eigenes && !programs.some(p => p.id === competition.program_id) && (
                   <option value="__snapshot__">
-                    {(eigenes.name || 'Übungen vom Wertungsbogen') + ' · ' + t('n.exercises', { n: (eigenes.exercises || []).length })}
+                    {(eigenes.name || t('editor.sheetExercises')) + ' · ' + t('n.exercises', { n: (eigenes.exercises || []).length })}
                   </option>
                 )}
                 {programs.map(p => {
                   const pts = (programmZu(p.id).exercises || []).reduce((s, ex) => s + Number((ex && ex.points) || 0), 0);
-                  return <option key={p.id} value={p.id}>{(p.name || 'Programm') + ' · ' + zahlKurz(pts) + ' Pkt'}</option>;
+                  return <option key={p.id} value={p.id}>{(p.name || t('detail.program')) + ' · ' + zahlKurz(pts) + ' ' + t('common.pts')}</option>;
                 })}
               </select>
             ) : (
@@ -25488,8 +25468,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                   </button>
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-                  {abzugGesamt ? `Abzüge einmal für alle Kampfgerichte erfassen — Ergebnis = Durchschnitt (÷ ${N}).`
-                               : 'Für jedes Kampfgericht einzeln — Ergebnis = Durchschnitt der erfassten.'}
+                  {abzugGesamt ? t('editor.totalOnce', { n: N }) : t('editor.eachPanel')}
                 </div>
               </div>
             )}
@@ -25524,7 +25503,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                   <div className="flex-1 min-w-0">
                     <div className="text-[15px] font-medium leading-snug text-slate-900 dark:text-slate-100 line-clamp-2">{localizedExerciseName(ex)}</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {zahlText(ex.points || 0, 1)} Pkt{ex.uci_code ? ` · Nr. ${ex.uci_code}` : ''}
+                      {zahlText(ex.points || 0, 1)} {t('common.pts')}{ex.uci_code ? ` · ${t('prog.noShort')} ${ex.uci_code}` : ''}
                     </div>
                     {/* Welche Zeichen dahinterstecken — ohne die Übung öffnen zu müssen. */}
                     <MarkLine groups={(abzugGesamt ? [table1] : allTables.slice(0, N))
@@ -25690,8 +25669,8 @@ function MarkSummary({ tables, program, gesamt }) {
   return (
     <div className="card-surface rounded-[22px] p-4 space-y-3">
       <h3 className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t('editor.deductionOverview')}</h3>
-      {totals.map((s, i) => row(gesamt ? 'Gesamt' : `Kampfgericht ${i + 1}`, s, i))}
-      <p className="text-[11px] text-slate-400 leading-snug">Gesamtzahl der getippten Fehlerzeichen je Kampfgericht — zum Abgleich mit dem Wertungsbogen.</p>
+      {totals.map((s, i) => row(gesamt ? t('scope.total') : t('detail.kgN', { n: i + 1 }), s, i))}
+      <p className="text-[11px] text-slate-400 leading-snug">{t('editor.markSummaryFooter')}</p>
     </div>
   );
 }
@@ -25699,6 +25678,7 @@ function MarkSummary({ tables, program, gesamt }) {
 // Pro-Kampfgericht-Tipp-Buttons (Gesamt-Modus): jede Stufe mehrfach antippbar (×N),
 // kleines Minus zum Entfernen, Obergrenze = Anzahl Kampfgerichte (ein KG gibt nur EINE Stufe).
 function PanelTapButtons({ options, hits, limit, onChange, fmt }) {
+  const { t } = useI18n();
   const list = (hits || []).map(Number).filter(h => h > 0);
   const full = list.length >= limit;
   const add = (v) => { if (!full) onChange([...list, v]); };
@@ -25719,7 +25699,7 @@ function PanelTapButtons({ options, hits, limit, onChange, fmt }) {
               {fmt(v)}{active && <span className="ml-1 text-[#FF9500]">×{count}</span>}
             </button>
             {active && (
-              <button type="button" aria-label="Entfernen" onClick={() => remove(v)}
+              <button type="button" aria-label={t('common.remove')} onClick={() => remove(v)}
                 className="absolute -top-1.5 -right-1.5 w-9 h-9 flex items-start justify-end">
                 <span className="w-5 h-5 rounded-full bg-[#FF9500] text-white text-[12px] font-bold leading-none flex items-center justify-center shadow">−</span>
               </button>
@@ -25763,11 +25743,11 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                     {isTaktisch ? (
                       <span className="font-medium">
                         <span className="text-slate-400 line-through">{zahlText(ex.points, 1)}</span>
-                        <span className="text-slate-900 dark:text-white ml-1">→ {zahlText(e.taktischePunkte, 1)} Pkt</span>
+                        <span className="text-slate-900 dark:text-white ml-1">→ {zahlText(e.taktischePunkte, 1)} {t('common.pts')}</span>
                         <span className="ml-1 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase font-bold tracking-wide">T</span>
                       </span>
                     ) : (
-                      <span className="text-slate-700 font-medium">{zahlText(ex.points, 1)} Pkt</span>
+                      <span className="text-slate-700 font-medium">{zahlText(ex.points, 1)} {t('common.pts')}</span>
                     )}
                   </div>
                   <div className="font-medium text-sm leading-tight mt-0.5">{localizedExerciseName(ex)}</div>
@@ -25784,10 +25764,10 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
               {/* Blitz-Eingabe: Tipp = +1 Fehlerzeichen, kleines Minus zum Korrigieren. */}
               <div className="grid grid-cols-4 gap-1.5 mb-1">
                 {[
-                  { k: 'cross',  sym: '✕', w: zahlText(0.2, 1), title: `Kreuz (${zahlText(0.2, 1)})` },
-                  { k: 'wave',   sym: '∿', w: zahlText(0.5, 1), title: `Welle (${zahlText(0.5, 1)})` },
-                  { k: 'bar',    sym: '|', w: zahlText(1, 1), title: `Strich (${zahlText(1, 1)})` },
-                  { k: 'circle', sym: '○', w: zahlText(2, 1), title: `Sturz (${zahlText(2, 1)})` }
+                  { k: 'cross',  sym: '✕', w: zahlText(0.2, 1), title: `${t('mark.cross')} (${zahlText(0.2, 1)})` },
+                  { k: 'wave',   sym: '∿', w: zahlText(0.5, 1), title: `${t('mark.wave')} (${zahlText(0.5, 1)})` },
+                  { k: 'bar',    sym: '|', w: zahlText(1, 1), title: `${t('mark.bar')} (${zahlText(1, 1)})` },
+                  { k: 'circle', sym: '○', w: zahlText(2, 1), title: `${t('mark.circle')} (${zahlText(2, 1)})` }
                 ].map(c => {
                   const count = Number(e[c.k] || 0);
                   return (
@@ -25814,12 +25794,12 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
               </div>
               {exec > 0 && (
                 <div className="text-[10px] text-slate-500 mb-2">
-                  Fehlerzeichen: {execParts.join(' · ')} = <span className="text-rose-600 font-medium">-{zahlText(exec)} Pkt</span>
+                  {t('editor.marksAre')} {execParts.join(' · ')} = <span className="text-rose-600 font-medium">-{zahlText(exec)} {t('common.pts')}</span>
                 </div>
               )}
               {/* Schwierigkeitsabzug pro Übung */}
               <div>
-                <div className="text-[10px] text-slate-500 mb-1">Schwierigkeit (% Abzug):</div>
+                <div className="text-[10px] text-slate-500 mb-1">{t('editor.diffPct')}</div>
                 {gesamt ? (
                   <>
                     {/* Gesamt-Modus: pro Kampfgericht eine %-Stufe (mehrfach antippbar, max N). */}
@@ -25827,8 +25807,8 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                       onChange={(h) => onUpdateSchwHits(idx, h)} fmt={(v) => v + ' %'} />
                     <div className="text-[10px] text-slate-500 mt-1">
                       {(e.schwHits || []).filter(h => h > 0).length >= N
-                        ? 'Alle Kampfgerichte erfasst'
-                        : `${N - (e.schwHits || []).filter(h => h > 0).length} von ${N} frei`}
+                        ? t('editor.schwSlotsFull')
+                        : t('editor.schwSlotsFree', { n: N - (e.schwHits || []).filter(h => h > 0).length, all: N })}
                     </div>
                   </>
                 ) : (
@@ -25849,7 +25829,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                 )}
                 {schw > 0 && (
                   <div className="text-[10px] text-amber-700 mt-1">
-                    -{zahlText(schw)} Pkt{gesamt ? ' (÷ ' + N + ' im Ergebnis)' : ` (${e.schwPct}% von ${zahlText(ex.points, 1)})`}
+                    -{zahlText(schw)} {t('common.pts')} {gesamt ? t('editor.inResult', { n: N }) : t('editor.pctOf', { p: e.schwPct, x: zahlText(ex.points, 1) })}
                   </div>
                 )}
               </div>
@@ -25890,8 +25870,8 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                           </div>
                           <div className="text-[10px] text-slate-500 mt-1">
                             {(e.taktHits || []).filter(h => h > 0).length >= N
-                              ? 'Alle Kampfgerichte erfasst'
-                              : `${N - (e.taktHits || []).filter(h => h > 0).length} von ${N} frei`}
+                              ? t('editor.schwSlotsFull')
+                              : t('editor.schwSlotsFree', { n: N - (e.taktHits || []).filter(h => h > 0).length, all: N })}
                           </div>
                         </>
                       ) : (
@@ -25910,7 +25890,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                           placeholder={zahlText(ex.points, 1)}
                           onChange={ev => onUpdate(idx, 'taktischePunkte', ev.target.value)}
                           className="w-20 px-2 py-1.5 text-center border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-amber-500 text-sm" />
-                        <span className="text-[10px] text-slate-400">Pkt · Standard {zahlText(ex.points, 1)}</span>
+                        <span className="text-[10px] text-slate-400">{t('editor.standard', { x: zahlText(ex.points, 1) })}</span>
                       </div>
                     )}
                   </div>
@@ -25929,10 +25909,10 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
               <th className="text-left py-2 px-1 font-medium w-7">#</th>
               <th className="text-left py-2 px-1 font-medium">{t('log.exercise')}</th>
               <th className="py-2 px-1 font-medium w-12">{t('common.pts')}</th>
-              <th className="py-2 px-1 font-medium w-10" title="Kreuz (0,2)">x</th>
-              <th className="py-2 px-1 font-medium w-10" title="Welle (0,5)">~</th>
-              <th className="py-2 px-1 font-medium w-10" title="Strich (1,0)">|</th>
-              <th className="py-2 px-1 font-medium w-10" title="Kreis/Sturz (2,0)">○</th>
+              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.cross')} (${zahlText(0.2, 1)})`}>x</th>
+              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.wave')} (${zahlText(0.5, 1)})`}>~</th>
+              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.bar')} (${zahlText(1, 1)})`}>|</th>
+              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.circle')} (${zahlText(2, 1)})`}>○</th>
               <th className="py-2 px-1 font-medium w-16" title={t('editor.difficultyPct')}>{t('common.diffShort')}</th>
               <th className="py-2 px-1 font-medium w-16" title={t('editor.tacticalHint')}>{t('editor.tacticalShort')}</th>
               <th className="py-2 px-1 font-medium w-12 text-right">Σ</th>
@@ -25953,7 +25933,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                   </td>
                   <td className="py-1.5 px-1 text-center text-slate-600">
                     {Number(e.taktischePunkte || 0) > 0 && Number(e.taktischePunkte) !== Number(ex.points) ? (
-                      <span title={'Taktisch anerkannt (Standard: ' + zahlText(ex.points, 1) + ')'}>
+                      <span title={t('editor.tacticalAccepted', { x: zahlText(ex.points, 1) })}>
                         <span className="text-slate-900 dark:text-white font-semibold">{zahlText(e.taktischePunkte, 1)}</span>
                         <span className="text-[9px] text-amber-700 ml-0.5">T</span>
                       </span>
@@ -26001,7 +25981,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                             onChange={ev => onUpdate(idx, 'taktischePunkte', ev.target.value)}
                             className={'w-full px-1 py-1 text-center border rounded outline-none focus:ring-1 focus:ring-amber-500 text-xs bg-white ' +
                               (active ? 'border-amber-400 text-amber-700 font-semibold' : 'border-slate-200')}>
-                            <option value="">Std. {zahlText(std, 1)}</option>
+                            <option value="">{t('common.standard')} {zahlText(std, 1)}</option>
                             {scale.map(v => <option key={v} value={String(v)}>{zahlText(v, 1)}</option>)}
                           </select>
                         );
@@ -26047,7 +26027,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
       )}
 
       <p className="text-xs text-slate-400 mt-3 leading-relaxed">
-        {t('editor.executionColon')} <strong>x</strong> 0,2 · <strong>~</strong> 0,5 · <strong>|</strong> 1,0 · <strong>○</strong> 2,0 · Schwierigkeit: 10/50/100% des anerkannten Punktwerts (mit taktischer Aufwertung)
+        {t('editor.executionColon')} <strong>x</strong> {zahlText(0.2, 1)} · <strong>~</strong> {zahlText(0.5, 1)} · <strong>|</strong> {zahlText(1, 1)} · <strong>○</strong> {zahlText(2, 1)} · {t('editor.legendDiff')}
       </p>
     </div>
   );
@@ -26090,7 +26070,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
             if (!cancelled) setRemoteData({ sessions: sessions || [], competitions: competitions || [], programs: programs || [], exercises: exercises || [] });
           }
         } catch (e) {
-          if (!cancelled) setErr('Daten konnten nicht geladen werden: ' + (e.message || e));
+          if (!cancelled) setErr(t('common.loadFailed') + ' ' + (e.message || e));
         } finally {
           if (!cancelled) setLoading(false);
         }
@@ -26152,7 +26132,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
           <h1 className="text-[28px] font-bold tracking-tight leading-tight">{athlete?.name}</h1>
           <div className="flex items-center gap-2 flex-wrap mt-1.5">
             <span className="bg-slate-100 text-slate-700 text-xs font-medium px-2 py-0.5 rounded-full">
-              {athlete?.auth_user_id ? 'Sportler-Account' : 'Vom Trainer verwaltet'}
+              {athlete?.auth_user_id ? t('athletes.ownAccount') : t('athletes.managed')}
             </span>
             <span className="bg-purple-100 text-purple-800 text-xs font-medium px-2 py-0.5 rounded-full">
               {t('common.readOnlyView')}
@@ -26210,7 +26190,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
           {exerciseStats.length > 0 && (
             <section>
               <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                <TrendingUp size={18} className="text-slate-700" /> Übungen
+                <TrendingUp size={18} className="text-slate-700" /> {t('nav.uebungen')}
               </h2>
               <IOSList>
                 {exerciseStats.slice(0, 12).map(ex => (
@@ -26234,7 +26214,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
           {compRows.length > 0 && (
             <section>
               <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                <Trophy size={18} className="text-slate-700" /> Wettkämpfe
+                <Trophy size={18} className="text-slate-700" /> {t('dashboard.competitions')}
               </h2>
               <IOSList>
                 {compRows.map(({ c, final }) => (
@@ -26394,7 +26374,7 @@ function AdminUserPanel({ open, user, onClose, onMutated }) {
         {/* Header */}
         <div className="sticky top-0 bg-[#F2F2F7]/95 backdrop-blur-xl px-4 py-3 flex items-center justify-between z-10 border-b border-[#C6C6C8]/40">
           <button onClick={onClose} className="text-[17px] text-[#FF9500] active:opacity-60 px-1 flex items-center gap-1">
-            <ChevronLeft size={20} strokeWidth={2.6} /> Zurück
+            <ChevronLeft size={20} strokeWidth={2.6} /> {t('common.back')}
           </button>
           <h3 className="font-semibold text-[17px]">{t('admin.account')}</h3>
           <span className="w-12" />
@@ -26635,7 +26615,7 @@ function AdminAccountsView({ open, onClose, initialFilter = '', autoOpenUserId =
       style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="bg-[#F2F2F7]/95 backdrop-blur-xl px-4 py-3 flex items-center justify-between z-10 border-b border-[#C6C6C8]/40">
         <button onClick={onClose} className="text-[17px] text-[#FF9500] active:opacity-60 px-1 flex items-center gap-1">
-          <ChevronLeft size={20} strokeWidth={2.6} /> Zurück
+          <ChevronLeft size={20} strokeWidth={2.6} /> {t('common.back')}
         </button>
         <h3 className="font-semibold text-[17px]">{t('admin.allAccounts')}</h3>
         <button onClick={reload} className="text-[#007AFF] active:opacity-60 px-1">
@@ -26886,17 +26866,17 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     setBusy(true); setErr(''); setInfo('');
     const { error } = await generateClaimCodeForAthlete(athleteId);
     if (error) setErr(error.message);
-    else setInfo('Code generiert. Gib ihn an den Sportler weiter.');
+    else setInfo(t('athletes.codeMade'));
     await refreshAthletes();
     setBusy(false);
   };
 
   const onClearCode = async (athleteId) => {
-    if (!confirm('Code zurückziehen? Wer den alten Code hat, kann sich dann nicht mehr verknüpfen.')) return;
+    if (!confirm(t('athletes.revokeCodeConfirm'))) return;
     setBusy(true); setErr(''); setInfo('');
     const { error } = await clearClaimCodeForAthlete(athleteId);
     if (error) setErr(error.message);
-    else setInfo('Code wurde widerrufen.');
+    else setInfo(t('athletes.codeGone'));
     await refreshAthletes();
     setBusy(false);
   };
@@ -26915,8 +26895,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     if (error) {
       setErr(error.message);
     } else if (data) {
-      const role = data.role_granted === 'coach' ? 'als Trainer' : 'als Sportler';
-      setInfo('✓ „' + data.athlete_name + '" wurde verknüpft (' + role + ').');
+      setInfo('✓ ' + t(data.role_granted === 'coach' ? 'athletes.linkedCoach' : 'athletes.linkedSelf', { name: data.athlete_name }));
       setShowRedeemModal(false);
       setRedeemCode('');
     }
@@ -26938,9 +26917,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
         const neu = [formData.name, formData.last_name].filter(Boolean).join(' ').trim().toLowerCase();
         const schonDa = (athletes || []).find(a =>
           [a.name, a.last_name].filter(Boolean).join(' ').trim().toLowerCase() === neu);
-        if (schonDa && !window.confirm(
-            '„' + [schonDa.name, schonDa.last_name].filter(Boolean).join(' ') +
-            '" gibt es schon. Trotzdem ein zweites Profil mit demselben Namen anlegen?')) {
+        if (schonDa && !window.confirm(t('athletes.sameNameAsk', { name: [schonDa.name, schonDa.last_name].filter(Boolean).join(' ') }))) {
           setBusy(false);
           return;
         }
@@ -26951,12 +26928,12 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
       await refreshAthletes();
       setShowNew(false); setEditing(null);
     } catch (e) {
-      setErr(e.message || 'Speichern fehlgeschlagen');
+      setErr(e.message || t('fb.saveFailed'));
     } finally { setBusy(false); }
   };
 
   const onDeleteAthlete = async (a) => {
-    if (!confirm('Sportler „' + a.name + '" wirklich löschen?\n\nTrainings/Wettkämpfe von diesem Sportler bleiben in deinen Daten erhalten, sind aber nicht mehr zugeordnet.')) return;
+    if (!confirm(t('athletes.deleteAsk', { name: a.name }))) return;
     setBusy(true); setErr('');
     const { error } = await deleteAthlete(a.id);
     if (error) setErr(error.message);
@@ -26983,12 +26960,12 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
       await refreshTeamMembers();
       setShowNewTeam(false); setTeamEditing(null);
     } catch (e) {
-      setErr(e.message || 'Speichern fehlgeschlagen');
+      setErr(e.message || t('fb.saveFailed'));
     } finally { setBusy(false); }
   };
 
   const onDeleteTeam = async (team) => {
-    if (!confirm('Team „' + team.name + '" wirklich löschen?\n\nDie Mitgliedschaften werden entfernt. Trainings/Wettkämpfe des Teams bleiben in den Daten erhalten, sind aber nicht mehr zugeordnet.')) return;
+    if (!confirm(t('teams.deleteAsk', { name: team.name }))) return;
     setBusy(true); setErr('');
     const { error } = await deleteTeam(team.id);
     if (error) setErr(error.message);
@@ -27018,7 +26995,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     setBusy(true); setErr(''); setInfo('');
     const { error } = await regenerateTeamJoinCode(teamId);
     if (error) setErr(error.message);
-    else setInfo('Beitritts-Code erstellt. Gib ihn an die Team-Mitglieder weiter.');
+    else setInfo(t('teams.codeMade'));
     await refreshAthletes();
     setBusy(false);
   };
@@ -27029,7 +27006,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     const { error } = await joinTeamByCode(joinCode);
     if (error) setErr(error.message);
     else {
-      setInfo('✓ Du bist dem Team beigetreten.');
+      setInfo('✓ ' + t('teams.joined'));
       setShowJoinTeam(false); setJoinCode('');
     }
     await refreshAthletes();
@@ -27059,7 +27036,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
       verschiebeEntwuerfe(await currentUserId(), mergeSource.id, targetId);
       verschiebeBoegen(mergeSource.id, targetId);
       onZusammengefuehrt?.(mergeSource.id, targetId);
-      setInfo('✓ Zusammengeführt. Die Daten liegen jetzt am echten Konto.');
+      setInfo('✓ ' + t('athletes.merged'));
     }
     setMergeSource(null);
     await refreshAthletes();
@@ -27084,9 +27061,9 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     const target = (athletes || []).find(a => a.id === targetId);
     const parts = [];
     const n = (k) => (moveCounts && moveCounts[k] != null ? moveCounts[k] : null);
-    if (moveSessions) parts.push(n('sessions') != null ? n('sessions') + (n('sessions') === 1 ? ' Training' : ' Trainings') : 'die Trainings');
-    if (moveComps) parts.push(n('competitions') != null ? n('competitions') + (n('competitions') === 1 ? ' Wettkampf' : ' Wettkämpfe') : 'die Wettkämpfe');
-    if (!window.confirm(parts.join(' und ') + ' von „' + moveSource.name + '" zu „' + ((target && target.name) || 'Ziel') + '" verschieben?')) return;
+    if (moveSessions) parts.push(t('nav.trainings') + (n('sessions') != null ? ' (' + n('sessions') + ')' : ''));
+    if (moveComps) parts.push(t('dashboard.competitions') + (n('competitions') != null ? ' (' + n('competitions') + ')' : ''));
+    if (!window.confirm(t('move.ask', { was: parts.join(', '), von: moveSource.name, nach: (target && target.name) || '—' }))) return;
     setBusy(true); setErr(''); setInfo('');
     const { error } = await moveAthleteData(moveSource.id, targetId, { sessions: moveSessions, competitions: moveComps });
     if (error) { setErr(error.message); setBusy(false); setMoveSource(null); return; }
@@ -27186,7 +27163,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
               ) : (
                 <IOSTag color="orange">{t('athletes.tagNoAccount')}</IOSTag>
               )}
-              {fbCounts[a.id] > 0 && <IOSTag color="purple">{fbCounts[a.id]}× Feedback</IOSTag>}
+              {fbCounts[a.id] > 0 && <IOSTag color="purple">{t('n.feedbackX', { n: fbCounts[a.id] })}</IOSTag>}
               {linkedToCoach && (() => {
                 const coach = profileById.get(a.created_by_coach_id);
                 const coachName = coach?.display_name || t('role.coach');
@@ -27496,9 +27473,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                   ✗ {err}
                   {/^Code ung/i.test(err) && (
                     <div className="text-[12px] text-rose-700/90 mt-1.5 leading-snug">
-                      {t('athletes.askPersonFor')} <strong>{t('athletes.freshlyGenerated')}</strong> Code zu schicken und
-                      löse ihn gleich ein. Ein neu erstellter Code ersetzt den alten, und Einladungs-Codes
-                      können nach längerer Zeit automatisch erneuert werden.
+                      {t('athletes.codeHint')}
                     </div>
                   )}
                 </div>
@@ -27539,8 +27514,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                 <button onClick={() => setMergeSource(null)} className="p-1 text-[#8E8E93] active:opacity-60"><X size={20} /></button>
               </div>
               <p className="text-[13px] text-[#8E8E93] mt-1 leading-snug">
-                {t('athletes.dataFrom')} <strong className="text-[#000] dark:text-white">{mergeSource.name}</strong> (ohne Login)
-                in ein echtes Konto überführen. Der Platzhalter wird danach gelöscht.
+                {t('athletes.mergeText', { name: mergeSource.name })}
               </p>
             </div>
             <div className="flex-1 overflow-y-auto p-3">
@@ -27554,10 +27528,10 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                     <span className="min-w-0">
                       <span className="block text-[15px] truncate">
                         {tg.name}{tg.last_name ? ' ' + tg.last_name : ''}
-                        {tg.auth_user_id ? '' : ' · ohne Login'}
+                        {tg.auth_user_id ? '' : ' · ' + t('athletes.noLogin')}
                       </span>
                       <span className="block text-[12px] text-[#8E8E93] truncate">
-                        {tg.email ? tg.email + ' · ' : ''}{fbCounts[tg.id] > 0 ? fbCounts[tg.id] + '× Feedback' : 'kein Feedback'}
+                        {tg.email ? tg.email + ' · ' : ''}{fbCounts[tg.id] > 0 ? t('n.feedbackX', { n: fbCounts[tg.id] }) : t('athletes.noFeedback')}
                       </span>
                     </span>
                     <Users size={16} className="text-[#FF9500] shrink-0" />
@@ -27580,8 +27554,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                 <button onClick={() => setMoveSource(null)} className="p-1 text-[#8E8E93] active:opacity-60"><X size={20} /></button>
               </div>
               <p className="text-[13px] text-[#8E8E93] mt-1 leading-snug">
-                {t('athletes.movesFrom')} <strong className="text-[#000] dark:text-white">{moveSource.name}</strong> auf
-                einen anderen Sportler oder ein Team. Der Eintrag selbst bleibt bestehen.
+                {t('athletes.movesFrom')} <strong className="text-[#000] dark:text-white">{moveSource.name}</strong> {t('athletes.moveText')}
               </p>
             </div>
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
@@ -27613,7 +27586,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                 </div>
                 {/* Übungen sind der geteilte Katalog und werden pro Sportler aus dessen
                     Trainings/Wettkämpfen abgeleitet → sie kommen automatisch mit. */}
-                <p className="text-[12px] text-[#8E8E93] px-3 mt-1.5">Übungen werden automatisch mitübernommen — sie hängen an den Trainings und Wettkämpfen und erscheinen dann beim Ziel.</p>
+                <p className="text-[12px] text-[#8E8E93] px-3 mt-1.5">{t('move.exercisesNote')}</p>
               </div>
               <div>
                 <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] px-3 font-medium mb-1">{t('athletes.chooseTarget')}</div>
@@ -27625,7 +27598,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                       className={'w-full text-left px-4 py-3 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/40 disabled:opacity-50 ' + (i > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
                       <span className="min-w-0">
                         <span className="block text-[15px] truncate">{tg.name}{tg.last_name ? ' ' + tg.last_name : ''}</span>
-                        <span className="block text-[12px] text-[#8E8E93] truncate">{tg.type === 'team' ? 'Team' : 'Sportler'}</span>
+                        <span className="block text-[12px] text-[#8E8E93] truncate">{tg.type === 'team' ? t('athletes.tagTeam') : t('athletes.tagAthlete')}</span>
                       </span>
                       <Send size={16} className="text-[#FF9500] shrink-0" />
                     </button>
@@ -28035,7 +28008,7 @@ function TeamDetailModal({ team, members, candidates, canManage, busy, onClose, 
               const _capM = (team.discipline || '').toLowerCase().match(/(\d+)\s*er/);
               const _cap = _capM ? parseInt(_capM[1], 10) : null;
               if (_cap != null && members.length >= _cap) return (
-                <div className="px-4 py-3 text-[13px] text-[#8E8E93] bg-white rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)]">{'Team ist voll (' + members.length + '/' + _cap + ' Sportler) — weitere Personen nur als Trainer.'}</div>
+                <div className="px-4 py-3 text-[13px] text-[#8E8E93] bg-white rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)]">{t('teams.full', { ist: members.length, soll: _cap })}</div>
               );
               return !showAdd ? (
                 <button onClick={() => { setShowAdd(true); setQ(''); }}
@@ -28153,24 +28126,22 @@ function TeamInviteModal({ team, onClose }) {
           <button onClick={onClose} className="text-[#FF9500] font-semibold text-[15px] w-12 text-right">{t('common.done')}</button>
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-4">
-          <p className="text-[15px] px-2">Team „{team.name}" ist angelegt. Wer soll dazu?</p>
-          <IOSList header="Sportler einladen"
-            footer="Die Sportler geben den Code in der App unter „Team beitreten“ ein.">
-            {codeRow(joinCode, 'join', 'Code wird erstellt …',
-              c => `Tritt meinem Team „${team.name}" in ArtCyc bei: Team-Code ${c}`)}
+          <p className="text-[15px] px-2">{t('teams.madeAsk', { name: team.name })}</p>
+          <IOSList header={t('team.inviteAthletes')} footer={t('teams.inviteFooter')}>
+            {codeRow(joinCode, 'join', t('teams.codeMaking'),
+              c => t('teams.shareAthlete', { name: team.name, code: c }))}
           </IOSList>
-          <IOSList header="Trainer einladen"
-            footer="Ein Trainer mit diesem Code sieht und bearbeitet die Daten des Teams.">
-            {coachCode ? codeRow(coachCode, 'coach', '', c => `Trainer-Einladung für „${team.name}" in ArtCyc: Code ${c}`) : (
+          <IOSList header={t('athletes.inviteCoach')} footer={t('teams.coachFooter')}>
+            {coachCode ? codeRow(coachCode, 'coach', '', c => t('teams.shareCoach', { name: team.name, code: c })) : (
               <button onClick={makeCoachCode} disabled={busy}
                 className="w-full text-left px-4 py-3 text-[15px] text-[#FF9500] font-medium flex items-center gap-2 disabled:opacity-50">
-                {busy ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Trainer-Code erstellen
+                {busy ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} {t('teams.makeCoachCode')}
               </button>
             )}
           </IOSList>
           {err && <p className="text-[13px] text-rose-600 px-2">{err}</p>}
           <p className="text-[12px] text-[#8E8E93] px-2 leading-snug">
-            Weitere Sportler und Trainer kannst du jederzeit hinzufügen: Einstellungen → {t('nav.sportler')} → beim Team.
+            {t('teams.moreLater')}
           </p>
         </div>
       </div>
@@ -28265,9 +28236,7 @@ function InviteModal({ open, athlete, onClose, onInvite }) {
               </div>
               {err && <p className="text-rose-600 text-sm">{err}</p>}
               <div className="flex gap-2 pt-2">
-                <button onClick={onClose} className="flex-1 bg-white border border-slate-300 px-5 py-3 rounded-xl font-medium">
-                  Abbrechen
-                </button>
+                <button onClick={onClose} className="flex-1 bg-white border border-slate-300 px-5 py-3 rounded-xl font-medium">{t('common.cancel')}</button>
                 <button onClick={submit}
                   className="flex-1 bg-slate-900 text-white px-5 py-3 rounded-xl font-medium">
                   {t('common.invite')}
@@ -28330,7 +28299,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
       setChosen(new Set(found.filter(c => !existingIn(found, c, d, data)).map(c => c.id)));
     } catch (e) {
       setComps([]); setChosen(new Set());
-      setErr(e && e.message ? e.message : 'Die Datei konnte nicht gelesen werden.');
+      setErr(e && e.message ? e.message : t('import.unreadable'));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -28381,7 +28350,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
     <div className="max-w-2xl mx-auto px-3 py-4 space-y-4 pb-28">
       <div className="flex items-center gap-2">
         <button onClick={() => setView('einstellungen')} className="text-[#007AFF] flex items-center -ml-1">
-          <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> Zurück
+          <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
         </button>
         <h1 className="font-semibold text-[17px]">{t('settings.importStats')}</h1>
       </div>
@@ -28390,12 +28359,12 @@ function MauteImportView({ data, setData, setView, athleteId }) {
         <div className="card-surface rounded-[22px] p-5 text-center space-y-3">
           <Check size={32} className="mx-auto text-emerald-500" strokeWidth={2.4} />
           <div className="text-[15px] font-medium">
-            {imported} {imported === 1 ? 'Eintrag' : 'Einträge'} importiert
+            {t('import.done', { n: imported })}
           </div>
           <div className="flex gap-2 justify-center">
             <button onClick={() => setView(onlyTraining ? 'training' : 'wettkampf')}
               className="bg-[#FF9500] text-white px-5 py-2.5 rounded-xl text-[15px] font-semibold">
-              {onlyTraining ? 'Trainings anzeigen' : 'Wettkämpfe anzeigen'}
+              {onlyTraining ? t('import.showTraining') : t('import.showComps')}
             </button>
             <button onClick={() => setImported(0)}
               className="px-5 py-2.5 rounded-xl text-[15px] font-medium bg-slate-100 dark:bg-white/10">
@@ -28407,11 +28376,10 @@ function MauteImportView({ data, setData, setView, athleteId }) {
         <>
           <div className="card-surface rounded-[22px] p-4 space-y-3">
             <p className="text-[13px] text-[#8E8E93] leading-snug">
-              Wähle eine ausgefüllte Wettkampfstatistik von Dieter Maute. Die App liest daraus
-              Wettkämpfe und Trainings mit allen Abzügen. Formate: .xlsm, .xlsx, .xls und Numbers.
+              {t('import.mauteIntro')}
             </p>
             <label className="inline-flex bg-[#FF9500] text-white px-5 py-2.5 rounded-xl text-[15px] font-semibold cursor-pointer items-center gap-2">
-              <Upload size={16} strokeWidth={2.4} /> Datei wählen
+              <Upload size={16} strokeWidth={2.4} /> {t('programImport.button')}
               <input ref={fileRef} type="file" className="hidden"
                 accept=".xlsm,.xlsx,.xls,.numbers,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 onChange={e => handleFile(e.target.files && e.target.files[0])} />
@@ -28423,7 +28391,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
           {comps.length > 0 && (
             <div className="space-y-2">
               <div className="px-1 text-[12px] uppercase tracking-wide text-slate-400 font-medium">
-                Gefunden ({comps.length})
+                {t('import.found', { n: comps.length })}
               </div>
               <IOSList>
                 {comps.map(c => {
@@ -28440,15 +28408,15 @@ function MauteImportView({ data, setData, setView, athleteId }) {
                           <span className="flex items-center gap-2">
                             <span className="text-[15px] font-medium truncate">{c.name}</span>
                             {isTraining(c) && (
-                              <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-[#0A84FF]/15 text-[#0A84FF] shrink-0">Training</span>
+                              <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-[#0A84FF]/15 text-[#0A84FF] shrink-0">{t('nav.training')}</span>
                             )}
                           </span>
                           <span className="block text-[12px] text-[#8E8E93]">
-                            {t('n.exercises', { n: c.exercises.length })} · {c.kampfgerichte} {c.kampfgerichte === 1 ? 'Kampfgericht' : 'Kampfgerichte'} · Block {c.column}
+                            {t('n.exercises', { n: c.exercises.length })} · {t('n.panels', { n: c.kampfgerichte })} · {t('export.excelBlock', { x: c.column })}
                           </span>
                           {dup && (
                             <span className="block text-[12px] text-amber-600 dark:text-amber-400 mt-0.5">
-                              Schon vorhanden: gleicher Name am {formatDateShort(dup.date)}
+                              {t('import.sameName', { date: formatDateShort(dup.date) })}
                             </span>
                           )}
                         </span>
@@ -28466,7 +28434,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
               </IOSList>
               {skippedEmpty > 0 && (
                 <p className="text-[12px] text-[#8E8E93] px-2">
-                  {skippedEmpty} {skippedEmpty === 1 ? 'leerer Block' : 'leere Blöcke'} übersprungen (keine Abzüge eingetragen).
+                  {t('import.skipped', { n: skippedEmpty })}
                 </p>
               )}
             </div>
@@ -28479,7 +28447,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
           <div className="rounded-2xl p-2 bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur-xl border border-slate-200/60 dark:border-slate-800 shadow-[0_8px_24px_rgba(0,0,0,0.14)]">
             <button onClick={runImport} disabled={chosen.size === 0}
               className="w-full bg-[#FF9500] text-white disabled:opacity-40 px-5 py-3 rounded-xl font-semibold flex items-center gap-2 justify-center">
-              <Download size={18} /> {chosen.size === 0 ? 'Importieren' : `Importieren · ${chosen.size}`}
+              <Download size={18} /> {chosen.size === 0 ? t('pdfImport.importLabel') : t('pdfImport.importLabel') + ' · ' + chosen.size}
             </button>
           </div>
         </div>
@@ -28608,9 +28576,9 @@ function DualRange({ min, max, low, high, onChange, active, step = 0.1 }) {
 
 // Export-Formate: EINE Auswahl + EIN Knopf (statt drei Knöpfe untereinander).
 const EXPORT_FORMATS = [
-  { id: 'xlsm', label: 'Maute-Vorlage', ext: '.xlsm', hint: 'Offizielle Vorlage mit Diagrammen, Makros und allen Formeln — genau das, was du dem Trainer schickst.' },
-  { id: 'xlsx', label: 'Tabelle', ext: '.xlsx', hint: 'Schlichte Tabelle mit den Werten, ohne Formeln und Diagramme.' },
-  { id: 'csv', label: 'CSV', ext: '.csv', hint: 'Reine Textdatei — öffnet in Numbers, Excel und Google Sheets.' },
+  { id: 'xlsm', label: 'export.mauteLabel', ext: '.xlsm', hint: 'export.mauteHint' },
+  { id: 'xlsx', label: 'export.table', ext: '.xlsx', hint: 'export.tableHint' },
+  { id: 'csv', label: 'CSV', ext: '.csv', hint: 'export.csvHint' },
 ];
 function ExportWettkampf({ data, defaultName = '' }) {
   const { t } = useI18n();
@@ -28763,7 +28731,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
       const compsWithEx = selected.map(c => ({ ...c, exercises: exercisesFor(c) }));
       await exportMauteVorlage({ competitions: compsWithEx, athleteName: ath ? ath.name : '', filename: baseFilename() });
     } catch (e) {
-      setVorlageErr(e && e.message ? e.message : 'Export fehlgeschlagen');
+      setVorlageErr(e && e.message ? e.message : t('export.failed'));
     } finally {
       setVorlageBusy(false);
     }
@@ -28783,7 +28751,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
       <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4 space-y-3">
         {athletes.length > 0 && (
           <div>
-            <label className="text-xs font-medium text-slate-500 block mb-1.5">Sportler/Team</label>
+            <label className="text-xs font-medium text-slate-500 block mb-1.5">{t('detail.athleteTeam')}</label>
             <select value={athleteFilter} onChange={e => setAthleteFilter(e.target.value)}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500">
               <option value="">{t('export.allAthletes')}</option>
@@ -28800,21 +28768,20 @@ function ExportWettkampf({ data, defaultName = '' }) {
               <button key={f.id} onClick={() => setExportFormat(f.id)}
                 className={'flex-1 py-1.5 rounded-lg font-medium text-[13px] transition ' +
                   (exportFormat === f.id ? 'ios-seg-active' : 'text-[#3C3C43] active:opacity-70')}>
-                {f.label}
+                {t(f.label)}
               </button>
             ))}
           </div>
-          <p className="text-[12px] text-slate-500 mt-1.5 leading-snug">{fmt.hint}</p>
+          <p className="text-[12px] text-slate-500 mt-1.5 leading-snug">{t(fmt.hint)}</p>
           {/* Die Statistik hat keine Zeile für Fehler außerhalb der Übungen — offen sagen,
               wo sie landen, damit der Vergleich mit der App nachvollziehbar bleibt. */}
           <p className="text-[12px] text-slate-400 mt-1 leading-snug">
-            Abzüge vor der ersten und nach der letzten Übung haben in der Statistik keine
-            eigene Zeile — sie werden auf Übung 1 bzw. die letzte Übung angerechnet.
+            {t('export.edgeNote')}
           </p>
         </div>
 
         <div>
-          <label className="text-xs font-medium text-slate-500 block mb-1.5">Name (für den Dateinamen)</label>
+          <label className="text-xs font-medium text-slate-500 block mb-1.5">{t('export.nameLabel')}</label>
           <input value={fileLabel} onChange={e => setFileLabel(e.target.value)}
             placeholder={t('export.namePlaceholder')}
             className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500 text-[15px]" />
@@ -28824,7 +28791,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
 
       <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-medium text-slate-500">Wettkämpfe auswählen ({selected.length}/{filtered.length})</label>
+          <label className="text-xs font-medium text-slate-500">{t('export.pickComps', { ist: selected.length, all: filtered.length })}</label>
           {filtered.length > 0 && (
             <div className="flex gap-2 text-[13px] font-medium">
               <button onClick={() => setChosen(new Set(filtered.map(c => c.id)))} className="text-[#007AFF] active:opacity-60">{t('range.all')}</button>
@@ -28834,7 +28801,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
           )}
         </div>
         {filtered.length === 0 ? (
-          <p className="text-sm text-slate-500">Keine Wettkämpfe{ath ? ' für ' + ath.name : ''}.</p>
+          <p className="text-sm text-slate-500">{t('export.noComps')}{ath ? ' ' + t('common.forName', { name: ath.name }) : ''}</p>
         ) : (
           <div className="max-h-64 overflow-y-auto -mx-1 px-1 divide-y divide-slate-100">
             {filtered.map(c => {
@@ -28846,7 +28813,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
                     {on && <Check size={14} className="text-white" strokeWidth={3} />}
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[15px] text-slate-900 truncate">{c.name || 'Wettkampf'}</span>
+                    <span className="block text-[15px] text-slate-900 truncate">{c.name || t('nav.wettkampf')}</span>
                     <span className="block text-[12px] text-slate-500">{c.date ? formatDateShort(c.date) : '—'}</span>
                   </span>
                 </button>
@@ -28857,7 +28824,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
       </div>
 
       <div className="bg-slate-50 rounded-xl p-4 text-xs text-slate-600 space-y-1.5">
-        <div>Abwertungen werden als Gesamtsumme beider Kampfgerichte eingetragen (wie in der Maute-Anleitung).</div>
+        <div>{t('export.sumHint')}</div>
         <div className="text-slate-500">{t('export.limits')}</div>
       </div>
 
@@ -28872,9 +28839,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
                 className="w-full flex items-center gap-1.5 text-[12px] text-[#8E8E93] active:opacity-60">
                 <RefreshCw size={12} className="shrink-0" />
                 <span className="flex-1 text-left">
-                  {(layoutReport.replaced.length + layoutReport.displaced.length) === 1
-                    ? '1 Position mit Programmwechsel'
-                    : (layoutReport.replaced.length + layoutReport.displaced.length) + ' Positionen mit Programmwechsel'}
+                  {t('export.changes', { n: layoutReport.replaced.length + layoutReport.displaced.length })}
                 </span>
                 <ChevronRight size={12} className={'shrink-0 transition-transform ' + (showChanges ? 'rotate-90' : '')} />
               </button>
@@ -28882,13 +28847,13 @@ function ExportWettkampf({ data, defaultName = '' }) {
                 <div className="mt-1.5 pl-5 space-y-1">
                   {layoutReport.replaced.map((r, i) => (
                     <div key={'r' + i} className="text-[12px]">
-                      <span className="font-medium">Pos. {r.pos} · ab {r.since}</span>
+                      <span className="font-medium">{t('export.pos', { n: r.pos })} · {t('export.since', { date: r.since })}</span>
                       <span className="block text-[#8E8E93]">{r.from} → {r.to}</span>
                     </div>
                   ))}
                   {layoutReport.displaced.map((d, i) => (
                     <div key={'d' + i} className="text-[12px] text-[#8E8E93]">
-                      {d.name} · Pos. {d.pos} statt {d.wanted} (dort schon doppelt belegt)
+                      {d.name} · {t('export.displaced', { ist: d.pos, soll: d.wanted })}
                     </div>
                   ))}
                   <div className="text-[12px] text-[#C7C7CC]">
@@ -28900,7 +28865,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
           )}
           {layoutReport && layoutReport.dropped.length > 0 && (
             <div className="px-1 pb-2 text-[12px] text-amber-600">
-              {layoutReport.total} Übungen — {layoutReport.dropped.length} passen nicht mehr ins Blatt:
+              {t('export.dropped', { n: layoutReport.dropped.length })}
               {' ' + layoutReport.dropped.map(d => d.name).join(', ')}
             </div>
           )}
@@ -28908,9 +28873,9 @@ function ExportWettkampf({ data, defaultName = '' }) {
             disabled={selected.length === 0 || vorlageBusy}
             className="w-full bg-[#FF9500] text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-3 rounded-xl font-semibold flex items-center gap-2 justify-center active:scale-[0.99] transition">
             {vorlageBusy ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
-            {vorlageBusy ? 'Erstelle …'
-              : selected.length === 0 ? 'Exportieren'
-              : `Exportieren · ${selected.length} ${selected.length === 1 ? 'Wettkampf' : 'Wettkämpfe'}`}
+            {vorlageBusy ? t('export.busy')
+              : selected.length === 0 ? t('export.go')
+              : t('export.go') + ' · ' + t('n.competitions', { n: selected.length })}
           </button>
           {vorlageErr && <p className="text-[13px] text-rose-600 mt-2 text-center">{vorlageErr}</p>}
           {selected.length === 0 && (
@@ -28968,10 +28933,10 @@ function ExportTraining({ data }) {
     <div className="space-y-4">
       {athletes.length > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4">
-          <label className="text-xs font-medium text-slate-500 block mb-1.5">Sportler/Team</label>
+          <label className="text-xs font-medium text-slate-500 block mb-1.5">{t('detail.athleteTeam')}</label>
           <select value={athleteFilter} onChange={e => setAthleteFilter(e.target.value)}
             className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500">
-            <option value="">Alle Sportler/Teams</option>
+            <option value="">{t('detail.allAthletes')}</option>
             {athletes.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
@@ -28994,7 +28959,7 @@ function ExportTraining({ data }) {
         <button onClick={exportTrainingCSV}
           disabled={sessions.length === 0}
           className="w-full bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 rounded-xl font-semibold flex items-center gap-2 justify-center">
-          <Download size={18} /> CSV exportieren
+          <Download size={18} /> {t('export.csvGo')}
         </button>
 
         {sessions.length === 0 && (
@@ -29006,7 +28971,7 @@ function ExportTraining({ data }) {
 
       <div className="bg-slate-50 rounded-xl p-4 text-xs text-slate-600 space-y-1">
         <div><strong>{t('export.columns')}</strong> {t('export.csvColumns')}</div>
-        <div><strong>{t('export.oneRowPerSeries')}</strong> (für Pivot-Auswertungen in Excel/Numbers)</div>
+        <div><strong>{t('export.oneRowPerSeries')}</strong> {t('export.pivotHint')}</div>
       </div>
     </div>
   );
@@ -29292,7 +29257,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
         <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-bold truncate">{competition.name}</h1>
           <p className="text-slate-500 text-sm">
-            {formatDateLong(competition.date)}{competition.location ? ' · ' + competition.location : ''}
+            {datumLang(competition.date)}{competition.location ? ' · ' + competition.location : ''}
           </p>
         </div>
         {effProgram && (
@@ -29303,13 +29268,13 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
         )}
         {onEdit && (
           <button onClick={onEdit}
-            className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg" title="Bearbeiten">
+            className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg" title={t('common.edit')}>
             <Edit2 size={18} />
           </button>
         )}
         {onDelete && (
           <button onClick={onDelete}
-            className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg" title="Löschen">
+            className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg" title={t('common.delete')}>
             <Trash2 size={18} />
           </button>
         )}
@@ -29350,7 +29315,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
           {effProgram && (
             <div>
               <div className="text-xs text-slate-500">{t('detail.program')}</div>
-              <div className="font-medium truncate">{effProgram.name || 'Gespeichertes Programm'}</div>
+              <div className="font-medium truncate">{effProgram.name || t('detail.savedProgram')}</div>
             </div>
           )}
         </div>
@@ -29379,9 +29344,9 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
             // Ein Bogen für alle Kampfgerichte: Abzug gesamt, im Ergebnis ÷ Anzahl KG.
             <StatCard
               icon={BarChart3}
-              label={kgN > 1 ? 'Gesamt-Abzug' : 'Abzug'}
+              label={kgN > 1 ? t('editor.totalDeduction') : t('common.deduction')}
               value={zahlText(t1.abzugGesamt)}
-              sub={kgN > 1 ? '÷ ' + kgN + ' KG = ' + zahlText(t1.abzugGesamt / kgN) : 'Ausführung ' + zahlText(t1.abzugAusfuehrung) + ' · Schw. ' + zahlText(t1.abzugSchwierigkeit)}
+              sub={kgN > 1 ? t('detail.panelsMean', { n: kgN, x: zahlText(t1.abzugGesamt / kgN) }) : t('detail.execDiff', { a: zahlText(t1.abzugAusfuehrung), s: zahlText(t1.abzugSchwierigkeit) })}
               color="sky"
             />
           ) : kgRes.map((r, i) => (
@@ -29390,7 +29355,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
               icon={BarChart3}
               label={t('detail.kg1Score').replace('1', String(i + 1))}
               value={zahlText(r.ergebnis)}
-              sub={'Abzug ' + zahlText(r.abzugAusfuehrung) + ' · Schw. ' + zahlText(r.abzugSchwierigkeit)}
+              sub={t('detail.dedDiff', { a: zahlText(r.abzugAusfuehrung), s: zahlText(r.abzugSchwierigkeit) })}
               color={KG_COLORS[i]}
             />
           ))}
@@ -29406,11 +29371,11 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                 sub={ausPdf ? t('detail.fromPdfImport') : t('competition.scoreOnly')} color="orange" size="large" />
               {ref.kg1_ausgefahren != null && (
                 <StatCard icon={BarChart3} label={t('detail.kg1Score')} value={zahlText(ref.kg1_ausgefahren)}
-                  sub={ref.kg1_gesamt != null ? 'Abzug -' + zahlText(ref.kg1_gesamt) : ''} color="sky" />
+                  sub={ref.kg1_gesamt != null ? t('common.deduction') + ' −' + zahlText(ref.kg1_gesamt) : ''} color="sky" />
               )}
               {ref.kg2_ausgefahren != null && (
                 <StatCard icon={BarChart3} label={t('detail.kg2Score')} value={zahlText(ref.kg2_ausgefahren)}
-                  sub={ref.kg2_gesamt != null ? 'Abzug -' + zahlText(ref.kg2_gesamt) : ''} color="emerald" />
+                  sub={ref.kg2_gesamt != null ? t('common.deduction') + ' −' + zahlText(ref.kg2_gesamt) : ''} color="emerald" />
               )}
             </div>
             {ausPdf && <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 text-sm">⚠️ {t('detail.programMissing')}</div>}
@@ -29429,7 +29394,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
             <div className="space-y-2">
               <div className="text-[12px] uppercase tracking-wide text-slate-400 px-1 font-medium">{t('detail.perPanel')}</div>
               <SegmentedControl value={Math.min(activeTable, kgN)} onChange={setActiveTable}
-                options={Array.from({ length: kgN }, (_, i) => [i + 1, kgN > 2 ? 'KG ' + (i + 1) : t('detail.kg1Score').replace('1', String(i + 1))])} />
+                options={Array.from({ length: kgN }, (_, i) => [i + 1, kgN > 2 ? 'KG ' + (i + 1) : t('detail.kgN', { n: i + 1 })])} />
             </div>
           )}
 
@@ -29557,13 +29522,10 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
         {onEdit && (
           <button onClick={onEdit}
             className="flex-1 bg-slate-900 text-white px-4 py-3 rounded-xl font-medium flex items-center justify-center gap-2">
-            <Edit2 size={16} /> Bearbeiten
-          </button>
+            <Edit2 size={16} /> {t('common.edit')}</button>
         )}
         <button onClick={onBack}
-          className="flex-1 bg-white border border-slate-300 px-4 py-3 rounded-xl font-medium">
-          Zurück
-        </button>
+          className="flex-1 bg-white border border-slate-300 px-4 py-3 rounded-xl font-medium">{t('common.back')}</button>
       </div>
     </div>
   );
@@ -29685,7 +29647,7 @@ function LastNameModal({ firstName, onSaved, onLater }) {
     if (!canSave || busy) return;
     setBusy(true); setErr('');
     const { error } = await updateMyLastName(val.trim());
-    if (error) { setErr(error.message || 'Speichern fehlgeschlagen'); setBusy(false); return; }
+    if (error) { setErr(error.message || t('fb.saveFailed')); setBusy(false); return; }
     onSaved(val.trim());
   };
 
@@ -29698,11 +29660,10 @@ function LastNameModal({ firstName, onSaved, onLater }) {
               <User size={22} className="text-[#FF9500]" />
             </div>
             <h3 className="font-semibold text-[17px] mb-1">
-              {firstName ? `Hallo ${firstName}! 👋` : 'Kurz noch dein Nachname'}
+              {firstName ? t('settings.lastNameHello', { name: firstName }) + ' 👋' : t('settings.lastNameAsk')}
             </h3>
             <p className="text-[13px] text-[#3C3C43] dark:text-slate-300 leading-snug">
-              {t('settings.addOnce')} <strong>{t('settings.lastNameWord')}</strong>. Angesprochen wirst
-              du weiterhin nur mit deinem Vornamen — der Nachname liegt nur in den Daten.
+              {t('settings.addOnce')} <strong>{t('settings.lastNameWord')}</strong>. {t('settings.lastNameWhy')}
             </p>
           </div>
           <div className="px-5 pb-2">
@@ -29717,7 +29678,7 @@ function LastNameModal({ firstName, onSaved, onLater }) {
           <div className="border-t border-[#C6C6C8]/40 mt-1" />
           <button onClick={save} disabled={!canSave || busy}
             className="w-full py-3.5 text-[17px] text-[#007AFF] font-semibold active:bg-[#D1D1D6]/40 transition disabled:opacity-40">
-            {busy ? '…' : 'Speichern'}
+            {busy ? '…' : t('common.save')}
           </button>
         </div>
         <div className="bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-xl rounded-2xl overflow-hidden mt-2">
@@ -29745,7 +29706,7 @@ function ClubModal({ firstName, onSaved, onLater }) {
     if (!canSave || busy) return;
     setBusy(true); setErr('');
     const { error } = await updateMyClub(val.trim());
-    if (error) { setErr(error.message || 'Speichern fehlgeschlagen'); setBusy(false); return; }
+    if (error) { setErr(error.message || t('fb.saveFailed')); setBusy(false); return; }
     // Crowdsource (best effort, blockiert das Schließen nicht).
     try { recordClubEntry(val.trim(), [...CLUBS.map(c => c.name), ...suggestions.map(c => c.name)]); } catch { /* egal */ }
     onSaved(val.trim());
@@ -29775,7 +29736,7 @@ function ClubModal({ firstName, onSaved, onLater }) {
           <div className="border-t border-[#C6C6C8]/40 mt-1" />
           <button onClick={save} disabled={!canSave || busy}
             className="w-full py-3.5 text-[17px] text-[#007AFF] font-semibold active:bg-[#D1D1D6]/40 transition disabled:opacity-40">
-            {busy ? '…' : 'Speichern'}
+            {busy ? '…' : t('common.save')}
           </button>
         </div>
         <div className="bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-xl rounded-2xl overflow-hidden mt-2">

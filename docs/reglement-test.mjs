@@ -206,6 +206,13 @@ pruefe('ein Übergang als letzte Übung bleibt im Programm ein Fehler',
        validateProgram({ discipline: '2er', exercises: [{ code: '2001a' }, { code: '2236a' }] }, {})
          .errors.some(f => f.rule === 'follow_up'));
 
+// ── Jede Meldung hat einen Text in der Sprache der App und die Zahlen dazu
+const woerter = fs.readFileSync(path.join(REPO, 'src/lib/i18n.jsx'), 'utf8');
+const { REGEL_TEXT, REGEL_ARTIKEL } = await import(tmp);
+pruefe('jede Regel hat einen Text in 8 Sprachen', [...Object.keys(REGEL_ARTIKEL), 'underfilled'].every(r => REGEL_TEXT[r] && woerter.split(`'${REGEL_TEXT[r]}':`).length === 9));
+const vierzig = validateProgram({ discipline: '2er', exercises: Array.from({ length: 40 }, () => ({ code: '2001a' })) }, {}).errors;
+pruefe('die Zahlen stehen dabei', vierzig.find(f => f.rule === 'count_max')?.werte?.n === 40 && vierzig.find(f => f.rule === 'duplicate_stem')?.werte?.nr === '2001');
+
 // ── Schreibfehler des Reglements
 console.log('\nSuche — die vier Verschreiber in den Übungstabellen');
 const jsx = fs.readFileSync(path.join(REPO, 'src/ArtCycCoach.jsx'), 'utf8');

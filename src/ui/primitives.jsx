@@ -5,6 +5,7 @@
 // =============================================================
 import { useState, useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { useI18n } from '../lib/i18n.jsx';
 import { STATUS, TONE } from './tokens';
 
 // iOS Segmented Control — vereinheitlicht Zeitraum/Modus/Variante.
@@ -124,10 +125,11 @@ export function StatusLegendToggle({ active, onClick, color, label, fixed = fals
 // nächstliegenden Messpunkt ein, zeigt Quote + Datum und gibt eine kurze Vibration —
 // dasselbe Verhalten wie der Wettkampf-Verlauf auf dem Dashboard (und nativ).
 export function TrendChart({ comp, is3 = false, showHit = false, showDanger = false, labelFor }) {
+  const { t } = useI18n();
   const [sel, setSel] = useState(null);
   const lastSel = useRef(null);
   if (!comp || comp.length < 2) {
-    return <div className="text-[13px] text-slate-400 py-6 text-center">Zu wenig Daten für diesen Zeitraum.</div>;
+    return <div className="text-[13px] text-slate-400 py-6 text-center">{t('stats.tooLittleData')}</div>;
   }
   const W = 320, H = 110, P = 8;
   const xs = (i) => P + (i * (W - 2 * P)) / (comp.length - 1);
@@ -214,15 +216,16 @@ export function TrendChart({ comp, is3 = false, showHit = false, showDanger = fa
 // Hero-KPI — eine dominante Kennzahl. A/B: 'number' (Default) | 'ring'.
 // Zahl bleibt in beiden Varianten primär lesbar; Ring tritt semantisch zurück.
 export function HeroKPI({
-  eyebrow = 'Erfolgsquote', value, unit = '%', totalLine, delta, deltaLabel = '4 Wochen',
+  eyebrow, value, unit = '%', totalLine, delta,
   footerLeft, footerRight, variant = 'number', onVariantChange,
 }) {
+  const { t } = useI18n();
   const v = value || 0;
   const R = 56, C = 2 * Math.PI * R, ringOffset = C * (1 - v / 100);
   const deltaChip = delta == null ? null : (
     <span className={'inline-flex items-center gap-1 text-[12px] font-semibold px-2 py-1 rounded-full tabular-nums ' +
       (delta > 0 ? 'bg-emerald-50 text-emerald-700' : delta < 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500')}>
-      {delta > 0 ? '↑' : delta < 0 ? '↓' : '·'} {delta > 0 ? '+' : delta < 0 ? '−' : ''}{Math.abs(delta)} % · ggü. {deltaLabel} davor
+      {delta > 0 ? '↑' : delta < 0 ? '↓' : '·'} {delta > 0 ? '+' : delta < 0 ? '−' : ''}{Math.abs(delta)} % · {t('exercise.vsPrevPeriod')}
     </span>
   );
   const footer = (footerLeft || footerRight) && (
@@ -236,7 +239,7 @@ export function HeroKPI({
       <div className="flex items-center justify-between gap-2">
         <div className="text-[12px] font-semibold uppercase tracking-wider text-emerald-600">{eyebrow}</div>
         {onVariantChange && (
-          <SegmentedControl compact value={variant} onChange={onVariantChange} options={[['number', 'Zahl'], ['ring', 'Ring']]} />
+          <SegmentedControl compact value={variant} onChange={onVariantChange} options={[['number', t('exercise.showNumber')], ['ring', t('exercise.showRing')]]} />
         )}
       </div>
       {variant === 'ring' ? (
