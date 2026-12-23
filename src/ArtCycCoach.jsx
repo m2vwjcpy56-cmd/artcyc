@@ -3241,7 +3241,7 @@ function generateExerciseInsight(exercise, sessions, t, programs, competitions) 
     // 1) Volumen-Headline
     if (months && months >= 3)      lines.push(t('aiInsight.volumeMonths', { months, sessions: exSessions.length, total, rate }));
     else if (weeks && weeks >= 3)   lines.push(t('aiInsight.volumeLong',   { weeks,  sessions: exSessions.length, total, rate }));
-    else                             lines.push(t('aiInsight.volumeShort',  { sessions: exSessions.length, total, rate }));
+    else                             lines.push(t('aiInsight.volumeShort',  { sessions: t('n.sessions', { n: exSessions.length }), total: t('n.attempts', { n: total }), rate }));
 
     // 2) Quote-Einordnung
     if      (rate >= 85) lines.push(t('aiInsight.rateExcellent'));
@@ -3305,7 +3305,7 @@ function generateExerciseInsight(exercise, sessions, t, programs, competitions) 
   }
 
   // ─── Mittel-Range (10–29 Versuche) — 1–2 Zeilen ───
-  const lines = [t('aiInsight.volumeShort', { sessions: exSessions.length, total, rate })];
+  const lines = [t('aiInsight.volumeShort', { sessions: t('n.sessions', { n: exSessions.length }), total: t('n.attempts', { n: total }), rate })];
   if      (rate >= 85) lines.push(t('aiInsight.rateExcellent'));
   else if (rate >= 70) lines.push(t('aiInsight.rateGood'));
   else if (rate < 50)  lines.push(t('aiInsight.rateLow'));
@@ -4296,7 +4296,7 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
       athleteId,
     };
     setData({ ...data, sessions: [...(data.sessions || []), newSession] });
-    return '✓ Session angelegt: ' + (ex ? ex.name : 'Übung') + ' · ' + entries.length + ' Versuche (' + succ + ' geklappt)' + ropeTag;
+    return '✓ Session angelegt: ' + (ex ? ex.name : 'Übung') + ' · ' + t('n.attempts', { n: entries.length }) + ' (' + t('n.made', { n: succ }) + ')' + ropeTag;
   }
   if (data._isReadOnly && ['propose_update_session', 'propose_bulk_update_sessions', 'propose_delete_session'].includes(action.tool)) {
     return '⚠ Die Trainings dieses Sportlers kannst du nur ansehen.';
@@ -7603,9 +7603,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
           steht, wie groß die Gruppe ist, nicht von wem die Einladung kommt. */}
       <p className="text-[15px] text-[#8E8E93] leading-snug">
         {gruppenCode
-          ? t('group.linkIntro')
-              .replace('{group}', info.group || '')
-              .replace('{n}', info.members ?? 0)
+          ? t('group.linkIntro', { group: info.group || '', n: info.members ?? 0 })
           : (info.inviter
               ? t('invite.intro').replace('{inviter}', info.inviter)
               : t('invite.introNoName')
@@ -8588,7 +8586,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
 
         {/* OVERVIEW — Cockpit: mehrere starke Infos (Training + Wettkampf gemeinsam) */}
         <div className="grid grid-cols-2 gap-3">
-          <MetricCard accent="sky" icon={Dumbbell} label={t('dashboard.sessions')} value={String(trainStats.totalSessions)} sub={trainStats.distinctDays + ' ' + t('dashboard.trainingDays')} />
+          <MetricCard accent="sky" icon={Dumbbell} label={t('dashboard.sessions')} value={String(trainStats.totalSessions)} sub={t('n.trainingDays', { n: trainStats.distinctDays })} />
           <MetricCard accent="emerald" icon={Activity} label={t('training.currentStreak')} value={streak > 0 ? streak + (streak === 1 ? t('common.week') : t('common.weeks')) : '—'} sub={streak > 0 ? t('dashboard.inARow') : t('dashboard.noStreak')} />
           {/* Wettkampf-Paar bewusst nebeneinander (gleiche Bedeutung) */}
           <MetricCard accent="violet" icon={Calendar} label={t('dashboard.lastCompetition')} value={compStats.last ? compStats.last.final.toFixed(2) : '—'} sub={compStats.last ? formatDateShort(compStats.last.competition.date) : '–'} />
@@ -8678,9 +8676,9 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
                   die Höhe eine Form ohne Maßstab. */}
               <div className="flex items-center gap-1.5 text-[11px] text-[#8E8E93] tabular-nums">
                 <span className="inline-block w-2.5 h-[7px] rounded-sm bg-[#8E8E93]/45 shrink-0" />
-                Versuche · 0–{maxAtt}
+                {t('detail.attempts')} · 0–{maxAtt}
               </div>
-              <div className="text-[12px] text-[#8E8E93] tabular-nums">{trainEx ? trainEx.sessions : 0} Sessions · {totalAttempts} Versuche{avg != null ? ' · Ø ' + avg + ' %' : ''}</div>
+              <div className="text-[12px] text-[#8E8E93] tabular-nums">{t('n.sessions', { n: trainEx ? trainEx.sessions : 0 })} · {t('n.attempts', { n: totalAttempts })}{avg != null ? ' · Ø ' + avg + ' %' : ''}</div>
             </div>
           );
         })()}
@@ -8732,7 +8730,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
                 {neglected.slice(0, 6).map(({ ex, days }) => (
                   <button key={ex.id} onClick={() => onErfassen(ex.id)} className="w-full text-left px-3 py-2.5 flex items-center justify-between gap-3 border-b border-slate-100 last:border-0 active:opacity-60">
                     <span className="text-[15px] font-medium truncate">{localizedExerciseName(ex)}</span>
-                    <span className="text-[13px] text-slate-900 dark:text-white font-semibold tabular-nums shrink-0">{days} Tage</span>
+                    <span className="text-[13px] text-slate-900 dark:text-white font-semibold tabular-nums shrink-0">{t('n.days', { n: days })}</span>
                   </button>
                 ))}
               </div>
@@ -8854,7 +8852,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
               <button key={ex.id} onClick={() => onErfassen(ex.id)}
                 className="w-full text-left px-4 py-3 flex items-center justify-between gap-3 border-b border-slate-100 dark:border-white/10 last:border-0 active:bg-slate-50 dark:active:bg-white/10 transition">
                 <span className="text-[15px] font-medium truncate">{localizedExerciseName(ex)}</span>
-                <span className="text-[13px] text-slate-900 dark:text-white font-semibold tabular-nums shrink-0">{days} Tage</span>
+                <span className="text-[13px] text-slate-900 dark:text-white font-semibold tabular-nums shrink-0">{t('n.days', { n: days })}</span>
               </button>
             ))}
           </div>
@@ -8981,7 +8979,7 @@ function DeductionTrendChart({ series }) {
       </svg>
       <div className="flex justify-between text-[11px] text-slate-400 px-1 mt-1 tabular-nums">
         <span>{jahr(series[0].date)}</span>
-        <span>{series.length} Wettkämpfe · Ø {fest(vals.reduce((a, b) => a + b, 0) / vals.length)}</span>
+        <span>{t('n.competitions', { n: series.length })} · Ø {fest(vals.reduce((a, b) => a + b, 0) / vals.length)}</span>
         <span>{jahr(series[series.length - 1].date)}</span>
       </div>
     </div>
@@ -9121,7 +9119,7 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
         <div className="flex justify-between text-[10px] text-slate-400 mt-1 px-2">
           <span>{formatDateShort(svgPoints[0].date)}</span>
           <span className="text-slate-500 font-medium">
-            {points.length} Wettkämpfe · Bestleistung {Math.max(...points.map(p => p.final)).toFixed(2)}
+            {t('n.competitions', { n: points.length })} · {t('n.best', { p: Math.max(...points.map(p => p.final)).toFixed(2) })}
           </span>
           <span>{formatDateShort(svgPoints[svgPoints.length - 1].date)}</span>
         </div>
@@ -9222,7 +9220,7 @@ function TrainingHeatmap({ sessions }) {
         <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">
           {t('dashboard.trainingActivity')}
         </div>
-        <span className="text-[12px] text-[#8E8E93]">{t('dashboard.activityFooter', { n: totalDaysActive, series: totalSeries })}</span>
+        <span className="text-[12px] text-[#8E8E93]">{t('n.days', { n: totalDaysActive }) + ' · ' + t('n.series', { n: totalSeries })}</span>
       </div>
       <div className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4 overflow-x-auto" data-no-swipe="true">
         <svg width={W} height={H} style={{ minWidth: W }}>
@@ -9247,7 +9245,7 @@ function TrainingHeatmap({ sessions }) {
                 opacity={day.future ? 0.3 : 1}
                 stroke={day.future ? '#E5E5EA' : 'none'}
                 strokeWidth={day.future ? 1 : 0}>
-                <title>{day.date}{day.entries > 0 ? ' — ' + day.sessions + ' Session(s), ' + day.entries + ' Versuche' : ''}</title>
+                <title>{day.date}{day.entries > 0 ? ' — ' + t('n.sessions', { n: day.sessions }) + ', ' + t('n.attempts', { n: day.entries }) : ''}</title>
               </rect>
             ))
           )}
@@ -9395,7 +9393,7 @@ function ExerciseStatsCard({ ex, total, success, fail, third, rate, riskRate, se
             )}
           </div>
           <div className="text-xs text-slate-500 mt-0.5">
-            {sessions} Sessions · {total} Versuche
+            {t('n.sessions', { n: sessions })} · {t('n.attempts', { n: total })}
           </div>
         </div>
         <div className="text-right shrink-0">
@@ -9809,7 +9807,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           <div className="text-xs text-slate-500 mt-0.5">
             {/* Uhrzeit in der Schreibweise des Browsers (24 h oder am/pm) statt fest
                 deutsch mit „Uhr" — so steht in beiden Apps dasselbe. */}
-            {formatDateShort(s.date)}{s.created ? ' · ' + new Date(s.created).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''} · {total} Versuche
+            {formatDateShort(s.date)}{s.created ? ' · ' + new Date(s.created).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''} · {t('n.attempts', { n: total })}
           </div>
           {s.notes && (
             <div className="text-xs text-slate-500 italic mt-1 line-clamp-1 border-l-2 border-amber-200 pl-2">
@@ -9852,7 +9850,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           <div className="min-w-0 flex-1">
             <div className="font-medium text-[15px] truncate">{g.exerciseName}</div>
             <div className="text-[12px] text-[#8E8E93] mt-0.5">
-              {g.items.length} Sessions · {g.totalEntries} Versuche · zuletzt {formatDateShort(g.lastDate)}
+              {t('n.sessions', { n: g.items.length })} · {t('n.attempts', { n: g.totalEntries })} · {t('n.last', { date: formatDateShort(g.lastDate) })}
             </div>
           </div>
           <div className={'font-semibold text-[17px] ' + rateColor}>{quoteText(rate)}</div>
@@ -10130,7 +10128,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                     {dayHeading(day.date)}
                   </div>
                   <div className="text-[11px] text-[#8E8E93] tabular-nums">
-                    {day.items.length} Sessions · {attempts} Versuche
+                    {t('n.sessions', { n: day.items.length })} · {t('n.attempts', { n: attempts })}
                   </div>
                 </div>
                 <div className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden">
@@ -10148,7 +10146,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                             )}
                           </div>
                           <div className="text-[12px] text-[#8E8E93] mt-0.5 tabular-nums">
-                            {agg.attempts} Versuche · {agg.success} geklappt
+                            {t('n.attempts', { n: agg.attempts })} · {t('n.made', { n: agg.success })}
                           </div>
                         </div>
                         <span className={'text-[17px] font-semibold tabular-nums shrink-0 ' + rc}>{quoteText(agg.rate)}</span>
@@ -10174,7 +10172,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           {dayGroups.length > RECENT_DAYS && (
             <button onClick={() => setShowAllDays(v => !v)}
               className="w-full py-2.5 text-[14px] font-medium text-[#FF9500] active:opacity-60">
-              {showAllDays ? 'Nur letzte Trainingstage' : `Alle Trainings anzeigen (${dayGroups.length} Tage)`}
+              {showAllDays ? t('training.showRecentDays') : t('training.showAllDays') + ' (' + t('n.days', { n: dayGroups.length }) + ')'}
             </button>
           )}
         </div>
@@ -10549,7 +10547,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                 sub={t('training.runs')} subLines={2} />
             </div>
             <p className="px-1 text-[12px] text-[#8E8E93]">
-              {trainTopStats.sessionCount} Sessions · {trainTopStats.exCount} {t('nav.uebungen')} {t('stats.trained')}
+              {t('n.sessions', { n: trainTopStats.sessionCount })} · {t('n.exercises', { n: trainTopStats.exCount })} {t('stats.trained')}
             </p>
           </>);
         })()}
@@ -10587,7 +10585,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                 </div>}>
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-medium text-[15px] truncate">{exerciseGroupName(g.rows[0].ex)}</span>
-                  <IOSTag color="blue">{g.rows.length} Varianten</IOSTag>
+                  <IOSTag color="blue">{t('n.variants', { n: g.rows.length })}</IOSTag>
                 </div>
                 <div className="text-[13px] text-[#8E8E93] mt-1 flex items-center gap-3 tabular-nums">
                   {sessions > 0 && <span className="inline-flex items-center gap-1"><Dumbbell size={13} strokeWidth={2} /> {sessions}</span>}
@@ -10602,7 +10600,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
             }
           }
           return (
-            <IOSList header={'Übungen (' + groups.length + ')'} footer="Quote = letzte 4 Wochen, Pfeil = Trend zu den 4 Wochen davor. Gedämpfte Werte sind die Gesamtquote (länger nicht trainiert). Varianten sind gebündelt — tippen zum Aufklappen.">
+            <IOSList header={t('exercises.countHeading', { n: groups.length })} footer="Quote = letzte 4 Wochen, Pfeil = Trend zu den 4 Wochen davor. Gedämpfte Werte sind die Gesamtquote (länger nicht trainiert). Varianten sind gebündelt — tippen zum Aufklappen.">
               {els}
             </IOSList>
           );
@@ -10625,7 +10623,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         {/* VERLAUF — Rohdaten erst auf Wunsch (Disclosure) */}
         {totalCount > 0 && (
           <div className="card-surface rounded-[22px] p-4 space-y-3">
-            <DisclosureToggle open={histOpen} onToggle={() => setHistOpen(v => !v)} labelOpen="Verlauf ausblenden" labelClosed={`Verlauf anzeigen (${totalCount} Sessions)`} />
+            <DisclosureToggle open={histOpen} onToggle={() => setHistOpen(v => !v)} labelOpen={t('training.hideHistory')} labelClosed={t('training.showHistory') + ' (' + t('n.sessions', { n: totalCount }) + ')'} />
             {histOpen && (
               <div className="space-y-3">
                 <div className="relative">
@@ -10999,7 +10997,7 @@ function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
 
           {/* Entries — identisches 3-Spalten-Layout wie in Erfassen */}
           <div>
-            <label className="text-sm font-medium block mb-2">Versuche · {entries.length}</label>
+            <label className="text-sm font-medium block mb-2">{t('detail.attempts')} · {entries.length}</label>
             {/* Reihenfolge wie an der Übung eingestellt — eine dritte Kategorie
                 ist nicht immer eine Zwischenstufe. */}
             <div className={'grid gap-3 mb-3 ' + (use3 ? 'grid-cols-3' : 'grid-cols-2')}>
@@ -11860,7 +11858,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                     trailing={<ChevronRight size={18} className="text-[#C7C7CC]" />}>
                     <div className="min-w-0">
                       <div className="text-[15px] font-medium truncate">{p.name}</div>
-                      <div className="text-[12px] text-slate-400">{(p.items || []).length} Einträge</div>
+                      <div className="text-[12px] text-slate-400">{t('n.entries', { n: (p.items || []).length })}</div>
                     </div>
                   </IOSListRow>
                 ))}
@@ -13637,7 +13635,7 @@ function calcGoalProgress(goal, sessions) {
 /// Spiegelt `GoalStrip` in GoalViews.swift; Marken-Logik wie in `GoalCard`.
 function GoalStrip({ goal, exercise, progress }) {
   const { t } = useI18n();
-  const zahl = (n, key) => t(n === 1 ? key + 'One' : key, { n });
+  const zahl = (n, key) => t(key, { n });
   const restText = goal.achieved_at ? t('goal.achieved')
     : progress.daysLeft === 0 ? t('goal.dueToday')
     : progress.daysLeft < 0 ? zahl(-progress.daysLeft, 'goal.overdue')
@@ -13778,7 +13776,7 @@ function GoalCard({ goal, titel, exercise, sessions, readOnly, onEdit }) {
     try { return new Date(iso).toLocaleDateString(lang === 'de' ? 'de-DE' : undefined,
       { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return iso; }
   };
-  const zahl = (n, key) => t(n === 1 ? key + 'One' : key, { n });
+  const zahl = (n, key) => t(key, { n });
 
   const planSatz = progress.rate == null ? null
     : progress.deltaToPlan == null ? null
@@ -13792,7 +13790,7 @@ function GoalCard({ goal, titel, exercise, sessions, readOnly, onEdit }) {
     : zahl(progress.daysLeft, 'goal.daysLeft');
 
   const erfolgLbl = exercise.success_label || t('log.success');
-  const mittelLbl = exercise.third_label || t('log.mid');
+  const mittelLbl = exercise.third_label || t('exercise.thirdDefault');
   const bedingungen = [
     goal.counting === 'lenient'
       ? t('goal.countLenient', { erfolg: erfolgLbl, mittel: mittelLbl })
@@ -13896,7 +13894,7 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, platz = null
   // Die eigenen Namen der Uebung statt „streng"/„mild" — „Geklappt und Getroffen"
   // erklaert sich von selbst.
   const erfolgLbl = exercise.success_label || t('log.success');
-  const mittelLbl = exercise.third_label || t('log.mid');
+  const mittelLbl = exercise.third_label || t('exercise.thirdDefault');
   const jetzt = goalWindowRate(sessions, exercise.id, lenient, rope).rate;
 
   const speichern = async () => {
@@ -15096,7 +15094,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       ) : (
         // Eine Zeile je Übung, zuletzt Besprochenes oben. Antippen öffnet die
         // Übung mit ihrem eigenen Zeitstrahl.
-        <IOSList header={t('ov.exerciseCount').replace('{n}', bloecke.length)}>
+        <IOSList header={t('n.exercises', { n: bloecke.length })}>
           {bloecke.map(b => (
             <button key={b.key} onClick={() => setUebungOffen(b.key)}
               className="w-full text-left px-4 py-3 active:opacity-60 flex items-center gap-3">
@@ -17611,7 +17609,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
           ) : (<>
             {/* 02 — HERO: eine dominante KPI (A/B: Zahl Default, Ring optional) */}
             <HeroKPI value={rate} delta={delta} deltaLabel={periodLabel} variant={kpiVariant} onVariantChange={changeKpi} eyebrow="Trainings-Erfolgsquote"
-              totalLine={`${vm.totalSuccess} / ${vm.totalAttempts} Versuche${kpiVariant === 'number' ? ' · ' + periodLabel : ''}`}
+              totalLine={`${vm.totalSuccess} / ${t('n.attempts', { n: vm.totalAttempts })}${kpiVariant === 'number' ? ' · ' + periodLabel : ''}`}
               footerLeft={`Zuletzt ${formatDateShort(vm.lastSessionDate)}`}
               footerRight={`${vm.lastSessionRate} %${kpiVariant === 'number' ? ' · ' + vm.lastSessionFraction : ''}`} />
 
@@ -17619,7 +17617,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
             <div className="grid grid-cols-3 gap-3">
               <MetricCard label={t('exercise.lastSession')} value={vm.lastSessionRate + ' %'} sub={vm.lastSessionFraction} />
               <MetricCard label="4 Wochen" value={vm.successRateLast4Weeks == null ? '—' : vm.successRateLast4Weeks + ' %'} sub="Erfolg" />
-              <MetricCard label="Sessions" value={String(vm.sessionsCount)} sub={vm.totalAttempts + ' Vers.'} />
+              <MetricCard label={t('dashboard.sessions')} value={String(vm.sessionsCount)} sub={t('n.attempts', { n: vm.totalAttempts })} />
             </div>
 
             {/* 04 — BREAKDOWN (Geklappt stark · Getroffen mittel · Gefährlich dezent) */}
@@ -17889,7 +17887,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
               {importStatus === 'error' && <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-sm text-rose-900">✗ {importMsg}</div>}
               {importStatus === 'preview' && importPreview && (
                 <div className="bg-slate-50 rounded-xl p-3 space-y-2">
-                  <div className="text-sm">✓ <strong>{importPreview.sessions.length} Sessions</strong> erkannt ({importPreview.sessions[0]?.date} – {importPreview.sessions[importPreview.sessions.length - 1]?.date}).</div>
+                  <div className="text-sm">✓ <strong>{t('n.sessions', { n: importPreview.sessions.length })}</strong> erkannt ({importPreview.sessions[0]?.date} – {importPreview.sessions[importPreview.sessions.length - 1]?.date}).</div>
                   <div className="flex gap-2 pt-1 flex-wrap">
                     <button onClick={() => {
                       const existing = (data.sessions || []).filter(s => s.exerciseId !== exercise.id);
@@ -18404,7 +18402,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
               {importStatus === 'error' && <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-sm text-rose-900">✗ {importMsg}</div>}
               {importStatus === 'preview' && importPreview && (
                 <div className="bg-slate-50 rounded-xl p-3 space-y-2">
-                  <div className="text-sm">✓ <strong>{importPreview.sessions.length} Sessions</strong> erkannt ({importPreview.sessions[0]?.date} – {importPreview.sessions[importPreview.sessions.length - 1]?.date}).</div>
+                  <div className="text-sm">✓ <strong>{t('n.sessions', { n: importPreview.sessions.length })}</strong> erkannt ({importPreview.sessions[0]?.date} – {importPreview.sessions[importPreview.sessions.length - 1]?.date}).</div>
                   <div className="flex gap-2 pt-1 flex-wrap">
                     <button onClick={() => {
                       const existing = (data.sessions || []).filter(s => s.exerciseId !== exercise.id);
@@ -18789,12 +18787,12 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
               </select>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <MetricCard accent="amber" icon={Trophy} label={t('stats.avgCompetition')} value={statFmt(statAvg(statWk))} sub={statWk.length + ' Wettkämpfe'} />
-              <MetricCard accent="sky" icon={Dumbbell} label={t('stats.avgTraining')} value={statFmt(statAvg(statTr))} sub={statTr.length + ' Trainings'} />
+              <MetricCard accent="amber" icon={Trophy} label={t('stats.avgCompetition')} value={statFmt(statAvg(statWk))} sub={t('n.competitions', { n: statWk.length })} />
+              <MetricCard accent="sky" icon={Dumbbell} label={t('stats.avgTraining')} value={statFmt(statAvg(statTr))} sub={t('n.trainings', { n: statTr.length })} />
               <MetricCard accent="violet" icon={TrendingUp} label={t('stats.avgDeduction')} value={statFmt(statAvg(statDeds))} sub={t('common.perCompetition')} />
               <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={statWk.length ? Math.max(...statWk).toFixed(2) : '—'} sub={t('common.points')} />
               <MetricCard accent="sky" icon={Dumbbell} label="Sessions" value={String(statSessions.length)} sub={t('common.inPeriod')} />
-              <MetricCard accent="emerald" icon={Activity} label={t('common.series')} value={statStreak > 0 ? String(statStreak) : '—'} sub={statStreak === 1 ? 'Woche' : 'Wochen'} />
+              <MetricCard accent="emerald" icon={Activity} label={t('common.series')} value={statStreak > 0 ? String(statStreak) : '—'} sub={t(statStreak === 1 ? 'common.week' : 'common.weeks').trim()} />
             </div>
             {/* Wettkampf vs. Training — die Zeile, die nativ unter den Kacheln steht. */}
             {statWk.length > 0 && statTr.length > 0 && (() => {
@@ -19658,7 +19656,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
           <option value="name">{t('prog.sort.name')}</option>
         </select>
         <span className="text-xs text-slate-400 tabular-nums">
-          {t('prog.filterCount', { n: filtered.length })}
+          {t('n.exercises', { n: filtered.length })}
         </span>
       </div>
       {kontiStand.length > 0 && (
@@ -19815,7 +19813,7 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
             {t('common.cancel')}
           </button>
         </div>
-        <div className="text-[12px] text-slate-400 mt-1.5 px-0.5 tabular-nums">{filtered.length} Übungen im Reglement</div>
+        <div className="text-[12px] text-slate-400 mt-1.5 px-0.5 tabular-nums">{t('n.exercisesInRules', { n: filtered.length })}</div>
       </div>
 
       {/* Gruppierte Liste — alle Reglement-Übungen */}
@@ -20073,7 +20071,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
                 <div className="min-w-0">
                   <div className="text-[15px] font-medium truncate">{p.name || '—'}</div>
                   <div className="text-[12px] text-[#8E8E93]">
-                    {t('block.exCount', { n: (p.exercises || []).length })}
+                    {t('n.exercises', { n: (p.exercises || []).length })}
                   </div>
                 </div>
               </IOSListRow>
@@ -20486,7 +20484,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
                       {/* Ein frei gebauter Block hat kein Programm über sich —
                           dort stünde sonst sein eigener Name zweimal. */}
                       {[(istBlockHuelle(p) ? t('block.freeform') : (p.name || '')),
-                        t('block.exCount', { n: (b.codes || []).length })]
+                        t('n.exercises', { n: (b.codes || []).length })]
                         .filter(Boolean).join(' · ')}
                     </div>
                   </div>
@@ -21455,7 +21453,7 @@ function TrainingWahl({ data, selectedAthleteId = null, onUebung, onBlock, onDon
           <div className="text-[15px] truncate">{paar.block.name || t('block.ofBlock')}</div>
           <div className="text-[12px] text-[#8E8E93] truncate">
             {[(istBlockHuelle(paar.programm) ? t('block.freeform') : (paar.programm.name || '')),
-              t('block.exCount', { n: (paar.block.codes || []).length })]
+              t('n.exercises', { n: (paar.block.codes || []).length })]
               .filter(Boolean).join(' · ')}
           </div>
         </div>
@@ -22225,7 +22223,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
         }>
         <div className="font-medium text-[15px] text-[#000]">{p.name}</div>
         <div className="text-[13px] text-[#8E8E93] mt-0.5">
-          {p.discipline || '—'} · {(p.exercises || []).length} Übungen · {total.toFixed(2)} Pkt
+          {p.discipline || '—'} · {t('n.exercises', { n: (p.exercises || []).length })} · {total.toFixed(2)} {t('common.pts')}
         </div>
         <div className="text-[12px] text-[#8E8E93] mt-0.5">{lastUsedLine(p.id)}</div>
       </IOSListRow>
@@ -22278,10 +22276,10 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
           <div className="min-w-0">
             <div className="text-[15px] font-semibold text-[#000]">{t('exercises.cleanDuplicates')}</div>
             <div className="text-[13px] text-[#8E8E93] mt-0.5 leading-snug">
-              {dupInfo.programsRemoved > 0 && `${dupInfo.programsRemoved} doppelte Programme`}
+              {dupInfo.programsRemoved > 0 && t('exercises.dupPrograms', { n: dupInfo.programsRemoved })}
               {dupInfo.programsRemoved > 0 && dupInfo.exercisesRemoved > 0 && ' · '}
-              {dupInfo.exercisesRemoved > 0 && `${dupInfo.exercisesRemoved} doppelte Übungen`}
-              {' '}gefunden. Tippen zum Zusammenführen.
+              {dupInfo.exercisesRemoved > 0 && t('exercises.dupExercises', { n: dupInfo.exercisesRemoved })}
+              {'. '}{t('exercises.dupHint')}
             </div>
           </div>
         </button>
@@ -22355,7 +22353,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
                       }>
                       <div className="font-medium text-[15px] text-[#000]">{p.name}</div>
                       <div className="text-[13px] text-[#8E8E93] mt-0.5">
-                        {p.discipline || '—'} · {(p.exercises || []).length} Übungen · {total.toFixed(2)} Pkt
+                        {p.discipline || '—'} · {t('n.exercises', { n: (p.exercises || []).length })} · {total.toFixed(2)} {t('common.pts')}
                       </div>
                       <div className="text-[12px] text-[#8E8E93] mt-0.5">{lastUsedLine(p.id)}</div>
                     </IOSListRow>
@@ -22762,7 +22760,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
                   <div className="text-[15px] font-medium truncate">{b.name || t('block.ofBlock')}</div>
                   <div className="text-[12px] text-[#8E8E93]">
                     {[
-                      t('block.exCount', { n: (b.codes || []).length }),
+                      t('n.exercises', { n: (b.codes || []).length }),
                       blockPunkte({ exercises }, b) > 0
                         ? blockPunkte({ exercises }, b).toFixed(1).replace('.', ',') + ' ' + t('common.pts')
                         : null,
@@ -23236,7 +23234,7 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
                       <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                         {item.parsed.datum && formatDateShort(item.parsed.datum)}
                         {item.parsed.starter && ' · ' + item.parsed.starter}
-                        {item.parsed.exerciseRows && ' · ' + item.parsed.exerciseRows.length + ' Übungen'}
+                        {item.parsed.exerciseRows && ' · ' + t('n.exercises', { n: item.parsed.exerciseRows.length })}
                         {typeof item.parsed.endergebnis === 'number' && ' · ' + item.parsed.endergebnis.toFixed(2) + ' Pkt'}
                       </div>
                       {item.duplicate && (
@@ -25366,7 +25364,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
             <label className="text-xs font-medium text-slate-500 block mb-1">{t('detail.program')}</label>
             {pendingNewProgram ? (
               <div className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 text-sm text-slate-700">
-                <span><strong>{pendingNewProgram.name}</strong> · {(pendingNewProgram.exercises || []).length} Übungen</span>
+                <span><strong>{pendingNewProgram.name}</strong> · {t('n.exercises', { n: (pendingNewProgram.exercises || []).length })}</span>
               </div>
             ) : (programs.length > 0 || eigenes) ? (
               // Auswahl wie nativ; Punktsumme dazu, weil Namen oft nicht eindeutig sind.
@@ -25376,7 +25374,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                 {!program && <option value="">{t('editor.chooseProgram')}</option>}
                 {eigenes && !programs.some(p => p.id === competition.program_id) && (
                   <option value="__snapshot__">
-                    {(eigenes.name || 'Übungen vom Wertungsbogen') + ' · ' + (eigenes.exercises || []).length + ' Übungen'}
+                    {(eigenes.name || 'Übungen vom Wertungsbogen') + ' · ' + t('n.exercises', { n: (eigenes.exercises || []).length })}
                   </option>
                 )}
                 {programs.map(p => {
@@ -26162,7 +26160,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
                     <div className="min-w-0 flex-1">
                       <div className="font-medium text-[15px] truncate">{localizedExerciseName(ex) || t('nav.uebungen')}</div>
                       <div className="text-[13px] text-slate-500">
-                        {ex.total} Serien · {ex.success} geklappt
+                        {t('n.attempts', { n: ex.total })} · {t('n.made', { n: ex.success })}
                       </div>
                     </div>
                     <div className={'text-xl font-bold ' + rateCls(ex.rate)}>
@@ -27537,9 +27535,9 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                   <div className="text-[12px] uppercase tracking-wide text-[#8E8E93]">{t('athletes.from')}</div>
                   <div className="text-[17px] font-semibold truncate">{moveSource.name}</div>
                   <div className="text-[12px] text-[#8E8E93] tabular-nums">
-                    {moveCounts && moveCounts.sessions != null ? moveCounts.sessions : '…'} Sessions
+                    {t('n.sessions', { n: moveCounts?.sessions ?? '…' })}
                     {' · '}
-                    {moveCounts && moveCounts.competitions != null ? moveCounts.competitions : '…'}{moveCounts && moveCounts.competitions === 1 ? ' Wettkampf' : ' Wettkämpfe'}
+                    {t('n.competitions', { n: moveCounts?.competitions ?? '…' })}
                   </div>
                 </div>
               </div>
@@ -28388,7 +28386,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
                             )}
                           </span>
                           <span className="block text-[12px] text-[#8E8E93]">
-                            {c.exercises.length} Übungen · {c.kampfgerichte} {c.kampfgerichte === 1 ? 'Kampfgericht' : 'Kampfgerichte'} · Block {c.column}
+                            {t('n.exercises', { n: c.exercises.length })} · {c.kampfgerichte} {c.kampfgerichte === 1 ? 'Kampfgericht' : 'Kampfgerichte'} · Block {c.column}
                           </span>
                           {dup && (
                             <span className="block text-[12px] text-amber-600 dark:text-amber-400 mt-0.5">
@@ -28929,7 +28927,7 @@ function ExportTraining({ data }) {
           <div className="flex-1">
             <div className="font-semibold">{t('export.trainingCsv')}</div>
             <div className="text-xs text-slate-500">
-              {sessions.length} Sessions · {totalSeries} Serien
+              {t('n.sessions', { n: sessions.length })} · {t('n.series', { n: totalSeries })}
               {ath ? ' · ' + ath.name : ''}
             </div>
           </div>
