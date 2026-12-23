@@ -37,7 +37,7 @@ import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback } from './
 import { submitFeedback, getFeedback, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, fileToBase64 } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
-import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt,
+import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, planUebung, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken } from './lib/bloecke.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile } from './lib/ziele.js';
@@ -21044,28 +21044,20 @@ function BlockStatistik({ data, selectedAthleteId = null, onOeffneLaeufe, onDone
 
   /** Welche Uebung im Block am haeufigsten nicht geklappt hat. */
   const schwachstelle = (b) => {
-    const fehl = new Map(), gesamt = new Map(), namen = new Map();
+    const programm = (data.programs || []).find(p => (p.blocks || []).some(x => x.id === b.id));
+    const liste = programm ? blockUebungen(programm, programm.blocks.find(x => x.id === b.id)) : [];
+    // Je Übung, nicht je Stelle: der Block kann zwischen zwei Läufen umgestellt worden sein.
+    const zaehler = new Map();
     for (const r of b.mitAbzuegen) {
       (r.entries || []).forEach((e, n) => {
-        gesamt.set(n, (gesamt.get(n) || 0) + 1);
-        if (!blockUebungGelungen(e)) fehl.set(n, (fehl.get(n) || 0) + 1);
-        if (!namen.has(n) && e && e.name) namen.set(n, e.name);
+        const u = eintragUebung(e, n, liste), schluessel = u.code || u.name || n;
+        const z = zaehler.get(schluessel) || { name: u.name, fehl: 0, gesamt: 0 };
+        z.gesamt++; if (!blockUebungGelungen(e)) z.fehl++;
+        zaehler.set(schluessel, z);
       });
     }
-    let pos = null, max = 0;
-    for (const [n, k] of fehl) if (k > max) { max = k; pos = n; }
-    if (pos == null || max === 0) return null;
-    // Name aus dem Programm, sonst aus dem Durchlauf selbst.
-    let name = null;
-    for (const p of (data.programs || [])) {
-      const blk = (p.blocks || []).find(x => x.id === b.id);
-      if (!blk) continue;
-      const liste = blockUebungen(p, blk);
-      if (pos < liste.length) name = liste[pos].exercise.name;
-      break;
-    }
-    return { name: name || namen.get(pos) || t('block.ofBlock'),
-             fehl: max, gesamt: gesamt.get(pos) || max };
+    const schwach = [...zaehler.values()].reduce((a, z) => (z.fehl > (a ? a.fehl : 0) ? z : a), null);
+    return schwach && { ...schwach, name: schwach.name || t('block.ofBlock') };
   };
 
   const kennzahl = (titel, wert) => (
@@ -21186,6 +21178,7 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
   const [wahl, setWahl] = useState(startBlock);   // block_id oder null = alle
   const [offen, setOffen] = useState(null);       // aufgeklappter Durchlauf
   const [loescht, setLoescht] = useState(null);
+  const [fragt, setFragt] = useState(null);       // der Lauf, dessen Löschen gerade bestätigt wird
 
   // Immer client-seitig auf den Sportler filtern — die Datenbank gibt einem
   // Trainer auch fremde Zeilen heraus.
@@ -21290,9 +21283,7 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
               const uebungen = (programm && block) ? blockUebungen(programm, block) : [];
               const entries = r.entries || [];
               const abzug = entries.length
-                ? laufAbzug(entries, uebungen.length === entries.length
-                    ? uebungen
-                    : entries.map(e => ({ exercise: { name: e.name, code: e.code, points: e.points } })))
+                ? laufAbzug(entries, entries.map((e, n) => ({ exercise: eintragUebung(e, n, uebungen) })))
                 : 0;
               return (
                 <div key={r.id} className="border-t border-[#C6C6C8]/40 first:border-t-0">
@@ -21338,8 +21329,7 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
                         </div>
                         <div className="rounded-xl bg-[#F2F2F7] divide-y divide-[#C6C6C8]/40">
                           {entries.map((e, n) => {
-                            const name = n < uebungen.length
-                              ? (uebungen[n].exercise.name || '—') : (e.name || '—');
+                            const name = eintragUebung(e, n, uebungen).name || '—';
                             const gut = blockUebungGelungen(e);
                             return (
                               <div key={n} className="px-3 py-2 flex items-center gap-2">
@@ -21372,7 +21362,7 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
                         </div>
                       </>)}
                       {!data._isReadOnly && (
-                        <button onClick={() => loeschen(r)} disabled={loescht === r.id}
+                        <button onClick={() => setFragt(r)} disabled={loescht === r.id}
                           className="w-full py-2 rounded-xl text-[14px] font-medium text-[#FF3B30] bg-[#FF3B30]/10 active:opacity-70 disabled:opacity-40 flex items-center justify-center gap-2">
                           <Trash2 size={15} /> {t('block.deleteRun')}
                         </button>
@@ -21385,6 +21375,14 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
           </IOSList>
         </>)}
       </div>
+      {fragt && (
+        <DeleteConfirmModal
+          title={t('block.deleteRunTitle')}
+          message={t('block.deleteRunHint') + ' ' + t('trash.backFor30')}
+          onConfirm={() => { const r = fragt; setFragt(null); loeschen(r); }}
+          onCancel={() => setFragt(null)}
+        />
+      )}
     </div>
   );
 }

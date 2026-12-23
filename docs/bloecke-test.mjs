@@ -1,7 +1,7 @@
 // Prüft die Block-Logik gegen das, was die native App rechnet.
 // Aufruf:  node docs/bloecke-test.mjs
 import { bloeckeOhne, sollText, zeitUnlesbar,
-  zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt, blockPunkte,
+  zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt, blockPunkte, eintragUebung,
   blockUebungGelungen, blockZaehltEinzeln, laufAbzug, findeUebung, planUebung,
 } from '../src/lib/bloecke.js';
 
@@ -59,16 +59,29 @@ pruefe('auflösen normal', blockUebungen(prog, block).map(p => p.index), [0, 1, 
 pruefe('intakt', blockIntakt(prog, block), true);
 pruefe('Punkte', Math.round(blockPunkte(prog, block) * 10) / 10, 21.2);
 
-// Programm umsortiert: die Nummer muss gewinnen, nicht die alte Position.
+// Programm umsortiert: die Nummer muss gewinnen, nicht die alte Position. Gefahren wird,
+// wie es jetzt im Programm steht — auch wenn der Block noch die alte Reihenfolge trägt.
 const umsortiert = { exercises: [prog.exercises[3], prog.exercises[2], prog.exercises[0], prog.exercises[1]] };
-pruefe('umsortiert folgt der Nummer',
-  blockUebungen(umsortiert, block).map(p => p.exercise.code), ['1103a', '', '1240c']);
+pruefe('umsortiert folgt der Nummer, in der Reihenfolge des Programms',
+  blockUebungen(umsortiert, block).map(p => [p.index, p.exercise.code]), [[1, '1240c'], [2, '1103a'], [3, '']]);
+pruefe('am iPhone verschoben (idx 1, 0): dieselbe Reihenfolge wie im Programm',
+  blockUebungen(prog, { idx: [1, 0], codes: ['', '1103a'] }).map(p => p.exercise.code), ['1103a', '']);
 
 // Übung gelöscht: sie fällt heraus, wird NICHT durch die Nachbarin ersetzt.
 const ohne1240c = { exercises: prog.exercises.filter(e => e.code !== '1240c') };
 pruefe('gelöschte Übung fällt raus',
   blockUebungen(ohne1240c, block).map(p => p.exercise.code), ['1103a', '']);
 pruefe('nicht mehr intakt', blockIntakt(ohne1240c, block), false);
+pruefe('ein leerer Block ist nicht heil', [{ idx: [], codes: [] }, {}, null].map(b => blockIntakt(prog, b)), [false, false, false]);
+
+// --- Alte Einträge: welche Übung war gemeint? ---
+{
+  const jetzt = blockUebungen(umsortiert, block);
+  const name = (e, n) => eintragUebung(e, n, jetzt).name;
+  pruefe('über die Nummer, nicht über die Stelle', name({ code: '1103a', name: 'alt' }, 0), 'Sattelstand HR.');
+  pruefe('nicht mehr im Block: der eigene Name', name({ code: '9999z', name: 'Weg' }, 0), 'Weg');
+  pruefe('ohne eigene Angaben gilt die Stelle', [name({ cross: 1 }, 1), name({}, 7)], ['Sattelstand HR.', undefined]);
+}
 
 // --- Abzüge ---
 const uebungen = blockUebungen(prog, block);
@@ -123,6 +136,9 @@ pruefe('leer → nichts', f({ code: '', name: '', athleteId: 'a1' }), null);
   pruefe('fehlte eine schon vorher, bleibt sie im Block', nach(0, { ...b, idx: [9, 2], codes: ['9z', '2a'] }), { ...b, idx: [9, 1], codes: ['9z', '2a'] });
   pruefe('Name und Sollzeit bleiben', [nach(1).name, nach(1).targetSec], ['B', 83.5]);
   pruefe('ohne Blöcke', bloeckeOhne(liste, undefined, 0), []);
+  const klein = { id: 'k', idx: [2], codes: ['2a'] };
+  pruefe('die letzte Übung des Blocks gelöscht: der Block geht mit', bloeckeOhne(liste, [klein, b], 2).map(x => x.id), ['b']);
+  pruefe('ein anderer Block bleibt, wie er ist', bloeckeOhne(liste, [klein], 0).map(x => [x.idx, x.codes]), [[[1], ['2a']]]);
 }
 
 // --- Sollzeit mit Zehnteln ---

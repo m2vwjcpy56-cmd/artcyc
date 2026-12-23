@@ -1566,6 +1566,8 @@ const dict = {
     'exercise.mode2': 'Geklappt / Nicht',
     'exercise.mode3': '3 Kategorien',
     'exercise.thirdName': '3. Kategorie',
+    'block.deleteRunTitle': 'Eintrag löschen?',
+    'trash.backFor30': 'Du kannst es 30 Tage lang zurückholen.',
   },
 
   en: {
@@ -3073,6 +3075,8 @@ const dict = {
     'exercise.mode2': 'Made / Missed',
     'exercise.mode3': '3 categories',
     'exercise.thirdName': '3rd category',
+    'block.deleteRunTitle': 'Delete entry?',
+    'trash.backFor30': 'You can bring it back for 30 days.',
     },
 
   fr: {
@@ -4575,6 +4579,8 @@ const dict = {
     'exercise.mode2': 'Réussi / Manqué',
     'exercise.mode3': '3 catégories',
     'exercise.thirdName': '3e catégorie',
+    'block.deleteRunTitle': 'Supprimer l’entrée ?',
+    'trash.backFor30': 'Tu peux le récupérer pendant 30 jours.',
     },
 
   it: {
@@ -6077,6 +6083,8 @@ const dict = {
     'exercise.mode2': 'Riuscito / Mancato',
     'exercise.mode3': '3 categorie',
     'exercise.thirdName': '3ª categoria',
+    'block.deleteRunTitle': 'Eliminare la voce?',
+    'trash.backFor30': 'Puoi recuperarlo per 30 giorni.',
     },
 
   es: {
@@ -7579,6 +7587,8 @@ const dict = {
     'exercise.mode2': 'Logrado / Fallado',
     'exercise.mode3': '3 categorías',
     'exercise.thirdName': '3.ª categoría',
+    'block.deleteRunTitle': '¿Eliminar la entrada?',
+    'trash.backFor30': 'Puedes recuperarlo durante 30 días.',
     },
 
   cs: {
@@ -9042,6 +9052,8 @@ const dict = {
     'exercise.mode2': 'Povedlo se / Ne',
     'exercise.mode3': '3 kategorie',
     'exercise.thirdName': '3. kategorie',
+    'block.deleteRunTitle': 'Smazat záznam?',
+    'trash.backFor30': 'Do 30 dnů ho můžeš vrátit zpět.',
   },
 
   hu: {
@@ -10505,6 +10517,8 @@ const dict = {
     'exercise.mode2': 'Sikerült / Nem',
     'exercise.mode3': '3 kategória',
     'exercise.thirdName': '3. kategória',
+    'block.deleteRunTitle': 'Törlöd a bejegyzést?',
+    'trash.backFor30': '30 napig visszaállíthatod.',
   },
 
   ja: {
@@ -11968,6 +11982,8 @@ const dict = {
     'exercise.mode2': '成功 / 失敗',
     'exercise.mode3': '3段階',
     'exercise.thirdName': '3つ目の区分',
+    'block.deleteRunTitle': '記録を削除しますか？',
+    'trash.backFor30': '30日以内なら元に戻せます。',
   }
 };
 

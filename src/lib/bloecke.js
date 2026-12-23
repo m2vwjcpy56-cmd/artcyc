@@ -97,7 +97,21 @@ export const zeitUnlesbar = (roh) => String(roh || '').trim() !== '' && zeitLese
  */
 export function blockUebungen(program, block) {
   const liste = (program && program.exercises) || [];
-  return stellen(liste, block).filter(i => i >= 0).map(i => ({ index: i, exercise: liste[i] }));
+  // In der Reihenfolge des Programms: nach dem Verschieben stand sonst im Block noch die alte.
+  return stellen(liste, block).filter(i => i >= 0).sort((a, b) => a - b).map(i => ({ index: i, exercise: liste[i] }));
+}
+
+/**
+ * Welche Übung meint die `n`-te Zeile eines alten Eintrags? Über ihre Nummer, sonst was sie
+ * selbst mitbringt. Die Stelle allein gilt nur, wenn die Zeile gar nichts über sich sagt:
+ * der Block kann seit damals umgestellt sein.
+ */
+export function eintragUebung(eintrag, n, uebungen = []) {
+  const e = eintrag || {};
+  const treffer = e.code && uebungen.find(u => u.exercise.code === e.code);
+  if (treffer) return { ...treffer.exercise, points: e.points ?? treffer.exercise.points };
+  if (e.name || e.code) return { name: e.name || '', code: e.code || '', points: e.points || 0 };
+  return uebungen[n] ? uebungen[n].exercise : {};
 }
 
 /** Je Nummer des Blocks ihre Stelle im Programm, -1 = nicht mehr da. */
@@ -120,7 +134,8 @@ function stellen(liste, block) {
 
 /**
  * Die Blöcke, nachdem die Übung an `stelle` gelöscht wurde: sie fällt heraus, die dahinter
- * rücken nach. Übungen ohne Nummer findet nur ihre Stelle wieder.
+ * rücken nach. Übungen ohne Nummer findet nur ihre Stelle wieder. War es die letzte des
+ * Blocks, geht er mit; was damit schon gefahren wurde, bleibt.
  * `liste` = die Übungen VOR dem Löschen.
  */
 export function bloeckeOhne(liste, bloecke, stelle) {
@@ -131,12 +146,13 @@ export function bloeckeOhne(liste, bloecke, stelle) {
     return { ...b,
       idx: bleibt.map(n => (wo[n] < 0 ? (b.idx || [])[n] ?? -1 : wo[n] > stelle ? wo[n] - 1 : wo[n])),
       codes: bleibt.map(n => b.codes[n]) };
-  });
+  }).filter((b, n) => b === bloecke[n] || b.codes.length > 0);
 }
 
-/** Zeigt der Block noch auf dieselben Übungen wie beim Anlegen? */
+/** Zeigt der Block noch auf dieselben Übungen wie beim Anlegen? Ein leerer zeigt auf keine. */
 export function blockIntakt(program, block) {
-  return blockUebungen(program, block).length === ((block && block.codes) || []).length;
+  const n = ((block && block.codes) || []).length;
+  return n > 0 && blockUebungen(program, block).length === n;
 }
 
 /** Punkte des Blocks, wenn alle Übungen anerkannt werden. */
