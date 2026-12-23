@@ -3781,6 +3781,7 @@ const CHAT_HISTORY_KEY = 'artcyc:chat:v1';   // + ':' + Konto
 function buildChatAppData(appData, extra = {}) {
   const { goals = [], feedback = [], athlete = null } = extra;
   const sessions = appData?.sessions || [];
+  const uebungen = uebungenVon(appData || {});   // nur die dieses Sportlers, wie am iPhone
   const programMap = new Map((appData?.programs || []).map(p => [p.id, p]));
   const kurz = (s, n) => (typeof s === 'string' && s.length > n ? s.slice(0, n) + '…' : (s || null));
 
@@ -3835,7 +3836,7 @@ function coachExerciseStats(exercises, sessions) {
 
   return {
     athlete,
-    exercises: (appData?.exercises || []).map(e => ({
+    exercises: uebungen.map(e => ({
       id: e.id, name: e.name, uci_code: e.uci_code, uci_disc: e.uci_disc,
       category_mode: e.category_mode, third_label: e.third_label,
       has_rope_variant: !!e.has_rope_variant, active: e.active !== false,
@@ -3857,7 +3858,7 @@ function coachExerciseStats(exercises, sessions) {
     // Statistik je Übung aus ALLEN Trainings — sie ersetzt die Rechnung in
     // der Edge-Function, die dafür bisher jedes einzelne Training brauchte.
     // ⚠️ Je Übung, nie übergreifend (Gedächtnis „Statistik je Übung").
-    exercise_stats: coachExerciseStats(appData?.exercises || [], sessions),
+    exercise_stats: coachExerciseStats(uebungen, sessions),
     total_sessions: sessions.length,
     competitions: (appData?.competitions || []).map(c => {
       const program = programForCompetition(c, programMap);
@@ -4220,13 +4221,15 @@ const chatFelder = (fields) => Object.fromEntries(['withRope', 'notes', 'date', 
 async function applyChatAction(action, data, setData, athleteId = null, t = (k) => k) {
   if (!action || !action.tool) return 'Keine Aktion.';
   const p = action.params || {};
+  // Gemeint sein kann nur eine Übung dieses Sportlers. Andere kennt der Coach nicht.
+  const gemeint = (id) => uebungenVon({ ...data, _viewingAthleteId: athleteId }).find(e => e.id === id);
 
   // Ziel setzen. Ein Ziel hängt IMMER an einem Sportler — ohne den geht es
   // nicht, und raten wäre hier besonders schlecht (das Ziel landete beim
   // Falschen).
   if (action.tool === 'propose_set_goal') {
     if (!athleteId) return '⚠ Kein Sportler ausgewählt — Ziele hängen an einem Sportler.';
-    const ex = (data.exercises || []).find(e => e.id === p.exerciseId);
+    const ex = gemeint(p.exerciseId);
     if (!ex) return '⚠ Übung nicht gefunden (ID: ' + (p.exerciseId || '—') + ')';
     const quote = Number(p.targetRate);
     if (!Number.isFinite(quote) || quote < 1 || quote > 100) return '⚠ Zielquote muss zwischen 1 und 100 liegen.';
@@ -4260,7 +4263,7 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
     if (!athleteId) return '⚠ Kein Sportler ausgewählt — Feedback hängt an einem Sportler.';
     const fehler = (p.fehlerbild || '').trim();
     if (!fehler) return '⚠ Ohne Fehlerbild kein Feedback.';
-    const ex = p.exerciseId ? (data.exercises || []).find(e => e.id === p.exerciseId) : null;
+    const ex = p.exerciseId ? gemeint(p.exerciseId) : null;
     const name = ex ? ex.name : (p.exerciseName || '').trim();
     if (!name) return '⚠ Zu welcher Übung? Die Übung fehlt.';
     const { error } = await addFeedback({
@@ -4279,7 +4282,7 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
   }
 
   if (action.tool === 'propose_create_session') {
-    const ex = (data.exercises || []).find(e => e.id === p.exerciseId);
+    const ex = gemeint(p.exerciseId);
     if (!athleteId) return '⚠ Kein Sportler ausgewählt — ein Training hängt an einem Sportler.';
     if (!ex) return '⚠ Übung nicht gefunden (ID: ' + (p.exerciseId || '—') + ')';
     const entries = Array.isArray(p.entries) ? p.entries : [];
@@ -4365,8 +4368,9 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
       return '⚠ KI-Coach hat keine Feld-Änderungen angegeben — bitte konkreter fragen.';
     }
     let updated = 0;
+    const ziel = gemeint(p.exerciseId);
     const next = (data.exercises || []).map(e => {
-      if (e.id === p.exerciseId) { updated++; return { ...e, ...fields, id: e.id }; }
+      if (e.id === ziel?.id) { updated++; return { ...e, ...fields, id: e.id }; }
       return e;
     });
     setData({ ...data, exercises: next });
@@ -4457,7 +4461,7 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
       setErr('Antwort wurde unterbrochen — bitte nochmal probieren.');
     }, 60000);
     try {
-      const result = await callChatApiStream(next, data, profile?.display_name, lang, {
+      const result = await callChatApiStream(next, { ...data, _viewingAthleteId: athleteId }, profile?.display_name, lang, {
         onTextDelta: (t) => {
           if (firstDelta) { setPhase('writing'); firstDelta = false; }
           partialText += t;
