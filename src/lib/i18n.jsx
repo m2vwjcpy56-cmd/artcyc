@@ -22,6 +22,7 @@
 // =============================================================
 
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { setzeZahlSprache } from './zahl.js';
 
 // `label` (der deutsche Name der Sprache) stand hier bis 10.12.2026 und wurde
 // als Zusatz hinter den Eigennamen gesetzt — auf spanischer Oberfläche stand
@@ -12034,6 +12035,7 @@ export function I18nProvider({ children }) {
   });
 
   const lang = langPref === 'auto' ? detectBrowserLang() : langPref;
+  setzeZahlSprache(lang);   // vor den Kindern: sie schreiben ihre Zahlen beim selben Zeichnen
 
   useEffect(() => {
     try { localStorage.setItem(LANG_KEY, langPref); } catch {}
