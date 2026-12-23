@@ -11763,7 +11763,8 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
   // --- Abhaken-Zähler (Modus „Abhaken") ---------------------------------------
   // Wie oft wurde der Eintrag HEUTE gemacht (kann über/unter der Plan-Anzahl
   // liegen). Synchroner localStorage-Puffer wie beim Session-Zähler, damit der
-  // Stand das App-Schließen übersteht; gebündelt in den Plan (doneCounts).
+  // Stand das App-Schließen übersteht; gebündelt in den Plan (doneCounts), für betreute
+  // Sportler wie am iPhone unter „Tag|Sportler“.
   const doneBufKey = 'artcyc:plandone:' + (athleteId || 'me') + ':' + today;
   const doneRef = useRef(null);
   if (doneRef.current === null) {
@@ -11772,19 +11773,16 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
     doneRef.current = init;
   }
   const persistDoneBuf = () => { try { localStorage.setItem(doneBufKey, JSON.stringify(doneRef.current)); } catch { /* egal */ } };
-  const doneImPlan = (it) => {
-    const dc = it.doneCounts && it.doneCounts[today];
-    if (typeof dc === 'number') return dc;
-    return (it.doneDates || []).includes(today) ? 1 : 0;   // Abwärtskompatibel
-  };
+  const doneTag = today + (betreut ? '|' + betreut : '');
+  const doneImPlan = (it) => Number(it.doneCounts?.[doneTag] || 0);
   const getDone = (it) => {
     if (it.id in doneRef.current) return doneRef.current[it.id];
-    return eigen ? doneImPlan(it) : 0;   // im Plan stehen nur die eigenen Zähler
+    return doneImPlan(it);
   };
   const doneFlushTimer = useRef(null);
   const flushDone = (verlaesst) => {
     const buf = doneRef.current;
-    if (!eigen || !Object.keys(buf).length) return;
+    if (!Object.keys(buf).length) return;
     // Über alle Pläne: wer gleich nach dem Tipp zur Übersicht geht, hat keinen offenen.
     planAendern(alle => alle.map(p => (!(p.items || []).some(it => it.id in buf) ? p : {
       ...p,
@@ -11792,10 +11790,8 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
         if (!(it.id in buf)) return it;
         const n = buf[it.id];
         const dc = { ...(it.doneCounts || {}) };
-        if (n > 0) dc[today] = n; else delete dc[today];
-        const dd = new Set(it.doneDates || []);
-        if (n > 0) dd.add(today); else dd.delete(today);
-        return { ...it, doneCounts: dc, doneDates: [...dd] };
+        if (n > 0) dc[doneTag] = n; else delete dc[doneTag];
+        return { ...it, doneCounts: dc };
       }),
     })));
     if (verlaesst) localStorage.removeItem(doneBufKey);
@@ -11872,7 +11868,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
   }, [data.sessions]);
   useEffect(() => {
     let weg = false;
-    for (const it of eigen ? plans.flatMap(p => p.items || []) : []) {
+    for (const it of plans.flatMap(p => p.items || [])) {
       if (it.id in doneRef.current && doneImPlan(it) === doneRef.current[it.id]) { delete doneRef.current[it.id]; weg = true; }
     }
     if (weg) persistDoneBuf();
