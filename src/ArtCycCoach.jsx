@@ -22558,7 +22558,6 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   // Übungen erst beim Sichern geschrieben — sonst stünden am Server schon
   // Blöcke, deren Übungen der Benutzer gerade noch verschiebt.
   const [blocks, setBlocks] = useState((program && program.blocks) || []);
-  const [bloeckeAnfangs] = useState(blocks);
   const [blockEdit, setBlockEdit] = useState(null);
   // Ein Programm gehoert zu EINEM Sportler — ohne Zuordnung sahen alle Sportler
   // eines Besitzers dieselben Programme (Paritaet zur nativen App).
@@ -22569,6 +22568,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   // Alt-Programme trugen „schueler" fuer alle drei Schuelerklassen — auf eine
   // der fuenf heutigen bringen, sonst zeigt das Feld nichts Passendes an.
   const [ageClass, setAgeClass] = useState(ageClassKey(program && program.ageClass));
+  const [anfangs] = useState({ name, discipline, athlete_id: athleteId, exercises, blocks });
   // Programm-Import-Status
   const [importStatus, setImportStatus] = useState(null); // null | 'parsing' | 'success' | 'error'
   const [importMsg, setImportMsg] = useState('');
@@ -22651,21 +22651,23 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   // Simons Fall: „drei, vier Programme, die sich in einer Übung unterscheiden."
   const save = (asCopy = false) => {
     if (!athleteId) return;
+    // Was hier niemand geändert hat, kommt aus dem jetzigen Programm: am iPhone kann
+    // es weitergegangen sein, während der Editor offen war.
+    const nimm = (feld, hier) => (!asCopy && JSON.stringify(hier) === JSON.stringify(anfangs[feld]) && program?.[feld]) || hier;
     onSave({
       id: asCopy ? uid() : ((program && program.id) || uid()),
       // owner_id ERHALTEN — sonst fällt das Programm nach dem Sichern aus der
       // owner-gefilterten Liste („weg nach Sichern"), obwohl die DB es behält.
       owner_id: (program && program.owner_id) || undefined,
-      name: asCopy ? (effectiveName + ' (Kopie)') : effectiveName,
-      discipline,
+      name: asCopy ? (effectiveName + ' (Kopie)') : (nimm('name', name) || effectiveName),
+      discipline: nimm('discipline', discipline),
       ageClass,
-      athlete_id: athleteId,
-      exercises,
+      athlete_id: nimm('athlete_id', athleteId),
+      exercises: nimm('exercises', exercises),
       // Eine Kopie bekommt eigene Block-Kennungen: sonst fände sie die
-      // Durchläufe des Originals als ihre eigenen. Sonst bleibt, was am iPhone
-      // dazukam, während der Editor offen war.
+      // Durchläufe des Originals als ihre eigenen.
       blocks: asCopy ? blocks.map(b => ({ ...b, id: blockId() }))
-        : planAbgleich(blocks, (program && program.blocks) || [], bloeckeAnfangs),
+        : planAbgleich(blocks, program?.blocks || [], anfangs.blocks),
       created: asCopy ? new Date().toISOString() : ((program && program.created) || new Date().toISOString())
     });
   };
