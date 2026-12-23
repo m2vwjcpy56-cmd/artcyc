@@ -1,5 +1,5 @@
 import { heuteISO, tagISO } from './lib/datum.js';
-import { anzahlText, fest } from './lib/zahl.js';
+import { anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
 import { entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, loescheKontoEntwuerfe, verschiebeEntwuerfe,
          uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -2759,7 +2759,7 @@ const taktStufen = (ex) => {
 /** Eine erreichte Stufe (ab 1 gezählt): ihr Punktwert, ohne Skala die Zahl selbst. */
 const stufenText = (ex, stufe, t) => {
   const wert = taktStufen(ex)[stufe - 1];
-  return wert ? Number(wert).toFixed(1).replace('.', ',') + ' ' + t('common.pts') : stufe + '×';
+  return wert ? zahlText(wert, 1) + ' ' + t('common.pts') : stufe + '×';
 };
 
 // Abzugs-Verlauf-Balken: keine Datums-Labels unter jedem Balken (unlesbar) —
@@ -2772,7 +2772,7 @@ function DeductionBars({ series }) {
     <div className="space-y-1.5">
       <div className="text-[11px] h-4 leading-4 truncate">
         {sel
-          ? <span className="text-[#3C3C43] font-medium">{sel.name || t('nav.wettkampf')} <span className="text-[#8E8E93] font-normal">· {formatDateShort(sel.date)} · −{sel.ded.toFixed(2)}</span></span>
+          ? <span className="text-[#3C3C43] font-medium">{sel.name || t('nav.wettkampf')} <span className="text-[#8E8E93] font-normal">· {formatDateShort(sel.date)} · −{zahlText(sel.ded)}</span></span>
           : <span className="text-[#C7C7CC]">{t('chart.tapBarDeduction')}</span>}
       </div>
       {/* Maus: Drüberfahren scrubbt (wie nativ), Verlassen setzt zurück. Touch: Klick toggelt. */}
@@ -2824,7 +2824,7 @@ function CompMetricChart({ compList }) {
   const series = [...compList].reverse().map(c => ({ name: c.competition.name || t('nav.wettkampf'), date: c.competition.date, v: val(c) }));
   const realMax = Math.max(...series.map(s => s.v), 0);
   const max = Math.max(realMax, metric === 'abzug' ? 0.5 : 1);
-  const fmt = (v) => metric === 'abzug' ? '−' + fest(v) : (metric === 'schw' ? Math.round(v) + ' %' : anzahlText(v));
+  const fmt = (v) => metric === 'abzug' ? '−' + zahlText(v) : (metric === 'schw' ? Math.round(v) + ' %' : anzahlText(v));
   return (
     <div className="space-y-2">
       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
@@ -3214,7 +3214,7 @@ function generateExerciseInsight(exercise, sessions, t, programs, competitions) 
   const olderRate  = olderEntries.length  >= 5 ? Math.round(olderEntries.filter(e => e === 'success').length / olderEntries.length * 100)  : null;
 
   // Frequenz pro Woche (Schnitt über trainierte Spanne)
-  const perWeek = weeks ? (exSessions.length / weeks).toFixed(1) : null;
+  const perWeek = weeks ? runde(exSessions.length / weeks, 1) : null;
 
   // Beste Erfolgs-Serie (Streak) über alle Versuche
   let bestStreak = 0, curStreak = 0;
@@ -3261,10 +3261,10 @@ function generateExerciseInsight(exercise, sessions, t, programs, competitions) 
 
     // 4) Frequenz (nur wenn Spanne >= 4 Wochen sinnvoll)
     if (perWeek && weeks >= 4) {
-      const pw = Number(perWeek);
-      if      (pw >= 2.5) lines.push(t('aiInsight.freqHigh',   { perWeek }));
-      else if (pw >= 1)   lines.push(t('aiInsight.freqMedium', { perWeek }));
-      else                lines.push(t('aiInsight.freqLow',    { perWeek }));
+      const text = { perWeek: zahlText(perWeek, 1) };
+      if      (perWeek >= 2.5) lines.push(t('aiInsight.freqHigh',   text));
+      else if (perWeek >= 1)   lines.push(t('aiInsight.freqMedium', text));
+      else                     lines.push(t('aiInsight.freqLow',    text));
     }
 
     // 5) Stale-Check (zuletzt vor X Tagen)
@@ -3339,7 +3339,7 @@ function appendCompetitionInsight(lines, exercise, programs, competitions, train
   }
   const avgDedRaw = abzugVon(stats) / stats.wettkaempfe;
   // So steht er in den Sätzen darunter.
-  const avgDed = fest(avgDedRaw);
+  const avgDed = zahlText(avgDedRaw);
 
   if      (avgDedRaw < 0.15) lines.push(t('aiInsight.compClean',  { n: stats.wettkaempfe, avgDed }));
   else if (avgDedRaw < 0.6)  lines.push(t('aiInsight.compMixed',  { n: stats.wettkaempfe, avgDed }));
@@ -3357,7 +3357,7 @@ function appendCompetitionInsight(lines, exercise, programs, competitions, train
 
   if (symbols.length > 0) {
     const top = [...symbols].sort((a, b) => (b.count * b.weight) - (a.count * a.weight))[0];
-    const avgPerWk = fest(top.count / stats.wettkaempfe, 1).replace('.', ',');
+    const avgPerWk = zahlText(top.count / stats.wettkaempfe, 1);
     lines.push(t('aiInsight.compTopSymbol', {
       name: t(top.name), sym: top.sym, total: anzahlText(top.count), avg: avgPerWk, n: stats.wettkaempfe
     }));
@@ -8587,8 +8587,8 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
           <MetricCard accent="sky" icon={Dumbbell} label={t('dashboard.sessions')} value={String(trainStats.totalSessions)} sub={t('n.trainingDays', { n: trainStats.distinctDays })} />
           <MetricCard accent="emerald" icon={Activity} label={t('training.currentStreak')} value={streak > 0 ? streak + (streak === 1 ? t('common.week') : t('common.weeks')) : '—'} sub={streak > 0 ? t('dashboard.inARow') : t('dashboard.noStreak')} />
           {/* Wettkampf-Paar bewusst nebeneinander (gleiche Bedeutung) */}
-          <MetricCard accent="violet" icon={Calendar} label={t('dashboard.lastCompetition')} value={compStats.last ? compStats.last.final.toFixed(2) : '—'} sub={compStats.last ? formatDateShort(compStats.last.competition.date) : '–'} />
-          <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={compStats.best ? compStats.best.final.toFixed(2) : '—'} sub={t('common.points')} />
+          <MetricCard accent="violet" icon={Calendar} label={t('dashboard.lastCompetition')} value={compStats.last ? zahlText(compStats.last.final) : '—'} sub={compStats.last ? formatDateShort(compStats.last.competition.date) : '–'} />
+          <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={compStats.best ? zahlText(compStats.best.final) : '—'} sub={t('common.points')} />
         </div>
 
         {/* TRAININGS-ERFOLGSQUOTE — Quote je Monat als Linie, Versuche als neutrales
@@ -8707,7 +8707,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
                       <span className="block text-[12px] text-[#8E8E93] truncate">{formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-right"><span className="block text-[14px] font-bold text-slate-900 dark:text-white tabular-nums leading-none">{final != null ? final.toFixed(2) : '—'}</span><span className="block text-[10px] text-[#8E8E93] uppercase tracking-wide mt-0.5">{t('common.pts')}</span></span>
+                      <span className="text-right"><span className="block text-[14px] font-bold text-slate-900 dark:text-white tabular-nums leading-none">{final != null ? zahlText(final) : '—'}</span><span className="block text-[10px] text-[#8E8E93] uppercase tracking-wide mt-0.5">{t('common.pts')}</span></span>
                       <ChevronRight size={16} strokeWidth={2.4} className="text-[#C7C7CC]" />
                     </span>
                   </button>
@@ -8964,7 +8964,7 @@ function DeductionTrendChart({ series }) {
           <g key={i}>
             <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity="0.08" strokeWidth="1" />
             <text x={PL - 4} y={y(v) + 3} textAnchor="end" fontSize="9" fill="currentColor" fillOpacity="0.45">
-              {v.toFixed(1)}
+              {zahlText(v, 1)}
             </text>
           </g>
         ))}
@@ -8977,7 +8977,7 @@ function DeductionTrendChart({ series }) {
       </svg>
       <div className="flex justify-between text-[11px] text-slate-400 px-1 mt-1 tabular-nums">
         <span>{jahr(series[0].date)}</span>
-        <span>{t('n.competitions', { n: series.length })} · Ø {fest(vals.reduce((a, b) => a + b, 0) / vals.length)}</span>
+        <span>{t('n.competitions', { n: series.length })} · Ø {zahlText(vals.reduce((a, b) => a + b, 0) / vals.length)}</span>
         <span>{jahr(series[series.length - 1].date)}</span>
       </div>
     </div>
@@ -9108,7 +9108,7 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
             <div className="absolute -top-1 pointer-events-none z-10"
               style={{ left: leftPct + '%', transform: 'translateX(-50%)', transition: 'left 0.08s ease-out' }}>
               <div className="bg-[#1c1c1e] text-white rounded-lg px-2.5 py-1 text-center shadow-lg whitespace-nowrap">
-                <div className="text-[13px] font-bold tabular-nums leading-tight">{activeP.final.toFixed(2)}</div>
+                <div className="text-[13px] font-bold tabular-nums leading-tight">{zahlText(activeP.final)}</div>
                 <div className="text-[10px] text-slate-300 leading-tight">{formatDateShort(activeP.date)}</div>
               </div>
             </div>
@@ -9117,7 +9117,7 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
         <div className="flex justify-between text-[10px] text-slate-400 mt-1 px-2">
           <span>{formatDateShort(svgPoints[0].date)}</span>
           <span className="text-slate-500 font-medium">
-            {t('n.competitions', { n: points.length })} · {t('n.best', { p: Math.max(...points.map(p => p.final)).toFixed(2) })}
+            {t('n.competitions', { n: points.length })} · {t('n.best', { p: zahlText(Math.max(...points.map(p => p.final))) })}
           </span>
           <span>{formatDateShort(svgPoints[svgPoints.length - 1].date)}</span>
         </div>
@@ -10253,7 +10253,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     const ergB = boundsOf(baseRuns.map(c => compFinalScore(programForCompetition(c, programMap), c)));
     const aufB = boundsOf(baseRuns.map(aufOf));
     const abzB = boundsOf(baseRuns.map(dedOf));
-    const fmtNum = (v) => Number.isInteger(v) ? String(v) : v.toFixed(1);
+    const fmtNum = (v) => Number.isInteger(v) ? String(v) : zahlText(v, 1);
     // Eine Kennzahl als Regler-Zeile; ausgeblendet, wenn alle Werte gleich sind
     // (dann gibt es nichts zu filtern).
     const rangeRow = (label, b, pair, setPair) => {
@@ -10342,7 +10342,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                       <span className="block text-[12px] text-[#8E8E93] truncate">{c.name || (programMap.get(c.program_id) && programMap.get(c.program_id).name) || t('nav.training')}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
-                      {v != null && <span className="text-[14px] font-bold tabular-nums text-slate-900 dark:text-white">{v.toFixed(2)}</span>}
+                      {v != null && <span className="text-[14px] font-bold tabular-nums text-slate-900 dark:text-white">{zahlText(v)}</span>}
                       <ChevronRight size={16} strokeWidth={2.4} className="text-[#C7C7CC]" />
                     </span>
                   </button>
@@ -10432,7 +10432,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                     <span className="block text-[12px] text-[#8E8E93]">{formatDateShort(c.date)}</span>
                   </span>
                   <span className="flex items-center gap-1.5 shrink-0">
-                    {final != null && <span className="text-[14px] font-bold text-slate-900 dark:text-white tabular-nums">{final.toFixed(2)}</span>}
+                    {final != null && <span className="text-[14px] font-bold text-slate-900 dark:text-white tabular-nums">{zahlText(final)}</span>}
                     <ChevronRight size={16} strokeWidth={2.4} className="text-[#C7C7CC]" />
                   </span>
                 </button>
@@ -10532,11 +10532,11 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           const best = runs.length ? runs.reduce((a, b) => (b.v > a.v ? b : a)) : null;
           return (<>
             <div className="grid grid-cols-2 gap-3">
-              <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={best ? best.v.toFixed(2) : '—'}
+              <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={best ? zahlText(best.v) : '—'}
                 sub={best ? formatDateShort(best.date) : '—'} />
-              <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg != null ? fest(avg) : '—'}
+              <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg != null ? zahlText(avg) : '—'}
                 sub={t('n.runs', { n: recent.length })} />
-              <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={last ? last.v.toFixed(2) : '—'}
+              <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={last ? zahlText(last.v) : '—'}
                 sub={last ? formatDateShort(last.date) : t('stats.noScoreYet')} />
               <MetricCard accent="sky" icon={Target} label={t('common.scores')} value={String(runs.length)}
                 sub={t('training.runs')} subLines={2} />
@@ -13006,7 +13006,7 @@ function FeedbackModal({ onClose }) {
     let runningTotal = currentTotal;
     for (const f of files) {
       if (f.size > limitFile) {
-        setAttachError(t('feedback.attachTooBig', { size: (f.size / 1024 / 1024).toFixed(1), max: ATTACH_MAX_PER_FILE_MB }));
+        setAttachError(t('feedback.attachTooBig', { size: zahlText(f.size / 1024 / 1024, 1), max: ATTACH_MAX_PER_FILE_MB }));
         continue;
       }
       if (runningTotal + f.size > limitTotal) {
@@ -13154,7 +13154,7 @@ function FeedbackModal({ onClose }) {
                     <div className="flex-1 min-w-0">
                       <div className="text-[14px] font-medium truncate">{a.name}</div>
                       <div className="text-[12px] text-[#8E8E93]">
-                        {(a.size / 1024).toFixed(a.size > 1024 * 1024 ? 0 : 1)} {a.size > 1024 * 1024 ? 'MB' : 'KB'}
+                        {zahlText(a.size / 1024, a.size > 1024 * 1024 ? 0 : 1)} {a.size > 1024 * 1024 ? 'MB' : 'KB'}
                       </div>
                     </div>
                     <button
@@ -14941,14 +14941,14 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
                 .replace('{n}', b.eintraege.length)}
             </span>
             {b.schnitt > 0 && (
-              <span className="text-[#FF9500] font-medium tabular-nums">Ø {fest(b.schnitt, 1)}</span>
+              <span className="text-[#FF9500] font-medium tabular-nums">Ø {zahlText(b.schnitt, 1)}</span>
             )}
           </div>
         </header>
 
         {b.noten.length > 0 && (
           <div className="card-surface rounded-2xl px-4 py-3 text-[13px] text-[#8E8E93]">
-            {b.noten.map(n => `${n.label} Ø ${fest(n.wert, 1)}`).join(' · ')}
+            {b.noten.map(n => `${n.label} Ø ${zahlText(n.wert, 1)}`).join(' · ')}
           </div>
         )}
 
@@ -15144,7 +15144,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
                   <span className="font-semibold tabular-nums">{b.eintraege.length}×</span>
                   {b.letzter && <span>{tagText(b.letzter)}</span>}
                   {b.schnitt > 0 && (
-                    <span className="text-[#FF9500] font-medium tabular-nums">Ø {fest(b.schnitt, 1)}</span>
+                    <span className="text-[#FF9500] font-medium tabular-nums">Ø {zahlText(b.schnitt, 1)}</span>
                   )}
                 </div>
               </div>
@@ -15338,7 +15338,7 @@ function NamenZuordnen({ onBack }) {
   const zusatz = (v) => [
     v.art === 'uci' ? `${t('prog.noShort')} ${v.code}` : t('assign.baseHint'),
     v.discipline || '',
-    v.punkte != null ? `${v.punkte} ${t('common.points')}` : '',
+    v.punkte != null ? `${zahlKurz(v.punkte)} ${t('common.points')}` : '',
   ].filter(Boolean).join(' · ');
 
   if (namen === null) {
@@ -17622,7 +17622,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
             <h1 className="text-[22px] font-bold tracking-tight leading-tight truncate">{localizedExerciseName(exercise)}</h1>
             <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
               {exercise.uci_code && <IOSTag color="blue">{t('prog.noShort')} {exercise.uci_code}</IOSTag>}
-              {Number(exercise.points) > 0 && <span className="text-[12px] text-slate-500 font-medium tabular-nums">{Number(exercise.points).toFixed(1)} {t('common.pts')}</span>}
+              {Number(exercise.points) > 0 && <span className="text-[12px] text-slate-500 font-medium tabular-nums">{zahlText(exercise.points, 1)} {t('common.pts')}</span>}
               {!exercise.active && <IOSTag color="gray">{t('exercises.archived')}</IOSTag>}
             </div>
           </div>
@@ -17751,7 +17751,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                   {[[t('mark.cross'), compStats.cross, false], [t('mark.wave'), compStats.wave, false], [t('mark.bar'), compStats.bar, false], [t('mark.circle'), compStats.circle, true]].map(([sym, n, danger], i) => (
                     <div key={i} className={'rounded-xl py-2.5 ' + (danger ? 'bg-rose-50 border border-rose-100' : 'bg-slate-100')}>
                       <div className={'text-[11px] font-bold leading-none ' + (danger ? 'text-rose-600' : 'text-slate-500')}>{sym}</div>
-                      <div className={'font-bold text-[17px] leading-tight mt-1 tabular-nums ' + (danger ? 'text-rose-700' : 'text-slate-900')}>Ø {fest(compStats.wettkaempfe ? n / compStats.wettkaempfe : 0, 1)}</div>
+                      <div className={'font-bold text-[17px] leading-tight mt-1 tabular-nums ' + (danger ? 'text-rose-700' : 'text-slate-900')}>Ø {zahlText(compStats.wettkaempfe ? n / compStats.wettkaempfe : 0, 1)}</div>
                       <div className={'text-[10px] leading-tight tabular-nums ' + (danger ? 'text-rose-400' : 'text-slate-400')}>{t('common.nTotal', { n: anzahlText(n) })}</div>
                     </div>
                   ))}
@@ -17766,7 +17766,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                         <div className="text-[12px] text-amber-900 font-medium">{t('exercise.avgDeduction')}</div>
                         {dedSchw > 0 && <div className="text-[10px] text-amber-700/70">{t('exercise.inclDifficulty')}</div>}
                       </div>
-                      <div className="font-bold text-[22px] text-slate-900 dark:text-white tabular-nums">−{fest(avgDed)}</div>
+                      <div className="font-bold text-[22px] text-slate-900 dark:text-white tabular-nums">−{zahlText(avgDed)}</div>
                     </div>
                   );
                 })()}
@@ -17817,7 +17817,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                               {bSum > 0 && <span className="bg-slate-100 px-1.5 py-0.5 rounded"><strong>|</strong>×{bSum}</span>}
                               {cSum > 0 && <span className="bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded"><strong>○</strong>×{cSum}</span>}
                               {schwPct > 0 && <span className="bg-violet-100 text-violet-800 px-1.5 py-0.5 rounded">{t('common.diffShort')} −{schwPct}%</span>}
-                              {taktPts > 0 && <span className="bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded">{t('editor.tacticalShort')} {taktPts.toFixed(1)}</span>}
+                              {taktPts > 0 && <span className="bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded">{t('editor.tacticalShort')} {zahlText(taktPts, 1)}</span>}
                             </>
                           )}
                         </div>
@@ -17841,7 +17841,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
           <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('log.exercise')}</div>
           <IOSList>
             {exercise.uci_code && <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{exercise.uci_code}</span>}>{t('exercises.number')}</IOSListRow>}
-            {exercise.points != null && <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{Number(exercise.points).toFixed(1).replace('.', ',')}</span>}>{t('common.points')}</IOSListRow>}
+            {exercise.points != null && <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{zahlText(exercise.points, 1)}</span>}>{t('common.points')}</IOSListRow>}
             {/* Zum ANFASSEN, nicht nur zum Lesen: Seil-Variante und Kategorien
                 standen hier als tote Textzeilen und ließen sich nur über
                 „Bearbeiten" ändern — dort sucht sie niemand. Parität zu iOS. */}
@@ -18644,7 +18644,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
           {(() => { const n = fbByBase.get(exerciseBaseKey(ex.name))?.count || 0; return n > 0 ? <IOSTag color="green">{t('n.feedbackX', { n: n })}</IOSTag> : null; })()}
         </div>
         <div className="text-[13px] text-[#8E8E93] mt-0.5 flex items-center gap-1.5 flex-wrap">
-          {Number(ex.points) > 0 && <span className="font-medium">{Number(ex.points).toFixed(1)} {t('common.pts')}</span>}
+          {Number(ex.points) > 0 && <span className="font-medium">{zahlText(ex.points, 1)} {t('common.pts')}</span>}
           {compStats.wettkaempfe > 0 && (
             <>
               {Number(ex.points) > 0 && <span>·</span>}
@@ -18652,7 +18652,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
               <span>·</span>
               {!avgDeduction
                 ? <span className="text-[#34C759]">{t('stats.avgClean')}</span>
-                : <span>Ø −{fest(avgDeduction).replace('.', ',')} {t('common.pts')}</span>}
+                : <span>Ø −{zahlText(avgDeduction)} {t('common.pts')}</span>}
             </>
           )}
         </div>
@@ -18754,7 +18754,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
     .filter(v => v > 0);   // 0 heißt „nicht erfasst", wie am iPhone
   const statSessions = (data.sessions || []).filter(s => inStatRange(s.date));
   const statStreak = trainingWeekStreak(data.sessions || []);
-  const statFmt = (v) => v != null ? fest(v) : '—';
+  const statFmt = (v) => v != null ? zahlText(v) : '—';
   const statHasData = statWk.length || statTr.length || statSessions.length;
 
   // Wettkämpfe im Zeitraum — Grundlage für beide Verlaufs-Kurven.
@@ -18813,7 +18813,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
               <MetricCard accent="amber" icon={Trophy} label={t('stats.avgCompetition')} value={statFmt(statAvg(statWk))} sub={t('n.competitions', { n: statWk.length })} />
               <MetricCard accent="sky" icon={Dumbbell} label={t('stats.avgTraining')} value={statFmt(statAvg(statTr))} sub={t('n.trainings', { n: statTr.length })} />
               <MetricCard accent="violet" icon={TrendingUp} label={t('stats.avgDeduction')} value={statFmt(statAvg(statDeds))} sub={t('common.perCompetition')} />
-              <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={statWk.length ? Math.max(...statWk).toFixed(2) : '—'} sub={t('common.points')} />
+              <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={statWk.length ? zahlText(Math.max(...statWk)) : '—'} sub={t('common.points')} />
               <MetricCard accent="sky" icon={Dumbbell} label={t('dashboard.sessions')} value={String(statSessions.length)} sub={t('common.inPeriod')} />
               <MetricCard accent="emerald" icon={Activity} label={t('common.series')} value={statStreak > 0 ? String(statStreak) : '—'} sub={t(statStreak === 1 ? 'common.week' : 'common.weeks').trim()} />
             </div>
@@ -18821,8 +18821,8 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
             {statWk.length > 0 && statTr.length > 0 && (() => {
               const d = statAvg(statWk) - statAvg(statTr);
               const txt = Math.abs(d) < 0.05 ? t('stats.sameAsTraining')
-                : d < 0 ? t('stats.weakerBy', { x: fest(Math.abs(d)) })
-                : t('stats.strongerBy', { x: fest(d) });
+                : d < 0 ? t('stats.weakerBy', { x: zahlText(Math.abs(d)) })
+                : t('stats.strongerBy', { x: zahlText(d) });
               return (
                 <div className="card-surface rounded-[22px] px-4 py-3 flex items-center gap-3">
                   <Activity size={17} className="text-[#FF9500] shrink-0" />
@@ -19220,7 +19220,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
                         className={'w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/40 ' + (i > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
                         <span className="min-w-0">
                           <span className="block text-[14px] truncate">{u.n}</span>
-                          <span className="block text-[12px] text-[#8E8E93]">{t('prog.noShort')} {u.c} · {u.d} · {u.p} {t('common.pts')}</span>
+                          <span className="block text-[12px] text-[#8E8E93]">{t('prog.noShort')} {u.c} · {u.d} · {zahlKurz(u.p)} {t('common.pts')}</span>
                         </span>
                         <Plus size={15} className="text-[#FF9500] shrink-0" />
                       </button>
@@ -19508,7 +19508,7 @@ function ExercisePickerSheet({ open, onClose, onPick, onOhne = null, exercises, 
                     className={'w-full text-left px-4 py-3 flex items-center justify-between gap-2 active:bg-[#D1D1D6]/40 ' + (i > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
                     <span className="min-w-0">
                       <span className="block text-[15px] truncate">{u.n}</span>
-                      <span className="block text-[12px] text-[#8E8E93]">{t('prog.noShort')} {u.c} · {u.d} · {u.p} {t('common.pts')}</span>
+                      <span className="block text-[12px] text-[#8E8E93]">{t('prog.noShort')} {u.c} · {u.d} · {zahlKurz(u.p)} {t('common.pts')}</span>
                     </span>
                     <Plus size={16} className="text-[#FF9500] shrink-0" />
                   </button>
@@ -19660,7 +19660,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
       {selected && (
         <div className="mt-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-sm">
           <div className="font-medium text-emerald-900">✓ {t('picker.chosen', { name: selected.n })}</div>
-          <div className="text-xs text-emerald-700">{t('prog.noShort')} {selected.c} · {selected.p} {t('common.pts')}</div>
+          <div className="text-xs text-emerald-700">{t('prog.noShort')} {selected.c} · {zahlKurz(selected.p)} {t('common.pts')}</div>
         </div>
       )}
 
@@ -19755,7 +19755,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
                     <AlertTriangle size={14} className="text-amber-500 shrink-0" />
                   )}
                   <span className="bg-sky-100 text-sky-700 text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap">
-                    {e.p} {t('common.pts')}
+                    {zahlKurz(e.p)} {t('common.pts')}
                   </span>
                 </div>
               </button>
@@ -19857,7 +19857,7 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
                   <div className="min-w-0">
                     <div className="text-[15px] truncate">{e.n}</div>
                     <div className="text-[12px] text-slate-400 tabular-nums mt-0.5">
-                      {t('prog.noShort')} {e.c} · {e.p} {t('common.pts')}{exists ? ' · ' + t('picker.already') : ''}
+                      {t('prog.noShort')} {e.c} · {zahlKurz(e.p)} {t('common.pts')}{exists ? ' · ' + t('picker.already') : ''}
                     </div>
                   </div>
                 </IOSListRow>
@@ -20037,7 +20037,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
       <div className="min-w-0">
         <div className="text-[15px] truncate">{e.name || '—'}</div>
         <div className="text-[12px] text-[#8E8E93]">
-          {[(e.code || ''), (Math.round(Number(e.points || 0) * 10) / 10) + ' ' + t('common.pts')]
+          {[(e.code || ''), zahlKurz(e.points || 0, 1) + ' ' + t('common.pts')]
             .filter(Boolean).join(' · ')}
         </div>
       </div>
@@ -20045,7 +20045,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
   );
 
   const punkteZeile = (liste) => liste.length
-    ? liste.length + ' · ' + (Math.round(liste.reduce((su, e) => su + Number(e.points || 0), 0) * 10) / 10)
+    ? liste.length + ' · ' + zahlKurz(liste.reduce((su, e) => su + Number(e.points || 0), 0), 1)
       + ' ' + t('common.pts')
     : '';
 
@@ -20766,7 +20766,7 @@ function BlockBilanzBlatt({ bilanz, onClose }) {
             Gleichstand bleibt grau, sonst färbte sich eine Null. */}
         <span className={'text-[13px] font-semibold tabular-nums w-[62px] text-right '
           + (gleich ? 'text-[#8E8E93]' : d > 0 ? 'text-[#FF3B30]' : 'text-[#34C759]')}>
-          {gleich ? '±0,0' : zeitAbweichung(d)}
+          {gleich ? '±' + zahlText(0, 1) : zeitAbweichung(d)}
         </span>
       </div>
     );
@@ -20862,10 +20862,10 @@ function BlockAbzuegeSheet({ uebungen, stellungen, setStellungen, onClose }) {
   };
 
   const zeichen = [
-    { k: 'cross', label: t('mark.cross'), w: '0,2' },
-    { k: 'wave', label: t('mark.wave'), w: '0,5' },
-    { k: 'bar', label: t('mark.bar'), w: '1,0' },
-    { k: 'circle', label: t('mark.circle'), w: '2,0' },
+    { k: 'cross', label: t('mark.cross'), w: zahlText(0.2, 1) },
+    { k: 'wave', label: t('mark.wave'), w: zahlText(0.5, 1) },
+    { k: 'bar', label: t('mark.bar'), w: zahlText(1, 1) },
+    { k: 'circle', label: t('mark.circle'), w: zahlText(2, 1) },
   ];
 
   return createPortal(
@@ -20882,10 +20882,10 @@ function BlockAbzuegeSheet({ uebungen, stellungen, setStellungen, onClose }) {
         <div className="text-[20px] font-bold leading-tight line-clamp-2">{ex.name || '—'}</div>
         <div className="text-[13px] text-[#8E8E93] mt-1 flex items-center justify-center gap-2">
           {ex.code ? <span className="font-mono">{ex.code}</span> : null}
-          <span>{punkte.toFixed(1).replace('.', ',')} {t('common.pts')}</span>
+          <span>{zahlText(punkte, 1)} {t('common.pts')}</span>
           {abzug > 0 && (
             <span className="text-[#1C1C1E] font-semibold tabular-nums">
-              Σ −{abzug.toFixed(1).replace('.', ',')}
+              Σ −{zahlText(abzug, 1)}
             </span>
           )}
         </div>
@@ -21338,7 +21338,7 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
                       {entries.length > 0 && (<>
                         <div className="text-[12px] text-[#8E8E93]">
                           {t('block.deductions')}: <span className="tabular-nums font-medium">
-                            {abzug > 0 ? '−' + abzug.toFixed(1).replace('.', ',') : t('block.clean')}
+                            {abzug > 0 ? '−' + zahlText(abzug, 1) : t('block.clean')}
                           </span>
                         </div>
                         <div className="rounded-xl bg-[#F2F2F7] divide-y divide-[#C6C6C8]/40">
@@ -21892,7 +21892,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
                           <button key={idx} type="button" onClick={() => setzeStufe(i, idx + 1)}
                             className={'px-3.5 py-2 rounded-full text-sm font-semibold border tabular-nums ' +
                               (stufe(i) === idx + 1 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white border-slate-300 text-slate-700')}>
-                            {Number(v).toFixed(1).replace('.', ',')}
+                            {zahlText(v, 1)}
                           </button>
                         ))}
                       </div>
@@ -22247,7 +22247,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
         }>
         <div className="font-medium text-[15px] text-[#000]">{p.name}</div>
         <div className="text-[13px] text-[#8E8E93] mt-0.5">
-          {p.discipline || '—'} · {t('n.exercises', { n: (p.exercises || []).length })} · {total.toFixed(2)} {t('common.pts')}
+          {p.discipline || '—'} · {t('n.exercises', { n: (p.exercises || []).length })} · {zahlText(total)} {t('common.pts')}
         </div>
         <div className="text-[12px] text-[#8E8E93] mt-0.5">{lastUsedLine(p.id)}</div>
       </IOSListRow>
@@ -22317,7 +22317,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
             : null}>
           {exerciseList.map(({ ex, stats, inCurrent }) => {
             const positions = stats.count || 0;
-            const meta = (ex.uci_code ? (t('prog.noShort') + ' ' + ex.uci_code) : (ex.points ? Number(ex.points).toFixed(1) + ' ' + t('common.pts') : ''));
+            const meta = (ex.uci_code ? (t('prog.noShort') + ' ' + ex.uci_code) : (ex.points ? zahlText(ex.points, 1) + ' ' + t('common.pts') : ''));
             const statsLine = stats.wettkaempfe > 0
               ? (t('n.competitions', { n: stats.wettkaempfe }) + ' · ' + t('n.scores', { n: positions }))
               : (inCurrent ? t('common.noDataYet') : '');
@@ -22377,7 +22377,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
                       }>
                       <div className="font-medium text-[15px] text-[#000]">{p.name}</div>
                       <div className="text-[13px] text-[#8E8E93] mt-0.5">
-                        {p.discipline || '—'} · {t('n.exercises', { n: (p.exercises || []).length })} · {total.toFixed(2)} {t('common.pts')}
+                        {p.discipline || '—'} · {t('n.exercises', { n: (p.exercises || []).length })} · {zahlText(total)} {t('common.pts')}
                       </div>
                       <div className="text-[12px] text-[#8E8E93] mt-0.5">{lastUsedLine(p.id)}</div>
                     </IOSListRow>
@@ -22715,7 +22715,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
               {t('exercises.countHeading', { n: exercises.length })}
             </div>
             <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">
-              Σ {total.toFixed(2)} {t('common.pts')}
+              Σ {zahlText(total)} {t('common.pts')}
             </div>
           </div>
 
@@ -22790,7 +22790,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
                     {[
                       t('n.exercises', { n: (b.codes || []).length }),
                       blockPunkte({ exercises }, b) > 0
-                        ? blockPunkte({ exercises }, b).toFixed(1).replace('.', ',') + ' ' + t('common.pts')
+                        ? zahlText(blockPunkte({ exercises }, b), 1) + ' ' + t('common.pts')
                         : null,
                       b.targetSec != null ? t('block.targetTime') + ' ' + sollText(b.targetSec) : null,
                     ].filter(Boolean).join(' · ')}
@@ -22860,7 +22860,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
 
 /** Unter dem Feld: die Schreibweisen, und wenn das Getippte keine ist, eine Bitte. */
 const sollHinweis = (t, zeit) => (zeitUnlesbar(zeit)
-  ? <span role="alert" className="text-[#FF3B30]">{t('block.timeUnreadable')}</span> : '45 · 1:30 · 1:23,5');
+  ? <span role="alert" className="text-[#FF3B30]">{t('block.timeUnreadable')}</span> : '45 · 1:30 · ' + zeitText(83.5, true));
 
 /**
  * Einen Block anlegen oder ändern: Name, Sollzeit, und welche Übungen dazugehören.
@@ -22942,7 +22942,7 @@ function BlockEditSheet({ block, uebungen = [], onSave, onClose }) {
                 <span>{t('block.pick')}</span>
                 {gewaehlt.size > 0 && (
                   <span className="normal-case">
-                    {gewaehlt.size} · {punkte.toFixed(1).replace('.', ',')} {t('common.pts')}
+                    {gewaehlt.size} · {zahlText(punkte, 1)} {t('common.pts')}
                   </span>
                 )}
               </span>
@@ -22960,7 +22960,7 @@ function BlockEditSheet({ block, uebungen = [], onSave, onClose }) {
                       <div className="text-[15px] truncate">{u.name || '—'}</div>
                       <div className="text-[12px] text-[#8E8E93] flex gap-2">
                         {u.code ? <span className="font-mono">{u.code}</span> : null}
-                        <span>{Number(u.points || 0).toFixed(1).replace('.', ',')} {t('common.pts')}</span>
+                        <span>{zahlText(u.points || 0, 1)} {t('common.pts')}</span>
                       </div>
                     </div>
                   </div>
@@ -22990,7 +22990,7 @@ function ProgrammExerciseRow({ ex, discipline, usedCodes, zeilen, zielIndex, age
               {/* Voller Name (umbrechend) — lange 2er-Übungen fangen ähnlich an. */}
               <div className={'text-[15px] leading-snug ' + (ex.marked ? 'font-semibold' : 'font-medium')}>{localizedExerciseName(ex)}</div>
               <div className="text-[12px] text-[#8E8E93]">
-                {ex.code ? t('prog.noShort') + ' ' + ex.code : t('exercise.custom')} · {Number(ex.points).toFixed(1)} {t('common.pts')}
+                {ex.code ? t('prog.noShort') + ' ' + ex.code : t('exercise.custom')} · {zahlText(ex.points, 1)} {t('common.pts')}
               </div>
             </>
           ) : (
@@ -23262,7 +23262,7 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
                         {item.parsed.datum && formatDateShort(item.parsed.datum)}
                         {item.parsed.starter && ' · ' + item.parsed.starter}
                         {item.parsed.exerciseRows && ' · ' + t('n.exercises', { n: item.parsed.exerciseRows.length })}
-                        {typeof item.parsed.endergebnis === 'number' && ' · ' + item.parsed.endergebnis.toFixed(2) + ' ' + t('common.pts')}
+                        {typeof item.parsed.endergebnis === 'number' && ' · ' + zahlText(item.parsed.endergebnis) + ' ' + t('common.pts')}
                       </div>
                       {item.duplicate && (
                         <div className="text-xs text-amber-800 dark:text-amber-200 mt-1.5 flex items-start gap-1">
@@ -23495,11 +23495,11 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
       return (
         <IOSListRow key={c.id} onClick={() => setViewId(c.id)}
           leading={<div className="w-[42px] h-[42px] rounded-[10px] bg-[#FF9500]/15 flex items-center justify-center shrink-0"><Trophy size={20} strokeWidth={2.1} className="text-[#FF9500]" /></div>}
-          trailing={<div className="flex items-center gap-2 shrink-0">{final !== null && <div className="text-right"><div className="text-[14px] font-bold text-slate-900 dark:text-white leading-none tabular-nums">{final.toFixed(2)}</div><div className="text-[10px] text-[#8E8E93] uppercase tracking-wide font-medium mt-0.5">{t('common.pts')}</div></div>}<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" /></div>}>
+          trailing={<div className="flex items-center gap-2 shrink-0">{final !== null && <div className="text-right"><div className="text-[14px] font-bold text-slate-900 dark:text-white leading-none tabular-nums">{zahlText(final)}</div><div className="text-[10px] text-[#8E8E93] uppercase tracking-wide font-medium mt-0.5">{t('common.pts')}</div></div>}<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" /></div>}>
           <div className="font-medium text-[15px] truncate">{c.name}</div>
           <div className="text-[13px] text-[#8E8E93] mt-0.5 truncate">
             {formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}{athlete ? ' · ' + athlete.name : ''}
-            {avgDedEx != null && avgDedEx > 0 && <span className="text-slate-900 dark:text-white font-medium"> · Ø −{t('stats.perEx', { x: fest(avgDedEx).replace('.', ',') })}</span>}
+            {avgDedEx != null && avgDedEx > 0 && <span className="text-slate-900 dark:text-white font-medium"> · Ø −{t('stats.perEx', { x: zahlText(avgDedEx) })}</span>}
           </div>
         </IOSListRow>
       );
@@ -23609,10 +23609,10 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
             const avg12 = recent.length ? recent.reduce((s, x) => s + x.final, 0) / recent.length : null;
             return (
               <div className="grid grid-cols-2 gap-3">
-                <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={stats.best ? stats.best.final.toFixed(2) : '—'} sub={stats.best ? stats.best.c.name : '—'} subLines={2} />
-                <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg12 != null ? fest(avg12) : '—'}
+                <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={stats.best ? zahlText(stats.best.final) : '—'} sub={stats.best ? stats.best.c.name : '—'} subLines={2} />
+                <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg12 != null ? zahlText(avg12) : '—'}
                   sub={t('n.competitions', { n: recent.length })} />
-                <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={stats.last && stats.last.final != null ? stats.last.final.toFixed(2) : '—'}
+                <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={stats.last && stats.last.final != null ? zahlText(stats.last.final) : '—'}
                   sub={stats.last ? formatDateShort(stats.last.c.date) : '—'} />
                 <MetricCard accent="sky" icon={Target} label={t('competition.competitions')} value={String(competitions.length)}
                   sub={thisYearCount + ' ' + String(currentYear)} />
@@ -23629,7 +23629,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                 <div className="flex items-center justify-between gap-3 pt-2 border-t border-black/5 dark:border-white/10">
                   <span className="text-[13px] text-[#8E8E93]">{t('competition.lowestDeduction')}</span>
                   <span className="text-right">
-                    <span className="text-[15px] font-semibold tabular-nums">{stats.minDed.ded.toFixed(2)}</span>
+                    <span className="text-[15px] font-semibold tabular-nums">{zahlText(stats.minDed.ded)}</span>
                     <span className="block text-[11px] text-[#8E8E93] truncate max-w-[180px]">{stats.minDed.c.name}</span>
                   </span>
                 </div>
@@ -23675,13 +23675,13 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <div className={'text-[14px] font-semibold tabular-nums ' + (r.avgDeduction >= 0.6 ? 'text-rose-600' : r.avgDeduction >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{fest(r.avgDeduction)}</div>
+                        <div className={'text-[14px] font-semibold tabular-nums ' + (r.avgDeduction >= 0.6 ? 'text-rose-600' : r.avgDeduction >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{zahlText(r.avgDeduction)}</div>
                         <div className="text-[11px] font-mono text-[#8E8E93]">
                           {/* Ø je Durchlauf statt Gesamtzahl: „85 Wellen" sagt nichts,
                               solange man nicht weiß, über wie viele Durchläufe. */}
                           {[['x', r.cross], ['~', r.wave], ['|', r.bar], ['○', r.circle]]
                             .filter(([, n]) => n > 0)
-                            .map(([s, n]) => s + (r.competitions > 0 ? fest(n / r.competitions, 1).replace('.', ',') : '–'))
+                            .map(([s, n]) => s + (r.competitions > 0 ? zahlText(n / r.competitions, 1) : '–'))
                             .join(' ')}
                         </div>
                       </div>
@@ -23712,7 +23712,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                                 <div className={'text-[17px] font-semibold tabular-nums '
                                   + (r.avgDeduction >= 0.6 ? 'text-rose-600'
                                     : r.avgDeduction >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>
-                                  −{fest(r.avgDeduction)}
+                                  −{zahlText(r.avgDeduction)}
                                 </div>
                               </div>
                               {/* Je Durchlauf, nicht absolut: „85 Wellen" sagt
@@ -23723,7 +23723,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                                   <div className="flex items-center gap-1.5 text-[#FF9500]">
                                     <Fehlerzeichen art={art} groesse={13} />
                                     <span className="text-[17px] font-semibold tabular-nums text-[#3C3C43] dark:text-slate-100">
-                                      {fest(anz / n, 1).replace('.', ',')}
+                                      {zahlText(anz / n, 1)}
                                     </span>
                                   </div>
                                   <div className="text-[11px] text-[#8E8E93] tabular-nums">
@@ -23763,7 +23763,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                               {[...r.series].reverse().map((s, j) => (
                                 <div key={j} className="flex items-center justify-between gap-2 text-[13px]">
                                   <span className="truncate text-[#3C3C43] dark:text-slate-300">{s.name} <span className="text-[#8E8E93]">· {formatDateShort(s.date)}</span></span>
-                                  <span className={'font-semibold tabular-nums shrink-0 ' + (s.ded >= 0.6 ? 'text-rose-600' : s.ded >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{fest(s.ded)}</span>
+                                  <span className={'font-semibold tabular-nums shrink-0 ' + (s.ded >= 0.6 ? 'text-rose-600' : s.ded >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{zahlText(s.ded)}</span>
                                 </div>
                               ))}
                             </div>
@@ -24033,7 +24033,7 @@ function ValidationCheck({ pdfRef, t1, t2, ende }) {
   const { t } = useI18n();
   const TOL = 0.01; // Toleranz wegen Rundungen
   const has = (v) => typeof v === 'number' && !isNaN(v);
-  const f = (n) => Number(n).toFixed(2);
+  const f = (n) => zahlText(n);
 
   // 1) ERGEBNIS-VERGLEICH je Kampfgericht: laut Bogen (ausgefahrene Punkte)
   //    vs. aktuell berechnet (aus den übernommenen/eingetippten Abzügen).
@@ -24157,10 +24157,10 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
   const schw = calcExerciseSchwierigkeit(e, ex);
   const total = exec + schw;
   const marks = [
-    { k: 'cross', label: t('mark.cross'), w: '0,2' },
-    { k: 'wave', label: t('mark.wave'), w: '0,5' },
-    { k: 'bar', label: t('mark.bar'), w: '1,0' },
-    { k: 'circle', label: t('mark.circle'), w: '2,0' },
+    { k: 'cross', label: t('mark.cross'), w: zahlText(0.2, 1) },
+    { k: 'wave', label: t('mark.wave'), w: zahlText(0.5, 1) },
+    { k: 'bar', label: t('mark.bar'), w: zahlText(1, 1) },
+    { k: 'circle', label: t('mark.circle'), w: zahlText(2, 1) },
   ];
   const bump = () => { try { navigator.vibrate && navigator.vibrate(10); } catch { /* egal */ } setPulse(p => p + 1); };
   const seg = (on) => 'flex-1 py-2 rounded-xl text-sm font-semibold border ' + (on
@@ -24193,9 +24193,9 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
         <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
           {!edge && (<>
             {ex.code && <span className="font-mono">{t('prog.noShort')} {ex.code} · </span>}
-            {std.toFixed(1).replace('.', ',')} {t('common.pts')}
+            {zahlText(std, 1)} {t('common.pts')}
           </>)}
-          {total > 0 && <span className="text-slate-900 dark:text-white font-semibold ml-2 tabular-nums">Σ −{total.toFixed(1).replace('.', ',')}</span>}
+          {total > 0 && <span className="text-slate-900 dark:text-white font-semibold ml-2 tabular-nums">Σ −{zahlText(total, 1)}</span>}
         </div>
       </div>
       {/* KG-Umschalter (nur pro-KG mit ≥2 KG) */}
@@ -24240,7 +24240,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
         <div className="bg-white dark:bg-white/5 ring-1 ring-black/5 dark:ring-white/10 rounded-2xl p-3">
           <div className="flex justify-between items-center mb-2">
             <span className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wide">{t('detail.difficulty')}</span>
-            {schw > 0 && <span className="text-slate-900 dark:text-white text-xs font-semibold tabular-nums">−{schw.toFixed(1).replace('.', ',')} {t('common.pts')}</span>}
+            {schw > 0 && <span className="text-slate-900 dark:text-white text-xs font-semibold tabular-nums">−{zahlText(schw, 1)} {t('common.pts')}</span>}
           </div>
           {gesamt ? (
             <PanelTapButtons options={[10, 50, 100]} hits={e.schwHits || []} limit={N} onChange={(h) => onUpdateSchwHits(row, h)} fmt={(v) => v + ' %'} />
@@ -24265,18 +24265,18 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
                   className={'text-xs px-3 py-2 rounded-full font-medium border ' + ((e.taktHits || []).filter(h => h > 0).length === 0 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white/5 text-slate-300 border-white/10')}>
                   {t('common.standard')}
                 </button>
-                <PanelTapButtons options={scale.filter(v => v > std + 0.001)} hits={e.taktHits || []} limit={N} onChange={(h) => onUpdateTaktHits(row, h, std)} fmt={(v) => v.toFixed(1).replace('.', ',')} />
+                <PanelTapButtons options={scale.filter(v => v > std + 0.001)} hits={e.taktHits || []} limit={N} onChange={(h) => onUpdateTaktHits(row, h, std)} fmt={(v) => zahlText(v, 1)} />
               </div>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 <button onClick={() => onUpdate(tapKg, row, 'taktischePunkte', '')}
                   className={'text-xs px-3 py-2 rounded-full font-medium border ' + (cur <= 0 || Math.abs(cur - std) < 0.001 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white/5 text-slate-300 border-white/10')}>
-                  {t('common.standard')} · {std.toFixed(1).replace('.', ',')}
+                  {t('common.standard')} · {zahlText(std, 1)}
                 </button>
                 {scale.map(v => (
                   <button key={v} onClick={() => onUpdate(tapKg, row, 'taktischePunkte', String(Math.abs(v - std) < 0.001 ? '' : v))}
                     className={'text-xs px-3 py-2 rounded-full font-medium border tabular-nums ' + (cur > 0 && Math.abs(cur - v) < 0.001 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white/5 text-slate-300 border-white/10')}>
-                    {v.toFixed(1).replace('.', ',')}
+                    {zahlText(v, 1)}
                   </button>
                 ))}
               </div>
@@ -24555,7 +24555,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
             .map(t => entryMarks((t || [])[row], null))} />
         </div>
         <span className={'text-xs font-semibold tabular-nums shrink-0 pt-0.5 ' + (any ? 'text-[#FF9500]' : 'text-slate-300 dark:text-slate-600')}>
-          {any ? parts.map(v => '−' + v.toFixed(1)).join(' / ') : '—'}
+          {any ? parts.map(v => '−' + zahlText(v, 1)).join(' / ') : '—'}
         </span>
         <ChevronRight size={16} className="text-slate-300 dark:text-slate-600 shrink-0 mt-1" />
       </button>
@@ -25150,7 +25150,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                 {duplicateCompetition
                   ? t('import.nameOn', { name: duplicateCompetition.name, date: formatDateShort(duplicateCompetition.date) })
                   : (typeof importPreview.endergebnis === 'number'
-                      ? t('import.finalIs', { x: importPreview.endergebnis.toFixed(2) })
+                      ? t('import.finalIs', { x: zahlText(importPreview.endergebnis) })
                       : t('import.recognized'))}
               </div>
             </div>
@@ -25166,7 +25166,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
           <div className="bg-slate-900 text-white rounded-2xl px-3 py-2 grid grid-cols-3 items-center gap-2 shadow-[0_4px_12px_rgba(0,0,0,0.15)]">
             <div className="text-center">
               <div className="text-[10px] text-slate-400 uppercase tracking-wide leading-tight">{t('competition.tabled')}</div>
-              <div className="text-[17px] font-bold leading-tight tabular-nums">{(t1 && t1.aufgestellt || 0).toFixed(2)}</div>
+              <div className="text-[17px] font-bold leading-tight tabular-nums">{zahlText(t1 && t1.aufgestellt || 0)}</div>
             </div>
             {/* Mitte je nach Modus: Gesamt-Abzug (ein Bogen für alle KG) bzw. die
                 Ergebnisse der tatsächlich gewerteten Kampfgerichte (1–4). */}
@@ -25176,18 +25176,18 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
               </div>
               <div className={'font-bold leading-tight tabular-nums ' + (N >= 3 && !abzugGesamt ? 'text-[11px]' : 'text-[13px]')}>
                 {abzugGesamt
-                  ? (t1 ? t1.abzugGesamt.toFixed(2) : '0.00')
+                  ? zahlText(t1 ? t1.abzugGesamt : 0)
                   : kgResults.slice(0, N).map((r, k) => (
                       <span key={k}>
                         {k > 0 && <span className="text-slate-500 mx-1">·</span>}
-                        {r ? r.ergebnis.toFixed(2) : '–'}
+                        {r ? zahlText(r.ergebnis) : '–'}
                       </span>
                     ))}
               </div>
             </div>
             <div className="text-center">
               <div className="text-[10px] text-amber-300 uppercase tracking-wide leading-tight">{t('competition.finalScore')}</div>
-              <div className="text-[22px] font-bold text-amber-400 leading-tight tabular-nums">{finalScore.toFixed(2)}</div>
+              <div className="text-[22px] font-bold text-amber-400 leading-tight tabular-nums">{zahlText(finalScore)}</div>
             </div>
           </div>
         </div>
@@ -25258,8 +25258,8 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                 {importPreview.startnr && <div><span className="text-slate-500 dark:text-slate-400">{t('pdfImport.startNr')}:</span> <strong>{importPreview.startnr}</strong></div>}
                 {importPreview.starter && <div><span className="text-slate-500 dark:text-slate-400">{t('pdfImport.starter')}:</span> <strong>{importPreview.starter}</strong></div>}
                 {importPreview.disziplin && <div className="col-span-2"><span className="text-slate-500 dark:text-slate-400">{t('pdfImport.discipline')}:</span> <strong>{importPreview.disziplin}</strong></div>}
-                {typeof importPreview.aufgestellt === 'number' && <div><span className="text-slate-500 dark:text-slate-400">{t('pdfImport.tabled')}:</span> <strong>{importPreview.aufgestellt.toFixed(2)}</strong></div>}
-                {typeof importPreview.endergebnis === 'number' && <div className="col-span-2 text-slate-900 dark:text-white"><span className="text-slate-500 dark:text-slate-400">{t('pdfImport.finalScorePdf')}:</span> <strong>{importPreview.endergebnis.toFixed(2)}</strong></div>}
+                {typeof importPreview.aufgestellt === 'number' && <div><span className="text-slate-500 dark:text-slate-400">{t('pdfImport.tabled')}:</span> <strong>{zahlText(importPreview.aufgestellt)}</strong></div>}
+                {typeof importPreview.endergebnis === 'number' && <div className="col-span-2 text-slate-900 dark:text-white"><span className="text-slate-500 dark:text-slate-400">{t('pdfImport.finalScorePdf')}:</span> <strong>{zahlText(importPreview.endergebnis)}</strong></div>}
               </div>
               {/* Der Wertungsbogen ist die alleinige Quelle für das Programm —
                   es wird automatisch aus den erkannten Zeilen aufgebaut. Daher
@@ -25415,7 +25415,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                 )}
                 {programs.map(p => {
                   const pts = (programmZu(p.id).exercises || []).reduce((s, ex) => s + Number((ex && ex.points) || 0), 0);
-                  return <option key={p.id} value={p.id}>{(p.name || t('detail.program')) + ' · ' + (Math.round(pts * 100) / 100) + ' ' + t('common.pts')}</option>;
+                  return <option key={p.id} value={p.id}>{(p.name || t('detail.program')) + ' · ' + zahlKurz(pts) + ' ' + t('common.pts')}</option>;
                 })}
               </select>
             ) : (
@@ -25504,7 +25504,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                   <div className="flex-1 min-w-0">
                     <div className="text-[15px] font-medium leading-snug text-slate-900 dark:text-slate-100 line-clamp-2">{localizedExerciseName(ex)}</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {Number(ex.points || 0).toFixed(1)} {t('common.pts')}{ex.uci_code ? ` · ${t('prog.noShort')} ${ex.uci_code}` : ''}
+                      {zahlText(ex.points || 0, 1)} {t('common.pts')}{ex.uci_code ? ` · ${t('prog.noShort')} ${ex.uci_code}` : ''}
                     </div>
                     {/* Welche Zeichen dahinterstecken — ohne die Übung öffnen zu müssen. */}
                     <MarkLine groups={(abzugGesamt ? [table1] : allTables.slice(0, N))
@@ -25512,7 +25512,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                   </div>
                   <span className={'text-xs font-semibold tabular-nums shrink-0 pt-0.5 ' + (any ? 'text-[#FF9500]' : 'text-slate-300 dark:text-slate-600')}>
                     {/* Zwei Stellen, sobald Schwierigkeits-% dabei ist (0.97 nicht als 1.0). */}
-                    {any ? parts.map(v => '−' + (Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? v.toFixed(1) : v.toFixed(2))).join(' / ') : '—'}
+                    {any ? parts.map(v => '−' + (Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? zahlText(v, 1) : zahlText(v))).join(' / ') : '—'}
                   </span>
                   <ChevronRight size={16} className="text-slate-300 dark:text-slate-600 shrink-0 mt-1" />
                 </button>
@@ -25728,10 +25728,10 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
           const isTaktisch = Number(e.taktischePunkte || 0) > 0 && Number(e.taktischePunkte) !== Number(ex.points);
           // Aufschlüsselung der Ausführungs-Fehlerzeichen → zeigt, WOHER der Abzug kommt.
           const execParts = [];
-          if (Number(e.circle || 0) > 0) execParts.push(`${e.circle}× ○ = ${(e.circle * 2).toFixed(1)}`);
-          if (Number(e.bar || 0) > 0)    execParts.push(`${e.bar}× | = ${(e.bar * 1).toFixed(1)}`);
-          if (Number(e.wave || 0) > 0)   execParts.push(`${e.wave}× ~ = ${(e.wave * 0.5).toFixed(1)}`);
-          if (Number(e.cross || 0) > 0)  execParts.push(`${e.cross}× x = ${(e.cross * 0.2).toFixed(1)}`);
+          if (Number(e.circle || 0) > 0) execParts.push(`${e.circle}× ○ = ${zahlText(e.circle * 2, 1)}`);
+          if (Number(e.bar || 0) > 0)    execParts.push(`${e.bar}× | = ${zahlText(e.bar * 1, 1)}`);
+          if (Number(e.wave || 0) > 0)   execParts.push(`${e.wave}× ~ = ${zahlText(e.wave * 0.5, 1)}`);
+          if (Number(e.cross || 0) > 0)  execParts.push(`${e.cross}× x = ${zahlText(e.cross * 0.2, 1)}`);
           const unsicher = typeof e._conf === 'number' && e._conf < 0.6;
           return (
             <div key={ex.id} className={'rounded-xl p-3 ' + (total > 0 ? 'bg-amber-50 ring-1 ring-amber-300' : 'bg-slate-50')}>
@@ -25743,12 +25743,12 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                     <span className="text-slate-500">·</span>
                     {isTaktisch ? (
                       <span className="font-medium">
-                        <span className="text-slate-400 line-through">{Number(ex.points).toFixed(1)}</span>
-                        <span className="text-slate-900 dark:text-white ml-1">→ {Number(e.taktischePunkte).toFixed(1)} {t('common.pts')}</span>
+                        <span className="text-slate-400 line-through">{zahlText(ex.points, 1)}</span>
+                        <span className="text-slate-900 dark:text-white ml-1">→ {zahlText(e.taktischePunkte, 1)} {t('common.pts')}</span>
                         <span className="ml-1 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase font-bold tracking-wide">T</span>
                       </span>
                     ) : (
-                      <span className="text-slate-700 font-medium">{Number(ex.points).toFixed(1)} {t('common.pts')}</span>
+                      <span className="text-slate-700 font-medium">{zahlText(ex.points, 1)} {t('common.pts')}</span>
                     )}
                   </div>
                   <div className="font-medium text-sm leading-tight mt-0.5">{localizedExerciseName(ex)}</div>
@@ -25759,16 +25759,16 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                   )}
                 </div>
                 <div className={'text-sm font-bold shrink-0 ' + (total > 0 ? 'text-rose-600' : 'text-slate-400')}>
-                  {total > 0 ? '-' + total.toFixed(2) : '0'}
+                  {total > 0 ? '-' + zahlText(total) : '0'}
                 </div>
               </div>
               {/* Blitz-Eingabe: Tipp = +1 Fehlerzeichen, kleines Minus zum Korrigieren. */}
               <div className="grid grid-cols-4 gap-1.5 mb-1">
                 {[
-                  { k: 'cross',  sym: '✕', w: '0,2', title: `${t('mark.cross')} (0,2)` },
-                  { k: 'wave',   sym: '∿', w: '0,5', title: `${t('mark.wave')} (0,5)` },
-                  { k: 'bar',    sym: '|', w: '1,0', title: `${t('mark.bar')} (1,0)` },
-                  { k: 'circle', sym: '○', w: '2,0', title: `${t('mark.circle')} (2,0)` }
+                  { k: 'cross',  sym: '✕', w: zahlText(0.2, 1), title: `${t('mark.cross')} (${zahlText(0.2, 1)})` },
+                  { k: 'wave',   sym: '∿', w: zahlText(0.5, 1), title: `${t('mark.wave')} (${zahlText(0.5, 1)})` },
+                  { k: 'bar',    sym: '|', w: zahlText(1, 1), title: `${t('mark.bar')} (${zahlText(1, 1)})` },
+                  { k: 'circle', sym: '○', w: zahlText(2, 1), title: `${t('mark.circle')} (${zahlText(2, 1)})` }
                 ].map(c => {
                   const count = Number(e[c.k] || 0);
                   return (
@@ -25795,7 +25795,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
               </div>
               {exec > 0 && (
                 <div className="text-[10px] text-slate-500 mb-2">
-                  {t('editor.marksAre')} {execParts.join(' · ')} = <span className="text-rose-600 font-medium">-{exec.toFixed(2)} {t('common.pts')}</span>
+                  {t('editor.marksAre')} {execParts.join(' · ')} = <span className="text-rose-600 font-medium">-{zahlText(exec)} {t('common.pts')}</span>
                 </div>
               )}
               {/* Schwierigkeitsabzug pro Übung */}
@@ -25830,7 +25830,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                 )}
                 {schw > 0 && (
                   <div className="text-[10px] text-amber-700 mt-1">
-                    -{schw.toFixed(2)} {t('common.pts')} {gesamt ? t('editor.inResult', { n: N }) : t('editor.pctOf', { p: e.schwPct, x: Number(ex.points).toFixed(1) })}
+                    -{zahlText(schw)} {t('common.pts')} {gesamt ? t('editor.inResult', { n: N }) : t('editor.pctOf', { p: e.schwPct, x: zahlText(ex.points, 1) })}
                   </div>
                 )}
               </div>
@@ -25867,7 +25867,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                               {t('common.standard')}
                             </button>
                             <PanelTapButtons options={scale.filter(v => v > std + 0.001)} hits={e.taktHits || []} limit={N}
-                              onChange={(h) => onUpdateTaktHits(idx, h, std)} fmt={(v) => v.toFixed(1).replace('.', ',')} />
+                              onChange={(h) => onUpdateTaktHits(idx, h, std)} fmt={(v) => zahlText(v, 1)} />
                           </div>
                           <div className="text-[10px] text-slate-500 mt-1">
                             {(e.taktHits || []).filter(h => h > 0).length >= N
@@ -25877,9 +25877,9 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                         </>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
-                          {chip('std', 'Standard · ' + std.toFixed(1).replace('.', ','), cur <= 0 || Math.abs(cur - std) < 0.001,
+                          {chip('std', 'Standard · ' + zahlText(std, 1), cur <= 0 || Math.abs(cur - std) < 0.001,
                             () => onUpdate(idx, 'taktischePunkte', ''))}
-                          {scale.map(v => chip(v, v.toFixed(1).replace('.', ','),
+                          {scale.map(v => chip(v, zahlText(v, 1),
                             cur > 0 && Math.abs(cur - v) < 0.001,
                             () => onUpdate(idx, 'taktischePunkte', String(Math.abs(v - std) < 0.001 ? '' : v))))}
                         </div>
@@ -25888,10 +25888,10 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                       <div className="flex items-center gap-2">
                         <input type="number" min="0" step="0.1" inputMode="decimal"
                           value={e.taktischePunkte || ''}
-                          placeholder={Number(ex.points).toFixed(1)}
+                          placeholder={zahlText(ex.points, 1)}
                           onChange={ev => onUpdate(idx, 'taktischePunkte', ev.target.value)}
                           className="w-20 px-2 py-1.5 text-center border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-amber-500 text-sm" />
-                        <span className="text-[10px] text-slate-400">{t('editor.standard', { x: Number(ex.points).toFixed(1) })}</span>
+                        <span className="text-[10px] text-slate-400">{t('editor.standard', { x: zahlText(ex.points, 1) })}</span>
                       </div>
                     )}
                   </div>
@@ -25910,10 +25910,10 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
               <th className="text-left py-2 px-1 font-medium w-7">#</th>
               <th className="text-left py-2 px-1 font-medium">{t('log.exercise')}</th>
               <th className="py-2 px-1 font-medium w-12">{t('common.pts')}</th>
-              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.cross')} (0,2)`}>x</th>
-              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.wave')} (0,5)`}>~</th>
-              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.bar')} (1,0)`}>|</th>
-              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.circle')} (2,0)`}>○</th>
+              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.cross')} (${zahlText(0.2, 1)})`}>x</th>
+              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.wave')} (${zahlText(0.5, 1)})`}>~</th>
+              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.bar')} (${zahlText(1, 1)})`}>|</th>
+              <th className="py-2 px-1 font-medium w-10" title={`${t('mark.circle')} (${zahlText(2, 1)})`}>○</th>
               <th className="py-2 px-1 font-medium w-16" title={t('editor.difficultyPct')}>{t('common.diffShort')}</th>
               <th className="py-2 px-1 font-medium w-16" title={t('editor.tacticalHint')}>{t('editor.tacticalShort')}</th>
               <th className="py-2 px-1 font-medium w-12 text-right">Σ</th>
@@ -25934,12 +25934,12 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                   </td>
                   <td className="py-1.5 px-1 text-center text-slate-600">
                     {Number(e.taktischePunkte || 0) > 0 && Number(e.taktischePunkte) !== Number(ex.points) ? (
-                      <span title={t('editor.tacticalAccepted', { x: Number(ex.points).toFixed(1) })}>
-                        <span className="text-slate-900 dark:text-white font-semibold">{Number(e.taktischePunkte).toFixed(1)}</span>
+                      <span title={t('editor.tacticalAccepted', { x: zahlText(ex.points, 1) })}>
+                        <span className="text-slate-900 dark:text-white font-semibold">{zahlText(e.taktischePunkte, 1)}</span>
                         <span className="text-[9px] text-amber-700 ml-0.5">T</span>
                       </span>
                     ) : (
-                      <span>{Number(ex.points).toFixed(1)}</span>
+                      <span>{zahlText(ex.points, 1)}</span>
                     )}
                   </td>
                   {['cross', 'wave', 'bar', 'circle'].map(k => (
@@ -25982,14 +25982,14 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                             onChange={ev => onUpdate(idx, 'taktischePunkte', ev.target.value)}
                             className={'w-full px-1 py-1 text-center border rounded outline-none focus:ring-1 focus:ring-amber-500 text-xs bg-white ' +
                               (active ? 'border-amber-400 text-amber-700 font-semibold' : 'border-slate-200')}>
-                            <option value="">{t('common.standard')} {std.toFixed(1)}</option>
-                            {scale.map(v => <option key={v} value={String(v)}>{v.toFixed(1)}</option>)}
+                            <option value="">{t('common.standard')} {zahlText(std, 1)}</option>
+                            {scale.map(v => <option key={v} value={String(v)}>{zahlText(v, 1)}</option>)}
                           </select>
                         );
                       }
                       return (
                         <input type="number" min="0" step="0.1" value={e.taktischePunkte || ''}
-                          placeholder={std.toFixed(1)}
+                          placeholder={zahlText(std, 1)}
                           onChange={ev => onUpdate(idx, 'taktischePunkte', ev.target.value)}
                           className={'w-full px-1 py-1 text-center border rounded outline-none focus:ring-1 focus:ring-amber-500 text-xs ' +
                             (active ? 'border-amber-400 text-amber-700 font-semibold' : 'border-slate-200')} />
@@ -25997,7 +25997,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                     })()}
                   </td>
                   <td className="py-1.5 px-1 text-right font-semibold text-slate-700">
-                    {total > 0 ? '-' + total.toFixed(2) : '0'}
+                    {total > 0 ? '-' + zahlText(total) : '0'}
                   </td>
                 </tr>
               );
@@ -26010,25 +26010,25 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
         <div className="mt-4 pt-4 border-t border-slate-200 bg-slate-50 -mx-4 -mb-4 px-4 py-3 rounded-b-2xl grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <div>
             <div className="text-slate-500">{t('editor.execution')}</div>
-            <div className="font-semibold text-slate-900">-{result.abzugAusfuehrung.toFixed(2)}</div>
+            <div className="font-semibold text-slate-900">-{zahlText(result.abzugAusfuehrung)}</div>
           </div>
           <div>
             <div className="text-slate-500">{t('detail.difficulty')}</div>
-            <div className="font-semibold text-slate-900">-{result.abzugSchwierigkeit.toFixed(2)}</div>
+            <div className="font-semibold text-slate-900">-{zahlText(result.abzugSchwierigkeit)}</div>
           </div>
           <div>
             <div className="text-slate-500">{t('scope.total')}</div>
-            <div className="font-semibold text-slate-900">-{result.abzugGesamt.toFixed(2)}</div>
+            <div className="font-semibold text-slate-900">-{zahlText(result.abzugGesamt)}</div>
           </div>
           <div>
             <div className="text-amber-700">{t('common.result')}</div>
-            <div className="font-bold text-slate-900 dark:text-white">{result.ergebnis.toFixed(2)}</div>
+            <div className="font-bold text-slate-900 dark:text-white">{zahlText(result.ergebnis)}</div>
           </div>
         </div>
       )}
 
       <p className="text-xs text-slate-400 mt-3 leading-relaxed">
-        {t('editor.executionColon')} <strong>x</strong> 0,2 · <strong>~</strong> 0,5 · <strong>|</strong> 1,0 · <strong>○</strong> 2,0 · {t('editor.legendDiff')}
+        {t('editor.executionColon')} <strong>x</strong> {zahlText(0.2, 1)} · <strong>~</strong> {zahlText(0.5, 1)} · <strong>|</strong> {zahlText(1, 1)} · <strong>○</strong> {zahlText(2, 1)} · {t('editor.legendDiff')}
       </p>
     </div>
   );
@@ -26160,7 +26160,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
             <StatCard
               icon={Trophy}
               label={t('dashboard.bestScore')}
-              value={bestComp ? bestComp.final.toFixed(2) : t('detail.noData')}
+              value={bestComp ? zahlText(bestComp.final) : t('detail.noData')}
               sub={bestComp ? bestComp.c.name : '—'}
               color="amber"
             />
@@ -26227,7 +26227,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
                       </div>
                     </div>
                     <div className="text-xl font-bold text-amber-600">
-                      {final.toFixed(2)}
+                      {zahlText(final)}
                     </div>
                   </div>
                 ))}
@@ -28996,9 +28996,9 @@ function ExportTraining({ data }) {
 // Maße/Stile liegen in index.css (.wb-*): mm-genau für den Druck, am Bildschirm wird die
 // Seite nur verkleinert.
 function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', competitions = [], programs = [], scopeLabel, onClose }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   useZurueckSchliesst(true, onClose);
-  const dec = lang === 'en' ? '.' : ',';
+  const dec = zahlTrenner();
   const num = (v, d = 2) => (v == null || Number.isNaN(Number(v)) ? '' : Number(v).toFixed(d).replace('.', dec));
   const exercises = program.exercises || [];
   const boegen = zaehlendeBoegen(c);
@@ -29328,15 +29328,15 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
           <StatCard
             icon={Trophy}
             label={t('detail.finalScore')}
-            value={finalScore !== null ? finalScore.toFixed(2) : t('detail.noData')}
-            sub={t('competition.tabled') + ': ' + t1.aufgestellt.toFixed(2)}
+            value={finalScore !== null ? zahlText(finalScore) : t('detail.noData')}
+            sub={t('competition.tabled') + ': ' + zahlText(t1.aufgestellt)}
             color="orange"
             size="large"
           />
           <StatCard
             icon={Sparkles}
             label={t('competition.tabled')}
-            value={t1.aufgestellt.toFixed(2)}
+            value={zahlText(t1.aufgestellt)}
             sub=""
             color="violet"
             size="large"
@@ -29346,8 +29346,8 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
             <StatCard
               icon={BarChart3}
               label={kgN > 1 ? t('editor.totalDeduction') : t('common.deduction')}
-              value={t1.abzugGesamt.toFixed(2)}
-              sub={kgN > 1 ? t('detail.panelsMean', { n: kgN, x: fest(t1.abzugGesamt / kgN) }) : t('detail.execDiff', { a: t1.abzugAusfuehrung.toFixed(2), s: t1.abzugSchwierigkeit.toFixed(2) })}
+              value={zahlText(t1.abzugGesamt)}
+              sub={kgN > 1 ? t('detail.panelsMean', { n: kgN, x: zahlText(t1.abzugGesamt / kgN) }) : t('detail.execDiff', { a: zahlText(t1.abzugAusfuehrung), s: zahlText(t1.abzugSchwierigkeit) })}
               color="sky"
             />
           ) : kgRes.map((r, i) => (
@@ -29355,8 +29355,8 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
               key={i}
               icon={BarChart3}
               label={t('detail.kg1Score').replace('1', String(i + 1))}
-              value={r.ergebnis.toFixed(2)}
-              sub={t('detail.dedDiff', { a: r.abzugAusfuehrung.toFixed(2), s: r.abzugSchwierigkeit.toFixed(2) })}
+              value={zahlText(r.ergebnis)}
+              sub={t('detail.dedDiff', { a: zahlText(r.abzugAusfuehrung), s: zahlText(r.abzugSchwierigkeit) })}
               color={KG_COLORS[i]}
             />
           ))}
@@ -29368,15 +29368,15 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
         ref && finalScore != null ? (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <StatCard icon={Trophy} label={t('detail.finalScore')} value={finalScore.toFixed(2)}
+              <StatCard icon={Trophy} label={t('detail.finalScore')} value={zahlText(finalScore)}
                 sub={ausPdf ? t('detail.fromPdfImport') : t('competition.scoreOnly')} color="orange" size="large" />
               {ref.kg1_ausgefahren != null && (
-                <StatCard icon={BarChart3} label={t('detail.kg1Score')} value={Number(ref.kg1_ausgefahren).toFixed(2)}
-                  sub={ref.kg1_gesamt != null ? t('common.deduction') + ' −' + Number(ref.kg1_gesamt).toFixed(2) : ''} color="sky" />
+                <StatCard icon={BarChart3} label={t('detail.kg1Score')} value={zahlText(ref.kg1_ausgefahren)}
+                  sub={ref.kg1_gesamt != null ? t('common.deduction') + ' −' + zahlText(ref.kg1_gesamt) : ''} color="sky" />
               )}
               {ref.kg2_ausgefahren != null && (
-                <StatCard icon={BarChart3} label={t('detail.kg2Score')} value={Number(ref.kg2_ausgefahren).toFixed(2)}
-                  sub={ref.kg2_gesamt != null ? t('common.deduction') + ' −' + Number(ref.kg2_gesamt).toFixed(2) : ''} color="emerald" />
+                <StatCard icon={BarChart3} label={t('detail.kg2Score')} value={zahlText(ref.kg2_ausgefahren)}
+                  sub={ref.kg2_gesamt != null ? t('common.deduction') + ' −' + zahlText(ref.kg2_gesamt) : ''} color="emerald" />
               )}
             </div>
             {ausPdf && <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 text-sm">⚠️ {t('detail.programMissing')}</div>}
@@ -29407,7 +29407,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                 // Stand vorher über der zweiten, nach Abzug sortierten Liste — die ist
                 // weg (dieselben Übungen doppelt), die Kennzahl bleibt.
                 const avg = compAvgDeductionPerExercise(effProgram, competition);
-                return avg > 0 ? <span className="text-[13px] text-slate-500 tabular-nums">Ø −{fest(avg)}/{t('log.exercise')}</span> : null;
+                return avg > 0 ? <span className="text-[13px] text-slate-500 tabular-nums">Ø −{zahlText(avg)}/{t('log.exercise')}</span> : null;
               })()}
             </div>
             <div className="space-y-1.5">
@@ -29443,14 +29443,14 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                           {ex.code && <span>·</span>}
                           {takt ? (
                             <span>
-                              <span className="line-through">{Number(ex.points).toFixed(1)}</span>
+                              <span className="line-through">{zahlText(ex.points, 1)}</span>
                               <span className="text-slate-900 dark:text-white font-semibold ml-1">
-                                → {Number(takt.taktischePunkte).toFixed(1)} {t('common.pts')}
+                                → {zahlText(takt.taktischePunkte, 1)} {t('common.pts')}
                               </span>
                               <span className="ml-1 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase font-bold tracking-wide">T</span>
                             </span>
                           ) : (
-                            <span className="tabular-nums">{Number(ex.points).toFixed(1)} {t('common.pts')}</span>
+                            <span className="tabular-nums">{zahlText(ex.points, 1)} {t('common.pts')}</span>
                           )}
                         </div>
                         <Zeichenzeile gruppen={proKg} />
@@ -29460,7 +29460,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                         {abzugProKg.map((d, i) => (
                           <div key={i}
                             className={'text-[14px] ' + (d > 0 ? 'font-semibold text-rose-600' : 'text-[#C7C7CC]')}>
-                            {d > 0 ? '−' + d.toFixed(2) : '0'}
+                            {d > 0 ? '−' + zahlText(d) : '0'}
                           </div>
                         ))}
                       </div>
@@ -29487,7 +29487,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                           {e.circle > 0 && <span className="text-rose-700"><strong>○</strong>×{e.circle}</span>}
                         </div>
                       </div>
-                      <div className="text-sm font-bold shrink-0 text-rose-600">-{total.toFixed(2)}</div>
+                      <div className="text-sm font-bold shrink-0 text-rose-600">-{zahlText(total)}</div>
                     </div>
                   </div>
                 );
@@ -29498,19 +29498,19 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
               <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 gap-2 text-xs">
                 <div className="bg-slate-50 rounded-lg p-2">
                   <div className="text-slate-500">{t('detail.deductionExecution')}</div>
-                  <div className="font-bold">-{result.abzugAusfuehrung.toFixed(2)}</div>
+                  <div className="font-bold">-{zahlText(result.abzugAusfuehrung)}</div>
                 </div>
                 <div className="bg-slate-50 rounded-lg p-2">
                   <div className="text-slate-500">{t('detail.deductionDifficulty')}</div>
-                  <div className="font-bold">-{result.abzugSchwierigkeit.toFixed(2)}</div>
+                  <div className="font-bold">-{zahlText(result.abzugSchwierigkeit)}</div>
                 </div>
                 <div className="bg-slate-50 rounded-lg p-2">
                   <div className="text-slate-500">{t('detail.totalDeduction')}</div>
-                  <div className="font-bold">-{result.abzugGesamt.toFixed(2)}</div>
+                  <div className="font-bold">-{zahlText(result.abzugGesamt)}</div>
                 </div>
                 <div className="bg-amber-50 rounded-lg p-2">
                   <div className="text-amber-700">{t('common.result')}</div>
-                  <div className="font-bold text-slate-900 dark:text-white">{(gesamt ? finalScore : result.ergebnis).toFixed(2)}</div>
+                  <div className="font-bold text-slate-900 dark:text-white">{zahlText(gesamt ? finalScore : result.ergebnis)}</div>
                 </div>
               </div>
             )}

@@ -10,6 +10,8 @@
 // Scoring.blockUebungGelungen. Was hier gerechnet wird, muss dort genauso
 // herauskommen — sonst zeigen die zwei Apps verschiedene Erfolgsquoten.
 
+import { zahlTrenner } from './zahl.js';
+
 /** Zufällige Kennung für einen neuen Block. */
 export function blockId() {
   return 'blk_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -32,7 +34,7 @@ export function istBlockHuelle(p) {
 
 // === Zeit ===
 
-/** Sekunden → „m:ss", mit `zehntel` → „m:ss,z". */
+/** Sekunden → „m:ss", mit `zehntel` → „m:ss,z" (Komma oder Punkt nach der Sprache). */
 export function zeitText(sek, zehntel = false) {
   // `Number(null)` ist 0 und damit endlich — ohne diese Zeile zeigte eine
   // fehlende Zeit „0:00" statt „–", also eine Null, die niemand gestoppt hat.
@@ -45,7 +47,7 @@ export function zeitText(sek, zehntel = false) {
   if (zehntel) {
     const t = Math.round(z * 10);
     const m = Math.floor(t / 600), s = Math.floor(t / 10) % 60;
-    return m + ':' + String(s).padStart(2, '0') + ',' + (t % 10);
+    return m + ':' + String(s).padStart(2, '0') + zahlTrenner() + (t % 10);
   }
   const ganz = Math.round(z);
   return Math.floor(ganz / 60) + ':' + String(ganz % 60).padStart(2, '0');
