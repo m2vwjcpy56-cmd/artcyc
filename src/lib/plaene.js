@@ -30,6 +30,14 @@ export function aenderungen(alt, neu) {
   return aus;
 }
 
+// Ein Plan gehört dem Konto, nicht dem Sportler. Für den eigenen Sportler stehen
+// Markierungen („Tag|Übung|Seil“) und Durchgänge dort, wo das iPhone sie sucht. Für
+// betreute hängt die Kennung am Schlüssel, und ihre Durchgänge liegen in „runsBetreut“:
+// das iPhone trennt nicht nach Sportler und zöge sie sonst allen ab.
+export const markeFuer = (tag, topf, betreut) => tag + '|' + topf + (betreut ? '|' + betreut : '');
+export const istMarkeVon = (key, tag, betreut) => key.startsWith(tag + '|')
+  && (betreut ? key.endsWith('|' + betreut) : key.split('|').length < 4);
+
 // Vorgemerkt: { plaene: { id: Plan | null }, felder: { name: Wert }, anlegen: true }
 export const istLeer = (offen) => !offen || (!offen.anlegen
   && !Object.keys(offen.plaene || {}).length && !Object.keys(offen.felder || {}).length);

@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, vormerken } from '../src/lib/plaene.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
 
@@ -61,4 +61,11 @@ t('nichts vorgemerkt, keine Zeile: es entsteht auch keine', r.stand === null && 
 
 t('Felder: nur geänderte', j(anwenden({ x: 1, y: 2, trainingPlans: [A] }, { felder: { y: 3 } })) === j({ x: 1, y: 3, trainingPlans: [A] }));
 t('erledigt: Gelöschtes zählt', istLeer(erledigt({ plaene: { a: null } }, { plaene: { a: null } })));
+
+// Markierungen: eigene in der Schreibweise des iPhones, betreute mit Kennung dahinter.
+const eigene = markeFuer('2026-12-23', 'ex1|0', null), lenas = markeFuer('2026-12-23', 'ex1|0', 'lena');
+t('Schlüssel', eigene === '2026-12-23|ex1|0' && lenas === '2026-12-23|ex1|0|lena');
+const alle = [eigene, lenas, markeFuer('2026-12-23', 'ex1|1', 'tom'), markeFuer('2026-12-22', 'ex1|0', null), markeFuer('2026-12-22', 'ex1|0', 'lena')];
+t('Tag löschen beim eigenen Sportler trifft nur die eigenen', j(alle.filter(k => istMarkeVon(k, '2026-12-23', null))) === j([eigene]));
+t('… und bei Lena nur ihre', j(alle.filter(k => istMarkeVon(k, '2026-12-23', 'lena'))) === j([lenas]));
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

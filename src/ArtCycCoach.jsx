@@ -23,7 +23,7 @@ import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, schluessel, schreibeUm, schreibSpeicher, unterschied } from './lib/warteschlange.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen } from './lib/bogenentwurf.js';
-import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, vormerken } from './lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, vormerken } from './lib/plaene.js';
 import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
@@ -11488,6 +11488,8 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
   const plans = data.trainingPlans || [];
   const today = heuteISO();
   const athleteId = data._viewingAthleteId || null;
+  const eigen = data._isOwnAthlete !== false;
+  const betreut = eigen ? null : athleteId;   // trennt im Plan, siehe lib/plaene.js
   // Wie beim Erfassen: seine Übungen plus die Konto-Übungen.
   const activeExercises = exercisesForAthlete(data.exercises || [], athleteId)
     .filter(e => e.active);
@@ -11513,11 +11515,10 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
   const doDeleteProtocol = (d) => {
     const ids = new Set(d.sessionIds || []);
     const sessions = (data.sessions || []).filter(s => !ids.has(s.id));
-    // Plan-Markierungen dieses Tages aus ALLEN Plänen entfernen.
-    const prefix = d.date + '|';
+    // Seine Plan-Markierungen dieses Tages aus ALLEN Plänen entfernen.
     setData({ ...data, sessions });
     planAendern(alle => alle.map(p => (p.logged
-      ? { ...p, logged: Object.fromEntries(Object.entries(p.logged).filter(([k]) => !k.startsWith(prefix))) } : p)));
+      ? { ...p, logged: Object.fromEntries(Object.entries(p.logged).filter(([k]) => !istMarkeVon(k, d.date, betreut))) } : p)));
     setDeleteProtocol(null);
   };
 
@@ -11533,7 +11534,9 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
     const byDate = new Map();
     for (const s of (data.sessions || [])) {
       if (s.date === today) continue;
-      const mark = marks[s.date + '|' + s.exerciseId + '|' + (s.withRope ? 1 : 0)];
+      const topf = s.exerciseId + '|' + (s.withRope ? 1 : 0);
+      // Am iPhone erfasste Tage betreuter Sportler tragen keine Kennung.
+      const mark = marks[markeFuer(s.date, topf, betreut)] || marks[markeFuer(s.date, topf)];
       if (!mark) continue;
       const entries = s.entries || [];
       if (entries.length === 0) continue;
@@ -11735,7 +11738,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
   // Lenkerdrehung & Co.: zusätzlich zur Geklappt/Nicht-Wertung die erreichte Anzahl.
   const isRotation = (it, ex) => /drehung|fach/.test(((it?.label || '') + ' ' + (ex?.name || '')).toLowerCase());
   // Die Seil-Wahl steht am PLAN-Eintrag (im Editor festgelegt) und gilt je Zeile.
-  const repKeyFor = (ex, rope) => today + '|' + logKey(ex.id, rope);
+  const repKeyFor = (ex, rope) => markeFuer(today, logKey(ex.id, rope), betreut);
   const planRepCount = (ex, rope) => (plan && ex) ? Number(plan.logged?.[repKeyFor(ex, rope)]?.repCount || 0) : 0;
   const zaehlePlanRep = (ex, rope, delta) => {
     if (!plan || !ex) return;
@@ -11753,7 +11756,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
   const runKeyCheck = (itemId) => 'check|' + itemId;
   // Ein Plan gehört dem Konto, ein Durchgang dem Sportler, der ihn gefahren ist.
   // Ohne Angabe (iPhone, ältere Fassungen) gilt er wie bisher für jeden.
-  const runsToday = ((plan?.runs) || [])
+  const runsToday = [...(plan?.runs || []), ...(plan?.runsBetreut || [])]
     .filter(r => r.date === today && (!r.athleteId || r.athleteId === athleteId))
     .sort((a, b) => String(a.finishedAt).localeCompare(String(b.finishedAt)));
   const runBase = (key) => Number(runsToday[runsToday.length - 1]?.baseline?.[key] || 0);
@@ -11764,7 +11767,6 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
   // Wie oft wurde der Eintrag HEUTE gemacht (kann über/unter der Plan-Anzahl
   // liegen). Synchroner localStorage-Puffer wie beim Session-Zähler, damit der
   // Stand das App-Schließen übersteht; gebündelt in den Plan (doneCounts).
-  const eigen = data._isOwnAthlete !== false;
   const doneBufKey = 'artcyc:plandone:' + (athleteId || 'me') + ':' + today;
   const doneRef = useRef(null);
   if (doneRef.current === null) {
@@ -11783,7 +11785,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
     return eigen ? doneImPlan(it) : 0;   // im Plan stehen nur die eigenen Zähler
   };
   const doneFlushTimer = useRef(null);
-  const flushDone = () => {
+  const flushDone = (verlaesst) => {
     const buf = doneRef.current;
     if (!eigen || !Object.keys(buf).length) return;
     // Über alle Pläne: wer gleich nach dem Tipp zur Übersicht geht, hat keinen offenen.
@@ -11799,6 +11801,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
         return { ...it, doneCounts: dc, doneDates: [...dd] };
       }),
     })));
+    if (verlaesst) localStorage.removeItem(doneBufKey);
   };
   const scheduleDoneFlush = () => { clearTimeout(doneFlushTimer.current); doneFlushTimer.current = setTimeout(() => doneFlushRef.current(), 200); };
   const bumpDone = (it, delta) => {
@@ -11815,7 +11818,9 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
 
   // Schreibt die Tipps weg. setData und planAendern merken sofort vor, gesendet
   // wird im Hintergrund — deshalb braucht es hier keine Reihe mehr.
-  const flushAll = () => {
+  // Beim Verlassen hat der Puffer damit ausgedient. Blieb er liegen, schrieb das
+  // nächste Öffnen ihn über das, was das iPhone inzwischen gezählt hatte.
+  const flushAll = (verlaesst) => {
     let sessions = dataRef.current.sessions || [];
     const vorher = sessions;
     const marken = [];   // [Plan, Schlüssel, gesetzt?]
@@ -11842,10 +11847,11 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
         }
       }
       // Markieren/entmarkieren (gleiches Schlüssel-Format wie native).
-      marken.push([planVon.current[topf] || selectedId, today + '|' + topf, entries.length > 0]);
+      marken.push([planVon.current[topf] || selectedId, markeFuer(today, topf, betreut), entries.length > 0]);
     }
     schreibSpeicher(idKey, idRef.current);
-    if (sessions !== vorher) setData({ ...dataRef.current, sessions });
+    const gesichert = sessions === vorher || setData({ ...dataRef.current, sessions });
+    if (verlaesst) Promise.resolve(gesichert).then(ja => { if (ja) localStorage.removeItem(bufKey); });
     if (marken.length) planAendern(alle => alle.map(p => {
       const meine = marken.filter(m => m[0] === p.id && m[2] !== (m[1] in (p.logged || {})));
       if (!meine.length) return p;
@@ -11917,13 +11923,15 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
     flushRef.current(); doneFlushRef.current();
     const run = { id: uid(), date: today, finishedAt: localStamp(), ...(athleteId ? { athleteId } : {}),
                   succ: r.succ, total: r.total, baseline: r.baseline };
-    aenderePlan(plan.id, p => ({ ...p, runs: [...(p.runs || []), run] }));
+    const feld = betreut ? 'runsBetreut' : 'runs';   // siehe lib/plaene.js
+    aenderePlan(plan.id, p => ({ ...p, [feld]: [...(p[feld] || []), run] }));
   };
 
   // Vertipper: Durchgang wieder aufheben — die Versuche bleiben erhalten und
   // zählen danach wieder zum laufenden Durchgang.
   const undoRun = (id) => {
-    if (plan) aenderePlan(plan.id, p => ({ ...p, runs: (p.runs || []).filter(r => r.id !== id) }));
+    const ohne = (liste) => liste?.filter(r => r.id !== id);
+    if (plan) aenderePlan(plan.id, p => ({ ...p, runs: ohne(p.runs), runsBetreut: ohne(p.runsBetreut) }));
   };
 
   // Kurzer Debounce (200 ms) bündelt nur eine Tap-Salve, schreibt sonst quasi
@@ -11932,7 +11940,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise 
   // Immer die aktuellste Flush-Funktionen referenzieren (für Listener-Closures).
   const flushRef = useRef(flushAll); flushRef.current = flushAll;
   const doneFlushRef = useRef(flushDone); doneFlushRef.current = flushDone;
-  useEffect(() => () => { clearTimeout(flushTimer.current); clearTimeout(doneFlushTimer.current); flushRef.current(); doneFlushRef.current(); }, []); // beim Verlassen sofort sichern
+  useEffect(() => () => { clearTimeout(flushTimer.current); clearTimeout(doneFlushTimer.current); flushRef.current(true); doneFlushRef.current(true); }, []); // beim Verlassen sofort sichern
   // Theresas Bug: beim App-Schließen/Hintergrund ging der letzte Zählerstand
   // verloren (Debounce/Unmount feuert dann nicht). Daher hier sofort sichern.
   useEffect(() => {
