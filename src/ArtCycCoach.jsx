@@ -7104,7 +7104,7 @@ export default function App() {
           {nav.find(n => n.id === view)?.label || ''}
         </h1>
       </header>
-      <TrainerOhneSportler onGruppen={() => setView('gruppen')} onSportler={() => setView('sportler')}
+      <TrainerOhneSportler onGruppen={(hat) => setView(hat ? 'rueckmeldungen' : 'gruppen')} onSportler={() => setView('sportler')}
         onAngelegt={refreshAthletes} />
     </div>
   );
@@ -16006,13 +16006,17 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
     if (onAngelegt) await onAngelegt();
     setSelbstBusy(false);
   };
+  const zuGruppen = { id: 'g', icon: Users,
+    titel: t(hatGruppen === null ? 'group.title' : hatGruppen ? 'fb.coachOpenGroups' : 'fb.coachNewGroup'),
+    text: hatGruppen === null ? '' : t(hatGruppen ? 'fb.coachOpenGroupsHint' : 'fb.coachNewGroupHint'),
+    tun: () => onGruppen(hatGruppen) };
+  // Wer schon Gruppen hat, will zu seinen Leuten: Der Weg steht dann oben. „Ich
+  // fahre selbst" legt ein Sportlerprofil an und gehört dort nicht an erste Stelle.
   const wege = [
+    hatGruppen !== false && zuGruppen,
     { id: 's', icon: User, titel: t('fb.coachSelfAthlete'), text: t('fb.coachSelfAthleteHint'), tun: ichFahreSelbst },
     onSportler && { id: 'a', icon: UserPlus, titel: t('fb.coachAddAthlete'), text: t('fb.coachAddAthleteHint'), tun: onSportler },
-    { id: 'g', icon: Users,
-      titel: t(hatGruppen === null ? 'group.title' : hatGruppen ? 'fb.coachOpenGroups' : 'fb.coachNewGroup'),
-      text: hatGruppen === null ? '' : t(hatGruppen ? 'fb.coachOpenGroupsHint' : 'fb.coachNewGroupHint'),
-      tun: onGruppen },
+    hatGruppen === false && zuGruppen,
   ].filter(Boolean);
   return (
     <div className="card-surface rounded-2xl p-4 space-y-3">
