@@ -6018,13 +6018,13 @@ export default function App() {
   };
   // Nachsenden, was liegen blieb; beim Zurückkommen auf den Tab holen, was das
   // iPhone inzwischen geändert hat. Programme gleich mit: ihre Übungen gehen als
-  // ganze Liste hinaus.
+  // ganze Liste hinaus. Trainings auch: aus ihnen zählt der Plan.
   useEffect(() => {
     if (!snapshotKey) return undefined;
     const offen = () => !istLeer(liesSpeicher(snapshotKey, null));
     const takt = setInterval(() => { if (!document.hidden && navigator.onLine && offen()) snapshotAbgleich(); }, 20000);
     const sicht = () => {
-      if (!document.hidden) { snapshotAbgleich(); refreshPrograms(); } else if (offen()) snapshotAbgleich();
+      if (!document.hidden) { snapshotAbgleich(); refreshPrograms(); refreshSessions(); refreshBlockRuns(); } else if (offen()) snapshotAbgleich();
     };
     document.addEventListener('visibilitychange', sicht);
     window.addEventListener('online', snapshotAbgleich);
@@ -6033,7 +6033,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', sicht);
       window.removeEventListener('online', snapshotAbgleich);
     };
-  }, [snapshotKey, snapshotAbgleich, refreshPrograms]);
+  }, [snapshotKey, snapshotAbgleich, refreshPrograms, refreshSessions, refreshBlockRuns]);
 
   useEffect(() => {
     if (!session) { setzeData(null); setLoading(false); return; }
