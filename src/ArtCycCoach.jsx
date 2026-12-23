@@ -35,7 +35,7 @@ import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback } from './
 import { submitFeedback, getFeedback, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, fileToBase64 } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
-import { blockId, zeitText, zeitAbweichung, zeitLesen, blockBilanz, blockUebungen, blockIntakt,
+import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, planUebung, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken } from './lib/bloecke.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile } from './lib/ziele.js';
@@ -19809,7 +19809,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
     existing && !istBlockHuelle(existing.programm) ? existing.programm.id : null);
   const [name, setName] = useState(existing ? (existing.block.name || '') : '');
   const [zeit, setZeit] = useState(
-    existing && existing.block.targetSec != null ? zeitText(existing.block.targetSec) : '');
+    existing && existing.block.targetSec != null ? sollText(existing.block.targetSec) : '');
   const [gewaehlt, setGewaehlt] = useState(() => new Set(
     existing && !istBlockHuelle(existing.programm)
       ? blockUebungen(existing.programm, existing.block).map(u => u.index) : []));
@@ -19935,7 +19935,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
             className="w-full bg-transparent text-[16px] outline-none placeholder:text-[#C7C7CC]" />
         </div>
       </IOSList>
-      <IOSList footer="45 · 1:30 · 1:23,5">
+      <IOSList footer={sollHinweis(t, zeit)}>
         <div className="px-4 py-2.5 flex items-center justify-between gap-3">
           <span className="text-[15px]">{t('block.targetTime')}</span>
           <input value={zeit} onChange={e => setZeit(e.target.value)}
@@ -20021,7 +20021,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
         {/* Schritt 3a — Ausschnitt ankreuzen */}
         {schritt === 'ausProgramm' && (<>
           {kopf(programm ? (programm.name || t('block.create')) : t('block.create'),
-                sichernKnopf(gewaehlt.size > 0, sichernAusProgramm))}
+                sichernKnopf(gewaehlt.size > 0 && !zeitUnlesbar(zeit), sichernAusProgramm))}
           {formular}
           <IOSList header={t('block.pick') + (gewaehlt.size
                       ? '  ·  ' + punkteZeile(zeilen.filter((_, i) => gewaehlt.has(i))) : '')}
@@ -20042,7 +20042,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
 
         {/* Schritt 2b/3b — frei zusammenstellen */}
         {schritt === 'frei' && (<>
-          {kopf(t('block.freeform'), sichernKnopf(freie.length > 0, sichernFrei))}
+          {kopf(t('block.freeform'), sichernKnopf(freie.length > 0 && !zeitUnlesbar(zeit), sichernFrei))}
           {formular}
           <IOSList header={t('block.pick') + (freie.length ? '  ·  ' + punkteZeile(freie) : '')}
             footer={freie.length === 0 ? t('block.freeHint') : undefined}>
@@ -20557,7 +20557,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
           {block.targetSec != null && (
             <div className="px-4 py-3 flex items-center gap-3">
               <label className="text-[15px] text-[#3C3C43] flex-1">{t('block.targetTime')}</label>
-              <span className="text-[15px] text-[#8E8E93] tabular-nums">{zeitText(block.targetSec)}</span>
+              <span className="text-[15px] text-[#8E8E93] tabular-nums">{sollText(block.targetSec)}</span>
               {abweichung != null && (
                 // Ampelmitte auf einer Zahl: zu langsam = rot, schneller = grün.
                 <span className={'text-[13px] font-semibold tabular-nums '
@@ -21068,7 +21068,7 @@ function BlockStatistik({ data, selectedAthleteId = null, onOeffneLaeufe, onDone
             return (
               <IOSList key={b.id} header={b.name}
                 footer={b.sollzeit != null
-                  ? t('block.targetTime') + ' ' + zeitText(b.sollzeit) : undefined}>
+                  ? t('block.targetTime') + ' ' + sollText(b.sollzeit) : undefined}>
                 <div className="px-4 py-3 flex">
                   {kennzahl(t('block.runCount'), b.laeufe.length)}
                   {kennzahl(t('block.best'), b.zeiten.length ? zeitText(Math.min(...b.zeiten), true) : '–')}
@@ -21241,7 +21241,7 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
                     <div className="px-4 pb-3 space-y-2">
                       {r.target_seconds != null && (
                         <div className="text-[12px] text-[#8E8E93]">
-                          {t('block.targetTime')}: <span className="tabular-nums">{zeitText(r.target_seconds)}</span>
+                          {t('block.targetTime')}: <span className="tabular-nums">{sollText(r.target_seconds)}</span>
                         </div>
                       )}
                       {!!r.notes && !filter && <div className="text-[13px] text-[#3C3C43]">{r.notes}</div>}
@@ -21894,6 +21894,12 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
 // =============================================================
 // PROGRAMME
 // =============================================================
+/** Was beim Löschen passiert, in der Liste und im Editor gleich. */
+const programmLoeschText = (t, p, competitions) => {
+  const n = (competitions || []).filter(c => c.program_id === p.id).length;
+  return [t('programs.deleteInfo', { name: p.name || '—' }), n > 0 && t('programs.deleteLinked', { n })].filter(Boolean).join(' ');
+};
+
 function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAthletes = [] }) {
   const { t } = useI18n();
   const [editId, setEditId] = useState(null);
@@ -21985,6 +21991,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
     const editing = editId ? (data.programs || []).find(p => p.id === editId) : (dupProgram || null);
     return <ProgrammEditor
       program={editing}
+      competitions={data.competitions}
       athletes={dbAthletes}
       defaultAthleteId={data._viewingAthleteId || null}
       onSave={(p) => { if (upsert(p) === false) return; setShowNew(false); setEditId(null); setDupProgram(null); }}
@@ -22118,6 +22125,8 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
       id: uid(),
       name: ((p.name || '') + ' (Kopie)').trim(),
       exercises: (p.exercises || []).map(ex => ({ ...ex })),
+      // Eigene Kennungen: sonst zählten die Block-Läufe des Originals auch bei der Kopie.
+      blocks: (p.blocks || []).map(b => ({ ...b, id: blockId() })),
     });
   };
 
@@ -22292,14 +22301,10 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
       {confirmDeleteId && (() => {
         const p = (data.programs || []).find(x => x.id === confirmDeleteId);
         if (!p) return null;
-        const linked = (data.competitions || []).filter(c => c.program_id === p.id).length;
         return (
           <DeleteConfirmModal
             title={t('programs.deleteTitle')}
-            message={'„' + p.name + '" wird in den Papierkorb verschoben und ist dort 30 Tage wiederherstellbar.'
-              + (linked > 0
-                ? ' ' + linked + (linked === 1 ? ' Wettkampf nutzt' : ' Wettkämpfe nutzen') + ' dieses Programm. Die Endergebnisse bleiben gespeichert; die Übungs-Einzelwerte werden über den im Wettkampf gesicherten Programm-Schnappschuss weiter angezeigt.'
-                : '')}
+            message={programmLoeschText(t, p, data.competitions)}
             onConfirm={() => {
               const id = confirmDeleteId;
               setConfirmDeleteId(null);
@@ -22331,7 +22336,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
 // =============================================================
 // PROGRAMM-EDITOR
 // =============================================================
-function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], defaultAthleteId = null }) {
+function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], defaultAthleteId = null, competitions = [] }) {
   const { t } = useI18n();
   const [confirmDel, setConfirmDel] = useState(false);
   const [name, setName] = useState((program && program.name) || '');
@@ -22390,6 +22395,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   };
 
   const removeEx = (idx) => {
+    setBlocks(bloeckeOhne(exercises, blocks, idx));
     setExercises(exercises.filter((_, i) => i !== idx).map((e, i) => ({ ...e, nr: i + 1 })));
   };
 
@@ -22686,7 +22692,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
                       blockPunkte({ exercises }, b) > 0
                         ? blockPunkte({ exercises }, b).toFixed(1).replace('.', ',') + ' ' + t('common.pts')
                         : null,
-                      b.targetSec != null ? t('block.targetTime') + ' ' + zeitText(b.targetSec) : null,
+                      b.targetSec != null ? t('block.targetTime') + ' ' + sollText(b.targetSec) : null,
                     ].filter(Boolean).join(' · ')}
                   </div>
                 </div>
@@ -22744,7 +22750,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
       {confirmDel && (
         <DeleteConfirmModal
           title={t('programs.deleteTitle')}
-          message="Das Programm wird gelöscht. Zugehörige Wettkämpfe behalten ihre Ergebnisse über den gespeicherten Schnappschuss."
+          message={programmLoeschText(t, program, competitions)}
           onConfirm={() => { setConfirmDel(false); onDelete(); }}
           onCancel={() => setConfirmDel(false)}
         />
@@ -22752,6 +22758,10 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
     </div>
   );
 }
+
+/** Unter dem Feld: die Schreibweisen, und wenn das Getippte keine ist, eine Bitte. */
+const sollHinweis = (t, zeit) => (zeitUnlesbar(zeit)
+  ? <span role="alert" className="text-[#FF3B30]">{t('block.timeUnreadable')}</span> : '45 · 1:30 · 1:23,5');
 
 /**
  * Einen Block anlegen oder ändern: Name, Sollzeit, und welche Übungen dazugehören.
@@ -22762,7 +22772,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
 function BlockEditSheet({ block, uebungen = [], onSave, onClose }) {
   const { t } = useI18n();
   const [name, setName] = useState(block.name || '');
-  const [zeit, setZeit] = useState(block.targetSec != null ? zeitText(block.targetSec) : '');
+  const [zeit, setZeit] = useState(block.targetSec != null ? sollText(block.targetSec) : '');
   // Über die Übungsnummer, nicht über die gemerkte Stelle: das Programm kann inzwischen
   // umgestellt sein, dann stünden hier die Nachbarn.
   const [anfangs] = useState(() => blockUebungen({ exercises: uebungen }, block).map(p => p.index));
@@ -22801,7 +22811,7 @@ function BlockEditSheet({ block, uebungen = [], onSave, onClose }) {
             {t('common.cancel')}
           </button>
           <h2 className="font-semibold text-[17px]">{t('block.ofBlock')}</h2>
-          <button onClick={sichern} disabled={gewaehlt.size === 0}
+          <button onClick={sichern} disabled={gewaehlt.size === 0 || zeitUnlesbar(zeit)}
             className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30">
             {t('common.save')}
           </button>
@@ -22818,7 +22828,7 @@ function BlockEditSheet({ block, uebungen = [], onSave, onClose }) {
 
           {/* „45" und „1:30" sollen beide gehen — in der Halle tippt niemand
               ein Format nach. */}
-          <IOSList header={t('block.targetTime')} footer="45 · 1:30 · 1:23,5">
+          <IOSList header={t('block.targetTime')} footer={sollHinweis(t, zeit)}>
             <div className="px-4 py-3 flex items-center gap-3">
               <label className="text-[15px] text-[#3C3C43] flex-1">{t('block.targetTime')}</label>
               <input value={zeit} onChange={e => setZeit(e.target.value)}

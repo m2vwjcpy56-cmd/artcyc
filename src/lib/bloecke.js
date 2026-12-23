@@ -51,6 +51,9 @@ export function zeitText(sek, zehntel = false) {
   return Math.floor(ganz / 60) + ':' + String(ganz % 60).padStart(2, '0');
 }
 
+/** Sollzeit: glatte ohne Zehntel („1:30“), krumme mit („1:23,5“), sonst ginge das Zehntel beim Ändern verloren. */
+export const sollText = (sek) => zeitText(sek, Math.round(Number(sek) * 10) % 10 !== 0);
+
 /** Mit Vorzeichen, für die Abweichung von der Sollzeit. */
 export function zeitAbweichung(sek) {
   if (sek == null || !Number.isFinite(Number(sek))) return '–';
@@ -72,6 +75,9 @@ export function zeitLesen(roh) {
   return Number.isFinite(sek) && sek > 0 ? sek : null;
 }
 
+/** Steht etwas im Feld, das sich nicht als Zeit lesen lässt? Dann nicht sichern: es käme als „keine“ an. */
+export const zeitUnlesbar = (roh) => String(roh || '').trim() !== '' && zeitLesen(roh) == null;
+
 // === Übungen eines Blocks auflösen ===
 
 /**
@@ -89,24 +95,41 @@ export function zeitLesen(roh) {
  */
 export function blockUebungen(program, block) {
   const liste = (program && program.exercises) || [];
-  const codes = (block && block.codes) || [];
+  return stellen(liste, block).filter(i => i >= 0).map(i => ({ index: i, exercise: liste[i] }));
+}
+
+/** Je Nummer des Blocks ihre Stelle im Programm, -1 = nicht mehr da. */
+function stellen(liste, block) {
   const idx = (block && block.idx) || [];
-  const raus = [];
   const vergeben = new Set();
-  for (let n = 0; n < codes.length; n++) {
-    const code = codes[n] || '';
+  return ((block && block.codes) || []).map((c, n) => {
+    const code = c || '';
     // 1. Steht die Nummer noch an der gemerkten Stelle?
     const i = idx[n];
-    if (Number.isInteger(i) && i >= 0 && i < liste.length
-        && (liste[i].code || '') === code && !vergeben.has(i)) {
-      raus.push({ index: i, exercise: liste[i] }); vergeben.add(i); continue;
-    }
-    // 2. Sonst die Nummer im Programm suchen (erste noch freie Stelle).
-    const j = liste.findIndex((e, k) => (e.code || '') === code && !vergeben.has(k));
-    if (j >= 0) { raus.push({ index: j, exercise: liste[j] }); vergeben.add(j); }
+    const da = Number.isInteger(i) && i >= 0 && i < liste.length
+      && (liste[i].code || '') === code && !vergeben.has(i)
+      // 2. Sonst die Nummer im Programm suchen (erste noch freie Stelle).
+      ? i : liste.findIndex((e, k) => (e.code || '') === code && !vergeben.has(k));
     // 3. Nicht gefunden: die Übung ist aus dem Programm raus.
-  }
-  return raus;
+    if (da >= 0) vergeben.add(da);
+    return da;
+  });
+}
+
+/**
+ * Die Blöcke, nachdem die Übung an `stelle` gelöscht wurde: sie fällt heraus, die dahinter
+ * rücken nach. Übungen ohne Nummer findet nur ihre Stelle wieder.
+ * `liste` = die Übungen VOR dem Löschen.
+ */
+export function bloeckeOhne(liste, bloecke, stelle) {
+  return (bloecke || []).map(b => {
+    const wo = stellen(liste, b);
+    if (!wo.some(i => i >= stelle)) return b;
+    const bleibt = wo.map((_, n) => n).filter(n => wo[n] !== stelle);
+    return { ...b,
+      idx: bleibt.map(n => (wo[n] < 0 ? (b.idx || [])[n] ?? -1 : wo[n] > stelle ? wo[n] - 1 : wo[n])),
+      codes: bleibt.map(n => b.codes[n]) };
+  });
 }
 
 /** Zeigt der Block noch auf dieselben Übungen wie beim Anlegen? */
