@@ -137,7 +137,7 @@ pruefe('leer → nichts', f({ code: '', name: '', athleteId: 'a1' }), null);
   pruefe('Name und Sollzeit bleiben', [nach(1).name, nach(1).targetSec], ['B', 83.5]);
   pruefe('ohne Blöcke', bloeckeOhne(liste, undefined, 0), []);
   const klein = { id: 'k', idx: [2], codes: ['2a'] };
-  pruefe('die letzte Übung des Blocks gelöscht: der Block geht mit', bloeckeOhne(liste, [klein, b], 2).map(x => x.id), ['b']);
+  pruefe('die letzte Übung des Blocks gelöscht: er bleibt, ist aber nicht heil', bloeckeOhne(liste, [klein], 2).map(x => [x.id, x.codes, blockIntakt({ exercises: ohne(2) }, x)]), [['k', [], false]]);
   pruefe('ein anderer Block bleibt, wie er ist', bloeckeOhne(liste, [klein], 0).map(x => [x.idx, x.codes]), [[[1], ['2a']]]);
 }
 

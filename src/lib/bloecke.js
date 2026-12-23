@@ -135,7 +135,7 @@ function stellen(liste, block) {
 /**
  * Die Blöcke, nachdem die Übung an `stelle` gelöscht wurde: sie fällt heraus, die dahinter
  * rücken nach. Übungen ohne Nummer findet nur ihre Stelle wieder. War es die letzte des
- * Blocks, geht er mit; was damit schon gefahren wurde, bleibt.
+ * Blocks, bleibt er leer stehen, mit Name und Sollzeit, und gilt nicht mehr als heil.
  * `liste` = die Übungen VOR dem Löschen.
  */
 export function bloeckeOhne(liste, bloecke, stelle) {
@@ -146,7 +146,7 @@ export function bloeckeOhne(liste, bloecke, stelle) {
     return { ...b,
       idx: bleibt.map(n => (wo[n] < 0 ? (b.idx || [])[n] ?? -1 : wo[n] > stelle ? wo[n] - 1 : wo[n])),
       codes: bleibt.map(n => b.codes[n]) };
-  }).filter((b, n) => b === bloecke[n] || b.codes.length > 0);
+  });
 }
 
 /** Zeigt der Block noch auf dieselben Übungen wie beim Anlegen? Ein leerer zeigt auf keine. */
