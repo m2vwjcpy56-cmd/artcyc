@@ -1423,12 +1423,15 @@ export async function fetchBlockRuns() {
 /// Einen oder mehrere Durchläufe sichern — alle zusammen oder keinen.
 ///
 /// Einzeln eingefügt blieb nach einem Netzabbruch die erste Hälfte stehen, und
-/// der zweite Versuch legte sie noch einmal an. Steht die Kennung schon in der
-/// Tabelle (23505), kam nur die Antwort nicht mehr durch: das ist ein Erfolg.
+/// der zweite Versuch legte sie noch einmal an. Steht eine Kennung schon in der
+/// Tabelle, kam nur die Antwort nicht mehr durch: sie wird übersprungen.
 export async function insertBlockRuns(runs) {
   try {
-    const { error } = await supabase.from('block_runs').insert(runs);
-    if (error && error.code === '23505') return { error: null };
+    // Schon Vorhandenes überspringen, statt am Fehler 23505 das GANZE Paket zu
+    // verlieren: kam die erste Antwort nicht an und tippt jemand einen Versuch
+    // dazu, wäre genau dieser still verschwunden.
+    const { error } = await supabase.from('block_runs')
+      .upsert(runs, { onConflict: 'id', ignoreDuplicates: true });
     return { error };
   } catch (e) { return { error: e }; }
 }

@@ -1,0 +1,77 @@
+// node docs/entwurf-test.mjs — die Regeln der Entwürfe, ohne Browser.
+const S = new Map();
+globalThis.localStorage = new Proxy({
+  getItem: k => S.has(k) ? S.get(k) : null, setItem: (k, v) => { S.set(k, String(v)); }, removeItem: k => { S.delete(k); },
+}, { ownKeys: () => [...S.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
+const E = await import('../src/lib/entwurf.js');
+let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
+const J = E.jetztSek(), H = 3600;
+const u = (id, ziel, extra = {}) => ({ id, art: 'uebung', zielId: ziel, datum: '2026-12-23', versuche: ['success'], ...extra });
+
+E.sichereEntwurf('U1', 'a1', u('1', 'A'));
+t('kommt wieder', E.neuesterEntwurf('U1', 'a1')?.id === '1');
+t('Konto groß/klein egal', E.neuesterEntwurf('u1', 'a1')?.id === '1');
+t('anderer Sportler sieht nichts', !E.neuesterEntwurf('U1', 'a2'));
+t('anderes Konto sieht nichts', !E.neuesterEntwurf('U2', 'a1'));
+t('gezielt B: nichts von A', !E.entwurfFuer('U1', 'a1', 'uebung', 'B'));
+E.sichereEntwurf('U1', 'a1', { ...u('2', 'B'), versuche: [] });
+t('leeres B löscht A nicht', E.entwurfFuer('U1', 'a1', 'uebung', 'A')?.id === '1');
+t('leer wird nicht abgelegt', !E.entwurfFuer('U1', 'a1', 'uebung', 'B'));
+E.sichereEntwurf('U1', 'a1', { ...u('3', 'X'), art: 'block', versuche: [], zeitText: '43,5' }, J + 1);
+t('jüngster ist der Block', E.neuesterEntwurf('U1', 'a1')?.id === '3');
+t('je Art', E.neuesterEntwurf('U1', 'a1', 'uebung')?.id === '1');
+E.sichereEntwurf('U1', 'a1', { ...u('1', 'A'), versuche: ['success', 'fail'] }, J + 2);
+t('ersetzt statt verdoppelt', E.entwuerfe('U1', 'a1').length === 2 && E.entwurfFuer('U1', 'a1', 'uebung', 'A').versuche.length === 2);
+E.sichereEntwurf('U1', 'a1', { ...u('1', 'A'), versuche: [] });
+t('von Hand geleert = weg', !E.entwurfFuer('U1', 'a1', 'uebung', 'A'));
+t('nur Notiz zählt', E.hatInhalt({ versuche: [], notiz: 'x' }));
+t('nur Leerzeichen zählt nicht', !E.hatInhalt({ versuche: [], notiz: '  ', zeitText: ' ' }));
+t('laufende Uhr zählt', E.hatInhalt({ startZeit: J }));
+t('nur Seil gewählt zählt nicht', !E.hatInhalt({ versuche: [], mitSeil: true }));
+
+S.clear(); E.sichereEntwurf('U1', 'a1', u('1', 'A'), J - 25 * H);
+t('nach 25 h nicht mehr von selbst', !E.neuesterEntwurf('U1', 'a1'));
+t('nach 25 h gezielt noch da', E.entwurfFuer('U1', 'a1', 'uebung', 'A')?.id === '1');
+S.clear(); E.sichereEntwurf('U1', 'a1', u('1', 'A'), J - 23 * H);
+t('nach 23 h geht er auf', E.neuesterEntwurf('U1', 'a1')?.id === '1');
+S.clear(); E.sichereEntwurf('U1', 'a1', u('1', 'A'), J - 8 * 24 * H);
+t('nach 8 Tagen weg', !E.entwurfFuer('U1', 'a1', 'uebung', 'A'));
+
+S.clear(); E.sichereEntwurf('U1', 'a1', u('1', 'A'), J - 23 * H); E.sichereEntwurf('U1', 'a1', u('1', 'A'), J);
+t('nur angesehen altert weiter', E.entwuerfe('U1', 'a1')[0].geaendert < J - 22 * H);
+E.sichereEntwurf('U1', 'a1', u('1', 'NEU'), J);
+t('gleiche Kennung nie doppelt', E.entwuerfe('U1', 'a1').length === 1);
+S.clear(); E.sichereEntwurf('U1', 'a1', u('p', 'A'), J); E.sichereEntwurf('U1', 'a1', u('q', 'B'), J - 5); E.parkeEntwurf('U1', 'a1', 'p', J);
+t('geparkt ist unsichtbar', E.neuesterEntwurf('U1', 'a1')?.id === 'q' && !E.entwurfFuer('U1', 'a1', 'uebung', 'A'));
+E.sichereEntwurf('U1', 'a1', u('r', 'C'), J); E.raeumeGesicherte('U1', 'a1', [{ id: 'fremd' }]);
+t('ohne Training kommt er nach 2 min wieder', E.entwuerfe('U1', 'a1', J + 130).some(e => e.id === 'p'));
+E.raeumeGesicherte('U1', 'a1', [{ id: 'p' }, { id: 'q' }]);
+t('mit Training ist er weg, andere bleiben', !E.entwuerfe('U1', 'a1', J + 130).some(e => e.id === 'p') && E.entwuerfe('U1', 'a1').length === 2);
+S.clear(); for (let i = 0; i < 12; i++) E.sichereEntwurf('U1', 'a1', u('i' + i, 'Z' + i), J + i);
+t('höchstens 8, die jüngsten', E.entwuerfe('U1', 'a1', J + 20).length === 8 && E.entwuerfe('U1', 'a1', J + 20)[0].id === 'i11');
+E.loescheEntwurf('U1', 'a1', 'i11');
+t('löschen trifft genau einen', E.entwuerfe('U1', 'a1', J + 20).length === 7);
+
+S.clear(); E.sichereEntwurf('U1', 'q', u('q', 'A')); E.sichereEntwurf('U1', 'q', u('q2', 'C')); E.sichereEntwurf('U1', 'z', u('z', 'A'));
+E.verschiebeEntwuerfe('U1', 'q', 'z');
+t('Zusammenführen: Ziel gewinnt, Rest kommt mit', E.entwurfFuer('U1', 'z', 'uebung', 'A').id === 'z' && E.entwurfFuer('U1', 'z', 'uebung', 'C').id === 'q2' && !E.entwuerfe('U1', 'q').length);
+E.sichereEntwurf('U2', 'z', u('f', 'A')); E.loescheKontoEntwuerfe('U1');
+t('Konto löschen lässt andere stehen', !E.entwuerfe('U1', 'z').length && E.entwuerfe('U2', 'z').length === 1);
+
+S.clear(); const alt = { exerciseId: 'A', athleteId: 'a1', entries: ['success', 'fail'], notes: 'n', withRope: true, repCounts: [2, 0], date: '2026-12-22' };
+S.set('artcyc:erfassenDraft', JSON.stringify(alt)); E.uebernimmAlten('U1', ['a1']);
+const uebernommen = E.entwurfFuer('U1', 'a1', 'uebung', 'A');
+t('alter Platz wird übernommen', uebernommen?.versuche.length === 2 && uebernommen.stufen[0] === 2 && uebernommen.datum === '2026-12-22' && !S.has('artcyc:erfassenDraft'));
+S.clear(); S.set('artcyc:erfassenDraft', JSON.stringify(alt)); E.uebernimmAlten('U9', ['x']);
+t('fremder alter Platz wird nur gelöscht', S.size === 0);
+S.clear(); S.set('artcyc:erfassenDraft', '{kaputt'); E.uebernimmAlten('U1', ['a1']);
+t('unlesbarer alter Platz schadet nicht', S.size === 0);
+S.set('artcyc:entwurf:v1:u1:a1', '{kaputt'); t('unlesbare Liste = leer', E.entwuerfe('U1', 'a1').length === 0);
+
+t('Uhr nach 1 min läuft weiter', E.uhrAusEntwurf({ startZeit: J - 60 }, J).laeuft);
+t('Uhr nach 11 min vergessen', E.uhrAusEntwurf({ startZeit: J - 660 }, J).vergessen);
+t('Uhr aus der Zukunft vergessen', E.uhrAusEntwurf({ startZeit: J + 60 }, J).vergessen);
+t('ohne Uhr', !E.uhrAusEntwurf({}, J).vergessen);
+globalThis.localStorage = { getItem() { throw new Error('zu'); }, setItem() { throw new Error('zu'); }, removeItem() { throw new Error('zu'); } };
+t('gesperrter Speicher wirft nicht', E.sichereEntwurf('U1', 'a1', u('1', 'A')) === false && !E.neuesterEntwurf('U1', 'a1'));
+console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);

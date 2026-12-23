@@ -408,6 +408,7 @@ class Query {
         const row = JSON.parse(JSON.stringify(raw));
         if (this.t !== 'user_data_snapshots' && this.t !== 'app_notices_dismissed' && !row.id) row.id = uuid();
         const i = (this.op === 'upsert' && row[key] != null) ? rows.findIndex(x => x[key] === row[key]) : -1;
+        if (i >= 0 && this.opts.ignoreDuplicates) continue;
         if (i >= 0) { rows[i] = { ...rows[i], ...row }; out.push(rows[i]); continue; }
         // Nur beim Anlegen: Spalten-Defaults wie in der DB.
         if (!row.created_at && this.t !== 'user_data_snapshots') row.created_at = new Date().toISOString();

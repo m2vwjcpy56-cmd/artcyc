@@ -1,4 +1,6 @@
 import { heuteISO, tagISO } from './lib/datum.js';
+import { entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, loescheKontoEntwuerfe, verschiebeEntwuerfe,
+         uebernimmAlten, uhrAusEntwurf, entwuerfe, neueKennung } from './lib/entwurf.js';
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -5699,6 +5701,12 @@ export default function App() {
   // Was in der gemeinsamen Auswahl angetippt wurde (Konzept vom 21.12.2026).
   const [wahlUebung, setWahlUebung] = useState(null);
   const [wahlBlock, setWahlBlock] = useState(null);
+  // Sie gilt nur für den einen Weg ins Formular. Blieb sie stehen, öffnete der
+  // nächste Weg (Zurück-Taste, Tab-Leiste) noch die Wahl von vorhin.
+  useEffect(() => {
+    if (view !== 'erfassen') setWahlUebung(null);
+    if (view !== 'blockfahren') setWahlBlock(null);
+  }, [view]);
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -6006,6 +6014,8 @@ export default function App() {
     setDbProfiles(profs);
     setDbAthleteCoaches(links);
     setDbTeamMembers(members);
+    // Vor dem ersten Erfassen: der alte Einzelplatz zieht zu seinem Sportler um.
+    uebernimmAlten(session.user?.id, list.map(a => a.id));
     setAthletesGeladen(true);
   }, [session]);
   // Nicht-destruktiv: liefert der Fetch null (Netz-/RLS-Fehler), bleibt der
@@ -6037,16 +6047,39 @@ export default function App() {
     const list = await fetchCompetitions();
     if (list != null) setDbCompetitions(list);
   }, [session]);
+  const [uebungenDa, setUebungenDa] = useState(false);
+  const [programmeDa, setProgrammeDa] = useState(false);
   const refreshPrograms = useCallback(async () => {
-    if (!session) { setDbPrograms([]); return; }
-    const list = await fetchPrograms();
-    if (list != null) setDbPrograms(list);
+    if (!session) { setDbPrograms([]); setProgrammeDa(false); return; }
+    try {
+      const list = await fetchPrograms();
+      if (list != null) setDbPrograms(list);
+    } finally { setProgrammeDa(true); }
   }, [session]);
   const refreshExercises = useCallback(async () => {
-    if (!session) { setDbExercises([]); return; }
-    const list = await fetchExercises();
-    if (list != null) setDbExercises(list);
+    if (!session) { setDbExercises([]); setUebungenDa(false); return; }
+    try {
+      const list = await fetchExercises();
+      if (list != null) setDbExercises(list);
+    } finally { setUebungenDa(true); }
   }, [session]);
+  // Das Erfassen wartet, bis Übungen, Programme und Sportler da sind: ein Neuladen
+  // auf /web/erfassen baute das Formular sonst mit leerer Liste auf, fand die
+  // Übung des Entwurfs nicht und warf ihn weg. Nach fünf Sekunden geht es auch
+  // ohne — ohne Netz kämen die Listen nie.
+  const [wartenVorbei, setWartenVorbei] = useState(false);
+  useEffect(() => {
+    if (!session?.user?.id) { setWartenVorbei(false); return undefined; }
+    const id = setTimeout(() => setWartenVorbei(true), 5000);
+    return () => clearTimeout(id);
+  }, [session?.user?.id]);
+  // Ein beiseitegelegter Entwurf ist erledigt, sobald sein Training da ist —
+  // vom Server oder aus der Warteschlange.
+  useEffect(() => {
+    if (session?.user?.id) raeumeGesicherte(session.user.id, selectedAthleteId, dbSessions);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dbSessions]);
+  const erfassenBereit = (uebungenDa && programmeDa && athletesGeladen) || wartenVorbei;
   // Grundübungen: die Ebene über dem Reglement („Drehsprung" statt
   // „Drehsprung 2-fach"). Die Zuordnung liegt im Reglement-Modul, weil sie
   // an vier Stellen gebraucht wird — durchreichen hiesse zwei Ebenen fädeln.
@@ -7173,6 +7206,27 @@ export default function App() {
                           'uebungen', 'wettkampf', 'mauteimport', 'export'];
 
   // View dispatcher
+  // „Erfassen": liegt ein frischer Entwurf da, geht er direkt auf — schon beim
+  // ersten Tipp, ohne Auswahl dazwischen (Ruben, 23.12.2026). `sonst` ist, was
+  // ohne Entwurf geschieht. Die Weiche sitzt im Tipp, nicht in der Auswahl
+  // selbst: dort würfe die Zurück-Taste sofort wieder ins Formular.
+  const erfassenOeffnen = (uebungId = null, sonst = null) => {
+    if (uebungId) { setWahlUebung(uebungId); setWahlBlock(null); setView('erfassen'); return; }
+    const e = neuesterEntwurf(session?.user?.id, selectedAthleteId);
+    if (e && e.art === 'uebung' && exercisesForAthlete(effectiveData.exercises || [], selectedAthleteId)
+      .some(x => x.id === e.zielId && x.active)) {
+      setWahlUebung(e.zielId); setWahlBlock(null); setView('erfassen'); return;
+    }
+    if (e && e.art === 'block') {
+      const programm = (effectiveData.programs || []).find(x => (x.blocks || []).some(b => b.id === e.zielId));
+      if (programm) {
+        setWahlBlock({ programm, block: programm.blocks.find(b => b.id === e.zielId) });
+        setWahlUebung(null); setView('blockfahren'); return;
+      }
+    }
+    if (sonst) sonst(); else setView('trainingwahl');
+  };
+
   let viewEl;
   if (trainerOhneSportler && sportlerSeiten.includes(view)) viewEl = (
     <div className="space-y-4">
@@ -7185,18 +7239,25 @@ export default function App() {
         onAngelegt={refreshAthletes} />
     </div>
   );
-  else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onOpenFeedback={openFeedback}
+  else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onErfassen={erfassenOeffnen} onOpenFeedback={openFeedback}
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
-  else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
+  else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
   // Die gemeinsame Auswahl vor dem Erfassen. Sie merkt sich nichts — was
   // gewählt wurde, reicht sie als `preselect` an die passende Ansicht weiter.
   else if (view === 'trainingwahl') viewEl = <TrainingWahl data={effectiveData} selectedAthleteId={selectedAthleteId}
     onUebung={(ex) => { setWahlUebung(ex.id); setWahlBlock(null); setView('erfassen'); }}
     onBlock={(paar) => { setWahlBlock(paar); setWahlUebung(null); setView('blockfahren'); }}
     onDone={() => setView('training')} />;
-  else if (view === 'erfassen') viewEl = <Erfassen data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} preselect={wahlUebung} onDone={() => { setWahlUebung(null); setView('training'); }} />;
-  else if (view === 'blockfahren') viewEl = <BlockFahren data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
+  else if ((view === 'erfassen' || view === 'blockfahren') && !erfassenBereit) viewEl = (
+    <div className="min-h-screen bg-[#F2F2F7] flex items-center justify-center" role="status">
+      <Loader2 size={28} className="animate-spin text-[#FF9500]" />
+    </div>
+  );
+  // `key`: beim Wechsel des Sportlers wird neu aufgebaut. Vorher blieb das
+  // Formular beim alten stehen, und das Gesicherte fiel still unter den Tisch.
+  else if (view === 'erfassen') viewEl = <Erfassen key={selectedAthleteId || 'ohne'} myUserId={session?.user?.id || null} onAnderes={() => setView('trainingwahl')} data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} preselect={wahlUebung} onDone={() => { setWahlUebung(null); setView('training'); }} />;
+  else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} onAnderes={() => setView('trainingwahl')} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={() => setView('blockdurchlaeufe')} onDone={() => setView('training')} />;
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
@@ -8596,7 +8657,7 @@ function trainingWeekStreak(sessions) {
   return n;
 }
 
-function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExercise }) {
+function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldung, onOpenExercise }) {
   const { t } = useI18n();
   // Saison-Filter
   const [season, setSeason] = useState('all'); // 'all' | '2026' | '2025' | '90d' | '30d'
@@ -8855,7 +8916,7 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
             <p className="text-[#8E8E93] text-[15px] mt-1">{t('dashboard.subtitle')}</p>
           </div>
           {/* Quick-Action: im Dashboard mit Auswahl, was erfasst werden soll. */}
-          <button onClick={() => setErfassenOpen(true)}
+          <button onClick={() => onErfassen(null, () => setErfassenOpen(true))}
             className="shrink-0 mt-1 px-3 py-1.5 rounded-full bg-[#FF9500] text-white text-[13px] font-semibold flex items-center gap-1 active:scale-95 transition shadow-[0_2px_8px_rgba(255,149,0,0.25)]">
             <Plus size={14} strokeWidth={2.6} /> {t('nav.record')}
           </button>
@@ -8869,7 +8930,7 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
           actions={[
             // EIN Einstieg für Übungen UND Blöcke — die Auswahl stellt die
             // Weiche (Konzept vom 21.12.2026, Variante C).
-            { icon: Dumbbell, label: 'Training erfassen', sublabel: 'Übung oder Block — die Auswahl entscheidet', onClick: () => setView('trainingwahl') },
+            { icon: Dumbbell, label: 'Training erfassen', sublabel: 'Übung oder Block — die Auswahl entscheidet', onClick: () => onErfassen() },
             ...(onNewRueckmeldung ? [{ icon: MessageCircle, label: t('dash.addFeedback'), sublabel: t('fb.problem') + ' · ' + t('fb.advice'), onClick: () => onNewRueckmeldung() }] : []),
           ]}
         />
@@ -9021,7 +9082,7 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
             {dashNeglectOpen && (
               <div className="-mx-1">
                 {neglected.slice(0, 6).map(({ ex, days }) => (
-                  <button key={ex.id} onClick={() => setView('erfassen')} className="w-full text-left px-3 py-2.5 flex items-center justify-between gap-3 border-b border-slate-100 last:border-0 active:opacity-60">
+                  <button key={ex.id} onClick={() => onErfassen(ex.id)} className="w-full text-left px-3 py-2.5 flex items-center justify-between gap-3 border-b border-slate-100 last:border-0 active:opacity-60">
                     <span className="text-[15px] font-medium truncate">{localizedExerciseName(ex)}</span>
                     <span className="text-[13px] text-slate-900 dark:text-white font-semibold tabular-nums shrink-0">{days} Tage</span>
                   </button>
@@ -9142,7 +9203,7 @@ function Dashboard({ data, setView, onOpenFeedback, onNewRueckmeldung, onOpenExe
           <div className="px-4 text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">{t('dashboard.staleTitle')}</div>
           <div className="bg-white dark:bg-white/5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden">
             {neglected.slice(0, 5).map(({ ex, days }) => (
-              <button key={ex.id} onClick={() => setView('erfassen')}
+              <button key={ex.id} onClick={() => onErfassen(ex.id)}
                 className="w-full text-left px-4 py-3 flex items-center justify-between gap-3 border-b border-slate-100 dark:border-white/10 last:border-0 active:bg-slate-50 dark:active:bg-white/10 transition">
                 <span className="text-[15px] font-medium truncate">{localizedExerciseName(ex)}</span>
                 <span className="text-[13px] text-slate-900 dark:text-white font-semibold tabular-nums shrink-0">{days} Tage</span>
@@ -9904,7 +9965,7 @@ function groupSessionsByExercise(sessions) {
   return Array.from(byEx.values()).sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 }
 
-function TrainingView({ data, setData, setView, profile = null, myUserId = null, dbAthletes = [], selectedAthleteId = null }) {
+function TrainingView({ data, setData, setView, onErfassen, profile = null, myUserId = null, dbAthletes = [], selectedAthleteId = null }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(null); // { session, origIdx }
@@ -10665,7 +10726,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
             <p className="text-[#8E8E93] text-[15px] mt-1">{t('training.totalSessions', { n: totalCount })}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button onClick={() => setErfassenOpen(true)}
+            <button onClick={() => onErfassen(null, () => setErfassenOpen(true))}
               className="px-3.5 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold flex items-center gap-1 active:scale-95 transition"><Plus size={15} strokeWidth={2.6} /> {t('nav.record')}</button>
           </div>
         </header>
@@ -10959,7 +11020,7 @@ function TrainingView({ data, setData, setView, profile = null, myUserId = null,
           onClose={() => setErfassenOpen(false)}
           message="Was möchtest du erfassen?"
           actions={[
-            { icon: Dumbbell, label: 'Training erfassen', sublabel: 'Übung oder Block — die Auswahl entscheidet', onClick: () => setView('trainingwahl') },
+            { icon: Dumbbell, label: 'Training erfassen', sublabel: 'Übung oder Block — die Auswahl entscheidet', onClick: () => onErfassen() },
             { icon: FileText, label: 'Trainingsprogramm erfassen', sublabel: 'Ganzes Programm mit Abzügen werten', onClick: () => { setRunPdf(null); setRunEditorOpen(true); } },
             // PDF ist ein eigener Weg: Datei direkt hier wählen, der Editor
             // importiert sie beim Öffnen (vorher öffnete beides nur das Formular).
@@ -13144,6 +13205,7 @@ function SettingsView({ data, setData, onResetAll, profile, setProfile, session,
                   const { error } = await deleteMyAccount();
                   setDeleteAccountBusy(false);
                   if (error) { alert(t('settings.deleteAccountFailed') + ': ' + error.message); return; }
+                  loescheKontoEntwuerfe(session?.user?.id);
                   alert(t('settings.accountDeleted'));
                   window.location.assign('/web');
                 }}
@@ -20308,7 +20370,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
  *
  * Spiegel von BlockRideView (ErfassenView.swift).
  */
-function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId = null, onBlockRunChanged = null, preselect = null }) {
+function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId = null, onBlockRunChanged = null, preselect = null, onAnderes = null }) {
   const { t } = useI18n();
   const athleteId = selectedAthleteId || null;
   // „Block anlegen muss gleich hier gehen." (Ruben, 21.12.2026)
@@ -20317,28 +20379,57 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   const [loeschen, setLoeschen] = useState(null);
   // `preselect` kommt aus der gemeinsamen Auswahl: dann geht der Block gleich
   // auf, statt noch einmal in der Liste zu stehen.
-  const [blockId_, setBlockId] = useState(preselect ? preselect.block.id : null);
-  const [programId, setProgramId] = useState(preselect ? preselect.programm.id : null);
-  const [laeuft, setLaeuft] = useState(false);
-  const [startZeit, setStartZeit] = useState(null);
-  const [verstrichen, setVerstrichen] = useState(0);
+  // Ohne Vorwahl geht nur ein frischer Entwurf von selbst auf, sonst die Liste.
+  const ladeEntwurf = (id) => {
+    const e = entwurfFuer(myUserId, athleteId, 'block', id);
+    const ids = (e?.modus === 'geklappt' ? e.laufIdsOk : e?.laufIds) || [];
+    const gebraucht = e?.modus === 'geklappt' ? (e.versuche || []).length : 1;
+    // Schon vollständig gesichert, nur das Aufräumen kam nicht mehr dran.
+    if (e && ids.length > 0 && ids.length >= gebraucht
+        && ids.every(x => (data.blockRuns || []).some(l => l.id === x))) {
+      loescheEntwurf(myUserId, athleteId, e.id);
+      return null;
+    }
+    return e;
+  };
+  const [start] = useState(() => {
+    if (preselect) return { ...preselect, e: ladeEntwurf(preselect.block.id) };
+    const id = neuesterEntwurf(myUserId, athleteId, 'block')?.zielId;
+    const programm = id && (data.programs || []).find(p =>
+      (!p.athlete_id || !athleteId || p.athlete_id === athleteId) && (p.blocks || []).some(b => b.id === id));
+    const e = programm ? ladeEntwurf(id) : null;
+    return e ? { programm, block: programm.blocks.find(b => b.id === id), e } : { e: null };
+  });
+  const startUhr = uhrAusEntwurf(start.e);
+  const [entwurfId, setEntwurfId] = useState(() => start.e?.id || neueKennung());
+  const [bannerTag, setBannerTag] = useState(start.e?.datum || null);
+  const [uhrHinweis, setUhrHinweis] = useState(startUhr.vergessen);
+  const gesichert = useRef(false);
+  const [blockId_, setBlockId] = useState(start.block ? start.block.id : null);
+  const [programId, setProgramId] = useState(start.programm ? start.programm.id : null);
+  const [laeuft, setLaeuft] = useState(startUhr.laeuft);
+  const [startZeit, setStartZeit] = useState(startUhr.laeuft ? startUhr.startZeit * 1000 : null);
+  const [verstrichen, setVerstrichen] = useState(start.e?.verstrichen || 0);
   const [tick, setTick] = useState(0);
-  const [zeit, setZeit] = useState('');
+  const [zeit, setZeit] = useState(startUhr.vergessen
+    ? (start.e.verstrichen > 0 ? zeitText(start.e.verstrichen, true) : '') : (start.e?.zeitText || ''));
   // Zeit ODER geklappt — nie beides. Die Abzuege sind raus; sie machten aus
   // der Erfassung am Hallenrand einen Durchgang durch alle Uebungen.
   // (Ruben, 21.12.2026: „man wählt zwischen Zeit und geklappt, nicht
   // geklappt. Das mit den Werten würde ich erstmal rausnehmen.")
-  const [modus, setModus] = useState('zeit');
-  const [versuche, setVersuche] = useState([]);
-  const [datum, setDatum] = useState(heuteISO());
-  const [notiz, setNotiz] = useState('');
+  const [modus, setModus] = useState(() => start.e?.modus || (start.block ? blockModus(start.block.id) : 'zeit'));
+  const [versuche, setVersuche] = useState(start.e?.versuche || []);
+  const [datum, setDatum] = useState(start.e?.datum || heuteISO());
+  const [notiz, setNotiz] = useState(start.e?.notiz || '');
   const [sichert, setSichert] = useState(false);
   // Riegel neben dem Zustand: `sichert` gilt erst nach dem nächsten Rendern.
   // Drei Tipps im selben Augenblick sicherten deshalb dreimal (23.12.2026).
   const sicherRiegel = useRef(false);
   // Die Kennungen dieses Versuchs. Sie überleben einen fehlgeschlagenen
   // Anlauf, damit ein zweiter Tipp dieselben Zeilen meint, keine neuen.
-  const laufIds = useRef([]);
+  // Je Reiter eigene: war die Zeit schon beim Server, nur die Antwort nicht
+  // hier, gälte nach dem Wechsel sonst der erste Versuch als längst gesichert.
+  const laufIds = useRef({ zeit: start.e?.laufIds || [], geklappt: start.e?.laufIdsOk || [] });
   const [fehler, setFehler] = useState('');
   // Die kurze Übersicht nach dem Sichern — steht nur, wenn es genug zu
   // vergleichen gibt.
@@ -20373,46 +20464,93 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   const abweichung = (sekunden != null && block && block.targetSec)
     ? sekunden - block.targetSec : null;
 
-  // Beim Öffnen eines Blocks seine zuletzt benutzte Wahl übernehmen.
+  // Alle Felder setzen; ohne Entwurf ganz leer.
+  const fuelle = (e) => {
+    const u = uhrAusEntwurf(e);
+    laufIds.current = { zeit: e?.laufIds || [], geklappt: e?.laufIdsOk || [] };
+    setEntwurfId(e?.id || neueKennung());
+    setBannerTag(e?.datum || null);
+    setVersuche(e?.versuche || []);
+    setNotiz(e?.notiz || '');
+    setDatum(e?.datum || heuteISO());
+    setVerstrichen(e?.verstrichen || 0);
+    setLaeuft(u.laeuft); setStartZeit(u.laeuft ? u.startZeit * 1000 : null);
+    setUhrHinweis(u.vergessen);
+    setZeit(u.vergessen ? (e.verstrichen > 0 ? zeitText(e.verstrichen, true) : '') : (e?.zeitText || ''));
+    setFehler('');
+  };
+  // Einen Block öffnen — mit seinem Entwurf und seiner zuletzt benutzten Wahl.
+  const oeffne = (pid, bid) => {
+    const e = ladeEntwurf(bid);
+    setProgramId(pid); setBlockId(bid);
+    fuelle(e);
+    setModus(e?.modus || blockModus(bid));
+  };
+  const verwerfen = () => { loescheEntwurf(myUserId, athleteId, entwurfId); fuelle(null); };
+
+  // Der Entwurf. Die laufende Uhr steht nur mit ihrem Startpunkt darin — hinge
+  // er am Takt, schriebe er zehnmal je Sekunde.
+  const stand = () => ({
+    id: entwurfId, art: 'block', zielId: blockId_, programmId: programId, zielName: block?.name || '',
+    datum, notiz, versuche, modus, zeitText: zeit, verstrichen,
+    startZeit: laeuft && startZeit ? startZeit / 1000 : null, laufIds: laufIds.current.zeit, laufIdsOk: laufIds.current.geklappt,
+  });
+  const aufgebaut = useRef(false);
   useEffect(() => {
-    if (blockId_) setModus(blockModus(blockId_));
-  }, [blockId_]);
+    if (!aufgebaut.current) { aufgebaut.current = true; return; }
+    if (gesichert.current || !blockId_) return;
+    sichereEntwurf(myUserId, athleteId, stand());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entwurfId, blockId_, datum, notiz, versuche, modus, zeit, verstrichen, laeuft, startZeit]);
 
   const kannSichern = !!block && !sichert
     && (modus === 'zeit' ? (sekunden != null || laeuft) : versuche.length > 0);
 
-  const zuruecksetzen = () => {
-    laufIds.current = [];
-    setBlockId(null); setProgramId(null);
-    setLaeuft(false); setStartZeit(null); setVerstrichen(0);
-    setZeit(''); setVersuche([]); setFehler('');
+  // Zurück zur Liste. Der Entwurf bleibt liegen: ohne Block wird nichts geschrieben.
+  const zuruecksetzen = () => { setBlockId(null); setProgramId(null); fuelle(null); };
+
+  const uhrAnhalten = () => {
+    if (!laeuft || !startZeit) return;
+    const jetzt = verstrichen + (Date.now() - startZeit) / 1000;
+    setVerstrichen(jetzt); setLaeuft(false); setStartZeit(null);
+    setZeit(zeitText(jetzt, true));
   };
 
-  // Den Reiter wechseln: die Wahl merken und wegräumen, was zum anderen
-  // Reiter gehörte — sonst wanderte eine gestoppte Zeit still in einen Lauf,
-  // der nur „geklappt" sagen sollte.
+  // Den Reiter wechseln: die Wahl merken. Beide Seiten behalten ihre Werte —
+  // gesichert wird ohnehin nur, was der sichtbare Reiter zeigt, und ein
+  // Fehltipp löschte vorher die gestoppte Zeit.
   const modusWechseln = (neu) => {
     if (neu === modus) return;
-    setModus(neu);
+    if (neu !== 'zeit') uhrAnhalten();
+    setModus(neu); setFehler('');
     if (blockId_) blockModusMerken(blockId_, neu);
-    setLaeuft(false); setStartZeit(null); setVerstrichen(0);
-    setZeit(''); setVersuche([]); setFehler('');
   };
 
   const sichern = async () => {
     if (!block || sicherRiegel.current) return;
+    // Läuft die Uhr noch, zählt der Stand in diesem Moment — auch wenn vom
+    // ersten Anhalten noch eine ältere Zeit im Feld steht.
+    const sek = laeuft && startZeit
+      ? Math.round((verstrichen + (Date.now() - startZeit) / 1000) * 10) / 10 : sekunden;
+    if (modus === 'zeit' && !(sek > 0)) return;
     sicherRiegel.current = true;
     setSichert(true); setFehler('');
-    // Läuft die Uhr noch, zählt der Stand in diesem Moment.
-    const sek = sekunden != null ? sekunden : (laeuft ? uhr : null);
+    if (modus === 'zeit') uhrAnhalten();
+    // Kennungen festlegen und in den Entwurf schreiben, BEVOR etwas hinausgeht:
+    // bricht es ab, meint der zweite Anlauf dieselben Läufe und keine neuen.
+    const anzahl = modus === 'zeit' ? 1 : versuche.length;
+    const ids = Array.from({ length: anzahl }, (_, n) => laufIds.current[modus][n] || neueKennung());
+    laufIds.current = { ...laufIds.current, [modus]: ids };
+    sichereEntwurf(myUserId, athleteId, { ...stand(), startZeit: null,
+      ...(modus === 'zeit' ? { zeitText: zeitText(sek, true), verstrichen: 0 } : {}) });
     // Die Maßstäbe für die Bilanz stammen vom Stand VOR diesem Lauf — jüngster
     // zuerst, genau wie die Liste der Durchläufe sie zeigt.
     const vorher = (data.blockRuns || [])
-      .filter(r => r.block_id === block.id)
+      .filter(r => r.block_id === block.id && !ids.includes(r.id))
       .slice().sort((x, y) => (y.date || '').localeCompare(x.date || '')
         || (y.created || '').localeCompare(x.created || ''));
     const neu = (werte, n = 0) => ({
-      id: (laufIds.current[n] ||= (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : uid()),
+      id: ids[n],
       athlete_id: athleteId,
       program_id: programm ? programm.id : null,
       block_id: block.id,
@@ -20445,6 +20583,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
       }
     }
 
+    gesichert.current = true;
+    loescheEntwurf(myUserId, athleteId, entwurfId);
     setData({ ...data, blockRuns: [...(data.blockRuns || []), ...laeufe] });
     // Der Durchlauf steht in seiner eigenen Tabelle — `setData` schreibt nur den
     // Blob. Ohne diese Meldung wäre er in der Liste sofort wieder verschwunden.
@@ -20474,6 +20614,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
         : liste.map(p => p.id === paar.programm.id
           ? { ...p, blocks: (p.blocks || []).filter(b => b.id !== paar.block.id) } : p),
     });
+    const e = entwurfFuer(myUserId, athleteId, 'block', paar.block.id);
+    if (e) loescheEntwurf(myUserId, athleteId, e.id);
     if (blockId_ === paar.block.id) { setBlockId(null); setProgramId(null); }
     setLoeschen(null);
   };
@@ -20487,7 +20629,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
         setAnlegen(false); setBearbeiten(null);
         // Gleich auswählen, was gerade angelegt wurde: wer einen Block baut,
         // will ihn fahren, nicht noch einmal suchen.
-        setProgramId(pid); setBlockId(b.id);
+        oeffne(pid, b.id);
       }} />;
   }
 
@@ -20511,7 +20653,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
           ) : (
             <IOSList header={t('block.section')}>
               {verfuegbar.map(({ programm: p, block: b }) => (
-                <IOSListRow key={b.id} onClick={() => { setProgramId(p.id); setBlockId(b.id); }}
+                <IOSListRow key={b.id} onClick={() => oeffne(p.id, b.id)}
                   trailing={
                     <span className="flex items-center gap-1.5">
                       {/* Auch Programm-Blöcke: ihr Name war sonst nur über den
@@ -20593,6 +20735,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
           </h1>
         </header>
 
+        {bannerTag && <EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} onAnderes={onAnderes} />}
+
         {/* Welche Übungen stecken drin — der Name steht im Titel */}
         <IOSList header={istBlockHuelle(programm) ? t('block.freeform') : (programm?.name || '')}>
           {uebungen.map((u, n) => (
@@ -20616,7 +20760,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
 
         {modus === 'zeit' ? (
         /* Stoppuhr */
-        <IOSList header={t('block.stopwatch')} footer={t('block.rideHint')}>
+        <IOSList header={t('block.stopwatch')} footer={uhrHinweis ? t('draft.clockStopped') : t('block.rideHint')}>
           {/* Die grosse Anzeige IST das Eingabefeld. Wer am Hallenrand selbst
               stoppt, tippt die Zeit dort hinein, wo sie steht — ein zweites
               Feld darunter war eine Zeile zu viel.
@@ -20650,11 +20794,9 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
           <div className="px-4 pb-3 flex gap-3">
             <button
               onClick={() => {
-                if (laeuft) {
-                  const jetzt = verstrichen + (Date.now() - startZeit) / 1000;
-                  setVerstrichen(jetzt); setLaeuft(false); setStartZeit(null);
-                  setZeit(zeitText(jetzt, true));
-                } else {
+                setUhrHinweis(false);
+                if (laeuft) uhrAnhalten();
+                else {
                   setStartZeit(Date.now()); setLaeuft(true);
                 }
               }}
@@ -20663,7 +20805,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
               {laeuft ? <><Square size={20} /> {t('block.stop')}</> : <><Play size={20} /> {t('block.start')}</>}
             </button>
             <button
-              onClick={() => { setVerstrichen(0); setLaeuft(false); setStartZeit(null); setZeit(''); }}
+              onClick={() => { setVerstrichen(0); setLaeuft(false); setStartZeit(null); setZeit(''); setUhrHinweis(false); }}
               disabled={uhr === 0 && !zeit}
               aria-label={t('block.reset')} title={t('block.reset')}
               className="w-16 shrink-0 py-4 rounded-2xl bg-[#E5E5EA] active:opacity-70 disabled:opacity-40 flex items-center justify-center">
@@ -21554,7 +21696,31 @@ function TrainingWahl({ data, selectedAthleteId = null, onUebung, onBlock, onDon
   );
 }
 
-function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null, preselect = null }) {
+/** Der Hinweis über einem wieder aufgegangenen Entwurf. Spiegel von EntwurfHinweis (Swift). */
+function EntwurfHinweis({ tag, onVerwerfen, onAnderes }) {
+  const { t } = useI18n();
+  // Ist es nicht der Entwurf von heute, steht das Datum dabei: wer weitertippt,
+  // muss sehen, dass er bei gestern landet.
+  const text = tag === heuteISO() ? t('editor.draftRestored')
+    : t('draft.fromDay', { d: (tag || '').split('-').reverse().join('.') });
+  return (
+    <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1.5 text-[14px] text-slate-500 min-w-0">
+          <RotateCcw size={14} className="shrink-0" /> <span className="truncate">{text}</span>
+        </span>
+        <button type="button" onClick={onVerwerfen}
+          className="text-[14px] font-semibold text-[#FF3B30] shrink-0 active:opacity-60">{t('editor.draftDiscard')}</button>
+      </div>
+      {onAnderes && (
+        <button type="button" onClick={onAnderes}
+          className="mt-2 text-[14px] font-medium text-[#FF9500] active:opacity-60">{t('draft.chooseOther')}</button>
+      )}
+    </div>
+  );
+}
+
+function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null, preselect = null, myUserId = null, onAnderes = null }) {
   const { t } = useI18n();
   // Nur die Übungen dieses Sportlers plus die Konto-Übungen — nicht mehr die
   // gesamte Liste des Kontos (Ruben, 14.12.).
@@ -21577,19 +21743,6 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
     return { trained, untrained, count };
   }, [activeExercises, data.sessions]);
 
-  // Entwurf: laufende Erfassung wird in localStorage gesichert, damit beim
-  // Tab-Wechsel / App-Update / erneutem Öffnen nichts verloren geht.
-  const DRAFT_KEY = 'artcyc:erfassenDraft';
-  const [bootDraft] = useState(() => {
-    try {
-      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-      // Nur gültig, wenn die Übung noch existiert und aktiv ist (sonst Default).
-      if (d && d.exerciseId && (data.exercises || []).some(e => e.id === d.exerciseId && e.active)) return d;
-    } catch { /* kein/ungültiger Entwurf */ }
-    return null;
-  });
-
-  const [date, setDate] = useState(bootDraft?.date || heuteISO());
   // Zuletzt erfasste Übung — wer mehrere Serien derselben Übung nacheinander einträgt,
   // soll nicht jedes Mal neu wählen (Parität zur nativen App: lastUsedExercise).
   const lastUsedId = useMemo(() => {
@@ -21602,29 +21755,45 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
     return best ? best.id : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Default-Übung: Entwurf → zuletzt erfasste → häufigst-trainierte → erste der Liste
-  const [exerciseId, setExerciseId] = useState(
-    // Was in der gemeinsamen Auswahl angetippt wurde, schlägt alles andere —
-    // auch einen alten Entwurf. Wer gerade „Maute-Sprung" gewählt hat, will
-    // nicht die Übung von vorgestern vorfinden.
-    preselect || bootDraft?.exerciseId || lastUsedId ||
-    (exerciseSort.trained[0] && exerciseSort.trained[0].id) ||
-    (activeExercises[0] && activeExercises[0].id) || ''
-  );
+  // Entwurf: gehört zu Konto, Sportler und Übung (siehe lib/entwurf.js).
+  const gueltig = (id) => !!id && activeExercises.some(e => e.id === id);
+  const ladeEntwurf = (id) => {
+    const e = entwurfFuer(myUserId, selectedAthleteId, 'uebung', id);
+    // Schon gesichert, nur das Aufräumen kam nicht mehr dran (Seite geschlossen).
+    if (e && (data.sessions || []).some(x => x.id === e.id)) {
+      loescheEntwurf(myUserId, selectedAthleteId, e.id);
+      return null;
+    }
+    return e;
+  };
+  // Was in der gemeinsamen Auswahl angetippt wurde, schlägt alles andere. Sonst:
+  // jüngster Entwurf → zuletzt erfasste → häufigst-trainierte → erste der Liste.
+  const [start] = useState(() => {
+    const juengster = gueltig(preselect) ? null : neuesterEntwurf(myUserId, selectedAthleteId, 'uebung');
+    const id = (gueltig(preselect) && preselect)
+      || (juengster && gueltig(juengster.zielId) && juengster.zielId)
+      || lastUsedId || exerciseSort.trained[0]?.id || activeExercises[0]?.id || '';
+    return { id, e: id ? ladeEntwurf(id) : null };
+  });
+  const [entwurfId, setEntwurfId] = useState(() => start.e?.id || neueKennung());
+  const [bannerTag, setBannerTag] = useState(start.e?.datum || null);
+  const [date, setDate] = useState(start.e?.datum || heuteISO());
+  const [exerciseId, setExerciseId] = useState(start.id);
   // Sportler: der OBEN gewählte. Vorher immer der erste der Liste — wer für Lena
   // erfasste, speicherte ohne Blick aufs Feld bei sich selbst (Fehler, 02.10.2026).
-  // Ist oben ein Sportler gewählt, ist er fest (auch gegen einen alten Entwurf).
+  // Ist oben ein Sportler gewählt, ist er fest; sein Wechsel baut das Formular neu
+  // auf (`key` in der Ansichtsweiche), samt dem Entwurf des neuen Sportlers.
   const lockedAthlete = selectedAthleteId ? (athletes.find(a => a.id === selectedAthleteId) || null) : null;
-  const [athleteId, setAthleteId] = useState(lockedAthlete ? lockedAthlete.id : (bootDraft?.athleteId ??
+  const [athleteId, setAthleteId] = useState(lockedAthlete ? lockedAthlete.id : (start.e?.sportler ??
     ((athletes[0] && athletes[0].id) || '')));
-  const [entries, setEntries] = useState(bootDraft?.entries || []);
-  const [notes, setNotes] = useState(bootDraft?.notes || '');
-  const [withRope, setWithRope] = useState(typeof bootDraft?.withRope === 'boolean' ? bootDraft.withRope : true);
+  const [entries, setEntries] = useState(start.e?.versuche || []);
+  const [notes, setNotes] = useState(start.e?.notiz || '');
+  const [withRope, setWithRope] = useState(start.e ? !!start.e.mitSeil : true);
   // Taktische Aufwertung JE VERSUCH, gleiche Reihenfolge wie `entries`.
   // Ruben am 18.12.2026: „Ich muss doch die taktische Aufwertung pro Versuch
   // erfassen, du hast nen Denkfehler." Bei drei Versuchen koennen drei
   // verschiedene Stufen herauskommen.
-  const [repCounts, setRepCounts] = useState(bootDraft?.repCounts || []);
+  const [repCounts, setRepCounts] = useState(start.e?.stufen || []);
   const stufe = (i) => Number(repCounts[i] || 0);
   const setzeStufe = (i, wert) => setRepCounts(a => {
     const n = [...a];
@@ -21635,26 +21804,56 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
   // Nur gelungene Versuche werden aufgewertet.
   const gelungene = entries.map((e, i) => (e === 'success' ? i : -1)).filter(i => i >= 0);
   const [addOpen, setAddOpen] = useState(false);   // Reglement-Suche offen?
-  const [draftRestored, setDraftRestored] = useState(!!bootDraft); // Hinweis-Banner
 
-  // Beim aktiven Wechsel der Übung Felder zurücksetzen — aber NICHT beim ersten
-  // Render (sonst würde ein wiederhergestellter Entwurf sofort gelöscht).
-  const didMountRef = useRef(false);
-  useEffect(() => {
-    if (!didMountRef.current) { didMountRef.current = true; return; }
-    setEntries([]); setNotes(''); setWithRope(true);
-  }, [exerciseId]);
+  // Eine Übung öffnen — mit ihrem Entwurf oder ganz leer. Der Entwurf der
+  // bisherigen bleibt liegen. Setzt ALLE Felder: vorher wanderten die
+  // taktischen Stufen zur nächsten Übung mit.
+  const wechsleZu = (id, e = ladeEntwurf(id)) => {
+    setExerciseId(id);
+    setEntwurfId(e?.id || neueKennung());
+    setEntries(e?.versuche || []);
+    setNotes(e?.notiz || '');
+    setWithRope(e ? !!e.mitSeil : true);
+    setRepCounts(e?.stufen || []);
+    setDate(e?.datum || heuteISO());
+    setBannerTag(e?.datum || null);
+  };
+  const verwerfen = () => {
+    loescheEntwurf(myUserId, selectedAthleteId, entwurfId);
+    wechsleZu(exerciseId, null);
+  };
+  // Ein weiterer liegengebliebener Entwurf dieses Sportlers.
+  const anderer = useMemo(() => {
+    const e = entwuerfe(myUserId, selectedAthleteId)
+      .find(x => x.art === 'uebung' && x.zielId !== exerciseId && x.id !== entwurfId);
+    const ex = e && activeExercises.find(x => x.id === e.zielId);
+    return ex ? { ex, e } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exerciseId, entwurfId, myUserId, selectedAthleteId]);
 
-  // Entwurf laufend sichern (oder löschen, wenn kein Fortschritt vorhanden).
+  // Bei JEDER Änderung schreiben — nur nicht beim ersten Aufbau, da steht noch
+  // nichts Neues im Formular.
   const savedRef = useRef(false);
+  const aufgebaut = useRef(false);
   useEffect(() => {
-    if (savedRef.current) return;
-    const hasProgress = entries.length > 0 || (notes && notes.trim());
-    try {
-      if (hasProgress) localStorage.setItem(DRAFT_KEY, JSON.stringify({ date, exerciseId, athleteId, entries, notes, withRope, repCounts }));
-      else localStorage.removeItem(DRAFT_KEY);
-    } catch { /* localStorage evtl. blockiert */ }
-  }, [date, exerciseId, athleteId, entries, notes, withRope, repCounts]);
+    if (!aufgebaut.current) { aufgebaut.current = true; return; }
+    if (savedRef.current || !exerciseId) return;
+    const ex = (data.exercises || []).find(e => e.id === exerciseId);
+    sichereEntwurf(myUserId, selectedAthleteId, {
+      id: entwurfId, art: 'uebung', zielId: exerciseId, zielName: ex?.name || '', zielCode: ex?.uci_code || null,
+      datum: date, notiz: notes, versuche: entries, mitSeil: withRope, stufen: repCounts, sportler: athleteId || null,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, exerciseId, athleteId, entries, notes, withRope, repCounts, entwurfId]);
+
+  // Fällt ein Versuch weg oder wird er umgetippt, geht seine Stufe mit — sonst
+  // erbte sie der nächste.
+  useEffect(() => {
+    setRepCounts(a => {
+      const n = a.slice(0, entries.length).map((v, i) => (entries[i] === 'success' ? v : 0));
+      return n.length === a.length && n.every((v, i) => v === a[i]) ? a : n;
+    });
+  }, [entries]);
 
   const exercise = data.exercises.find(e => e.id === exerciseId);
   // Taktische Aufwertung: nur bei taktischen Übungen anzeigen, Punktstufen als
@@ -21676,7 +21875,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
   // sonst neu anlegen (gleiche Defaults wie die übrigen Auto-Anlagen) + auswählen.
   const handleAddExercise = (uciEntry) => {
     const existing = existingByCode.get(uciEntry.c);
-    if (existing) { setExerciseId(existing.id); setAddOpen(false); return; }
+    if (existing) { if (existing.id !== exerciseId) wechsleZu(existing.id); setAddOpen(false); return; }
     const newEx = {
       id: uid(),
       name: uciEntry.n,
@@ -21690,7 +21889,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
       created: new Date().toISOString(),
     };
     setData({ ...data, exercises: [...(data.exercises || []), newEx] });
-    setExerciseId(newEx.id);
+    wechsleZu(newEx.id, null);
     setAddOpen(false);
   };
 
@@ -21724,13 +21923,14 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
   const thirdLabel = (exercise && exercise.third_label) || 'Dritte';
 
   const save = () => {
-    if (entries.length === 0 || !exercise) return;
+    if (entries.length === 0 || !exercise || savedRef.current) return;
     savedRef.current = true;
-    try { localStorage.removeItem(DRAFT_KEY); } catch { /* egal */ }
+    // Die Kennung des Entwurfs wird zur Kennung des Trainings: stirbt die Seite
+    // zwischen Sichern und Aufräumen, erkennt das nächste Öffnen die Zeile.
     setData({
       ...data,
-      sessions: [...data.sessions, {
-        id: uid(),
+      sessions: [...data.sessions.filter(x => x.id !== entwurfId), {
+        id: entwurfId,
         date,
         athleteId: athleteId || null,
         exerciseId: exercise.id,
@@ -21746,6 +21946,9 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
         created: new Date().toISOString()   // Uhrzeit für Reihenfolge + Anzeige
       }]
     });
+    // Noch nicht löschen, nur beiseitelegen: weg kommt er erst, wenn das
+    // Training wirklich in der Liste steht (App, `raeumeGesicherte`).
+    parkeEntwurf(myUserId, selectedAthleteId, entwurfId);
     onDone();
   };
 
@@ -21759,11 +21962,13 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
           <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('log.title')}</h1>
         </header>
 
+        {bannerTag && <EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} onAnderes={onAnderes} />}
+
         <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
           {/* Übung zuerst — wichtigste Auswahl, beeinflusst alle anderen Felder */}
           <div>
             <label className="text-sm font-medium block mb-1.5">{t('log.exercise')}</label>
-            <select value={exerciseId} onChange={e => setExerciseId(e.target.value)}
+            <select value={exerciseId} onChange={e => wechsleZu(e.target.value)}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500">
               {exerciseSort.trained.length > 0 && (
                 <optgroup label={t('log.exerciseTrained')}>
@@ -21780,6 +21985,13 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
                 </optgroup>
               )}
             </select>
+            {anderer && (
+              <button type="button" onClick={() => wechsleZu(anderer.ex.id)}
+                className="mt-2 flex items-center gap-1.5 text-[13px] text-slate-500 active:opacity-60 min-w-0 max-w-full">
+                <RotateCcw size={13} className="shrink-0" />
+                <span className="truncate">{t('draft.otherKept', { name: localizedExerciseName(anderer.ex) })}</span>
+              </button>
+            )}
             <button type="button" onClick={() => setAddOpen(true)}
               className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 text-[#007AFF] text-[15px] font-medium active:opacity-60">
               <Plus size={16} strokeWidth={2.6} /> {t('programs.addExercise')}
@@ -21882,17 +22094,6 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
               {entries.length}
             </span>
           </div>
-
-          {draftRestored && entries.length > 0 && (
-            <div className="mb-3 flex items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2 text-[13px] text-sky-900">
-              <span className="flex items-center gap-1.5"><RotateCcw size={14} className="shrink-0" /> {t('editor.draftRestored')}</span>
-              <button type="button"
-                onClick={(ev) => { pressFeedback(ev, 'light'); setEntries([]); setNotes(''); setRepCount(0); setDraftRestored(false); try { localStorage.removeItem(DRAFT_KEY); } catch { /* egal */ } }}
-                className="font-medium text-sky-700 active:opacity-60 shrink-0">
-                Verwerfen
-              </button>
-            </div>
-          )}
 
           <div className={'grid gap-3 mb-3 ' + (use3 ? 'grid-cols-3' : 'grid-cols-2')}>
             {catFor(exercise, use3 ? 3 : 2).map(rolle => {
@@ -26920,7 +27121,10 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     setBusy(true); setErr(''); setInfo('');
     const { error } = await mergeAthlete(mergeSource.id, targetId);
     if (error) setErr(error.message);
-    else setInfo('✓ Zusammengeführt. Die Daten liegen jetzt am echten Konto.');
+    else {
+      verschiebeEntwuerfe(await currentUserId(), mergeSource.id, targetId);
+      setInfo('✓ Zusammengeführt. Die Daten liegen jetzt am echten Konto.');
+    }
     setMergeSource(null);
     await refreshAthletes();
     setBusy(false);
