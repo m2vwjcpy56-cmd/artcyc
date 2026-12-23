@@ -3023,6 +3023,23 @@ function uebungenFuerFeedback(exercises, athleteId) {
   return [...liste, ...(exercises || []).filter(e => athleteId && e.athlete_id === athleteId && !liste.includes(e) && !da.has(nr(e)))];
 }
 
+// Für Listen: was für diesen Sportler gilt, dazu jede Übung, mit der er trainiert hat (sie kann in
+// einem anderen Konto liegen). Vorn die mit den meisten Trainings: wer nach einer Nummer sucht,
+// findet so die Übung, an der seine Daten hängen.
+function uebungenVon(data) {
+  const ziel = data._viewingAthleteId || null;
+  if (!ziel) return data.exercises || [];
+  const gilt = new Set(exercisesForAthlete(data.exercises, ziel).map(e => e.id));
+  const anzahl = new Map();
+  for (const s of data.sessions || []) {
+    if (s.athleteId && s.athleteId !== ziel) continue;
+    gilt.add(s.exerciseId);
+    anzahl.set(s.exerciseId, (anzahl.get(s.exerciseId) || 0) + 1);
+  }
+  return (data.exercises || []).filter(e => gilt.has(e.id))
+    .sort((a, b) => (anzahl.get(b.id) || 0) - (anzahl.get(a.id) || 0));
+}
+
 // Doppelt heißt: gleiche Nummer beim SELBEN Sportler, wie beim Eindeutigkeits-Index und am
 // iPhone. Bis 23.12.2026 zählte nur die Nummer — die Übung eines Sportlers wurde gelöscht,
 // weil ein anderer sie auch hat. Bleiben soll die aktive, dann die mit den meisten Trainings.
@@ -18402,12 +18419,8 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   // Nur was für diesen Sportler gilt: seine Übungen und die des Kontos, dazu jede, mit der er
   // trainiert hat. Geschrieben wird weiter über data.exercises.
   const viewingAthleteId = data._viewingAthleteId || null;
-  const seineUebungen = useMemo(() => {
-    if (!viewingAthleteId) return data.exercises || [];
-    const gilt = new Set(exercisesForAthlete(data.exercises, viewingAthleteId).map(e => e.id));
-    for (const s of data.sessions || []) if (!s.athleteId || s.athleteId === viewingAthleteId) gilt.add(s.exerciseId);
-    return (data.exercises || []).filter(e => gilt.has(e.id));
-  }, [data.exercises, data.sessions, viewingAthleteId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const seineUebungen = useMemo(() => uebungenVon(data), [data.exercises, data.sessions, viewingAthleteId]);
   const sortedExercises = useMemo(() => {
     const count = new Map();
     for (const s of (data.sessions || [])) {
@@ -22033,23 +22046,16 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
   // 1) zuerst die Übungen des aktuellen Programms (mit/ohne Daten)
   // 2) dann weitere Übungen, die in Wettkämpfen vorkommen (aber nicht im
   //    aktuellen Programm sind)
-  // Matching zwischen Programm-Übung und data.exercises über uci_code,
-  // sonst über (name + Punktzahl).
+  // Nur Übungen dieses Sportlers und jede Nummer einmal: data.exercises enthält auch die
+  // der anderen. Bis 23.12.2026 landete ein Ziel so an der Übung eines anderen Sportlers.
   const exerciseList = (() => {
-    const allExercises = data.exercises || [];
-    const findMatch = (refEx) => {
-      if (!refEx) return null;
-      if (refEx.code) {
-        const byCode = allExercises.find(e => e.uci_code && e.uci_code === refEx.code);
-        if (byCode) return byCode;
-      }
-      const nm = (refEx.name || '').trim().toLowerCase();
-      const pts = Number(refEx.points || 0);
-      return allExercises.find(e =>
-        (e.name || '').trim().toLowerCase() === nm
-        && Number(e.points || 0) === pts
-      ) || null;
-    };
+    const nummern = new Set();
+    const allExercises = uebungenVon(data).filter(e => {
+      const nr = String(e.uci_code || '').trim().toLowerCase();
+      if (!nr) return true;
+      return !nummern.has(nr) && !!nummern.add(nr);
+    });
+    const findMatch = (refEx) => (refEx && allExercises.find(e => istUebung(e, refEx))) || null;
     const seen = new Set();
     const rows = [];
     if (currentProgram) {
@@ -23496,10 +23502,11 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
           {(() => {
             const scoped = dedScope === 'gesamt' ? allScoredRuns
               : allScoredRuns.filter(c => dedScope === 'training' ? (c.kind || 'wettkampf') === 'training' : (c.kind || 'wettkampf') !== 'training');
-            const ranking = calcDeductionRanking(programs, scoped, data.exercises, data.sessions);
+            const seine = uebungenVon(data);
+            const ranking = calcDeductionRanking(programs, scoped, seine, data.sessions);
             // Sektion sichtbar, sobald IRGENDEIN Bereich Abzüge hat → Tabs bleiben stehen;
             // leerer Bereich (z. B. noch keine Trainings) zeigt Hinweis statt zu verschwinden (Simon).
-            const anyRanking = calcDeductionRanking(programs, allScoredRuns, data.exercises, data.sessions);
+            const anyRanking = calcDeductionRanking(programs, allScoredRuns, seine, data.sessions);
             if (anyRanking.length === 0) return null;
             const shown = showAllDeductions ? ranking : ranking.slice(0, 5);
             return (
