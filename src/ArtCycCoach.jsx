@@ -14771,8 +14771,9 @@ function fbUebung(f, exercises = []) {
 /** Was schiefging, in der Sprache der App statt als Meldung der Datenbank. */
 function feedbackFehler(error, t, sonst) {
   if (['keine-zeile', '42501'].includes(error.code)) return t('fb.notAllowed');
+  // „JWT expired“: Die Anmeldung gilt noch, ließ sich aber gerade nicht erneuern.
+  if (/fetch|network|load failed|timed? ?out|jwt expired/i.test(error.message || '')) return t('fb.offline');
   if (error.code === 'abgemeldet' || /jwt/i.test(error.message || '')) return t('fb.signedOut');
-  if (/fetch|network|load failed|timed? ?out/i.test(error.message || '')) return t('fb.offline');
   return t(sonst);
 }
 

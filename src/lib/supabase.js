@@ -236,7 +236,21 @@ export function gespeicherteSitzung() {
   try { const s = JSON.parse(localStorage.getItem(SITZUNG_KEY)); return s?.refresh_token && s.user?.id ? s : null; } catch { return null; }
 }
 
+/** Läuft der Zugang ab und lässt er sich gerade nicht erneuern, schickt supabase-js die
+ *  Anfrage ohne Anmeldung hinaus. Die Datenbank antwortet dann nicht mit einem Fehler, sondern
+ *  mit einer leeren Liste, und in der App stand „noch kein Feedback“. Deshalb geht der alte
+ *  Zugang mit: Gilt er noch, kommen die Daten, sonst ein Fehler, den die App als Fehler zeigt. */
+const OHNE_ANMELDUNG = 'Bearer ' + SUPABASE_ANON_KEY;
+const mitAnmeldung = (url, init) => {
+  if (String(url).includes('/rest/v1/') && init?.headers?.get?.('Authorization') === OHNE_ANMELDUNG) {
+    const s = gespeicherteSitzung();
+    if (s) init.headers.set('Authorization', 'Bearer ' + s.access_token);
+  }
+  return fetch(url, init);
+};
+
 export const supabase = DEMO_MODE ? createDemoClient() : createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  global: { fetch: mitAnmeldung },
   auth: {
     storageKey: SITZUNG_KEY,
     persistSession: true,
