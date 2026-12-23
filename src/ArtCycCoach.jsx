@@ -2247,8 +2247,10 @@ const DATA_KEY = 'artcyc:test:v3';
    Spiegelt `Rate.color` / `Brand` in der nativen App (Theme.swift).
 --------------------------------------------------------------------------- */
 /** Erfolgsquote in Prozent → Textfarbe. Einziger Ort mit den Schwellen. */
-const rateCls = (p) =>
+const rateCls = (p) => p == null ? 'text-[#8E8E93]' :
   p >= 80 ? 'text-[#34C759]' : p >= 50 ? 'text-[#FF9500]' : 'text-[#FF3B30]';
+/** Ohne Versuche gibt es keine Quote (null): ein Strich statt „0 %". */
+const quoteText = (p) => (p == null ? '–' : p + '%');
 /** Eine Zahl, die nur ein Wert ist (Punkte, Abzüge, Zähler) — nie Akzentfarbe.
     Ihre Bedeutung tragen Größe und Gewicht, nicht die Farbe. */
 const VALUE_CLS = 'text-slate-900 dark:text-white';
@@ -2746,6 +2748,17 @@ function parseTacticalScale(text) {
     .map(p => parseFloat(p.trim().replace(',', '.'))).filter(v => v > 0);
   return vals.length >= 2 ? vals : [];
 }
+
+/** Die Punktstufen einer taktischen Übung: aus dem Reglement, sonst aus ihrem Namen. */
+const taktStufen = (ex) => {
+  const skala = getTaktScale(ex?.uci_code || ex?.code);
+  return skala && skala.length > 0 ? skala : parseTacticalScale(ex?.name);
+};
+/** Eine erreichte Stufe (ab 1 gezählt): ihr Punktwert, ohne Skala die Zahl selbst. */
+const stufenText = (ex, stufe, t) => {
+  const wert = taktStufen(ex)[stufe - 1];
+  return wert ? Number(wert).toFixed(1).replace('.', ',') + ' ' + t('common.pts') : stufe + '×';
+};
 
 // Abzugs-Verlauf-Balken: keine Datums-Labels unter jedem Balken (unlesbar) —
 // stattdessen Jahres-Marken + Klick auf einen Balken zeigt Wettkampf, Datum, Abzug.
@@ -9504,7 +9517,7 @@ function aggregateDay(items) {
   }
   return order.map(k => {
     const a = m.get(k);
-    return { ...a, rate: a.attempts > 0 ? Math.round((a.success / a.attempts) * 100) : 0 };
+    return { ...a, rate: a.attempts > 0 ? Math.round((a.success / a.attempts) * 100) : null };
   });
 }
 
@@ -9753,8 +9766,11 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     const total = (s.entries || []).length;
     const fail = (s.entries || []).filter(e => e === 'fail').length;
     const third = (s.entries || []).filter(e => e === 'third').length;
-    const rate = total > 0 ? Math.round((success / total) * 100) : 0;
+    const rate = total > 0 ? Math.round((success / total) * 100) : null;
     const rateColor = rateCls(rate);
+    // Die höchste taktische Stufe dieses Trainings. Alt-Daten tragen eine Zahl für alles.
+    const ex = (data.exercises || []).find(e => e.id === s.exerciseId) || { name: s.exerciseName };
+    const stufe = Math.max(0, ...(s.repCounts?.some(n => n > 0) ? s.repCounts : [s.repCount]).map(n => Number(n) || 0));
     return (
       <button key={s.id || s._origIdx} onClick={() => setEditing(s)}
         className="w-full text-left px-4 py-3 hover:bg-slate-50 active:bg-slate-100 transition flex items-center gap-3 border-b border-slate-100 last:border-0">
@@ -9765,8 +9781,9 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
               <span className="text-[10px] font-medium text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-full shrink-0">{t('exercise.rope')}</span>
             )}
             {/* Kein „ohne Seil"-Etikett: ohne Seil ist der Normalfall (Parität iOS). */}
-            {(s.repCount || 0) > 0 && (
-              <span className="text-[10px] font-medium text-orange-700 bg-orange-100 px-1.5 py-0.5 rounded-full shrink-0">{s.repCount}×</span>
+            {stufe > 0 && (
+              <span title={t('editor.tacticalUpgradeTitle')}
+                className="text-[10px] font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-full shrink-0 tabular-nums">{stufenText(ex, stufe, t)}</span>
             )}
           </div>
           <div className="text-xs text-slate-500 mt-0.5">
@@ -9781,7 +9798,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           )}
         </div>
         <div className="text-right shrink-0">
-          <div className={'font-semibold text-base ' + rateColor}>{rate}%</div>
+          <div className={'font-semibold text-base ' + rateColor}>{quoteText(rate)}</div>
           <div className="text-[10px] text-slate-400">{success}/{total}</div>
         </div>
         <ChevronRight size={16} className="text-slate-300 shrink-0" />
@@ -9804,7 +9821,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
   };
 
   const renderExerciseGroup = (g) => {
-    const rate = g.totalEntries > 0 ? Math.round((g.totalSuccess / g.totalEntries) * 100) : 0;
+    const rate = g.totalEntries > 0 ? Math.round((g.totalSuccess / g.totalEntries) * 100) : null;
     const rateColor = rateCls(rate);
     const isOpen = openExercises.has(g.exerciseId || g.exerciseName);
     const key = g.exerciseId || g.exerciseName;
@@ -9818,7 +9835,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
               {g.items.length} Sessions · {g.totalEntries} Versuche · zuletzt {formatDateShort(g.lastDate)}
             </div>
           </div>
-          <div className={'font-semibold text-[17px] ' + rateColor}>{rate}%</div>
+          <div className={'font-semibold text-[17px] ' + rateColor}>{quoteText(rate)}</div>
           <ChevronRight size={18} strokeWidth={2.4}
             className={'text-[#C7C7CC] shrink-0 transition-transform ' + (isOpen ? 'rotate-90' : '')} />
         </button>
@@ -10114,7 +10131,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
                             {agg.attempts} Versuche · {agg.success} geklappt
                           </div>
                         </div>
-                        <span className={'text-[17px] font-semibold tabular-nums shrink-0 ' + rc}>{agg.rate}%</span>
+                        <span className={'text-[17px] font-semibold tabular-nums shrink-0 ' + rc}>{quoteText(agg.rate)}</span>
                         {ex && <ChevronRight size={16} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />}
                       </button>
                     );
@@ -10903,6 +10920,7 @@ function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
   const [anfangs] = useState(entries);
   const [stufen, setStufen] = useState(session.repCounts || null);
   useEffect(() => { if (entries !== anfangs) setStufen(alt => stufenZu(entries, alt)); }, [entries, anfangs]);
+  const gestuft = entries.map((e, i) => (e === 'success' && Number(stufen?.[i]) > 0 ? i : -1)).filter(i => i >= 0);
 
   const handleSave = () => {
     onSave({
@@ -11001,6 +11019,19 @@ function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
               className="text-xs text-slate-500 disabled:opacity-50">
               ← Letzte entfernen
             </button>
+
+            {/* Taktische Aufwertung: was je gelungenem Versuch erreicht wurde. */}
+            {(gestuft.length > 0 || Number(session.repCount) > 0) && (
+              <div className="mt-3 bg-slate-50 rounded-xl p-3 text-sm">
+                <div className="text-xs text-slate-500 mb-1">{t('editor.tacticalUpgradeTitle')}</div>
+                {gestuft.length > 0 ? gestuft.map(i => (
+                  <div key={i} className="flex justify-between py-0.5">
+                    <span>{t('log.attemptNo', { n: i + 1 })}</span>
+                    <span className="font-medium tabular-nums">{stufenText(exercise || { name: session.exerciseName }, stufen[i], t)}</span>
+                  </div>
+                )) : <div className="font-medium tabular-nums">{stufenText(exercise || { name: session.exerciseName }, Number(session.repCount), t)}</div>}
+              </div>
+            )}
           </div>
 
           {/* Notiz */}
@@ -21597,10 +21628,9 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
   const exercise = data.exercises.find(e => e.id === exerciseId);
   // Taktische Aufwertung: nur bei taktischen Übungen anzeigen, Punktstufen als
   // Chips (wie im Wertungs-Tool). Gewählte Stufe = repCount 1-basiert (0 = keine).
-  const taktByCode = exercise ? getTaktScale(exercise.uci_code || exercise.code) : null;
-  const taktNameScale = parseTacticalScale(exercise?.name);
-  const taktScaleErf = (taktByCode && taktByCode.length > 0) ? taktByCode : taktNameScale;
-  const isTacticalErf = !!exercise && (taktByCode !== null || taktNameScale.length > 0 || / T\s*$/.test(exercise?.name || ''));
+  const taktScaleErf = taktStufen(exercise);
+  const isTacticalErf = !!exercise && (taktScaleErf.length > 0
+    || getTaktScale(exercise.uci_code || exercise.code) !== null || / T\s*$/.test(exercise.name || ''));
 
   // Bereits angelegte Übungen nach UCI-Code, um Duplikate beim Hinzufügen
   // aus dem Reglement zu vermeiden.
