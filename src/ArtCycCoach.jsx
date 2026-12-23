@@ -5486,13 +5486,21 @@ function useAnsichtAdresse() {
     const ziel = adresseFuerOrt(ort.view, ort.unter);
     if (window.location.pathname !== ziel) {
       try {
-        window.history.pushState({ artcycOrt: ort }, '', ziel + window.location.search + window.location.hash);
+        const adresse = ziel + window.location.search + window.location.hash;
+        // Kommt der Wechsel aus einem Blatt heraus, liegt noch dessen Eintrag
+        // obenauf. Der wird ersetzt statt überbaut — sonst bliebe er liegen,
+        // und man müsste einmal zu oft Zurück drücken.
+        if (window.history.state?.artcycOverlay) window.history.replaceState({ artcycOrt: ort }, '', adresse);
+        else window.history.pushState({ artcycOrt: ort }, '', adresse);
       } catch { /* z. B. about:blank — dann eben ohne Adresse */ }
     }
   }, [ort]);
 
   useEffect(() => {
-    const zurueck = () => { ausHistorie.current = true; setOrtRoh(ortAusAdresse()); };
+    const zurueck = () => {
+      if (overlayVerwaist.has(obersteMarke())) { window.history.back(); return; }
+      ausHistorie.current = true; setOrtRoh(ortAusAdresse());
+    };
     window.addEventListener('popstate', zurueck);
     return () => window.removeEventListener('popstate', zurueck);
   }, []);
@@ -5521,6 +5529,20 @@ function useAnsichtAdresse() {
  * deshalb ein Zähler statt eines Schalters.
  */
 let offeneOverlays = 0;
+
+/**
+ * Historien-Einträge von Blättern, die gerade schließen oder schon zu sind.
+ *
+ * `imAbbau`: der Eintrag liegt noch obenauf und wird gleich weggeräumt. Geht im
+ * selben Moment das nächste Blatt auf (Mitglied antippen → Rolle wählen), nimmt
+ * es sich diesen Platz, statt einen zweiten daneben zu legen.
+ * `verwaist`: der Eintrag liegt unter anderen und lässt sich nicht einzeln
+ * entfernen. Kommt man beim Zurückgehen darauf, wird er übersprungen — sonst
+ * täte ein Druck auf Zurück scheinbar nichts.
+ */
+const overlayImAbbau = new Set();
+const overlayVerwaist = new Set();
+const obersteMarke = () => window.history.state?.artcycOverlay || null;
 
 /** Seite hinter einem Overlay festhalten — und wieder freigeben. */
 function hintergrundSperren() {
@@ -5575,29 +5597,67 @@ function useZurueckSchliesst(offen, schliessen) {
   }, [offen]);
   const zuRef = useRef(schliessen);
   zuRef.current = schliessen;
+  // Der Eintrag, der gerade zum Abräumen ansteht (siehe unten).
+  const abbau = useRef(null);
   useEffect(() => {
     if (!offen || typeof window === 'undefined') return undefined;
+    // Gleich nach dem Schließen wieder offen? Dann den alten Eintrag behalten.
+    // Das passiert auch ohne Zutun: im Entwicklungsmodus führt React jeden
+    // Effekt probeweise zweimal aus (StrictMode). Bis zum 23.12.2026 räumte
+    // der Probelauf den Eintrag ab, das löste ein „Zurück" aus, und das Blatt
+    // ging sofort wieder zu — nur beim Entwickeln, nie beim Nutzer.
+    let marke = null;
+    if (abbau.current) {
+      clearTimeout(abbau.current.timer);
+      overlayImAbbau.delete(abbau.current.marke);
+      if (obersteMarke() === abbau.current.marke) marke = abbau.current.marke;
+      abbau.current = null;
+    }
     // Eine eigene Marke je Overlay. Zwei Blätter übereinander (Mitglied
     // verwalten → Rolle wählen) bekommen so verschiedene Einträge.
-    const marke = 'ov-' + Math.random().toString(36).slice(2, 9);
     let eigenerEintrag = true;
-    try {
-      window.history.pushState({ artcycOverlay: marke }, '', window.location.href);
-    } catch { eigenerEintrag = false; }
-    const zurueck = () => { eigenerEintrag = false; zuRef.current(); };
+    if (!marke) {
+      marke = 'ov-' + Math.random().toString(36).slice(2, 9);
+      try {
+        const eintrag = { artcycOverlay: marke };
+        if (overlayImAbbau.has(obersteMarke())) window.history.replaceState(eintrag, '', window.location.href);
+        else window.history.pushState(eintrag, '', window.location.href);
+      } catch { eigenerEintrag = false; }
+    }
+    const zurueck = () => {
+      // Liegt UNSER Eintrag jetzt obenauf, wurde nur ein Blatt über uns
+      // geschlossen. Dann bleiben wir stehen — sonst risse das obere das
+      // untere mit.
+      const oben = obersteMarke();
+      if (oben === marke || overlayVerwaist.has(oben)) return;
+      eigenerEintrag = false;
+      zuRef.current();
+    };
     window.addEventListener('popstate', zurueck);
     return () => {
       window.removeEventListener('popstate', zurueck);
       if (!eigenerEintrag) return;
-      // ⚠️ NUR aufräumen, wenn unser Eintrag noch obenauf liegt.
+      // ⚠️ NICHT sofort abräumen, sondern einen Takt später.
       //
-      // Ein Eintrag im Blatt kann selbst navigieren — „Gruppe löschen"
-      // schließt das Blatt UND geht zur Gruppenliste. Dann hat die App
-      // inzwischen einen eigenen Eintrag gepusht, und ein blindes
-      // `history.back()` würde eine Seite zu weit zurückspringen.
-      try {
-        if (window.history.state?.artcycOverlay === marke) window.history.back();
-      } catch { /* egal */ }
+      // Ein Knopf im Blatt kann selbst navigieren — „Fertig" in der
+      // Block-Bilanz schließt das Blatt UND geht zum Training, „Gruppe
+      // löschen" geht zur Gruppenliste. Dieser Abbau läuft VOR dem Effekt,
+      // der die neue Ansicht in die Historie schreibt. Ein sofortiges
+      // `history.back()` traf deshalb die neue Ansicht und warf den Nutzer
+      // wieder dorthin zurück, wo er herkam. Einen Takt später hat
+      // `useAnsichtAdresse` unseren Eintrag schon ersetzt, und es gibt
+      // nichts mehr abzuräumen.
+      const alteMarke = marke;
+      overlayImAbbau.add(alteMarke);
+      const timer = setTimeout(() => {
+        abbau.current = null;
+        overlayImAbbau.delete(alteMarke);
+        try {
+          if (obersteMarke() === alteMarke) window.history.back();
+          else overlayVerwaist.add(alteMarke);
+        } catch { /* egal */ }
+      }, 0);
+      abbau.current = { marke: alteMarke, timer };
     };
   }, [offen]);
 }
