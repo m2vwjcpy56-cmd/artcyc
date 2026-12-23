@@ -63,6 +63,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // Das Hauptpaket hat die Vorgabe von 2 MiB fast erreicht; darüber bricht der Bau ab.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // version.json MUSS immer frisch aus dem Netz kommen — sie ist der
         // Frische-Check, mit dem die App einen alten Cache überhaupt erkennt.
         globIgnores: ['version.json'],
