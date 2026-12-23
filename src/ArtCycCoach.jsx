@@ -7140,7 +7140,7 @@ export default function App() {
   else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} onAnderes={() => setView('trainingwahl')} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={() => setView('blockdurchlaeufe')} onDone={() => setView('training')} />;
-  else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
+  else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} uebungenDa={!!geladen.exercise || (!data.migrated_to_tables && isOwnAthlete)} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} planAendern={planAendern} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
@@ -11501,7 +11501,7 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
 // die verknüpfte Übung geschrieben (Datum heute) → fließt in alle Statistiken.
 // Nicht alle Einträge sind protokollierbar (z. B. „letzter Block").
 // =============================================================
-function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise, zuletztBetreut = null }) {
+function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise, zuletztBetreut = null, uebungenDa = true }) {
   const { t } = useI18n();
   useEdgeSwipeBack(onBack);
   const plans = data.trainingPlans || [];
@@ -11641,7 +11641,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
       const third = catMode === 3 ? ((it.thirdLabel || '').trim() || 'Gefährlich') : null;
       const existing = it.exerciseId && exs.find(e => e.id === it.exerciseId);
       let exId = it.exerciseId;
-      if (!existing) {
+      if (!existing && uebungenDa) {   // sonst legte er für jede, die nur noch nicht geladen ist, eine gleichen Namens an
         exId = uid();
         exs.push({
           id: exId, name: (it.label || '').trim() || 'Übung', active: true,
@@ -11649,7 +11649,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
           points: 0, default_series: Number(it.reps) || 10, _autoFromPlan: true,
           created: new Date().toISOString()
         });
-      } else if (existing._autoFromPlan) {
+      } else if (existing?._autoFromPlan) {
         // Nur unsere selbst angelegte Übung an die Eintrags-Einstellungen anpassen.
         exs = exs.map(e => e.id === exId ? {
           ...e, name: (it.label || '').trim() || e.name,
@@ -12271,7 +12271,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                         </div>
                       )}
                       {it.loggable && !ex && (
-                        <div className="text-[12px] text-amber-600 mt-1.5">{t('plan.noExerciseLinked')}</div>
+                        <div className="text-[12px] text-amber-600 mt-1.5">{t(uebungenDa ? 'plan.noExerciseLinked' : it.exerciseId ? 'plan.notLoaded' : 'plan.newNeedsNet')}</div>
                       )}
                       {!it.loggable && (() => {
                         const cnt = Math.max(0, getDone(it) - runBase(runKeyCheck(it.id)));
@@ -12489,6 +12489,7 @@ function ChangePasswordRow() {
   const [p2, setP2] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
+          if (isNew && !uebungenDa) { alert(t('plan.newNeedsNet')); return; }
   const [msg, setMsg] = useState(null);
   const save = async () => {
     setErr(null); setMsg(null);
