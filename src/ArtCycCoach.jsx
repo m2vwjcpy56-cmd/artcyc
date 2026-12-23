@@ -14872,7 +14872,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
                               mitglieder = [], onWechsel = null, fremd = false, onBack,
                               offeneId = null, setOffeneId = null, nameFallback = null,
                               nachladen = null, darfAendern = () => true }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   // Wessen Feedback hier steht. Für den leeren Zustand das Wichtigste: wer
   // oben versehentlich ein Team ausgewählt hat, soll das sehen statt eine
   // Seite, die kaputt aussieht.
