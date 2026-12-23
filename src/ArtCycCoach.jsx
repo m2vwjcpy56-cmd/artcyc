@@ -12384,6 +12384,15 @@ function TrashSettings({ bare = false }) {
     setLoading(false);
   }, []);
 
+  // Zurückholen lädt die Seite neu. Danach steht der Papierkorb wieder offen da, wo er war.
+  useEffect(() => {
+    let stelle = null;
+    try { stelle = sessionStorage.getItem('artcyc:papierkorb'); sessionStorage.removeItem('artcyc:papierkorb'); } catch { /* gesperrt */ }
+    if (stelle == null) return;
+    setOpen(true);
+    load().then(() => requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, Number(stelle) || 0))));
+  }, [load]);
+
   const toggle = () => {
     const next = !open;
     setOpen(next);
@@ -12404,14 +12413,16 @@ function TrashSettings({ bare = false }) {
     const { error } = await restoreTrashItem(it);
     setBusyId(null);
     if (error) { alert(it.kind === 'goal' && error.code === '23505' ? t('goal.exists') : [t('trash.restoreFailed'), error.message].filter(Boolean).join(' ')); return; }
+    try { sessionStorage.setItem('artcyc:papierkorb', String(Math.round(window.scrollY))); } catch { /* gesperrt */ }
     window.location.reload();
   };
 
   const purge = async (it) => {
     if (!confirm(t('trash.purgeConfirm'))) return;
     setBusyId(it.table + it.id);
-    const { error } = await purgeTrashItem(it);
+    const { error, haengt } = await purgeTrashItem(it);
     setBusyId(null);
+    if (haengt) { alert(t('trash.exerciseInUse')); return; }
     if (error) { alert([t('trash.purgeFailed'), error.message].filter(Boolean).join(' ')); return; }
     setItems((items || []).filter(x => !(x.table === it.table && x.id === it.id)));
   };

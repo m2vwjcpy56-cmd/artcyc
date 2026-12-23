@@ -1571,6 +1571,7 @@ const dict = {
     'detail.programMissing': 'Das Programm zu diesem Wettkampf fehlt. Das Endergebnis bleibt erhalten. Die einzelnen Übungen siehst du wieder, sobald das Programm da ist, zum Beispiel nach erneutem PDF-Import.',
     'detail.nothingThere': 'Zu diesem Wettkampf gibt es weder ein Programm noch ein Endergebnis.',
     'editor.dropPanels': 'Bei einem anderen Kampfgericht steht schon etwas. Beim Speichern fällt es weg. Trotzdem umstellen?',
+    'trash.exerciseInUse': 'An dieser Übung hängen noch Trainings oder Ziele. Damit sie nicht verloren gehen, bleibt die Übung im Papierkorb.',
   },
 
   en: {
@@ -3083,6 +3084,7 @@ const dict = {
     'detail.programMissing': 'The program for this competition is missing. The final score is kept. You will see the individual exercises again once the program is back, for example after importing the PDF again.',
     'detail.nothingThere': 'This competition has neither a program nor a final score.',
     'editor.dropPanels': 'Another panel already has entries. They will be removed when you save. Switch anyway?',
+    'trash.exerciseInUse': 'This exercise still has training sessions or goals. To keep them from being lost, the exercise stays in the bin.',
     },
 
   fr: {
@@ -4590,6 +4592,7 @@ const dict = {
     'detail.programMissing': 'Le programme de cette compétition manque. Le résultat final est conservé. Tu reverras les exercices dès que le programme sera là, par exemple après un nouvel import du PDF.',
     'detail.nothingThere': 'Cette compétition n’a ni programme ni résultat final.',
     'editor.dropPanels': 'Un autre jury a déjà des saisies. Elles seront supprimées à l’enregistrement. Changer quand même ?',
+    'trash.exerciseInUse': 'Des entraînements ou des objectifs dépendent encore de cet exercice. Pour ne pas les perdre, l’exercice reste dans la corbeille.',
     },
 
   it: {
@@ -6097,6 +6100,7 @@ const dict = {
     'detail.programMissing': 'Manca il programma di questa gara. Il punteggio finale resta. Rivedrai i singoli esercizi quando il programma sarà di nuovo presente, per esempio reimportando il PDF.',
     'detail.nothingThere': 'Questa gara non ha né un programma né un punteggio finale.',
     'editor.dropPanels': 'Un’altra giuria ha già dei dati. Salvando andranno persi. Cambiare comunque?',
+    'trash.exerciseInUse': 'A questo esercizio sono ancora legati allenamenti o obiettivi. Per non perderli, l’esercizio resta nel cestino.',
     },
 
   es: {
@@ -7604,6 +7608,7 @@ const dict = {
     'detail.programMissing': 'Falta el programa de esta competición. El resultado final se conserva. Volverás a ver los ejercicios cuando el programa esté de nuevo, por ejemplo al importar otra vez el PDF.',
     'detail.nothingThere': 'Esta competición no tiene ni programa ni resultado final.',
     'editor.dropPanels': 'Otro jurado ya tiene datos. Se perderán al guardar. ¿Cambiar de todos modos?',
+    'trash.exerciseInUse': 'Este ejercicio aún tiene entrenamientos u objetivos. Para no perderlos, el ejercicio se queda en la papelera.',
     },
 
   cs: {
@@ -9072,6 +9077,7 @@ const dict = {
     'detail.programMissing': 'Program k tomuto závodu chybí. Konečný výsledek zůstává. Jednotlivé cviky uvidíš, až bude program zpět, například po novém importu PDF.',
     'detail.nothingThere': 'Tento závod nemá program ani konečný výsledek.',
     'editor.dropPanels': 'U jiného sboru rozhodčích už něco je. Při uložení se to smaže. Přesto změnit?',
+    'trash.exerciseInUse': 'K tomuto cviku ještě patří tréninky nebo cíle. Aby se neztratily, cvik zůstává v koši.',
   },
 
   hu: {
@@ -10540,6 +10546,7 @@ const dict = {
     'detail.programMissing': 'Hiányzik a versenyhez tartozó program. A végeredmény megmarad. Az egyes gyakorlatokat újra látod, ha megvan a program, például a PDF újbóli importálása után.',
     'detail.nothingThere': 'Ehhez a versenyhez sem program, sem végeredmény nincs.',
     'editor.dropPanels': 'Egy másik bírói panelnél már van adat. Mentéskor törlődik. Mégis átváltasz?',
+    'trash.exerciseInUse': 'Ehhez a gyakorlathoz még edzések vagy célok tartoznak. Hogy ne vesszenek el, a gyakorlat a lomtárban marad.',
   },
 
   ja: {
@@ -12008,6 +12015,7 @@ const dict = {
     'detail.programMissing': 'この大会のプログラムがありません。最終得点は残っています。PDFを再度取り込むなどしてプログラムが戻ると、各演技が再び表示されます。',
     'detail.nothingThere': 'この大会にはプログラムも最終得点もありません。',
     'editor.dropPanels': '別の審判団にすでに入力があります。保存すると消えます。それでも切り替えますか？',
+    'trash.exerciseInUse': 'この演技にはまだトレーニングや目標があります。失われないように、演技はゴミ箱に残ります。',
   }
 };
 

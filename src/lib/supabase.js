@@ -1546,8 +1546,16 @@ export async function restoreTrashItem({ table, id, deleted_at }) {
 }
 
 /** Endgültig löschen (echtes DELETE). Die Versuche eines Laufs gehen mit: die Datenbank löste
- *  sonst nur die Verbindung, und sie stünden als eigene Trainings im Papierkorb. */
+ *  sonst nur die Verbindung, und sie stünden als eigene Trainings im Papierkorb.
+ *  Eine Übung bleibt, solange Trainings oder Ziele an ihr hängen (`haengt`): die Datenbank
+ *  löschte sie mit. Lässt sich das nicht nachsehen, wird auch nicht gelöscht. */
 export async function purgeTrashItem({ table, id }) {
+  if (table === 'exercises') {
+    const da = await Promise.all(['sessions', 'goals'].map(t => supabase.from(t).select('id').eq('exercise_id', id).limit(1)));
+    const error = da.find(a => a.error)?.error;
+    if (error) return { error };
+    if (da.some(a => a.data?.length)) return { error: null, haengt: true };
+  }
   if (table === 'block_runs') {
     const { error } = await supabase.from('sessions').delete().eq('block_run_id', id).not('deleted_at', 'is', null);
     if (error) return { error };
