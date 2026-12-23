@@ -6134,7 +6134,7 @@ export default function App() {
   // Lokale Daten erst nach Login laden (DATA_KEY pro User getrennt)
   const userDataKey = session ? DATA_KEY + ':' + session.user.id : null;
   const [cloudStatus, setCloudStatus] = useState('idle'); // 'idle' | 'syncing' | 'error' | 'offline'
-  const [saveError, setSaveError] = useState(null); // sichtbare Meldung bei DB-Speicherfehler
+  const [saveError, setSaveError] = useState(null); // Meldung bei DB-Speicherfehler; 'wartet' = steht in der Warteschlange
   // Offline-Indikator (Paket D, Phase 1): Verbindungsstatus live überwachen.
   const [isOnlineWeb, setIsOnlineWeb] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
 
@@ -6213,6 +6213,7 @@ export default function App() {
       // Nach einem Kontowechsel nichts mehr unter dem neuen Konto verschicken.
       darf: () => outboxKeyJetzt.current === outboxKey,
     }));
+    if (!readOutbox().length) setSaveError(e => (e === 'wartet' ? null : e)); // erledigt, Hinweis weg
     if (angekommen && !readOutbox().length) { await refreshSessions(); await refreshCompetitions(); await refreshPrograms(); }
   }, [outboxKey, readOutbox, writeOutbox, refreshSessions, refreshCompetitions, refreshPrograms]);
 
@@ -6921,9 +6922,7 @@ export default function App() {
       if (gescheitert.length && !syncErrors.length) flushOutbox();
       if (syncErrors.length > 0) {
         setCloudStatus('error');
-        setSaveError(gescheitert.length
-          ? `Die Verbindung hat nicht gereicht — ${gescheitert.length === 1 ? 'der Eintrag wartet' : `${gescheitert.length} Einträge warten`} und ${gescheitert.length === 1 ? 'wird' : 'werden'} automatisch nachgetragen.`
-          : 'Speichern in der Cloud fehlgeschlagen: ' + syncErrors[0]);
+        setSaveError(gescheitert.length ? 'wartet' : t('offline.saveFailed', { e: syncErrors[0] }));
       }
     }
 
@@ -6951,7 +6950,7 @@ export default function App() {
     refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises,
     normalizeCompetition, normalizeProgram, normalizeExercise,
     selectedAthleteId, isOwnAthlete, programInView, selectedAthlete,
-    enqueueOps, readOutbox, flushOutbox, mergeRows, diffToUpsertOps, sessionBlobToRow
+    enqueueOps, readOutbox, flushOutbox, mergeRows, diffToUpsertOps, sessionBlobToRow, t
   ]);
 
   // Speichervorgänge hintereinander, nie nebeneinander. Wer in der Halle zügig
@@ -7326,13 +7325,13 @@ export default function App() {
       {!isOnlineWeb && (
         <div className="fixed top-0 inset-x-0 z-50 bg-[#FF9500] text-white text-[13px] font-semibold px-4 py-1.5 text-center"
              style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
-          Offline{outboxCount > 0 ? ` · ${outboxCount} ${outboxCount === 1 ? 'Eintrag wartet' : 'Einträge warten'} auf Sync` : ' – gespeicherter Stand wird angezeigt'}
+          {outboxCount > 0 ? t('offline.waiting', { n: outboxCount }) : t('offline.banner')}
         </div>
       )}
       {isOnlineWeb && outboxCount > 0 && (
         <div className="fixed top-0 inset-x-0 z-50 bg-[#34C759] text-white text-[13px] font-semibold px-4 py-1.5 text-center"
              style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
-          {outboxCount === 1 ? '1 Eintrag wird' : `${outboxCount} Einträge werden`} nachgetragen — nichts geht verloren
+          {t('offline.sending', { n: outboxCount })}
         </div>
       )}
       <AppHinweis />
@@ -7599,7 +7598,7 @@ export default function App() {
         <div className="fixed left-3 right-3 bottom-24 z-[60] mx-auto max-w-md">
           <div className="bg-rose-600 text-white rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.25)] px-4 py-3 flex items-start gap-3">
             <span className="mt-0.5 text-lg leading-none">⚠️</span>
-            <div className="flex-1 text-[13px] leading-snug">{saveError}</div>
+            <div className="flex-1 text-[13px] leading-snug">{saveError === 'wartet' ? t('offline.weak') : saveError}</div>
             <button onClick={() => setSaveError(null)}
               className="text-white/80 active:opacity-60 text-[13px] font-semibold shrink-0">
               OK
@@ -20635,7 +20634,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
     if (data.migrated_to_tables) {
       const { error } = await insertBlockRuns(laeufe);
       if (error) {
-        setFehler(error.message || String(error));
+        // Ohne Code kam die Anfrage gar nicht an: verständlich sagen statt „Failed to fetch".
+        setFehler(error.code ? (error.message || String(error)) : t('offline.kept'));
         setSichert(false);
         sicherRiegel.current = false;
         return;   // Bildschirm bleibt stehen, nichts ist weg
