@@ -139,8 +139,8 @@ const vergissBilder = (eintraege) => {
   ids.forEach(id => anhaenge.delete(id));
   lager('readwrite', l => { ids.forEach(id => l.delete(id)); }).catch(() => {});
 };
-// Der Server war da, hat aber nicht angenommen: nicht jede Minute wiederholen
-// (mit Bildern jedes Mal Megabytes), erst beim nächsten Öffnen.
+// Der Server hat nicht angenommen, oder der Versand mit Anhängen brach ab: nicht
+// jede Minute wiederholen (jedes Mal Megabytes), erst beim nächsten Öffnen.
 const vertagt = new Set();
 
 // Je Eintrag nur ein Sender, auch über zwei offene Tabs: am Server zählt, was
@@ -170,6 +170,7 @@ async function schicke(client, entry, website = '') {
   vertagt.delete(entry.id);
   // Ohne Netz sofort Bescheid geben; getSession() probiert es sonst bis zu 30 s.
   if (navigator.onLine === false) return { ok: false, status: 0 };
+  let dabei;
   try {
     // Ohne Anmeldung geschrieben (null): geht immer anonym raus, auch wenn
     // inzwischen jemand angemeldet ist.
@@ -181,7 +182,7 @@ async function schicke(client, entry, website = '') {
       if (!session || session.user.id !== entry.user_id) return { ok: false, status: 0 };
       token = session.access_token;
     }
-    const dabei = entry.attachments ? await holeBilder(entry.id) : undefined;
+    dabei = entry.attachments ? await holeBilder(entry.id) : undefined;
     const fehlen = dabei ? 0 : (entry.attachments || []).length;
     if (entry.attachments) saveFeedback(getFeedback().map(e => (e.id === entry.id ? { ...e, versucht: Date.now() } : e)));
     const res = await fetch(SUPABASE_URL + '/functions/v1/submit-feedback', {
@@ -208,7 +209,10 @@ async function schicke(client, entry, website = '') {
     });
     // Inhalt abgelehnt: ein zweiter Versuch brächte dieselbe Antwort.
     const rejected = res.status === 400 || res.status === 413;
-    const ohneBilder = res.ok && !!dabei && (await res.json().catch(() => null))?.mail_sent === false;
+    const antwort = res.ok && dabei ? await res.json().catch(() => null) : null;
+    // Nur wenn der Server unsere Kennung zurückgibt: sonst legt er bei jedem
+    // Nachreichen dieselbe Meldung neu an.
+    const ohneBilder = antwort?.mail_sent === false && antwort.id === entry.id;
     if (res.ok || rejected) {
       if (!ohneBilder) vergissBilder([entry]);
       // Die E-Mail wird nicht mehr gebraucht. Ohne Anmeldung verschwindet
@@ -220,6 +224,7 @@ async function schicke(client, entry, website = '') {
     } else vertagt.add(entry.id);
     return { ok: res.ok, status: res.status, rejected, ohneBilder };
   } catch {
+    if (dabei) vertagt.add(entry.id); // zu groß für diesen Empfang: nicht jede Minute
     return { ok: false, status: 0 };
   }
 }
