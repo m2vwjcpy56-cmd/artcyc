@@ -25129,7 +25129,9 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
   };
 
   const save = () => {
-    if (!name.trim()) return;
+    // Ein Durchlauf hat kein Namensfeld. Bis 23.12.2026 stand hier nur der Name:
+    // Der Knopf war an und tat nichts, der ganze Bogen war verloren.
+    if (!istDurchlauf && !name.trim()) return;
     // Wenn ein neues Programm aus PDF erzeugt wurde, dessen ID nehmen
     // (Ohne verknüpftes Programm — Übungen am Wettkampf selbst — bleibt program_id wie es war.)
     const finalProgramId = pendingNewProgram ? pendingNewProgram.id : programId;
