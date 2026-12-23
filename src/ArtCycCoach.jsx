@@ -36,7 +36,7 @@ import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureTo
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer } from './lib/feedbackeintrag.js';
-import { submitFeedback, getFeedback, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, fileToBase64 } from './lib/feedback.js';
+import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
@@ -5421,8 +5421,7 @@ export default function App() {
   // Globale Feedback-Bridge für KI-Coach attachen (einmalig)
   useEffect(() => { attachGlobalFeedbackBridge(); }, []);
 
-  // Feedback-Modal-State auf App-Level — kann aus Dashboard, Settings
-  // und ggf. KI-Coach getriggert werden.
+  // Feedback-Modal-State auf App-Level — Einstieg in den Einstellungen.
   // ?feedback=1 oeffnet das Rueckmelde-Formular gleich beim Laden.
   //
   // Dahin fuehrt der Knopf „Rueckmeldung geben" aus dem Newsletter bzw. von
@@ -5442,6 +5441,23 @@ export default function App() {
   }, []);
   const [fbEditorOpen, setFbEditorOpen] = useState(false);
   const openFeedback = () => setFeedbackOpen(true);
+  // Rückmeldungen, die nicht durchkamen, gehen von selbst raus: beim Start, nach
+  // der Anmeldung, mit dem Netz, beim Zurückkehren und jede Minute. Das
+  // `online`-Ereignis allein reicht nicht (siehe Outbox der Trainings unten).
+  useEffect(() => {
+    if (!authChecked) return undefined;
+    const los = () => { flushFeedback(supabase).catch(() => {}); };
+    const sichtbar = () => { if (!document.hidden) los(); };
+    const id = setInterval(() => { if (!document.hidden) flushFeedback(supabase, true).catch(() => {}); }, 60000);
+    los();
+    window.addEventListener('online', los);
+    document.addEventListener('visibilitychange', sichtbar);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('online', los);
+      document.removeEventListener('visibilitychange', sichtbar);
+    };
+  }, [authChecked, session?.user?.id]);
 
   // „Hey, neues Feature" — einmal, dann nie wieder (Ruben, 21.12.2026).
   // Fuer die NAECHSTE Neuerung eine neue Kennung vergeben; dann kommt der
@@ -6717,6 +6733,7 @@ export default function App() {
   // React bricht mit „Rendered more hooks than during the previous render" ab.
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (feedbackOpen) return; // kommt nach dem Schließen, nicht oben drauf
     let gesehen = null;
     try { gesehen = localStorage.getItem('artcyc:neuheit'); } catch { /* egal */ }
     if (gesehen === NEUHEIT) return;
@@ -6727,9 +6744,18 @@ export default function App() {
     if (leer) return;
     const id = setTimeout(() => setNeuheitOffen(true), 1500);
     return () => clearTimeout(id);
-  }, [effectiveData?.sessions, effectiveData?.competitions, effectiveData?.programs]);
+  }, [effectiveData?.sessions, effectiveData?.competitions, effectiveData?.programs, feedbackOpen]);
 
-  if (!authChecked || loading) return (
+  // Rückmeldung zur App: geht auch ohne Anmeldung. Wer im Rundbrief auf
+  // „Rückmeldung geben" tippt, ist im Browser meistens nicht angemeldet.
+  //
+  // ⚠️ Unten steht es bei jedem Rücksprung an derselben Stelle: <>{…}{rueckmeldeBlatt}</>.
+  // Nur so bleibt es dasselbe Blatt, wenn Laden, Login und App sich abwechseln.
+  // An verschiedenen Stellen ging es zu und wieder auf, und das „Zurück" des
+  // ersten schloss das zweite.
+  const rueckmeldeBlatt = authChecked && feedbackOpen && <FeedbackModal session={session} onClose={() => setFeedbackOpen(false)} />;
+
+  if (!authChecked || loading) return (<>
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#F2F2F7] gap-5"
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif' }}>
       <div className="w-20 h-20 bg-gradient-to-br from-slate-900 to-slate-700 rounded-[24px] flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
@@ -6744,7 +6770,8 @@ export default function App() {
         </div>
       </div>
     </div>
-  );
+    {rueckmeldeBlatt}
+  </>);
 
   // Rückmelde-Link (?rueckmeldung=…) — vor ALLEM anderen, auch vor dem
   // Passwort-Reset. Wer hier landet, hat einen QR-Code gescannt und will eine
@@ -6783,13 +6810,13 @@ export default function App() {
   }
 
   // Nicht eingeloggt → AuthScreen
-  if (!session) return <AuthScreen linkError={recoveryLinkError} onClearLinkError={() => setRecoveryLinkError(null)} einladung={inviteInfo} />;
+  if (!session) return <><AuthScreen linkError={recoveryLinkError} onClearLinkError={() => setRecoveryLinkError(null)} einladung={inviteInfo} />{rueckmeldeBlatt}</>;
 
   if (!data && !geladen.snapshot) return (
     <div className="min-h-screen bg-[#F2F2F7] flex items-center justify-center p-4"><div className="max-w-md w-full"><NichtsAufDemGeraet /></div></div>
   );
   if (!data) {
-    return <SetupScreen onStart={() => save({
+    return <><SetupScreen onStart={() => save({
       sessions: [],
       // Keine Default-Übungen — neue User starten mit leerer Liste.
       // Übungen werden über „+ Neu", PDF-Import oder Programm-Import angelegt.
@@ -6805,7 +6832,7 @@ export default function App() {
       // direkt sauber in den Cloud-Tabellen (Trainer/Admin können sie sehen).
       migrated_to_tables: true,
       created: new Date().toISOString()
-    })} />;
+    })} />{rueckmeldeBlatt}</>;
   }
 
   // Navigation
@@ -6897,7 +6924,7 @@ export default function App() {
         onAngelegt={refreshAthletes} />
     </div>
   );
-  else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onErfassen={erfassenOeffnen} onOpenFeedback={openFeedback}
+  else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onErfassen={erfassenOeffnen}
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'training') viewEl = <TrainingView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
@@ -6973,7 +7000,7 @@ export default function App() {
     );
   }
 
-  return (
+  return (<>
     <div
       className="min-h-screen bg-[#F2F2F7] text-slate-900 flex flex-col sm:flex-row antialiased"
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif' }}>
@@ -7183,8 +7210,6 @@ export default function App() {
         athleteName={selectedAthlete?.name || profile?.display_name || null}
         athleteDiscipline={selectedAthlete?.discipline || null} />
 
-      {/* Globales Feedback-Modal — kann aus Dashboard, Settings o.\xa0a. geöffnet werden */}
-      {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
       {neuheitOffen && (
         <NeuheitModal onZu={() => {
           try { localStorage.setItem('artcyc:neuheit', NEUHEIT); } catch { /* egal */ }
@@ -7265,7 +7290,8 @@ export default function App() {
         </div>
       )}
     </div>
-  );
+    {rueckmeldeBlatt}
+  </>);
 }
 
 // =============================================================
@@ -8334,7 +8360,7 @@ function trainingWeekStreak(sessions) {
   return n;
 }
 
-function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldung, onOpenExercise }) {
+function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercise }) {
   const { t } = useI18n();
   // Saison-Filter
   const [season, setSeason] = useState('all'); // 'all' | '2026' | '2025' | '90d' | '30d'
@@ -8772,17 +8798,6 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
           </div>
           <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />
         </button>
-
-        {onOpenFeedback && (
-          <button onClick={onOpenFeedback} className="w-full card-surface rounded-[22px] p-4 flex items-center gap-3 active:scale-[0.98] transition text-left">
-            <div className="w-11 h-11 rounded-full bg-[#007AFF]/15 flex items-center justify-center shrink-0"><MessageCircle size={20} className="text-[#007AFF]" /></div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[15px] font-semibold text-[#007AFF]">{t('feedback.title')}</div>
-              <div className="text-[13px] text-slate-500 leading-snug">{t('feedback.subtitle')}</div>
-            </div>
-            <ChevronRight size={18} strokeWidth={2.4} className="text-[#007AFF]/60 shrink-0" />
-          </button>
-        )}
         <div className="h-2" />
       </div>
     );
@@ -8930,22 +8945,6 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
         </div>
         <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />
       </button>
-
-      {/* Feedback-Karte — prominenter Eingang ans Ende des Dashboards.
-          Geht in dasselbe Modal wie der Eintrag in den Einstellungen. */}
-      {onOpenFeedback && (
-        <button onClick={onOpenFeedback}
-          className="w-full bg-gradient-to-br from-[#007AFF]/12 to-[#5856D6]/8 rounded-2xl p-4 flex items-center gap-3 active:scale-[0.98] transition text-left">
-          <div className="w-11 h-11 rounded-full bg-[#007AFF]/15 flex items-center justify-center shrink-0">
-            <MessageCircle size={20} className="text-[#007AFF]" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-[15px] font-semibold text-[#007AFF]">{t('feedback.title')}</div>
-            <div className="text-[13px] text-[#3C3C43] leading-snug">{t('feedback.subtitle')}</div>
-          </div>
-          <ChevronRight size={18} strokeWidth={2.4} className="text-[#007AFF]/60 shrink-0" />
-        </button>
-      )}
 
       <div className="h-4" />
     </div>
@@ -12830,9 +12829,9 @@ function SettingsView({ data, setData, planAendern, onResetAll, profile, setProf
       <IOSList header={t('feedback.section')} footer={t('feedback.footer')}>
         <IOSListRow onClick={onOpenFeedback}>
           <span className="flex items-center gap-3">
-            <MessageCircle size={18} className="text-[#007AFF] shrink-0" />
+            <MessageCircle size={18} className="text-[#FF9500] shrink-0" />
             <span className="flex flex-col min-w-0">
-              <span className="text-[15px] text-[#007AFF]">{t('feedback.title')}</span>
+              <span className="text-[15px]">{t('feedback.title')}</span>
               <span className="text-[12px] text-[#8E8E93]">{t('feedback.subtitle')}</span>
             </span>
           </span>
@@ -12960,6 +12959,8 @@ function SettingsView({ data, setData, planAendern, onResetAll, profile, setProf
                   setDeleteAccountBusy(false);
                   if (error) { alert(t('settings.deleteAccountFailed') + ': ' + error.message); return; }
                   loescheKontoEntwuerfe(session?.user?.id);
+                  clearFeedback(session?.user?.id);
+                  merkeFeedbackEntwurf(session?.user?.id);
                   alert(t('settings.accountDeleted'));
                   window.location.assign('/web');
                 }}
@@ -13004,19 +13005,46 @@ function SettingsView({ data, setData, planAendern, onResetAll, profile, setProf
 }
 
 // =============================================================
-// FEEDBACK-MODAL — User schickt Feedback, wird lokal gespeichert,
-// optional per Mail an Entwickler weitergeleitet.
+// FEEDBACK-MODAL — Rückmeldung zur App. Wird zuerst lokal gespeichert, dann
+// verschickt. Geht auch ohne Anmeldung (session = null): dann ohne Anhänge,
+// dafür mit freiwilliger E-Mail für die Antwort.
 // =============================================================
-function FeedbackModal({ onClose }) {
-  const { t } = useI18n();
+function FeedbackModal({ session, onClose }) {
   useZurueckSchliesst(true, onClose);
-  const [text, setText] = useState('');
-  const [category, setCategory] = useState('idea');
-  const [busy, setBusy] = useState(false);
-  const [list, setList] = useState(() => getFeedback());
-  const [justSent, setJustSent] = useState(false);
+  // Meldet sich jemand an, während es offen ist: neues Formular, der Text zieht mit um.
+  return <FeedbackFormular key={session?.user?.id || 'anon'} session={session} onClose={onClose} />;
+}
+
+function FeedbackFormular({ session, onClose }) {
+  const { t } = useI18n();
+  const uid = session?.user?.id || null;
+  const [entwurf] = useState(() => liesFeedbackEntwurf(uid));
+  const [text, setText] = useState(entwurf.text || '');
+  const [category, setCategory] = useState(entwurf.category || 'idea');
+  const [email, setEmail] = useState((!uid && entwurf.email) || '');
   // attachments-Pipeline: jeder Eintrag = { id, name, type, size, dataUrl, base64 }
-  const [attachments, setAttachments] = useState([]);
+  const [attachments, setAttachments] = useState(entwurf.anhaenge || []);
+  const mailRef = useRef(null);
+  const honigRef = useRef(null);
+  const sendet = useRef(false); // sofort gesperrt, `busy` erst nach dem Zeichnen
+  const [busy, setBusy] = useState(false);
+  const [meldung, setMeldung] = useState(null); // 'thanks' | 'tooMany' | 'queued' | 'later' | 'failed'
+  const meldungRef = useRef(null);
+  useEffect(() => { meldungRef.current?.scrollIntoView({ block: 'nearest' }); }, [meldung]);
+  // Während des Sendens nicht: da ist der Text schon als Meldung abgelegt.
+  useEffect(() => { if (!busy) merkeFeedbackEntwurf(uid, { text, category, email, anhaenge: attachments }); }, [text, category, email, attachments]);
+  const [list, setList] = useState(() => feedbackFuer(uid));
+  useEffect(() => {
+    const neu = () => {
+      const l = feedbackFuer(uid);
+      setList(l);
+      // Inzwischen nachgesendet: „geht später raus" stimmt nicht mehr.
+      setMeldung(m => (m && m !== 'failed' && !l.some(istOffen) ? 'thanks' : m));
+    };
+    window.addEventListener('artcyc:feedback', neu);
+    window.addEventListener('storage', neu); // aus einem anderen Tab
+    return () => { window.removeEventListener('artcyc:feedback', neu); window.removeEventListener('storage', neu); };
+  }, [uid]);
   const [attachError, setAttachError] = useState(null);
   const fileInputRef = useRef(null);
 
@@ -13072,37 +13100,44 @@ function FeedbackModal({ onClose }) {
     setAttachError(null);
   };
 
-  const [mailWarning, setMailWarning] = useState(null); // null | string (Fehler-Text vom Server)
   const send = async () => {
     const trimmed = text.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed || sendet.current) return;
+    // Eine vertippte Adresse würde der Server still weglassen.
+    if (mailRef.current && !mailRef.current.reportValidity()) return;
+    sendet.current = true;
     setBusy(true);
-    setMailWarning(null);
-    const id = submitFeedback({ text: trimmed, category, source: 'user', attachments });
-    const attsForUpload = attachments.map(a => ({
-      name: a.name,
-      type: a.type,
-      content_base64: a.base64,
-    }));
+    setMeldung(null);
+    const eintrag = submitFeedback({ text: trimmed, category, attachments, user_id: uid, contact_email: uid ? null : email.trim() });
+    merkeFeedbackEntwurf(uid);
+    const r = await pushFeedbackToCloud(supabase, eintrag,
+      attachments.map(a => ({ name: a.name, type: a.type, content_base64: a.base64 })), honigRef.current?.value);
+    fertig(r);
+    // Abgelehnt oder nicht einmal hier gespeichert (Speicher voll): der Text
+    // bleibt im Formular. „Geht später raus" wäre dann gelogen.
+    if (r.rejected || (!r.ok && !getFeedback().some(e => e.id === eintrag.id))) {
+      merkeFeedbackEntwurf(uid, { text: trimmed, category, email, anhaenge: attachments });
+      setMeldung('failed');
+      return;
+    }
     setText('');
     setAttachments([]);
-    setList(getFeedback());
-    setJustSent(true);
-    // Im Hintergrund in die Cloud pushen — DB-Insert + Auto-Mail.
-    // Fehlschlag schlägt nicht durch: der Eintrag bleibt lokal mit
-    // synced=false und kann manuell per Mail-Knopf rausgeschickt werden.
-    pushFeedbackToCloud(supabase, getFeedback().find(e => e.id === id), attsForUpload.length ? attsForUpload : null)
-      .then(r => {
-        setList(getFeedback());
-        if (r && r.ok && !r.mail_sent) {
-          setMailWarning(r.mail_error || '—');
-        } else if (r && r.ok && r.attachment_warning) {
-          setMailWarning(r.attachment_warning);
-        }
-      })
-      .catch(() => {});
+  };
+
+  const fertig = (r) => {
+    sendet.current = false;
     setBusy(false);
-    setTimeout(() => setJustSent(false), 2200);
+    // Ohne Status verschickt es gerade schon jemand anderes, dann meldet sich der Verlauf.
+    setMeldung(r.ok ? 'thanks' : r.rejected ? 'failed' : r.status === 429 ? 'tooMany'
+      : r.status === 0 ? 'queued' : r.status ? 'later' : null);
+  };
+
+  const erneut = async (e) => {
+    if (sendet.current) return;
+    sendet.current = true;
+    setBusy(true);
+    setMeldung(null);
+    fertig(await pushFeedbackToCloud(supabase, e));
   };
 
   const sendByMail = () => {
@@ -13112,8 +13147,8 @@ function FeedbackModal({ onClose }) {
 
   const clearAll = () => {
     if (!confirm(t('feedback.clearAll') + '?')) return;
-    clearFeedback();
-    setList([]);
+    clearFeedback(uid);
+    setMeldung(null);
   };
 
   return (
@@ -13122,10 +13157,10 @@ function FeedbackModal({ onClose }) {
         {/* iOS Header */}
         <div className="sticky top-0 bg-[#F2F2F7]/95 backdrop-blur-xl px-4 py-3 flex items-center justify-between z-10">
           <button onClick={onClose} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">
-            {t('common.cancel')}
+            {t(meldung ? 'common.close' : 'common.cancel')}
           </button>
-          <h3 className="font-semibold text-[17px]">{t('feedback.title')}</h3>
-          <span className="w-12" />
+          <h3 className="font-semibold text-[17px] text-center">{t('feedback.title')}</h3>
+          <span className="w-10" />
         </div>
 
         <div className="px-3 py-4 space-y-5">
@@ -13148,25 +13183,27 @@ function FeedbackModal({ onClose }) {
           <div className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-3">
             <textarea
               value={text}
-              onChange={e => setText(e.target.value)}
+              onChange={e => { setText(e.target.value); setMeldung(null); }}
+              readOnly={busy}
               placeholder={t('feedback.placeholder')}
               rows={5}
               className="w-full bg-transparent text-[15px] outline-none resize-y placeholder:text-[#C7C7CC]" />
           </div>
 
-          {/* Anhänge: Datei/Foto picker + Vorschau-Liste */}
+          {/* Anhänge: Datei/Foto picker + Vorschau-Liste — nur angemeldet */}
+          {session ? (
           <div className="space-y-2">
             <input
               ref={fileInputRef}
               type="file"
               multiple
-              accept="image/*,application/pdf,text/plain,application/json,.csv,.log"
+              accept=".png,.jpg,.jpeg,.gif,.webp,.heic,.heif,.pdf,.txt,.log,.csv,.json"
               onChange={e => handleFilesPicked(e.target.files)}
               className="hidden" />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="w-full bg-white text-[#007AFF] py-3 rounded-2xl text-[15px] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] active:opacity-60 flex items-center justify-center gap-2">
+              className="w-full bg-white text-[#FF9500] py-3 rounded-2xl text-[15px] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] active:opacity-60 flex items-center justify-center gap-2">
               <Paperclip size={16} strokeWidth={2.4} /> {t('feedback.attach')}
             </button>
             <p className="text-[12px] text-[#8E8E93] text-center px-3 leading-snug">
@@ -13203,6 +13240,25 @@ function FeedbackModal({ onClose }) {
               </div>
             )}
           </div>
+          ) : (
+            <IOSList header={t('feedback.email')} footer={t('feedback.emailHint')}>
+              <div>
+                <input ref={mailRef} value={email} onChange={e => setEmail(e.target.value)} type="email" inputMode="email" autoComplete="email" autoCapitalize="off"
+                  pattern="[^\s@]+@[^\s@]+\.[^\s@]+" maxLength={200} aria-label={t('feedback.email')}
+                  className="w-full bg-transparent px-4 py-3.5 text-[15px] outline-none" />
+                {/* Honigtopf: für Menschen unsichtbar, nur Automaten füllen ihn. */}
+                <input ref={honigRef} name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+              </div>
+            </IOSList>
+          )}
+
+          {/* ÜBER dem Knopf: darunter läge die Antwort auf dem Handy außer Sicht. */}
+          {meldung && (
+            <div ref={meldungRef} role="status" className={'scroll-my-16 text-[14px] rounded-xl p-3 text-center '
+              + (meldung === 'thanks' ? 'bg-emerald-50 text-emerald-900' : meldung === 'failed' ? 'bg-red-50 text-[#FF3B30]' : 'bg-amber-50 text-amber-900')}>
+              {meldung === 'thanks' && '✓ '}{t('feedback.' + meldung)}
+            </div>
+          )}
 
           {/* Send-Button */}
           <button
@@ -13210,28 +13266,14 @@ function FeedbackModal({ onClose }) {
             disabled={!text.trim() || busy}
             className="w-full bg-[#FF9500] text-white py-3 rounded-2xl font-semibold text-[15px] shadow-[0_2px_8px_rgba(255,149,0,0.25)] active:scale-95 transition disabled:opacity-40">
             <span className="inline-flex items-center gap-2">
-              <Send size={16} strokeWidth={2.4} /> {t('feedback.send')}
+              <Send size={16} strokeWidth={2.4} /> {busy ? '…' : t('feedback.send')}
             </span>
           </button>
 
           {/* Klarstellung: Senden = Auto-Mail an Entwickler */}
           <p className="text-[12px] text-[#8E8E93] text-center px-3 leading-snug -mt-2">
-            {t('feedback.goesToDev')}
+            {t('feedback.goesToDev')} {t('feedback.diagnose')}
           </p>
-
-          {justSent && (
-            <div className="bg-emerald-50 text-emerald-900 text-[14px] rounded-xl p-3 text-center">
-              ✓ {t('feedback.thanks')}
-            </div>
-          )}
-
-          {mailWarning && (
-            <div className="bg-amber-50 text-amber-900 text-[13px] rounded-xl p-3 leading-snug">
-              <strong>⚠ {t('feedback.mailFailed')}</strong>
-              <div className="mt-1 font-mono text-[12px] break-words">{mailWarning}</div>
-              <div className="mt-2">{t('feedback.savedAnyway')}</div>
-            </div>
-          )}
 
           {/* Bisheriges Feedback */}
           {list.length > 0 ? (
@@ -13246,6 +13288,7 @@ function FeedbackModal({ onClose }) {
                     <span className="flex items-center gap-1.5 text-[11px] text-[#8E8E93]">
                       {e.synced
                         ? <span className="text-[#34C759]" title={t('feedback.sentToDev')}>✓</span>
+                        : e.rejected ? <span className="text-[#FF3B30]" title={t('feedback.failed')}>✕</span>
                         : <span className="text-[#FF9500]" title={t('feedback.notSentYet')}>⏳</span>}
                       {new Date(e.created_at).toLocaleDateString()}
                     </span>
@@ -13257,10 +13300,16 @@ function FeedbackModal({ onClose }) {
                       <span>{e.attachments.length} · {e.attachments.map(a => a.name).join(', ')}</span>
                     </div>
                   )}
+                  {istOffen(e) && (
+                    <button onClick={() => erneut(e)} disabled={busy}
+                      className="mt-1 py-1 text-[14px] font-medium text-[#FF9500] active:opacity-60 disabled:opacity-40">
+                      {t('feedback.retry')}
+                    </button>
+                  )}
                 </div>
               ))}
             </IOSList>
-          ) : (
+          ) : session && (
             <p className="text-[13px] text-[#8E8E93] text-center px-2">{t('feedback.empty')}</p>
           )}
 
@@ -13269,12 +13318,12 @@ function FeedbackModal({ onClose }) {
               Plus Löschen-Button für lokale History. */}
           {list.length > 0 && (
             <IOSList>
-              {list.some(e => !e.synced) && (
+              {FEEDBACK_EMAIL && list.some(e => !e.synced) && (
                 <IOSListRow
                   onClick={sendByMail}
-                  trailing={<Mail size={18} className="text-[#007AFF]" />}>
+                  trailing={<Mail size={18} className="text-[#FF9500]" />}>
                   <span className="flex flex-col">
-                    <span className="text-[15px] text-[#007AFF] font-medium">{t('feedback.sendUnsentAsMail')}</span>
+                    <span className="text-[15px] text-[#FF9500] font-medium">{t('feedback.sendUnsentAsMail')}</span>
                     <span className="text-[12px] text-[#8E8E93]">{t('feedback.fallbackHint')}</span>
                   </span>
                 </IOSListRow>

@@ -2,14 +2,17 @@
 // Feedback-Modul für ArtCyc Coach
 // =============================================================
 //
-// Speichert User- und KI-Coach-Feedback in localStorage. Per Mail-Knopf
-// kann der User die gesammelte Liste an den Entwickler schicken.
+// Speichert Rückmeldungen ZUR APP zuerst in localStorage und schickt sie dann
+// an den Server. Was nicht ankommt, bleibt liegen und geht später von selbst
+// raus — auch ohne Anmeldung (Knopf im Rundbrief, ?feedback=1).
 //
 // API:
-//   submitFeedback({ text, category, source }) -> id   speichert Eintrag
-//   getFeedback() -> Eintrag[]                          liest alle
-//   clearFeedback()                                     löscht alle
-//   buildFeedbackMailto(entries, locale) -> mailto-URL  baut Mail-Link
+//   submitFeedback({ text, category, … }) -> Eintrag    speichert Eintrag
+//   pushFeedbackToCloud(client, eintrag) -> {ok,status}  schickt ihn
+//   flushFeedback(client)                                schickt Liegengebliebenes
+//   feedbackFuer(uid) -> Eintrag[]                       Verlauf eines Kontos
+//   clearFeedback(uid)                                   löscht diesen Verlauf
+//   buildFeedbackMailto(entries) -> mailto-URL           baut Mail-Link
 //
 // Quellen ('source'):
 //   'user' — manuell vom User über Settings
@@ -19,6 +22,9 @@
 // I18nProvider attached, sodass der KI-Coach (Edge-Function-Antwort)
 // einen einfachen Call-Hook hat.
 // =============================================================
+
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
+import { neueKennung } from './entwurf.js';
 
 export const FEEDBACK_KEY = 'artcyc:feedback';
 // Ziel-Adresse für den mailto:-Fallback (öffnet das System-Mail-Programm
@@ -39,12 +45,45 @@ export function getFeedback() {
 
 export function saveFeedback(list) {
   try { localStorage.setItem(FEEDBACK_KEY, JSON.stringify(list)); } catch {}
+  // Das offene Formular zeigt den Verlauf und soll das Nachsenden mitbekommen.
+  try { window.dispatchEvent(new Event('artcyc:feedback')); } catch {}
 }
 
-export function submitFeedback({ text, category = 'other', source = 'user', attachments = null }) {
+/** Der Verlauf eines Kontos (uid leer = ohne Anmeldung). Einträge von vor dem
+ *  23.12.2026 kennen kein Konto; sie bleiben für Angemeldete sichtbar. */
+export const feedbackFuer = (uid) =>
+  getFeedback().filter(e => ('user_id' in e ? e.user_id === (uid || null) : !!uid));
+
+/** Wartet noch und darf raus. KI-Notizen und alte Einträge ohne `user_id` nie. */
+export const istOffen = (e) =>
+  e.source === 'user' && e.user_id !== undefined && !e.synced && !e.rejected;
+
+// Was im Formular steht, übersteht Schließen und Neuladen — je Konto ein Platz.
+// Anhänge sind dafür zu groß, sie überstehen nur das Schließen.
+const platz = (uid) => 'artcyc:feedback-entwurf:' + (uid || 'anon');
+const entwurfAnhaenge = new Map();
+export function liesFeedbackEntwurf(uid) {
+  try {
+    // Vor der Anmeldung angefangen: der Text zieht mit um.
+    if (uid && !localStorage.getItem(platz(uid)) && localStorage.getItem(platz())) {
+      localStorage.setItem(platz(uid), localStorage.getItem(platz()));
+      localStorage.removeItem(platz());
+    }
+    return { anhaenge: entwurfAnhaenge.get(platz(uid)), ...JSON.parse(localStorage.getItem(platz(uid))) };
+  } catch { return {}; }
+}
+/** Ohne zweiten Wert: Platz leeren. */
+export function merkeFeedbackEntwurf(uid, { text = '', category, email, anhaenge } = {}) {
+  entwurfAnhaenge.set(platz(uid), anhaenge);
+  try {
+    if (text.trim()) localStorage.setItem(platz(uid), JSON.stringify({ text, category, email: email || undefined }));
+    else localStorage.removeItem(platz(uid));
+  } catch { /* gesperrter Speicher */ }
+}
+
+export function submitFeedback({ text, category = 'other', source = 'user', attachments = null, user_id, contact_email }) {
   const t = (text || '').trim();
   if (!t) return null;
-  const id = 'fb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   // Attachments werden NICHT in localStorage gespeichert (zu groß) — nur
   // ein Hinweis-Stub mit Name+Größe, damit die History sieht dass was
   // angehängt war. Der tatsächliche Inhalt geht nur an die Edge-Function.
@@ -52,78 +91,132 @@ export function submitFeedback({ text, category = 'other', source = 'user', atta
     ? attachments.map(a => ({ name: a.name, type: a.type, size: a.size }))
     : null;
   const entry = {
-    id,
+    id: neueKennung(),
     text: t,
     category,
     source,
+    user_id, // null = ohne Anmeldung; fehlt bei KI-Notizen und Altbestand
+    contact_email: contact_email || undefined,
     created_at: new Date().toISOString(),
     app_version: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'unknown',
     user_agent: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 200) : '',
-    url: typeof location !== 'undefined' ? location.href : '',
+    // Ohne Parameter: in der vollen Adresse kann ein Einladungs-Code stehen.
+    url: typeof location !== 'undefined' ? location.origin + location.pathname : '',
     attachments: attachmentStubs,
     synced: false // wird auf true gesetzt sobald Cloud-Upload geklappt hat
   };
   const list = getFeedback();
   list.unshift(entry); // neueste oben
   saveFeedback(list);
-  return id;
+  return entry;
 }
 
+// Anhänge sind zu groß für localStorage. Bis zum Neuladen liegen sie hier,
+// damit auch das Nachsenden sie noch mitnimmt.
+const anhaenge = new Map();
+// Der Server war da, hat aber nicht angenommen: nicht jede Minute wiederholen
+// (mit Bildern jedes Mal Megabytes), erst beim nächsten Öffnen.
+const vertagt = new Set();
+
+// Je Eintrag nur ein Sender, auch über zwei offene Tabs: der andere kennt die
+// Bilder nicht, und am Server zählt, was zuerst ankommt. Besetzt → {}.
+const allein = (id, tun) => (navigator.locks
+  ? navigator.locks.request('artcyc:feedback:' + id, { ifAvailable: true }, frei => (frei ? tun() : {})).catch(() => tun())
+  : tun());
+
 /**
- * Schickt einen Eintrag an die submit-feedback-Edge-Function (DB +
- * Auto-Mail an FEEDBACK_EMAIL). Markiert den localStorage-Eintrag als
- * synced=true bei Erfolg. Schlägt der Upload fehl, bleibt synced=false —
- * dann kann der User immer noch den Mail-Knopf nutzen.
+ * Schickt einen Eintrag an die submit-feedback-Edge-Function (DB + Mail an den
+ * Entwickler). Die id geht mit: kommt derselbe Eintrag zweimal an, legt der
+ * Server ihn nur einmal ab.
  *
- * @param supabaseClient — der getCurrentSession-Provider (gibt JWT raus)
- * @param entry          — der localStorage-Eintrag aus submitFeedback()
- * @param attachments    — optionales Array von { name, type, content_base64 }
- *                         (NICHT im localStorage gespeichert, nur Live übergeben)
- * @returns {ok, mail_sent, error?}
+ * @param client      — Supabase-Client (gibt das JWT raus)
+ * @param entry       — der Eintrag aus submitFeedback()
+ * @param attachments — optional [{ name, type, content_base64 }]
+ * @param website     — Honigtopf-Feld, bei Menschen leer
+ * @returns {ok, status, rejected?} — status 0: gar nicht erst angekommen;
+ *   {} = wird gerade schon verschickt
  */
-export async function pushFeedbackToCloud(supabaseClient, entry, attachments = null) {
-  if (!supabaseClient || !entry) return { ok: false, error: 'invalid input' };
+export async function pushFeedbackToCloud(client, entry, attachments = null, website = '') {
+  if (attachments?.length) anhaenge.set(entry.id, attachments);
+  return allein(entry.id, () => schicke(client, entry, website));
+}
+
+async function schicke(client, entry, website = '') {
+  vertagt.delete(entry.id);
+  // Ohne Netz sofort Bescheid geben; getSession() probiert es sonst bis zu 30 s.
+  if (navigator.onLine === false) return { ok: false, status: 0 };
   try {
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    const token = session?.access_token;
-    if (!token) return { ok: false, error: 'not authenticated' };
-    const SUPABASE_URL = 'https://cpxsfctijcsezkspjlxy.supabase.co';
+    // Ohne Anmeldung geschrieben (null): geht immer anonym raus, auch wenn
+    // inzwischen jemand angemeldet ist.
+    let token = SUPABASE_ANON_KEY;
+    if (entry.user_id !== null) {
+      const { data: { session } } = await client.auth.getSession();
+      // Nie unter einem anderen Konto senden — und nie still ohne Konto, wenn
+      // sich nur die Anmeldung gerade nicht erneuern ließ.
+      if (!session || session.user.id !== entry.user_id) return { ok: false, status: 0 };
+      token = session.access_token;
+    }
+    const dabei = anhaenge.get(entry.id);
+    const fehlen = dabei ? 0 : (entry.attachments || []).length;
     const res = await fetch(SUPABASE_URL + '/functions/v1/submit-feedback', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + token,
+        'apikey': SUPABASE_ANON_KEY,
       },
       body: JSON.stringify({
-        text: entry.text,
+        id: entry.id,
+        text: entry.text + (fehlen ? `\n\n[${fehlen} Anhänge konnten nicht mitgeschickt werden]` : ''),
         category: entry.category,
         source: entry.source,
         app_version: entry.app_version,
         user_agent: entry.user_agent,
         url: entry.url,
-        attachments: Array.isArray(attachments) ? attachments : undefined,
+        contact_email: entry.contact_email,
+        website: website || undefined,
+        attachments: dabei,
       }),
+      // Schwacher Empfang lässt Anfragen sonst minutenlang hängen.
+      signal: AbortSignal.timeout?.(dabei ? 300000 : 60000),
     });
-    const result = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, error: result.error || ('HTTP ' + res.status) };
-    // Eintrag als synced markieren + Mail-Status mitschreiben
-    const list = getFeedback().map(e => e.id === entry.id ? {
-      ...e,
-      synced: true,
-      cloud_id: result.id,
-      mail_sent: !!result.mail_sent,
-      mail_error: result.mail_error || null,
-      attachment_warning: result.attachment_warning || null
-    } : e);
-    saveFeedback(list);
-    return {
-      ok: true,
-      mail_sent: !!result.mail_sent,
-      mail_error: result.mail_error || null,
-      attachment_warning: result.attachment_warning || null
-    };
-  } catch (e) {
-    return { ok: false, error: e.message || String(e) };
+    // Inhalt abgelehnt: ein zweiter Versuch brächte dieselbe Antwort.
+    const rejected = res.status === 400 || res.status === 413;
+    if (res.ok || rejected) {
+      anhaenge.delete(entry.id);
+      // Die E-Mail wird nicht mehr gebraucht. Ohne Anmeldung verschwindet
+      // Gesendetes ganz: am gemeinsamen Gerät sähe es sonst der Nächste.
+      saveFeedback(getFeedback().flatMap(e => (e.id !== entry.id ? [e]
+        : res.ok && e.user_id === null ? []
+        : [{ ...e, synced: res.ok, rejected, contact_email: undefined }])));
+    } else vertagt.add(entry.id);
+    return { ok: res.ok, status: res.status, rejected };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
+const NACHSENDEN_MS = 14 * 24 * 3600 * 1000;
+/**
+ * Schickt, was liegen geblieben ist: erst das des GERADE angemeldeten Kontos,
+ * dann was ohne Anmeldung geschrieben wurde (bleibt anonym). Meldungen anderer
+ * Konten bleiben liegen. Älter als 14 Tage nur noch von Hand im Verlauf.
+ *
+ * @param imTakt — true: vom Zeitgeber, lässt Vertagtes aus
+ */
+export async function flushFeedback(client, imTakt = false) {
+  const offen = () => getFeedback().filter(e => istOffen(e)
+    && Date.now() - Date.parse(e.created_at) < NACHSENDEN_MS && !(imTakt && vertagt.has(e.id)));
+  if (!offen().length) return;
+  const { data: { session } } = await client.auth.getSession();
+  const uid = session?.user?.id || null;
+  for (const wer of uid ? [uid, null] : [null]) {
+    for (const e of offen().filter(x => x.user_id === wer).reverse()) { // älteste zuerst
+      // Noch einmal nachsehen: ein anderer Lauf oder Tab kann schneller gewesen sein.
+      const r = await allein(e.id, () => (offen().some(x => x.id === e.id) ? schicke(client, e) : {}));
+      if (r.status === 0) return; // kein Netz
+      if (r.status === 429) break; // gebremst: beim nächsten Mal
+    }
   }
 }
 
@@ -149,8 +242,10 @@ export function fileToBase64(file) {
   });
 }
 
-export function clearFeedback() {
-  saveFeedback([]);
+/** Nur den Verlauf dieses Kontos: Ungesendetes anderer Konten bleibt liegen. */
+export function clearFeedback(uid) {
+  const weg = new Set(feedbackFuer(uid).map(e => e.id));
+  saveFeedback(getFeedback().filter(e => !weg.has(e.id)));
 }
 
 export function deleteFeedbackEntry(id) {
