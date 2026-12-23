@@ -370,17 +370,19 @@ export async function legeSnapshotAn(stand) {
 
 // Lädt alle Profiles (Display-Name + Rolle) für Anzeige.
 // RLS erlaubt allen Authenticated das Lesen der Profile-Tabelle.
+// Wie fetchSessions: null bei Fehler, damit der Aufrufer seinen Stand behält.
 export async function fetchProfiles() {
   const { data, error } = await supabase
     .from('profiles')
     .select('id, role, display_name');
   if (error) {
     console.warn('Profiles fetch fehlgeschlagen:', error.message);
-    return [];
+    return null;
   }
   return data || [];
 }
 
+// null bei Fehler: eine leere Liste hieße, der gewählte Sportler ist keiner mehr.
 export async function fetchAthletes() {
   const { data, error } = await supabase
     .from('athletes')
@@ -392,7 +394,7 @@ export async function fetchAthletes() {
     .order('created_at', { ascending: true });
   if (error) {
     console.warn('Athletes fetch fehlgeschlagen:', error.message);
-    return [];
+    return null;
   }
   return data || [];
 }
@@ -1107,14 +1109,14 @@ export async function summarizeFeedback(exercise, items, scope = 'uebung', persp
 // Trainings-Subjekt). team_members verknüpft echte Accounts damit.
 // =============================================================
 
-// Alle Mitgliedschaften, die ich sehen darf (RLS filtert auf meine Teams).
+// Alle Mitgliedschaften, die ich sehen darf (RLS filtert auf meine Teams). null bei Fehler.
 export async function fetchTeamMembers() {
   const { data, error } = await supabase
     .from('team_members')
     .select('team_id, athlete_id, role, added_by, created_at');
   if (error) {
     console.warn('team_members fetch fehlgeschlagen:', error.message);
-    return [];
+    return null;
   }
   return data || [];
 }
@@ -1531,13 +1533,14 @@ export async function deleteCoachInvite(id) {
   return { error };
 }
 
+// null bei Fehler
 export async function fetchAthleteCoaches(athleteId = null) {
   let q = supabase.from('athlete_coaches')
     .select('athlete_id, coach_id, added_at, is_admin')
     .order('added_at', { ascending: true });
   if (athleteId) q = q.eq('athlete_id', athleteId);
   const { data, error } = await q;
-  if (error) { console.warn('athlete_coaches fetch:', error.message); return []; }
+  if (error) { console.warn('athlete_coaches fetch:', error.message); return null; }
   return data || [];
 }
 

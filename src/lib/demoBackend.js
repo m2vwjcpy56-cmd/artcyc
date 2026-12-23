@@ -425,13 +425,13 @@ class Query {
     return this;
   }
   // Schwaches Netz nachstellen, in der Konsole: `demoNetz = 'weg'` (jede Anfrage
-  // scheitert), `'stumm'` (Schreiben kommt an, nur die Antwort nicht) oder
-  // `demoNetz = 3000` (jede dauert drei Sekunden).
+  // scheitert), `'stumm'` (Schreiben kommt an, nur die Antwort nicht), `'athletes'`
+  // (nur diese Tabelle scheitert) oder `demoNetz = 3000` (jede dauert drei Sekunden).
   then(res, rej) {
     const netz = typeof window === 'undefined' ? null : window.demoNetz;
     const warten = netz > 0 ? new Promise(r => setTimeout(r, netz)) : Promise.resolve();
     return warten.then(() => {
-      const antwort = netz === 'weg' ? null : this.run();
+      const antwort = netz === 'weg' || netz === this.t ? null : this.run();
       return antwort && (netz !== 'stumm' || this.op === 'select') ? antwort
         : { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } };
     }).then(res, rej);

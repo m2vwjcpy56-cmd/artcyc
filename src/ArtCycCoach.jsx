@@ -5980,12 +5980,16 @@ export default function App() {
       // dessen Eintrag übernehmen. Eine Abfrage für alle eigenen, kein N+1.
       fetchMyAthleteCodes(),
     ]);
-    setDbAthletes(list.map(a => ({ ...a, ...(codes[a.id] || {}) })));
-    setDbProfiles(profs);
-    setDbAthleteCoaches(links);
-    setDbTeamMembers(members);
-    // Vor dem ersten Erfassen: der alte Einzelplatz zieht zu seinem Sportler um.
-    uebernimmAlten(session.user?.id, list.map(a => a.id));
+    if (profs) setDbProfiles(profs);
+    // Fehlt eines davon, bleibt der Stand: sonst fiele der gewählte Sportler aus der
+    // Auswahl, und was für ihn getippt wird, landete beim eigenen.
+    if (list && links && members) {
+      setDbAthletes(list.map(a => ({ ...a, ...(codes[a.id] || {}) })));
+      setDbAthleteCoaches(links);
+      setDbTeamMembers(members);
+      // Vor dem ersten Erfassen: der alte Einzelplatz zieht zu seinem Sportler um.
+      uebernimmAlten(session.user?.id, list.map(a => a.id));
+    }
     setAthletesGeladen(true);
   }, [session]);
   // Nicht-destruktiv: liefert der Fetch null (Netz-/RLS-Fehler), bleibt der
@@ -6599,7 +6603,15 @@ export default function App() {
     () => dbAthletes.find(a => a.id === selectedAthleteId) || null,
     [dbAthletes, selectedAthleteId]
   );
-  const isOwnAthlete = !selectedAthlete || selectedAthlete.auth_user_id === session?.user?.id;
+  // Zuletzt gewählt und nicht der eigene. Fehlt die Liste, gilt das weiter: „im Zweifel
+  // der eigene“ schrieb Lenas Haken über die des Trainers.
+  const betreutKey = 'artcyc:betreut:' + session?.user?.id;
+  const zuletztBetreut = selectedAthlete ? null : liesSpeicher(betreutKey, null);
+  const isOwnAthlete = selectedAthlete ? selectedAthlete.auth_user_id === session?.user?.id
+    : !selectedAthleteId || selectedAthleteId !== zuletztBetreut;
+  useEffect(() => {
+    if (selectedAthlete) schreibSpeicher(betreutKey, isOwnAthlete ? null : selectedAthlete.id);
+  }, [betreutKey, selectedAthlete, isOwnAthlete]);
   // Darf der aktuelle Nutzer die Daten des gewählten Sportlers VOLL verwalten
   // (ändern/löschen)? = App-Owner ODER der Sportler selbst ODER (bei kontenlosen
   // Platzhaltern) der anlegende Trainer ODER ein vom Sportler freigeschalteter
@@ -7123,7 +7135,7 @@ export default function App() {
   else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} onAnderes={() => setView('trainingwahl')} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={() => setView('blockdurchlaeufe')} onDone={() => setView('training')} />;
-  else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
+  else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} planAendern={planAendern} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
@@ -11304,7 +11316,7 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
       fetchAthleteCoaches(athlete.id),
       fetchCoachInvites(athlete.id),
     ]);
-    setCoaches(c);
+    if (c) setCoaches(c);
     setInvites(i.filter(x => !x.used_at));
   }, [athlete.id]);
 
@@ -11483,14 +11495,14 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
 // die verknüpfte Übung geschrieben (Datum heute) → fließt in alle Statistiken.
 // Nicht alle Einträge sind protokollierbar (z. B. „letzter Block").
 // =============================================================
-function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise }) {
+function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise, zuletztBetreut = null }) {
   const { t } = useI18n();
   useEdgeSwipeBack(onBack);
   const plans = data.trainingPlans || [];
   const today = heuteISO();
-  const athleteId = data._viewingAthleteId || null;
-  const eigen = data._isOwnAthlete !== false;
-  const betreut = eigen ? null : athleteId;   // trennt im Plan, siehe lib/plaene.js
+  // Ohne Netz gestartet ist niemand gewählt; dann gilt wie beim Speichern der letzte.
+  const athleteId = data._viewingAthleteId || zuletztBetreut;
+  const betreut = data._isOwnAthlete === false || !data._viewingAthleteId ? athleteId : null;   // trennt im Plan, siehe lib/plaene.js
   // Wie beim Erfassen: seine Übungen plus die Konto-Übungen.
   const activeExercises = exercisesForAthlete(data.exercises || [], athleteId)
     .filter(e => e.active);
@@ -26866,7 +26878,8 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const [joinCode, setJoinCode] = useState('');
 
   const refreshTeamMembers = useCallback(async () => {
-    setTeamMembers(await fetchTeamMembers());
+    const liste = await fetchTeamMembers();
+    if (liste) setTeamMembers(liste);
   }, []);
   useEffect(() => { refreshTeamMembers(); }, [refreshTeamMembers]);
 
