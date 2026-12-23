@@ -3274,7 +3274,7 @@ function generateExerciseInsight(exercise, sessions, t, programs, competitions) 
     // 7) Risiko-Profil bei 3-Kategorien-Übungen
     if (exercise.category_mode === 3 && (fail + third) >= 5) {
       const riskPct = Math.round(third / (fail + third) * 100);
-      const label = exercise.third_label || 'Gefährlich';
+      const label = exercise.third_label || t('exercise.thirdDefault');
       if (riskPct >= 30) lines.push(t('aiInsight.riskHigh', { pct: riskPct, label }));
       else if (riskPct < 15) lines.push(t('aiInsight.riskLow',  { pct: riskPct, label }));
     }
@@ -3415,10 +3415,9 @@ function statusLabel(ex, status) {
   if (status === 'third') {
     return (ex && ex.third_label) || 'Mittel';
   }
-  // fail
-  if (ex && ex.fail_label) return ex.fail_label;
-  if (ex && ex.category_mode === 3) return 'Gefährlich';
-  return 'Nicht geklappt';
+  // fail — ohne eigenen Namen nie „Gefährlich": so heißt meist schon die dritte, dann stünden
+  // zwei gleiche Knöpfe da.
+  return (ex && ex.fail_label) || 'Nicht geklappt';
 }
 
 // =============================================================
@@ -4210,7 +4209,7 @@ const chatFelder = (fields) => Object.fromEntries(['withRope', 'notes', 'date', 
 // normalen Weg über setData: `data` enthält nur den gewählten Sportler. Bis
 // 23.12.2026 änderte „alle Trainings dieser Übung“ direkt in der Datenbank die
 // Trainings ALLER Sportler, auf die jemand Zugriff hat.
-async function applyChatAction(action, data, setData, athleteId = null) {
+async function applyChatAction(action, data, setData, athleteId = null, t = (k) => k) {
   if (!action || !action.tool) return 'Keine Aktion.';
   const p = action.params || {};
 
@@ -4343,7 +4342,7 @@ async function applyChatAction(action, data, setData, athleteId = null) {
       uci_disc: p.uci_disc || null,
       active: true,
       category_mode: p.category_mode || 2,
-      third_label: p.category_mode === 3 ? (p.third_label || 'Dritte') : null,
+      third_label: p.category_mode === 3 ? (p.third_label || t('exercise.thirdDefault')) : null,
       default_series: p.default_series || 10,
       target_rate: typeof p.target_rate === 'number' ? p.target_rate : null,
       has_rope_variant: !!p.has_rope_variant,
@@ -4503,7 +4502,7 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
     setPendingAction(null);
     setMessages(m => [...m, { role: 'system', content: '⏳ Wird ausgeführt…' }]);
     const result = pendingAction.athleteId === athleteId
-      ? await applyChatAction(action, data, setData, athleteId)
+      ? await applyChatAction(action, data, setData, athleteId, t)
       : '⚠ Der Sportler wurde gewechselt — frag bitte noch einmal.';
     // Letzte Status-Message durch das echte Ergebnis ersetzen
     setMessages(m => [...m.slice(0, -1), { role: 'system', content: result }]);
@@ -11404,7 +11403,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
       const mode = it.logMode || (it.loggable ? '2' : 'check');
       if (mode === 'check' || !it.loggable) return { ...it, logMode: 'check', loggable: false };
       const catMode = mode === '3' ? 3 : 2;
-      const third = catMode === 3 ? ((it.thirdLabel || '').trim() || 'Gefährlich') : null;
+      const third = catMode === 3 ? ((it.thirdLabel || '').trim() || t('exercise.thirdDefault')) : null;
       const existing = it.exerciseId && exs.find(e => e.id === it.exerciseId);
       let exId = it.exerciseId;
       if (!existing && uebungenDa) {   // sonst legte er für jede, die nur noch nicht geladen ist, eine gleichen Namens an
@@ -11912,7 +11911,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                       {it.logMode === '3' && (
                         <div className="space-y-1">
                           <span className="text-[12px] text-slate-500">{t('exercises.thirdCategoryName')}</span>
-                          <input value={it.thirdLabel ?? 'Gefährlich'} onChange={e => patchItem(it.id, { thirdLabel: e.target.value })}
+                          <input value={it.thirdLabel ?? t('exercise.thirdDefault')} onChange={e => patchItem(it.id, { thirdLabel: e.target.value })}
                             placeholder={t('exercises.thirdLabelExample')}
                             className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-[14px] bg-white outline-none" />
                           <span className="text-[11px] text-slate-400">{t('exercises.thirdCategoryHint')}</span>
@@ -11972,7 +11971,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                   const fail = entries.filter(e => e === 'fail').length;
                   const third = entries.filter(e => e === 'third').length;
                   const use3 = ex && ex.category_mode === 3;
-                  const thirdLbl = (ex && ex.third_label) || 'Dritte';
+                  const thirdLbl = (ex && ex.third_label) || t('exercise.thirdDefault');
                   const ropeOn = ex && ex.has_rope_variant ? !!it.hasRope : null;
                   const reps = Number(it.reps || 0);
                   const complete = ex && reps > 0 && entries.length >= reps;
@@ -18929,10 +18928,10 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
   const [statusMode, setStatusMode] = useState((exercise && exercise.category_mode) || 2);
   const [katOffen, setKatOffen] = useState(false);
   const [catReihe, setCatReihe] = useState(catOrder(exercise && exercise.category_order, 3));
-  const [thirdLabel, setThirdLabel] = useState((exercise && exercise.third_label) || 'Gefährlich');
+  const [thirdLabel, setThirdLabel] = useState((exercise && exercise.third_label) || t('exercise.thirdDefault'));
   // Beschriftung einer Kategorie im Entwurf — die Dritte kommt aus dem Feld daneben.
   const katLabel = (rolle) => rolle === 'third'
-    ? (thirdLabel.trim() || 'Dritte')
+    ? (thirdLabel.trim() || t('exercise.thirdDefault'))
     : statusLabel(exercise, rolle);
   const [uciPoints, setUciPoints] = useState(exercise && typeof exercise.points === 'number' ? exercise.points : null);
   const [assignQ, setAssignQ] = useState(''); // UCI-Zuordnungssuche (custom mode)
@@ -19002,7 +19001,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
       uci_disc: (mode !== 'base' && uciCode) ? (uciDisc || null) : null,
       active: exercise ? exercise.active : true,
       category_mode: Number(statusMode),
-      third_label: Number(statusMode) === 3 ? (thirdLabel.trim() || 'Dritte') : null,
+      third_label: Number(statusMode) === 3 ? (thirdLabel.trim() || t('exercise.thirdDefault')) : null,
       category_order: catOrder(catReihe.join(','), Number(statusMode)).join(','),
       default_series: (exercise && exercise.default_series) || 10,
       points: (uciCode && typeof uciPoints === 'number') ? uciPoints
@@ -21719,7 +21718,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
   const fail = entries.filter(e => e === 'fail').length;
   const third = entries.filter(e => e === 'third').length;
   const use3 = exercise && exercise.category_mode === 3;
-  const thirdLabel = (exercise && exercise.third_label) || 'Dritte';
+  const thirdLabel = (exercise && exercise.third_label) || t('exercise.thirdDefault');
 
   const save = () => {
     if (entries.length === 0 || !exercise || savedRef.current) return;
