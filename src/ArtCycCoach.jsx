@@ -6930,11 +6930,14 @@ export default function App() {
   }, [userDataKey]);
 
   const logout = useCallback(async () => {
-    await abmelden();
+    // Speicher voll: dann steht Wartendes nur hier im Fenster und überstünde kein Neuladen.
+    const nurHier = istNurHier(outboxKeyJetzt.current);
+    const sauber = await abmelden();
     setSession(null);
-    leereVorrat();
+    const leer = leereVorrat();
     setzeData(null);
     setView('dashboard');
+    if (!sauber && !nurHier) { await leer; window.location.reload(); }
   }, []);
 
   // Phase 9d-3: effektive Daten — bei migrierten Usern werden DB-Tabellen

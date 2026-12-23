@@ -238,13 +238,14 @@ export function gespeicherteSitzung() {
   if (DEMO_MODE) return null;
   try { const s = JSON.parse(localStorage.getItem(SITZUNG_KEY)); return s?.refresh_token && s.user?.id ? s : null; } catch { return null; }
 }
-/** Abmelden, auch ohne Netz: dort scheitert signOut und ließe die Anmeldung liegen. */
+/** Abmelden, auch ohne Netz: dort scheitert signOut und ließe die Anmeldung liegen.
+ *  @returns false: Seite neu laden. Was von signOut oder vom Erneuern noch hängt, träfe
+ *  sonst den, der sich als Nächster anmeldet. */
 export async function abmelden() {
   const { error } = navigator.onLine === false ? { error: true } : await Promise.race([
     supabase.auth.signOut().catch(error => ({ error })), new Promise(r => { setTimeout(r, 3000, { error: true }); })]);
-  if (!error) return;
-  try { localStorage.removeItem(SITZUNG_KEY); } catch { /* egal */ }
-  supabase.auth.signOut().catch(() => {});   // nicht warten: das hängt hinter dem Erneuern
+  if (error) try { localStorage.removeItem(SITZUNG_KEY); } catch { /* egal */ }
+  return !error;
 }
 
 export const supabase = DEMO_MODE ? createDemoClient() : createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -259,8 +260,9 @@ export const supabase = DEMO_MODE ? createDemoClient() : createClient(SUPABASE_U
 
 // Synchron abrufbare User-ID (für Besitz-Prüfungen in Ansichten ohne Session-Prop).
 // Wird über den Auth-Listener aktuell gehalten; vor dem ersten Ereignis aus der
-// gespeicherten Session gefüllt.
-let _currentUserId = null;
+// gespeicherten Session gefüllt — sofort, denn getSession() versucht ohne Netz erst lange
+// zu erneuern, und ohne Kennung landen Entwürfe daneben und fremde Übungen in der Auswahl.
+let _currentUserId = gespeicherteSitzung()?.user?.id || null;
 supabase.auth.getSession().then(({ data }) => { _currentUserId = (data?.session || gespeicherteSitzung())?.user?.id || null; }).catch(() => {});
 supabase.auth.onAuthStateChange((_evt, s) => { _currentUserId = (s || gespeicherteSitzung())?.user?.id || null; });
 export function currentUserId() { return _currentUserId; }
