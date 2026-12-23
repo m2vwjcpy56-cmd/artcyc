@@ -15956,16 +15956,39 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   const [offeneNamen, setOffeneNamen] = useState(0);
   const [zuordnen, setZuordnen] = useState(false);
 
+  // Wer eine Gruppe leitet und selbst kein Feedback hat, landet gleich in seiner Gruppe
+  // statt auf einer leeren Seite. Genau einmal je Besuch und nie gegen eine Wahl: ein Tipp
+  // auf den Streifen, eine Übung in der Adresse oder ein anderer Sportler beenden die Suche.
+  const [suchtNoch, setSucht] = useState(startWahl === 'eigene');
+  const werSteht = sportlerStand === 'da';
+  const andererGewaehlt = werSteht
+    && (athleteId ? athleteId !== myAthleteId : (meineSportler || []).length > 0);
+  const sucht = suchtNoch && !andererGewaehlt && !offeneId;
+  useEffect(() => { if (!sucht) setSucht(false); }, [sucht]);   // einmal beendet, bleibt beendet
+  const suchtRef = useRef(sucht);
+  suchtRef.current = sucht;
+  const waehle = (id) => { setSucht(false); setWahl(id); };
+
   const laden = useCallback(async () => {
-    const gs = await fetchGroups();
+    const suche = suchtRef.current;
+    const eigenes = Promise.resolve(suche && athleteId ? fetchFeedback(athleteId) : []);
+    eigenes.then(fb => { if (fb?.length) setSucht(false); });   // sofort zeigen, nicht auf die Gruppen warten
+    const [gs, ms, fb] = await Promise.all([fetchGroups(), suche ? fetchGroupMembers() : [], eigenes]);
     if (gs) setGruppen(gs);
-    setLadeFehler(!gs);
+    setLadeFehler(!gs || !ms || !fb);
+    // Nur was wirklich leer ankam, ist leer.
+    if (suche && suchtRef.current && gs && ms && fb && !fb.length && werSteht) {
+      const g = gs.find(x => x.created_by === myUserId || ms.some(m => m.group_id === x.id
+        && m.user_id === myUserId && ['leiter', 'trainer'].includes(m.role)));
+      if (g) setWahl(g.id);
+      setSucht(false);
+    }
     // Wie viele Übungsnamen noch keiner Übung zugeordnet sind. Steht als
     // Karte über den eigenen Rückmeldungen — sonst fände das Werkzeug
     // niemand, und die 170 Altlasten blieben für immer liegen.
     const n = await fetchOpenExerciseNames();
     if (n) setOffeneNamen(n.length);
-  }, []);
+  }, [athleteId, werSteht, myUserId]);
   useEffect(() => { laden(); }, [laden, zuordnen]);
   // Geht an die Ansicht darunter: ihr Hinweis steht dann für beides.
   const nachladen = ladeFehler ? laden : null;
@@ -16021,13 +16044,13 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   const streifen = (
     <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
       {[{ id: 'eigene', name: nurTrainer ? t('fb.myAthletes') : t('fb.mine') }, ...(gruppen || [])].map(g => (
-        <button key={g.id} onClick={() => setWahl(g.id)}
+        <button key={g.id} onClick={() => waehle(g.id)}
           className={'shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-medium transition active:opacity-60 '
             + (wahl === g.id ? 'bg-[#FF9500] text-white' : 'card-surface text-[#8E8E93]')}>
           {g.name}
         </button>
       ))}
-      <button onClick={() => setWahl('verwalten')}
+      <button onClick={() => waehle('verwalten')}
         aria-label={t('group.title')}
         className={'shrink-0 px-3 py-1.5 rounded-full transition active:opacity-60 '
           + (wahl === 'verwalten' ? 'bg-[#FF9500] text-white' : 'card-surface text-[#FF9500]')}>
@@ -16042,11 +16065,11 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
 
   // Wer ich bin, steht noch nicht fest: Vorher sähe jeder aus wie jemand ohne Sportler,
   // und die Seite behauptete „noch kein Feedback“.
-  if (wahl === 'eigene' && !athleteId && sportlerStand !== 'da') {
+  if (wahl === 'eigene' && (sucht || (!athleteId && !werSteht))) {
     return (
       <div className="space-y-4">
         {streifen}
-        {sportlerStand === 'fehler'
+        {sportlerStand === 'fehler' || (sucht && ladeFehler)
           ? <LadeHinweis onNochmal={() => Promise.all([onAngelegt && onAngelegt(), nachladen && nachladen()])} />
           : <LadeKarte />}
       </div>
