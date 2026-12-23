@@ -10,7 +10,7 @@ ArtCyc Coach** (eigener Ordner, eigene Bundle-ID, eigenes Xcode-Projekt).
 | Im App Store | https://apps.apple.com/de/app/id6843005451 |
 | Version | steht in `package.json` |
 | Geräte | iPhone und iPad, ab iOS 15 |
-| Sprache | Deutsch (die englische Store-Seite sagt das dazu) |
+| Sprache | Deutsch und Englisch (`src/en.js`), nach der Sprache des Geräts oder in den Einstellungen |
 | Daten | auf dem Gerät und in der eigenen iCloud, kein Login, kein Internet nötig |
 | Datenschutz-URL | https://artcyc.app/zaehlbrett/datenschutz |
 | Support-URL | https://artcyc.app/zaehlbrett |
