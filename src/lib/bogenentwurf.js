@@ -6,7 +6,7 @@
 // von letzter Woche ersetzte still die Korrektur vom iPhone, und ein halber
 // Wettkampf tauchte im Trainings-Durchlauf wieder auf.
 
-import { kopieVon, gleicheUebungen } from './bogenkopie.js';
+import { kopieVon, gleicheUebungen, zurKopie } from './bogenkopie.js';
 
 const VOR = 'artcyc:wk-draft:v3:';
 export const bogenSchluessel = (uid, ath, art, id) => VOR + [uid || 'demo', ath || 'ohne', art, id || 'new'].join(':');
@@ -27,14 +27,24 @@ const inhalt = (e) => kanon([e.name || '', e.location || '', e.host || '', e.sta
   zeilen(e.table1), zeilen(e.table2), zeilen(e.table3), zeilen(e.table4)]);
 const LEER = inhalt({});
 
+// Ein Entwurf der Fassung davor: seine Zeilen folgen dem Programm, der Bogen seiner Kopie.
+const TABELLEN = ['table1', 'table2', 'table3', 'table4'];
+function aufKopie(e, bogen, heute) {
+  const kopie = kopieVon(bogen);
+  if (!kopie || (e.programId || null) !== (bogen.program_id || null)) return e;
+  const neu = TABELLEN.map(k => zurKopie(kopie, heute || kopie, bogen[k], e[k]));
+  return neu.every(Boolean) ? { ...e, uebungen: kopie, ...Object.fromEntries(TABELLEN.map((k, i) => [k, neu[i]])) } : e;
+}
+
 /**
  * Welcher Entwurf gehört zu diesem Bogen?
  *
+ * @param heute  die Übungen des verknüpften Programms, wie sie jetzt sind
  * @returns { key, ausgang, entwurf?, alt?, fragen } — `fragen`: der gesicherte Bogen
  * ist inzwischen ein anderer als der, von dem der Entwurf ausging, oder der Entwurf
  * stammt aus einer älteren Fassung, die das nicht festhielt.
  */
-export function bogenEntwurf({ uid, ath, art, bogen }) {
+export function bogenEntwurf({ uid, ath, art, bogen, heute }) {
   const key = bogenSchluessel(uid, ath, art, bogen?.id);
   const ausgang = bogen ? kanon(bogen) : null;
   const wieGesichert = (e) => !!bogen && (e.date || '') === (bogen.date || '')
@@ -51,6 +61,7 @@ export function bogenEntwurf({ uid, ath, art, bogen }) {
   e = lies(alt);
   // „new“ galt früher für jeden Sportler und für beide Arten. Nur ein Wettkampf hat einen Namen.
   if (!e || (!bogen && ((e.athleteId || null) !== (ath || null) || (art === 'training' && (e.name || '').trim())))) return { key, ausgang, fragen: false };
+  if (bogen) e = aufKopie(e, bogen, heute);
   // Die alte Fassung schrieb schon beim Öffnen einen — ohne Eingabe ist es keiner.
   if (wieGesichert(e) || (!bogen && inhalt(e) === LEER && !e.pendingNewProgram && !e.importPreview)) {
     loescheBogen(alt); return { key, ausgang, fragen: false };

@@ -80,6 +80,18 @@ t('alles ersetzen löscht das Alte', unterschied(vor, [{ id: U3 }], 'session', z
 t('nicht verglichene Felder', unterschied(vor, [{ ...vor[0], name: 'Z' }, vor[1]], 'session', zeile, { ohne: ['name'] }).length === 0);
 t('leeres Feld wird geleert, nicht vergessen', unterschied(vor, [{ ...vor[0], punkte: undefined }, vor[1]], 'session', zeile)[0].row.punkte === null);
 
+// Bögen: die ganze Wertung reist mit, falls am Server inzwischen eine andere Kopie steht.
+const wk = (f, bogen) => ({ entity: 'competition', action: 'update', row: { id: 'w', ...f }, ...(bogen ? { bogen } : {}) });
+const kop = (...c) => ({ program_snapshot: c.map(code => ({ code, points: 1 })) });
+const ganzer = { table1: [1], table2: [2], pdf_ref: kop('1a', '2a') };
+const zweimal = einreihen([wk({ table1: [1] }, ganzer)], [wk({ location: 'Ulm' })])[0];
+t('Bogen: danach nur der Ort, die Wertung reist weiter mit', JSON.stringify(zweimal.bogen) === JSON.stringify(ganzer) && Object.keys(zweimal.row).join() === 'id,table1,location');
+t('Bogen: die Liste zeigt Zeilen und Kopie als Paar', JSON.stringify(einblenden([{ id: 'w', table1: [9], table2: [8], pdf_ref: kop('2a') }], [zweimal], 'competition')[0].table2) === '[2]'
+  && JSON.stringify(einblenden([{ id: 'w', table1: [9], table2: [8], pdf_ref: kop('1a', '2a') }], [zweimal], 'competition')[0].table2) === '[8]');
+liste = [wk({ table1: [1] }, ganzer), { ...wk({ table1: [1] }, ganzer), row: { id: 'w2', table1: [1] } }]; pakete = [];
+await abarbeiten({ lies, schreib, sende: async p => { pakete.push(p.length); } });
+t('Bogen: jeder einzeln', pakete.join() === '1,1' && !liste.length);
+
 // Blöcke eines Programms: je Kennung auf den Serverstand, siehe planAbgleich.
 const bl = (id, name = id) => ({ id, name, idx: [0, 1] });
 const block = (vorher, nachher) => ({ entity: 'program', action: 'update', row: { id: 'p', blocks: nachher }, basis: vorher });

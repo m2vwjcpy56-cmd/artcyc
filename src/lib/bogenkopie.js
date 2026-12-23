@@ -40,6 +40,10 @@ export const mitKopie = (ref, program, alt = ref?.program_snapshot_at) => ({
 });
 
 const nr = (e) => String(e?.code || '').trim().toLowerCase();
+const kennwort = (e) => nr(e) || String(e?.name || '').trim().toLowerCase();
+
+/** Dieselbe Übung? Ohne Übungsnummer entscheidet der Name, wie am iPhone. */
+export const gleicheUebung = (a, b) => kennwort(a) === kennwort(b);
 
 /** Gleiche Übungsnummern und Punkte in gleicher Reihenfolge? Namen zählen nicht. */
 export const gleicheUebungen = (a, b) => (a || []).length === (b || []).length
@@ -47,7 +51,7 @@ export const gleicheUebungen = (a, b) => (a || []).length === (b || []).length
 
 /**
  * Neuen Stand übernehmen: Aus welcher Zeile kommen die Abzüge jeder Übung? Sie gehen mit
- * ihrer Übungsnummer mit. Wurde nur die Nummer berichtigt, bleiben sie am Platz.
+ * ihrer Übung mit. Wurde nur die Nummer berichtigt, bleiben sie am Platz.
  * @returns je neue Übung der alte Platz oder -1
  */
 export function alterPlatz(alt, neu) {
@@ -58,8 +62,48 @@ export function alterPlatz(alt, neu) {
     const j = [...frei].find(k => passt(e, i, k));
     if (j !== undefined) { ziel[i] = j; frei.delete(j); }
   });
-  setze((e, i, k) => k === i && nr(alt[k]) === nr(e));
-  setze((e, i, k) => nr(e) && nr(alt[k]) === nr(e));
+  setze((e, i, k) => k === i && gleicheUebung(alt[k], e));
+  setze((e, i, k) => kennwort(e) && gleicheUebung(alt[k], e));
   setze((e, i, k) => k === i);
   return ziel;
+}
+
+/** Was zusammengehört: die Zeilen, ihre Übungen und wie gerechnet wird. */
+export const WERTUNG = ['program_id', 'table1', 'table2', 'table3', 'table4', 'kampfgerichte', 'abzug_gesamt',
+  't1_schwierigkeit', 't2_schwierigkeit', 'pdf_ref'];
+
+/**
+ * Was geht hinaus? Geschickt werden sonst nur geänderte Felder (`row`). Steht am Server
+ * inzwischen eine andere Kopie als die, zu der die Zeilen von hier gehören, geht die ganze
+ * Wertung mit (`bogen`) — sonst hingen die Abzüge an fremden Übungen.
+ */
+export function alsPaar(server, { row, bogen }) {
+  const eigene = kopieVon(bogen);
+  if (!eigene || !server?.pdf_ref || gleicheUebungen(eigene, kopieVon(server))) return row;
+  const ref = { ...server.pdf_ref, ...bogen.pdf_ref }, dort = server.pdf_ref.program_snapshot_at;
+  return { ...bogen, ...row, pdf_ref: (bogen.pdf_ref.program_snapshot_at || '') > (dort || '') ? ref
+    : mitKopie(ref, { exercises: eigene, name: ref.program_name }, dort) };
+}
+
+const ohneRand = (tab) => (tab || []).filter(z => z && !z.edge);
+const beschrieben = (z) => z.included === false || ['cross', 'wave', 'bar', 'circle', 'schwPct', 'taktischePunkte'].some(k => Number(z[k]) > 0);
+
+/**
+ * Bis 23.12.2026 ordnete der Editor die Zeilen beim Öffnen auf das HEUTIGE Programm um: nach
+ * Kennung, wenn alle eine tragen, sonst nach Platz; was zu viel war, fiel weg. Das hier legt sie
+ * zurück auf die Kopie. Genauso macht es 20261223_bogen_kopie_riegel.sql in der Datenbank.
+ *
+ * @param war  Zeilen des gesicherten Bogens    @param kam  Zeilen aus der alten Fassung
+ * @returns null, wenn etwas an einer Übung steht, die der Bogen nicht hat
+ */
+export function zurKopie(kopie, heute, war, kam) {
+  const alt = ohneRand(war), neu = ohneRand(kam), uebrig = new Set(neu);
+  const anker = Array.from({ length: Math.max(kopie.length, alt.length) }, (_, i) => (alt[i] ? alt[i].exerciseId : kopie[i].id));
+  const nachKennung = heute.every(e => e?.id) && anker.every(Boolean);
+  const zeilen = anker.map((id, i) => {
+    const z = nachKennung ? neu.find(x => x.exerciseId === id) : neu[i];
+    uebrig.delete(z);
+    return { ...(z || alt[i]), exerciseId: kopie[i]?.id };
+  });
+  return [...uebrig].some(beschrieben) ? null : [...zeilen, ...(kam || []).filter(z => z?.edge)];
 }

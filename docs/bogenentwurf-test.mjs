@@ -31,6 +31,17 @@ t('alte Fassung, nur geöffnet: keine Frage', !ruf({ bogen }).fragen && !fach.ha
 leg('artcyc:wk-draft:v2:w1', { name: 'DM', date: '2026-10-01', table1: [zeile({ cross: 5 })] });
 t('alte Fassung mit Eingaben: fragen', ruf({ bogen }).fragen && ruf({ bogen }).alt === 'artcyc:wk-draft:v2:w1');
 
+// Dessen Zeilen folgen dem Programm, das eine Übung verloren hat.
+const dreier = [...A1, { code: '3a', points: 3 }], heute = [dreier[0], dreier[2]];
+const gekuerzt = { ...bogen, program_id: 'p', table1: [{ cross: 1 }, { cross: 2 }, { cross: 3 }], pdf_ref: { program_snapshot: dreier } };
+const v2 = (cross, mehr) => leg('artcyc:wk-draft:v2:w1', { name: 'DM', date: '2026-10-01', programId: 'p', table1: cross.map(x => zeile({ cross: x })), table2: [zeile(), zeile()], ...mehr });
+v2([1, 2]); t('alte Fassung, nur geöffnet, Programm geändert: keine Frage', !ruf({ bogen: gekuerzt, heute }).entwurf && !fach.has('artcyc:wk-draft:v2:w1'));
+v2([1, 5]); let alt = ruf({ bogen: gekuerzt, heute });
+t('… mit Eingabe: die Zeilen passen wieder zum Bogen', alt.fragen && alt.entwurf.uebungen === dreier && alt.entwurf.table1.map(x => x.cross).join() === '1,5,3');
+v2([1, 5], { programId: 'q' }); alt = ruf({ bogen: gekuerzt, heute });
+t('… anderes Programm gewählt: bleibt, wie er ist', alt.fragen && !alt.entwurf.uebungen && alt.entwurf.table1.length === 2);
+fach.delete('artcyc:wk-draft:v2:w1');
+
 leg('artcyc:wk-draft:new', { name: 'Halber Wettkampf', athleteId: 'A', table1: [] });
 t('alter „new“-Entwurf: nur beim Wettkampf, nicht beim Durchlauf', ruf({}).fragen && !ruf({ art: 'training' }).entwurf);
 t('… und nur beim selben Sportler', !ruf({ ath: 'B' }).entwurf && fach.has('artcyc:wk-draft:new'));

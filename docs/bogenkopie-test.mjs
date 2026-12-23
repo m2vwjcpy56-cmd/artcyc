@@ -1,5 +1,5 @@
 // node docs/bogenkopie-test.mjs — welche Übungen ein Wertungsbogen hat, ohne Browser.
-import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, alterPlatz } from '../src/lib/bogenkopie.js';
+import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, alterPlatz, alsPaar, zurKopie } from '../src/lib/bogenkopie.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const ex = (...c) => c.map(x => ({ code: x, name: 'N' + x, points: Number(x[0]) }));
 const codes = (p) => p && p.exercises.map(e => e.code).join();
@@ -44,4 +44,28 @@ t('eingefügt: die neue hat keine Abzüge', platz(['1a', '2a', '3a'], ['1a', '9a
 t('Nummer berichtigt: bleibt am Platz', platz(['1a', '2a', '3a'], ['1a', '2b', '3a']) === '0,1,2');
 t('zweimal dieselbe Übung', platz(['1a', '2a', '1a'], ['1a', '1a', '2a']) === '0,2,1');
 t('ohne Nummern: nach Platz', alterPlatz([{}, {}], [{}, {}, {}]).join() === '0,1,-1');
+const nurName = (...x) => x.map(name => ({ name, points: 3 }));
+t('nur mit Namen: nach dem Namen', alterPlatz(nurName('Sattelstand', 'Kopfstand', 'Drehsprung'), nurName('Drehsprung', 'sattelstand ', 'Kopfstand')).join() === '2,0,1'
+  && alterPlatz(nurName('Sattelstand', 'Kopfstand', 'Drehsprung'), nurName('Sattelstand', 'Drehsprung')).join() === '0,2');
+
+// 5. Zeilen und Kopie gehen als Paar hinaus, wenn am Server inzwischen eine andere Kopie steht
+const am = (u, mehr) => ({ pdf_ref: { program_snapshot: u, ...mehr } }), row = { id: 'w', table1: [{ cross: 3 }] };
+const wertung = { program_id: 'p', table1: [{ cross: 3 }], table2: [{ bar: 1 }], pdf_ref: { program_snapshot: kopie, program_name: 'Kür alt', endergebnis: 9 } };
+t('gleiche Übungen: nur das Geänderte', alsPaar(am(kopie.map(e => ({ ...e, name: 'x' }))), { row, bogen: wertung }) === row);
+t('nichts am Server, keine Abzüge dabei: nur das Geänderte', alsPaar(null, { row, bogen: wertung }) === row && alsPaar(am(prog.exercises), { row }) === row && alsPaar({ pdf_ref: null }, { row, bogen: wertung }) === row);
+const ganz = alsPaar(am(prog.exercises, { fremd: 7, program_snapshot_at: '2099-01-01T00:00:00Z' }), { row: { ...row, location: 'Ulm' }, bogen: wertung });
+t('andere Kopie: die ganze Wertung mit der eigenen', ganz.pdf_ref.program_snapshot === kopie && ganz.table2 === wertung.table2 && ganz.program_id === 'p' && ganz.location === 'Ulm' && ganz.id === 'w');
+t('… später als die am Server, Fremdes in pdf_ref bleibt', ganz.pdf_ref.program_snapshot_at > '2099-01-01T00:00:00Z' && ganz.pdf_ref.fremd === 7 && ganz.pdf_ref.endergebnis === 9 && ganz.pdf_ref.program_name === 'Kür alt');
+const neuer = { ...wertung, pdf_ref: { ...wertung.pdf_ref, program_snapshot_at: '2026-12-02T00:00:00Z' } };
+t('hier absichtlich erneuert: der eigene Zeitpunkt gilt', alsPaar(am(prog.exercises, { program_snapshot_at: '2026-12-01T00:00:00Z' }), { row, bogen: neuer }).pdf_ref.program_snapshot_at === '2026-12-02T00:00:00Z');
+
+// 6. Zeilen der Fassung davor zurück auf die Kopie
+const mitId = kopie.map((e, i) => ({ ...e, id: 'x' + i })), z = (cross, exerciseId) => ({ cross, ...(exerciseId ? { exerciseId } : {}) }), rand = { edge: 'pre', cross: 9 };
+const lage = (t) => t && t.map(x => (x.edge ? 'R' : '') + (x.cross || 0) + (x.exerciseId || '')).join();
+t('nach Platz: die weggefallene letzte kommt wieder', lage(zurKopie(kopie, ex('1a', '3a'), [z(1), z(2), z(3), rand], [z(1), z(5), rand])) === '1,5,3,R9');
+t('nach Kennung: jede an ihren Platz', lage(zurKopie(mitId, [mitId[2], mitId[0]], [z(1, 'x0'), z(2, 'x1'), z(3, 'x2')], [z(5, 'x2'), z(1, 'x0'), rand])) === '1x0,2x1,5x2,R9');
+t('leere Tabelle, nach Kennung eingetragen', lage(zurKopie(mitId, [mitId[2], mitId[0]], [], [z(5, 'x2'), z(0, 'x0')])) === '0x0,0x1,5x2');
+t('Neues ohne Eintrag fällt weg, mit Eintrag nicht', lage(zurKopie(kopie, ex('1a', '2a', '3a', '4a'), [z(1), z(2), z(3)], [z(1), z(2), z(3), z(0)])) === '1,2,3'
+  && zurKopie(kopie, ex('1a', '2a', '3a', '4a'), [z(1), z(2), z(3)], [z(1), z(2), z(3), z(1)]) === null);
+t('nichts gespeichert, nichts da', lage(zurKopie(kopie, kopie, null, null)) === '0,0,0');
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

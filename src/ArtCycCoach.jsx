@@ -16,7 +16,7 @@ import {
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
   CheckCircle2, Circle, Layers, Play, Square, Timer
 } from 'lucide-react';
-import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, alterPlatz } from './lib/bogenkopie';
+import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -6212,7 +6212,7 @@ export default function App() {
         // Eine abgelaufene Anmeldung sähe aus wie eine Ablehnung der Zeile.
         const { data: s } = await supabase.auth.getSession();
         if (s?.session?.user?.id !== uid) return { error: { message: 'nicht angemeldet' } };
-        const { error } = await schreibeZeilen(paket[0].entity, paket[0].action, paket.map(o => o.row), uid, paket[0].basis);
+        const { error } = await schreibeZeilen(paket[0].entity, paket[0].action, paket.map(o => o.row), uid, paket[0].basis, paket[0].bogen);
         if (!error) {
           gesendet.current.push(...paket); dran.add(paket[0].entity);
           // Reißt das Netz vor dem Nachladen, fehlte es sonst beim nächsten Start.
@@ -6861,7 +6861,12 @@ export default function App() {
             ? { ...o, row: { ...o.row, owner_id: meinKonto }, basis: o.row.blocks }
             : o.row.blocks ? { ...o, basis: programme.find(p => p.id === o.row.id).blocks } : o)),
         ...jeSportler(dbSessions, dbSessionToBlob, next.sessions, 'session', sessionBlobToRow, ['athlete_id', 'exercise_name', 'block_run_id']),
-        ...jeSportler(dbCompetitions, dbCompetitionToBlob, next.competitions, 'competition', normalizeCompetition),
+        ...jeSportler(dbCompetitions, dbCompetitionToBlob, next.competitions, 'competition', normalizeCompetition)
+          .map(o => {
+            if (o.action !== 'update' || !(o.row.pdf_ref?.program_snapshot_at || Object.keys(o.row).some(k => k.startsWith('table')))) return o;
+            const ganz = normalizeCompetition(next.competitions.find(c => c.id === o.row.id));
+            return { ...o, bogen: Object.fromEntries(WERTUNG.map(k => [k, ganz[k]])) };
+          }),
       ];
       if (ops.length) {
         const sicher = writeOutbox(einreihen(readOutbox(), ops));
@@ -24508,6 +24513,7 @@ function WettkampfEditor(props) {
   const [lage, setLage] = useState(() => bogenEntwurf({
     uid: currentUserId(), ath: (competition && competition.athlete_id) || defaultAthleteId,
     art: (competition ? (competition.kind || 'wettkampf') : kind), bogen: competition || null,
+    heute: props.programs.find(p => p.id === competition?.program_id)?.exercises,
   }));
   if (!lage.fragen) return <Wertungsbogen {...props} lage={lage} />;
   const tag = lage.entwurf._zeit ? tagISO(new Date(lage.entwurf._zeit)).split('-').reverse().join('.') : null;
@@ -24591,7 +24597,9 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   const linkedProgram = programs.find(p => p.id === programId) || null;
   // Die Übungen, zu denen die Abzüge unten gehören. Sie stehen ab dem Öffnen fest und
   // auch im Entwurf: ändert sich das Programm derweil, rutscht hier kein Abzug weiter.
-  const [uebungen, setUebungen] = useState(() => initVal('uebungen', programmZu(programId)?.exercises || null));
+  // Steht im Entwurf keine Liste, ist er aus der Fassung davor: die nahm das Programm.
+  const [uebungen, setUebungen] = useState(() => initVal('uebungen',
+    (draft ? linkedProgram : programmZu(programId))?.exercises || null));
   // pendingNewProgram hat Vorrang — neu erstelltes Programm aus PDF wird angezeigt, bevor es gespeichert ist
   const basis = pendingNewProgram || programmZu(programId);
   const program = basis && uebungen ? { ...basis, exercises: uebungen } : basis;
@@ -24618,6 +24626,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   };
   const initEntries = (existing) => initEntriesFor(program, existing);
 
+  const geoeffnet = useRef(competition);   // so war er beim Öffnen gesichert
   const [table1, setTable1] = useState(() => initVal('table1', initEntries(competition && competition.table1)));
   const [table2, setTable2] = useState(() => initVal('table2', initEntries(competition && competition.table2)));
   const [table3, setTable3] = useState(() => initVal('table3', initEntries(competition && competition.table3)));
@@ -24752,12 +24761,14 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     tableSetters.forEach(setze => setze(prev => initEntriesFor(neu, prev)));
   };
   // Dasselbe Programm, inzwischen geändert: hier gehen die Abzüge mit ihrer Übung mit.
+  // Ein taktischer Punktwert gilt nur für seine Übung, nicht für die berichtigte Nummer.
   const neuerStand = () => {
-    const platz = alterPlatz(program.exercises, linkedProgram.exercises);
+    const alt = program.exercises, platz = alterPlatz(alt, linkedProgram.exercises);
     setUebungen(linkedProgram.exercises);
     tableSetters.forEach(setze => setze(prev => withEdgeRows(linkedProgram.exercises.map((ex, i) => ({
       included: true, cross: 0, wave: 0, bar: 0, circle: 0, schwPct: 0, taktischePunkte: 0,
       ...prev[platz[i]], exerciseId: ex.id,
+      ...(gleicheUebung(alt[platz[i]], ex) ? {} : { taktischePunkte: 0, taktHits: undefined }),
     })), prev)));
   };
   const updateEntry = (tableNum, idx, key, val) => {
@@ -25159,7 +25170,8 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     const finalProgramId = pendingNewProgram ? pendingNewProgram.id : programId;
     // Die Kopie der Übungen wird nur beim Anlegen, bei einem anderen Programm und auf
     // Wunsch neu geschrieben — sonst bleibt sie, wie sie ist. Fehlt sie einem alten Bogen,
-    // kommt sie ohne Zeitpunkt dazu: hat die Datenbank doch schon eine, gewinnt deren.
+    // kommt sie ohne Zeitpunkt dazu: hat die Datenbank doch schon eine, gewinnt deren —
+    // außer hier sind Abzüge geändert, die gehen mit ihren Übungen hinaus (alsPaar).
     const kopie = !replaceTargetId && kopieVon(competition);
     const vorher = (replaceTargetId ? (existingCompetitions || []).find(c => c.id === replaceTargetId) : competition)?.pdf_ref;
     const kopieNeu = isNew || replaceTargetId || (finalProgramId || null) !== (competition.program_id || null)
@@ -25167,6 +25179,10 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     const pdf_ref = kopieNeu ? mitKopie(pdfRef, program, vorher?.program_snapshot_at)
       : { ...pdfRef, program_snapshot: kopie || program.exercises,
         program_name: kopie ? vorher?.program_name : program.name || null, program_snapshot_at: vorher?.program_snapshot_at };
+    // Unberührte Tabellen gehen nicht hinaus: das Öffnen ergänzt leere Felder, und damit
+    // überschriebe ein neuer Ort, was am iPhone inzwischen eingetragen ist.
+    const tabelle = (k, jetzt) => (!kopieNeu
+      && JSON.stringify(jetzt) === JSON.stringify(initEntriesFor(program, geoeffnet.current[k])) ? competition[k] : jetzt);
     const gesichert = await onSave({
       competition: {
         // replaceTargetId gesetzt → vorhandenen Eintrag überschreiben (Parent upsertet nach ID).
@@ -25180,10 +25196,10 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
         start_nr: startNr,
         athlete_id: athleteId || null,
         program_id: finalProgramId || null,
-        table1, table2,
+        table1: tabelle('table1', table1), table2: tabelle('table2', table2),
         // KG-Anzahl + Modus + Tabellen 3/4 aus dem Editor-State (pro KG / Gesamt).
-        table3: abzugGesamt ? null : (N >= 3 ? table3 : ((competition && competition.table3) || null)),
-        table4: abzugGesamt ? null : (N >= 4 ? table4 : ((competition && competition.table4) || null)),
+        table3: abzugGesamt ? null : (N >= 3 ? tabelle('table3', table3) : ((competition && competition.table3) || null)),
+        table4: abzugGesamt ? null : (N >= 4 ? tabelle('table4', table4) : ((competition && competition.table4) || null)),
         kampfgerichte: N,
         abzug_gesamt: !!abzugGesamt,
         t1_schwierigkeit: Number(t1S) || 0,

@@ -15,10 +15,12 @@
 //         'update' = nur die geänderten Felder, 'delete' = löschen.
 // basis: nur bei den Blöcken eines Programms — wie sie vorher waren, bei einem neuen: wie
 //        angelegt. Kam es an und nur die Antwort nicht, bleibt so, was das iPhone anhängt.
+// bogen: nur bei geänderten Abzügen — die ganze Wertung, siehe alsPaar.
 // abgelehnt: { code, message } — der Server nimmt die Zeile nicht an.
 // info: { date, name, athlete_id } — nur für die Anzeige.
 
 import { planAbgleich } from './plaene.js';
+import { alsPaar } from './bogenkopie.js';
 
 export const schluessel = (op) => op.entity + ':' + (op.row && op.row.id);
 
@@ -28,7 +30,7 @@ const rang = (op) => RANG[op.entity] ?? 9;
 
 /** Eine Änderung auf eine Zeile legen. Blöcke je Kennung: als ganze Liste nähmen sie
  *  weg, was das iPhone inzwischen angelegt hat. */
-export const aufsetzen = (da, { row, basis }) => ({ ...da, ...row,
+export const aufsetzen = (da, { row, basis, bogen }) => ({ ...da, ...alsPaar(da, { row, bogen }),
   ...(basis && da?.blocks ? { blocks: planAbgleich(row.blocks, da.blocks, basis) } : {}) });
 
 // Zwei Block-Änderungen nacheinander: es gilt die erste Grundlage. Was die zweite
@@ -43,7 +45,7 @@ export function einreihen(liste, neue) {
   for (const op of neue) {
     const wartet = m.get(schluessel(op));
     m.set(schluessel(op), op.action === 'update' && wartet && wartet.action !== 'delete'
-      ? { ...op, action: wartet.action, row: aufsetzen(wartet.row, op), basis: ersteBasis(wartet, op) } : op);
+      ? { ...op, action: wartet.action, row: aufsetzen(wartet.row, op), basis: ersteBasis(wartet, op), bogen: op.bogen || wartet.bogen } : op);
   }
   return [...m.values()].sort((a, b) => rang(a) - rang(b));
 }
@@ -93,8 +95,8 @@ export function unterschied(alt, neu, entity, zeile, { ohne = [], info = () => u
  *  und abgelaufene Anmeldung gehen von selbst vorbei. */
 export const istAblehnung = (f) => !!(f && f.code) && !/^(08|40|53|57|58|XX|PGRST0|PGRST3)/.test(String(f.code));
 
-// Was zusammen in eine Anfrage darf: gleiche Art und gleiche Felder. Blöcke einzeln.
-const art = (o) => o.entity + ':' + o.action + ':' + (o.basis ? JSON.stringify(o.row)
+// Was zusammen in eine Anfrage darf: gleiche Art und gleiche Felder. Blöcke und Bögen einzeln.
+const art = (o) => o.entity + ':' + o.action + ':' + (o.basis || o.bogen ? JSON.stringify(o.row)
   : o.action === 'upsert' ? Object.keys(o.row).sort().join() : o.action === 'update' ? JSON.stringify({ ...o.row, id: 0 }) : '');
 const PAKET = 100;
 const PAKET_ZEICHEN = 60000;   // mehr geht bei einem Balken Empfang nicht durch

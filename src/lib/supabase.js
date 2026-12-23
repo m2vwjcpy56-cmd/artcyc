@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { normClub } from './clubs.js';
 import { aufsetzen } from './warteschlange.js';
+import { alsPaar } from './bogenkopie.js';
 import { createDemoClient, demoRequested } from './demoBackend.js';
 
 // Anon-Key ist explizit als public gedacht und durch Row Level Security
@@ -1330,15 +1331,15 @@ const NICHT_GEFUNDEN = { code: 'P0002', message: 'Zeile nicht gefunden oder nich
  * Ein Paket gleichartiger Vorgänge aus der Warteschlange (lib/warteschlange.js).
  * upsert: ganze Zeilen mit eigener id, erneutes Senden legt nichts doppelt an.
  * update: in allen Zeilen dieselben Felder; holt Gelöschtes zurück. delete: Papierkorb.
- * basis: siehe warteschlange.js — dann genau eine Zeile, frisch gelesen.
+ * basis, bogen: siehe warteschlange.js — dann genau eine Zeile, frisch gelesen.
  */
-export async function schreibeZeilen(entity, action, rows, meineId, basis) {
+export async function schreibeZeilen(entity, action, rows, meineId, basis, bogen) {
   const tabelle = TABELLE[entity];
   const ids = rows.map(r => r.id);
-  if (tabelle && basis) {
-    const { data, error } = await supabase.from(tabelle).select('blocks').eq('id', ids[0]).maybeSingle();
+  if (tabelle && (basis || bogen)) {
+    const { data, error } = await supabase.from(tabelle).select(basis ? 'blocks' : 'pdf_ref').eq('id', ids[0]).maybeSingle();
     if (error) return { error };   // nicht gelesen → nicht schreiben
-    rows = [aufsetzen(data, { row: rows[0], basis })];
+    rows = [basis ? aufsetzen(data, { row: rows[0], basis }) : alsPaar(data, { row: rows[0], bogen })];
   }
   if (tabelle && action === 'upsert') {
     // owner_id IMMER setzen — die Regeln für Programme und Übungen verlangen es,
