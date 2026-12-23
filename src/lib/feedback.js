@@ -54,9 +54,11 @@ export function saveFeedback(list) {
 export const feedbackFuer = (uid) =>
   getFeedback().filter(e => ('user_id' in e ? e.user_id === (uid || null) : !!uid));
 
-/** Wartet noch und darf raus. KI-Notizen und alte Einträge ohne `user_id` nie. */
+/** Wartet noch und darf raus. KI-Notizen und alte Einträge ohne `user_id` nie.
+ *  Auch Gesendetes kann offen sein: Anhänge stehen nur in der Mail, und die
+ *  schickt der Server bei Andrang nicht. Der Text ist dann da, sie liegen noch hier. */
 export const istOffen = (e) =>
-  e.source === 'user' && e.user_id !== undefined && !e.synced && !e.rejected;
+  e.source === 'user' && e.user_id !== undefined && !e.rejected && (!e.synced || !!e.bilderOffen);
 
 // Was im Formular steht, übersteht Schließen und Neuladen — je Konto ein Platz.
 // Anhänge sind dafür zu groß, sie überstehen nur das Schließen.
@@ -111,15 +113,38 @@ export function submitFeedback({ text, category = 'other', source = 'user', atta
   return entry;
 }
 
-// Anhänge sind zu groß für localStorage. Bis zum Neuladen liegen sie hier,
-// damit auch das Nachsenden sie noch mitnimmt.
+// Anhänge sind zu groß für localStorage. Bis sie angekommen sind, liegen sie in
+// IndexedDB, wie am iPhone im App-Ordner. Sperrt der Browser das, halten sie bis
+// zum Neuladen; danach steht in der Meldung, dass sie fehlen.
 const anhaenge = new Map();
+const lager = (modus, tun) => new Promise((ja, nein) => {
+  const auf = indexedDB.open('artcyc-feedback', 1);
+  auf.onupgradeneeded = () => auf.result.createObjectStore('bilder');
+  auf.onerror = () => nein(auf.error);
+  auf.onsuccess = () => {
+    const tx = auf.result.transaction('bilder', modus);
+    const r = tun(tx.objectStore('bilder'));
+    tx.oncomplete = () => { auf.result.close(); ja(r?.result); };
+    tx.onabort = () => { auf.result.close(); nein(tx.error); };
+  };
+});
+const merkeBilder = (id, bilder) => {
+  anhaenge.set(id, bilder);
+  lager('readwrite', l => l.put(bilder, id)).catch(() => {});
+};
+const holeBilder = async (id) => anhaenge.get(id) || lager('readonly', l => l.get(id)).catch(() => undefined);
+const vergissBilder = (eintraege) => {
+  const ids = eintraege.filter(e => e.attachments).map(e => e.id);
+  if (!ids.length) return;
+  ids.forEach(id => anhaenge.delete(id));
+  lager('readwrite', l => { ids.forEach(id => l.delete(id)); }).catch(() => {});
+};
 // Der Server war da, hat aber nicht angenommen: nicht jede Minute wiederholen
 // (mit Bildern jedes Mal Megabytes), erst beim nächsten Öffnen.
 const vertagt = new Set();
 
-// Je Eintrag nur ein Sender, auch über zwei offene Tabs: der andere kennt die
-// Bilder nicht, und am Server zählt, was zuerst ankommt. Besetzt → {}.
+// Je Eintrag nur ein Sender, auch über zwei offene Tabs: am Server zählt, was
+// zuerst ankommt. Besetzt → {}.
 const allein = (id, tun) => (navigator.locks
   ? navigator.locks.request('artcyc:feedback:' + id, { ifAvailable: true }, frei => (frei ? tun() : {})).catch(() => tun())
   : tun());
@@ -133,11 +158,11 @@ const allein = (id, tun) => (navigator.locks
  * @param entry       — der Eintrag aus submitFeedback()
  * @param attachments — optional [{ name, type, content_base64 }]
  * @param website     — Honigtopf-Feld, bei Menschen leer
- * @returns {ok, status, rejected?} — status 0: gar nicht erst angekommen;
- *   {} = wird gerade schon verschickt
+ * @returns {ok, status, rejected?, ohneBilder?} — status 0: gar nicht erst
+ *   angekommen; ohneBilder: Text da, Anhänge folgen; {} = wird gerade schon verschickt
  */
 export async function pushFeedbackToCloud(client, entry, attachments = null, website = '') {
-  if (attachments?.length) anhaenge.set(entry.id, attachments);
+  if (attachments?.length) merkeBilder(entry.id, attachments);
   return allein(entry.id, () => schicke(client, entry, website));
 }
 
@@ -156,8 +181,9 @@ async function schicke(client, entry, website = '') {
       if (!session || session.user.id !== entry.user_id) return { ok: false, status: 0 };
       token = session.access_token;
     }
-    const dabei = anhaenge.get(entry.id);
+    const dabei = entry.attachments ? await holeBilder(entry.id) : undefined;
     const fehlen = dabei ? 0 : (entry.attachments || []).length;
+    if (entry.attachments) saveFeedback(getFeedback().map(e => (e.id === entry.id ? { ...e, versucht: Date.now() } : e)));
     const res = await fetch(SUPABASE_URL + '/functions/v1/submit-feedback', {
       method: 'POST',
       headers: {
@@ -182,21 +208,25 @@ async function schicke(client, entry, website = '') {
     });
     // Inhalt abgelehnt: ein zweiter Versuch brächte dieselbe Antwort.
     const rejected = res.status === 400 || res.status === 413;
+    const ohneBilder = res.ok && !!dabei && (await res.json().catch(() => null))?.mail_sent === false;
     if (res.ok || rejected) {
-      anhaenge.delete(entry.id);
+      if (!ohneBilder) vergissBilder([entry]);
       // Die E-Mail wird nicht mehr gebraucht. Ohne Anmeldung verschwindet
       // Gesendetes ganz: am gemeinsamen Gerät sähe es sonst der Nächste.
       saveFeedback(getFeedback().flatMap(e => (e.id !== entry.id ? [e]
         : res.ok && e.user_id === null ? []
-        : [{ ...e, synced: res.ok, rejected, contact_email: undefined }])));
+        // Einmal angekommen bleibt angekommen, auch wenn das Nachreichen scheitert.
+        : [{ ...e, synced: e.synced || res.ok, rejected, bilderOffen: ohneBilder || undefined, contact_email: undefined }])));
     } else vertagt.add(entry.id);
-    return { ok: res.ok, status: res.status, rejected };
+    return { ok: res.ok, status: res.status, rejected, ohneBilder };
   } catch {
     return { ok: false, status: 0 };
   }
 }
 
 const NACHSENDEN_MS = 14 * 24 * 3600 * 1000;
+// Anhänge allein höchstens alle 6 Stunden, sonst lüde jedes Öffnen sie neu hoch.
+const BILDER_RUHE_MS = 6 * 3600 * 1000;
 /**
  * Schickt, was liegen geblieben ist: erst das des GERADE angemeldeten Kontos,
  * dann was ohne Anmeldung geschrieben wurde (bleibt anonym). Meldungen anderer
@@ -206,7 +236,8 @@ const NACHSENDEN_MS = 14 * 24 * 3600 * 1000;
  */
 export async function flushFeedback(client, imTakt = false) {
   const offen = () => getFeedback().filter(e => istOffen(e)
-    && Date.now() - Date.parse(e.created_at) < NACHSENDEN_MS && !(imTakt && vertagt.has(e.id)));
+    && Date.now() - Date.parse(e.created_at) < NACHSENDEN_MS && !(imTakt && vertagt.has(e.id))
+    && !(e.synced && Date.now() - e.versucht < BILDER_RUHE_MS));
   if (!offen().length) return;
   const { data: { session } } = await client.auth.getSession();
   const uid = session?.user?.id || null;
@@ -245,6 +276,7 @@ export function fileToBase64(file) {
 /** Nur den Verlauf dieses Kontos: Ungesendetes anderer Konten bleibt liegen. */
 export function clearFeedback(uid) {
   const weg = new Set(feedbackFuer(uid).map(e => e.id));
+  vergissBilder(feedbackFuer(uid));
   saveFeedback(getFeedback().filter(e => !weg.has(e.id)));
 }
 

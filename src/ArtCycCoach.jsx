@@ -13028,7 +13028,7 @@ function FeedbackFormular({ session, onClose }) {
   const honigRef = useRef(null);
   const sendet = useRef(false); // sofort gesperrt, `busy` erst nach dem Zeichnen
   const [busy, setBusy] = useState(false);
-  const [meldung, setMeldung] = useState(null); // 'thanks' | 'tooMany' | 'queued' | 'later' | 'failed'
+  const [meldung, setMeldung] = useState(null); // 'thanks' | 'imagesLater' | 'tooMany' | 'queued' | 'later' | 'failed'
   const meldungRef = useRef(null);
   useEffect(() => { meldungRef.current?.scrollIntoView({ block: 'nearest' }); }, [meldung]);
   // Während des Sendens nicht: da ist der Text schon als Meldung abgelegt.
@@ -13039,7 +13039,8 @@ function FeedbackFormular({ session, onClose }) {
       const l = feedbackFuer(uid);
       setList(l);
       // Inzwischen nachgesendet: „geht später raus" stimmt nicht mehr.
-      setMeldung(m => (m && m !== 'failed' && !l.some(istOffen) ? 'thanks' : m));
+      setMeldung(m => (!m || m === 'failed' || m === 'thanks' || l.some(e => istOffen(e) && !e.synced) ? m
+        : l.some(istOffen) ? 'imagesLater' : 'thanks'));
     };
     window.addEventListener('artcyc:feedback', neu);
     window.addEventListener('storage', neu); // aus einem anderen Tab
@@ -13128,7 +13129,7 @@ function FeedbackFormular({ session, onClose }) {
     sendet.current = false;
     setBusy(false);
     // Ohne Status verschickt es gerade schon jemand anderes, dann meldet sich der Verlauf.
-    setMeldung(r.ok ? 'thanks' : r.rejected ? 'failed' : r.status === 429 ? 'tooMany'
+    setMeldung(r.ok ? (r.ohneBilder ? 'imagesLater' : 'thanks') : r.rejected ? 'failed' : r.status === 429 ? 'tooMany'
       : r.status === 0 ? 'queued' : r.status ? 'later' : null);
   };
 
@@ -13255,8 +13256,8 @@ function FeedbackFormular({ session, onClose }) {
           {/* ÜBER dem Knopf: darunter läge die Antwort auf dem Handy außer Sicht. */}
           {meldung && (
             <div ref={meldungRef} role="status" className={'scroll-my-16 text-[14px] rounded-xl p-3 text-center '
-              + (meldung === 'thanks' ? 'bg-emerald-50 text-emerald-900' : meldung === 'failed' ? 'bg-red-50 text-[#FF3B30]' : 'bg-amber-50 text-amber-900')}>
-              {meldung === 'thanks' && '✓ '}{t('feedback.' + meldung)}
+              + (meldung === 'thanks' || meldung === 'imagesLater' ? 'bg-emerald-50 text-emerald-900' : meldung === 'failed' ? 'bg-red-50 text-[#FF3B30]' : 'bg-amber-50 text-amber-900')}>
+              {(meldung === 'thanks' || meldung === 'imagesLater') && '✓ '}{t('feedback.' + meldung)}
             </div>
           )}
 
@@ -13300,6 +13301,7 @@ function FeedbackFormular({ session, onClose }) {
                       <span>{e.attachments.length} · {e.attachments.map(a => a.name).join(', ')}</span>
                     </div>
                   )}
+                  {e.bilderOffen && <div className="mt-1 text-[12px] text-[#8E8E93]">{t('feedback.imagesLater')}</div>}
                   {istOffen(e) && (
                     <button onClick={() => erneut(e)} disabled={busy}
                       className="mt-1 py-1 text-[14px] font-medium text-[#FF9500] active:opacity-60 disabled:opacity-40">
