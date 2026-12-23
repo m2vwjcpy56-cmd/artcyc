@@ -1306,7 +1306,7 @@ const NICHT_GEFUNDEN = { code: 'P0002', message: 'Zeile nicht gefunden oder nich
 /**
  * Ein Paket gleichartiger Vorgänge aus der Warteschlange (lib/warteschlange.js).
  * upsert: ganze Zeilen mit eigener id, erneutes Senden legt nichts doppelt an.
- * update: in allen Zeilen dieselben Felder. delete: Papierkorb.
+ * update: in allen Zeilen dieselben Felder; holt Gelöschtes zurück. delete: Papierkorb.
  */
 export async function schreibeZeilen(entity, action, rows, meineId) {
   const tabelle = TABELLE[entity];
@@ -1320,7 +1320,10 @@ export async function schreibeZeilen(entity, action, rows, meineId) {
     return ohneProgramm(error, entity, rows, () => supabase.from(tabelle).upsert({ ...zeilen[0], program_id: null }, { onConflict: 'id' }));
   }
   if (tabelle && action === 'update') {
-    const { id, ...felder } = rows[0];
+    const { id, ...geaendert } = rows[0];
+    // Wer weiterzählt, was am iPhone inzwischen gelöscht wurde, will es behalten. Im
+    // Papierkorb geändert gälten die Tipps als gesichert und wären trotzdem weg.
+    const felder = { ...geaendert, deleted_at: null };
     const { data, error } = await supabase.from(tabelle).update(felder).in('id', ids).select('id');
     // Null Zeilen getroffen heißt: nichts gespeichert, und das ohne Fehler.
     if (!error && (data || []).length < ids.length) return { error: NICHT_GEFUNDEN };
