@@ -24284,10 +24284,18 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   const initEntries = (existing) => initEntriesFor(program, existing);
 
   const geoeffnet = useRef(competition);   // so war er beim Öffnen gesichert
-  const [table1, setTable1] = useState(() => initVal('table1', initEntries(competition && competition.table1)));
-  const [table2, setTable2] = useState(() => initVal('table2', initEntries(competition && competition.table2)));
-  const [table3, setTable3] = useState(() => initVal('table3', initEntries(competition && competition.table3)));
-  const [table4, setTable4] = useState(() => initVal('table4', initEntries(competition && competition.table4)));
+  const [anfangsTabellen] = useState(() => {
+    const t = ['table1', 'table2', 'table3', 'table4'].map(k => initVal(k, initEntries(competition && competition[k])));
+    // Alte Bögen mit einem Kampfgericht oder „Gesamt" können auf dem zweiten Bogen stehen. Er
+    // zählt, der Editor zeigt aber nur den ersten: darum rückt er beim Öffnen nach vorn.
+    const einer = initVal('abzugGesamt', !!(competition && competition.abzug_gesamt))
+      || Number(initVal('kampfgerichte', (competition && competition.kampfgerichte) || 2)) === 1;
+    return einer && !tableHasContent(t[0]) && tableHasContent(t[1]) ? [t[1], initEntries(null), t[2], t[3]] : t;
+  });
+  const [table1, setTable1] = useState(anfangsTabellen[0]);
+  const [table2, setTable2] = useState(anfangsTabellen[1]);
+  const [table3, setTable3] = useState(anfangsTabellen[2]);
+  const [table4, setTable4] = useState(anfangsTabellen[3]);
   const [t1S, setT1S] = useState(() => initVal('t1S', (competition && competition.t1_schwierigkeit) || 0));
   const [t2S, setT2S] = useState(() => initVal('t2S', (competition && competition.t2_schwierigkeit) || 0));
   // Anzahl Kampfgerichte (1–4) + Erfassungs-Modus (pro KG / Gesamt) — wie nativ.
@@ -24365,18 +24373,14 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   const t3 = program ? calcTableResult(program, table3, 0) : null;
   const t4 = program ? calcTableResult(program, table4, 0) : null;
   const kgResults = [t1, t2, t3, t4];
-  // Endergebnis: Gesamt-Modus = anerkannt − Gesamt-Abzug ÷ N; sonst Ø der erfassten KG.
-  const finalScore = (() => {
-    if (!program) return 0;
-    if (abzugGesamt) {
-      const r = calcTableResult(program, table1, t1S);
-      return Math.round((r.anerkannt - r.abzugGesamt / N) * 100) / 100;
-    }
-    const schw = [t1S, t2S, 0, 0];
-    let sum = 0;
-    for (let i = 0; i < N; i++) sum += calcTableResult(program, allTables[i], schw[i]).ergebnis;
-    return Math.round((sum / N) * 100) / 100;
-  })();
+  // Zum Bogen gehören nur die Kampfgerichte, die gewählt sind, bei „Gesamt" einer. Was in den
+  // übrigen noch steht, bleibt bis zum Sichern im Editor und geht dann nicht mit.
+  const bogenZahl = abzugGesamt ? 1 : N;
+  // Dieselbe Rechnung wie in der Liste, damit die Zahl vor und nach dem Sichern gleich ist.
+  const finalScore = (program && compFinalScore(program, {
+    ...Object.fromEntries(allTables.map((tb, i) => ['table' + (i + 1), i < bogenZahl ? tb : []])),
+    kampfgerichte: N, abzug_gesamt: abzugGesamt, t1_schwierigkeit: t1S, t2_schwierigkeit: t2S, pdf_ref: pdfRef,
+  })) || 0;
 
   // Listenzeile für einen Randabzug (Anfahren/Abfahren) — öffnet dieselbe Erfassung
   // wie die Übungen, nur ohne Punkte/Schwierigkeit.
@@ -24410,12 +24414,21 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   };
 
   const tableSetters = [setTable1, setTable2, setTable3, setTable4];
-  // Abzüge bleiben beim Wechsel nach Position erhalten (wie nativ resizeTables).
+  // Abzüge bleiben beim Wechsel nach Position erhalten (wie nativ resizeTables). Ein taktischer
+  // Punktwert nicht: er gilt nur für seine Übung. Wer zurückwechselt, hat ihn wieder.
+  const taktVon = useRef({});   // je Programm: die Tabellen, wie sie beim Verlassen standen
   const waehleProgramm = (id) => {
-    const neu = programmZu(id);
+    const neu = programmZu(id), alt = program?.exercises || [];
+    taktVon.current[programId] = allTables;
+    const damals = taktVon.current[id];
     setProgramId(id);
     setUebungen(neu ? neu.exercises : null);
-    tableSetters.forEach(setze => setze(prev => initEntriesFor(neu, prev)));
+    tableSetters.forEach((setze, k) => setze(prev => initEntriesFor(neu, prev).map((e, i) => {
+      const ex = neu.exercises[i];
+      if (!ex || gleicheUebung(alt.find(a => a?.id && a.id === ex.id) || alt[i], ex)) return e;
+      const { taktischePunkte = 0, taktHits } = damals?.[k]?.[i] || {};
+      return { ...e, taktischePunkte, taktHits };
+    })));
   };
   // Dasselbe Programm, inzwischen geändert: hier gehen die Abzüge mit ihrer Übung mit.
   // Ein taktischer Punktwert gilt nur für seine Übung, nicht für die berichtigte Nummer.
@@ -24450,6 +24463,10 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
 
   // (parseWertungsbericht ist jetzt eine top-level Funktion — siehe oben.
   // Damit kann auch der Bulk-Import sie nutzen.)
+
+  // Das PDF hat je Kampfgericht eigene Werte. Steht der Bogen auf einem (so beginnt jeder
+  // Trainingsdurchlauf) oder auf „Gesamt", fiele das zweite weg.
+  const zweiKampfgerichte = () => { setKampfgerichte(n => Math.max(2, n)); setAbzugGesamt(false); };
 
   const applyImport = (parsed) => {
     if (parsed.wettbewerb) setName(parsed.wettbewerb);
@@ -24673,6 +24690,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
       });
       setTable1(withEdgeRows(newT1, table1));
       setTable2(withEdgeRows(newT2, table2));
+      if (tableHasContent(newT2)) zweiKampfgerichte();
       // Pauschal-Schwierigkeit auf 0 (jetzt pro Übung)
       setT1S(0);
       setT2S(0);
@@ -24700,6 +24718,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
       }
       if (typeof parsed.kg1_schwierigkeit === 'number') setT1S(parsed.kg1_schwierigkeit);
       if (typeof parsed.kg2_schwierigkeit === 'number') setT2S(parsed.kg2_schwierigkeit);
+      if (parsed.kg2_schwierigkeit > 0) zweiKampfgerichte();
     }
 
     // PDF-Referenz für Validierung speichern
@@ -24830,7 +24849,8 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     // kommt sie ohne Zeitpunkt dazu: hat die Datenbank doch schon eine, gewinnt deren —
     // außer hier sind Abzüge geändert, die gehen mit ihren Übungen hinaus (alsPaar).
     const kopie = !replaceTargetId && kopieVon(competition);
-    const vorher = (replaceTargetId ? (existingCompetitions || []).find(c => c.id === replaceTargetId) : competition)?.pdf_ref;
+    const gesichertVorher = replaceTargetId ? (existingCompetitions || []).find(c => c.id === replaceTargetId) : competition;
+    const vorher = gesichertVorher?.pdf_ref;
     const kopieNeu = isNew || replaceTargetId || (finalProgramId || null) !== (competition.program_id || null)
       || (kopie && kanon(program.exercises) !== kanon(kopie));
     const pdf_ref = kopieNeu ? mitKopie(pdfRef, program, vorher?.program_snapshot_at)
@@ -24853,10 +24873,12 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
         start_nr: startNr,
         athlete_id: athleteId || null,
         program_id: finalProgramId || null,
-        table1: tabelle('table1', table1), table2: tabelle('table2', table2),
-        // KG-Anzahl + Modus + Tabellen 3/4 aus dem Editor-State (pro KG / Gesamt).
-        table3: abzugGesamt ? null : (N >= 3 ? tabelle('table3', table3) : ((competition && competition.table3) || null)),
-        table4: abzugGesamt ? null : (N >= 4 ? tabelle('table4', table4) : ((competition && competition.table4) || null)),
+        // Bögen, die nicht mehr gewählt sind, gehen leer hinaus. Sonst zählt ein alter Stand mit.
+        ...Object.fromEntries(allTables.map((tb, i) => {
+          const k = 'table' + (i + 1);
+          if (i < bogenZahl) return [k, tabelle(k, tb)];
+          return [k, (gesichertVorher?.[k] || []).length || i === 1 ? [] : gesichertVorher?.[k] ?? null];
+        })),
         kampfgerichte: N,
         abzug_gesamt: !!abzugGesamt,
         t1_schwierigkeit: Number(t1S) || 0,
