@@ -1,0 +1,52 @@
+// Ein Feedback ändern: Was geht hinaus? — geprüft in docs/feedbackeintrag-test.mjs.
+//
+// Bis 23.12.2026 schickte das Formular immer alle Felder. Was es nicht zeigen konnte, war
+// danach weg: Eine Übung, die nicht in der eigenen Liste steht (Gruppe, oder nur Name und
+// Nummer), wurde geleert, das eigene Konto stand als Geber da, und ein fehlender Tag war
+// der Tag der Erfassung. Jetzt geht nur hinaus, was der Nutzer angefasst hat.
+
+/** Steht in Übung oder „Von“, solange dort das Gespeicherte gilt. */
+export const GESPEICHERT = '__gespeichert';
+
+const text = (x) => String(x || '').trim();
+const hatUebung = (e) => !!(e.exercise_ref || text(e.exercise_name) || text(e.exercise_code) || e.base_code);
+
+/** Das Formular, wie es beim Öffnen eines Feedbacks steht. `tag`: der angezeigte Tag. */
+export const formularAus = (e, noten, tag, ich) => ({
+  athlet: e.athlete_id || '',
+  uebung: hatUebung(e) ? GESPEICHERT : '',
+  fehlerbild: e.fehlerbild || '', handlung: e.handlungsanweisung || '', datum: tag || '', gruppe: e.group_id || '',
+  geber: e.given_by_user ? (e.given_by_user === ich ? 'me' : GESPEICHERT) : (text(e.given_by) ? 'other' : GESPEICHERT),
+  geberName: e.given_by_user ? '' : (e.given_by || ''),
+  dartfish: e.dartfish_url || '',
+  noten: Object.fromEntries(noten.map(k => [k, e[k] || 0])),
+});
+
+const uebungsFelder = (ex) => ({ exercise_ref: ex?.id || null, exercise_name: ex?.name || '', exercise_code: ex?.uci_code || '' });
+const geberFelder = (f, ich) => (f.geber === 'me' ? { given_by_user: ich || null, given_by: '' } : { given_by_user: null, given_by: text(f.geberName) });
+
+/** Alle Felder, für ein neues Feedback. `uebung`: die gewählte Übung oder null. */
+export const neuesFeedback = (f, { uebung, ich, heute }) => ({
+  athlete_id: f.athlet, ...uebungsFelder(uebung),
+  fehlerbild: text(f.fehlerbild), handlungsanweisung: text(f.handlung), given_on: f.datum || heute, group_id: f.gruppe || null,
+  ...geberFelder(f, ich), dartfish_url: text(f.dartfish),
+  ...Object.fromEntries(Object.entries(f.noten).map(([k, v]) => [k, v || null])),
+});
+
+/** Nur das Geänderte: `war` ist das Formular beim Öffnen, `ist` das jetzige. Leer = nichts zu senden. */
+export function geaendertesFeedback(entry, war, ist, { uebung, ich }) {
+  const neu = {};
+  if (ist.athlet && ist.athlet !== war.athlet) neu.athlete_id = ist.athlet;
+  if (ist.uebung !== war.uebung && ist.uebung !== GESPEICHERT) {
+    Object.assign(neu, uebungsFelder(uebung));
+    if (entry.base_code) neu.base_code = null;   // die Grundübung gehörte zur alten Wahl
+  }
+  if (text(ist.fehlerbild) !== text(war.fehlerbild)) neu.fehlerbild = text(ist.fehlerbild);
+  if (text(ist.handlung) !== text(war.handlung)) neu.handlungsanweisung = text(ist.handlung);
+  if (ist.datum && ist.datum !== war.datum) neu.given_on = ist.datum;
+  if (ist.gruppe !== war.gruppe) neu.group_id = ist.gruppe || null;
+  if (ist.geber !== GESPEICHERT && (ist.geber !== war.geber || (ist.geber === 'other' && text(ist.geberName) !== text(war.geberName)))) Object.assign(neu, geberFelder(ist, ich));
+  if (text(ist.dartfish) !== text(war.dartfish)) neu.dartfish_url = text(ist.dartfish);
+  for (const k of Object.keys(ist.noten)) if ((ist.noten[k] || 0) !== (war.noten[k] || 0)) neu[k] = ist.noten[k] || null;
+  return neu;
+}

@@ -30,6 +30,7 @@ import { supabase, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TO
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
+import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, fileToBase64 } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
@@ -3404,6 +3405,14 @@ function exercisesForAthlete(exercises, athleteId) {
     return !c || !belegt.has(c);
   });
   return [...seine, ...konto];
+}
+
+// Zur Wahl für ein Feedback: dieselben, dazu die aus dem eigenen Konto des Sportlers.
+// Die Datenbank liefert auch die Übungen anderer Sportler, die gehören hier nicht hin.
+function uebungenFuerFeedback(exercises, athleteId) {
+  const nr = (e) => String(e.uci_code || '').trim().toLowerCase();
+  const liste = exercisesForAthlete(exercises, athleteId), da = new Set(liste.map(nr).filter(Boolean));
+  return [...liste, ...(exercises || []).filter(e => athleteId && e.athlete_id === athleteId && !liste.includes(e) && !da.has(nr(e)))];
 }
 
 // Doppelt heißt: gleiche Nummer beim SELBEN Sportler, wie beim Eindeutigkeits-Index und am
@@ -14533,7 +14542,8 @@ function RatingPicker({ value, onChange }) {
 // neues Feedback eintragen. Das ist nur für mein eigenes Feedback. Ich meine
 // das schon allgemein." Ohne die Liste bleibt alles wie vorher: ein fester
 // Sportler kommt von außen, und es gibt kein Feld dafür.
-function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, group, exercises, onClose, onSaved }) {
+// `namen`: Konto → Name, damit beim Ändern dasteht, wer das Feedback gegeben hat.
+function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, group, exercises, namen = {}, onClose, onSaved }) {
   const { t } = useI18n();
   const [athlet, setAthlet] = useState(athleteId || '');
   const [athletWahl, setAthletWahl] = useState(false);
@@ -14541,7 +14551,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   const [handlung, setHandlung] = useState('');
   const [datum, setDatum] = useState(heuteIso());
   const [gruppe, setGruppe] = useState('');
-  const [fremd, setFremd] = useState(false);
+  const [geber, setGeber] = useState('me');   // 'me' | 'other' | GESPEICHERT
   const [geberName, setGeberName] = useState('');
   const [dartfish, setDartfish] = useState('');
   const [exRef, setExRef] = useState('');
@@ -14550,6 +14560,8 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   const [gruppen, setGruppen] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // Das Formular beim Öffnen. Beim Ändern geht nur hinaus, was davon abweicht.
+  const war = useRef(null);
   // Kennung einer neu angelegten Rückmeldung — bleibt über einen fehlgeschlagenen
   // Versuch hinweg stehen, damit der zweite Anlauf dieselbe Zeile trifft.
   const neueId = useRef(null);
@@ -14579,18 +14591,14 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
 
   useEffect(() => {
     if (entry) {
-      setFehlerbild(entry.fehlerbild || ''); setHandlung(entry.handlungsanweisung || '');
-      setDatum(fbTag(entry) || heuteIso());
-      setGruppe(entry.group_id || '');
-      setFremd(!!(entry.given_by && !entry.given_by_user));
-      setGeberName(entry.given_by || '');
-      setDartfish(entry.dartfish_url || '');
-      setExRef(entry.exercise_ref || '');
-      setRatings(Object.fromEntries(FB_RATINGS.map(r => [r.key, entry[r.key] || 0])));
-      setNotenOffen(FB_RATINGS.some(r => (entry[r.key] || 0) > 0));
+      const f = formularAus(entry, FB_RATINGS.map(r => r.key), fbTag(entry), currentUserId());
+      war.current = f;
+      setFehlerbild(f.fehlerbild); setHandlung(f.handlung); setDatum(f.datum); setGruppe(f.gruppe);
+      setGeber(f.geber); setGeberName(f.geberName); setDartfish(f.dartfish); setExRef(f.uebung); setRatings(f.noten);
+      setNotenOffen(Object.values(f.noten).some(n => n > 0));
     } else {
       setFehlerbild(''); setHandlung(''); setDatum(heuteIso());
-      setGruppe(group?.id || ''); setFremd(false); setGeberName('');
+      setGruppe(group?.id || ''); setGeber('me'); setGeberName('');
       setDartfish(''); setExRef(exercise?.id || ''); setRatings({}); setNotenOffen(false);
     }
     setErr('');
@@ -14601,33 +14609,27 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   const canSave = (fehlerbild.trim() || handlung.trim()) && !busy && !!athlet;
   const athletName = (athleten || []).find(a => a.id === athlet)?.name || '';
   // Übung: fest vorgegeben (Aufruf aus der Übung) oder hier wählbar.
-  const wahl = exercise || (exercises || []).find(e => e.id === exRef) || null;
+  const waehlbar = uebungenFuerFeedback(exercises, athlet || null);
+  const wahl = (!entry && exercise) || waehlbar.find(e => e.id === exRef) || null;
+  // Was am Feedback steht, auch wenn es in keiner Liste vorkommt.
+  const steht = entry ? fbUebung(entry, exercise ? [exercise] : (exercises || [])) : null;
+  const stehtText = (steht && (steht.name || (steht.code && `${t('prog.noShort')} ${steht.code}`)))
+    || (entry?.base_code && grunduebungName(entry.base_code)) || '—';
+  const geberText = (entry && (namen[entry.given_by_user] || (entry.given_by || '').trim())) || '—';
 
   const save = async () => {
     if (!canSave) return;
     setBusy(true); setErr('');
     const { data: { user } } = await supabase.auth.getUser();
-    const payload = {
-      athlete_id: athlet,
-      exercise_ref: wahl?.id || null,
-      exercise_name: wahl?.name || '',
-      exercise_code: wahl?.uci_code || '',
-      fehlerbild: fehlerbild.trim(),
-      handlungsanweisung: handlung.trim(),
-      given_on: datum || heuteIso(),
-      group_id: gruppe || null,
-      given_by_user: fremd ? null : (user?.id || null),
-      given_by: fremd ? geberName.trim() : '',
-      dartfish_url: dartfish.trim(),
-      ...Object.fromEntries(FB_RATINGS.map(r => [r.key, ratings[r.key] || null])),
-    };
+    const f = { athlet, uebung: exRef, fehlerbild, handlung, datum, gruppe, geber, geberName, dartfish,
+      noten: Object.fromEntries(FB_RATINGS.map(r => [r.key, ratings[r.key] || 0])) };
     // Beim Anlegen trägt die Rückmeldung ihre Kennung von hier. Scheitert der
     // erste Versuch (Verbindung), legt ein zweiter Klick auf Speichern dieselbe
     // Zeile an statt einer zweiten.
     if (!entry && !neueId.current) neueId.current = uid();
-    const res = entry
-      ? await updateFeedback(entry.id, payload)
-      : await addFeedback({ ...payload, id: neueId.current });
+    const neu = entry ? geaendertesFeedback(entry, war.current, f, { uebung: wahl, ich: user?.id }) : null;
+    const res = !entry ? await addFeedback({ ...neuesFeedback(f, { uebung: wahl, ich: user?.id, heute: heuteIso() }), id: neueId.current })
+      : Object.keys(neu).length ? await updateFeedback(entry.id, neu) : {};
     if (res.error) { setErr(res.error.message || t('fb.saveFailed')); setBusy(false); return; }
     neueId.current = null;
     setBusy(false); onSaved();
@@ -14664,13 +14666,14 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
               <div className="px-4 py-3">
                 <select value={exRef} onChange={e => setExRef(e.target.value)}
                   className="w-full bg-transparent text-[15px] outline-none">
+                  {entry && war.current?.uebung === GESPEICHERT && <option value={GESPEICHERT}>{stehtText}</option>}
                   <option value="">{t('fb.noExercise')}</option>
-                  {(exercises || []).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                  {waehlbar.filter(e => !entry || e.id !== entry.exercise_ref).map(e => <option key={e.id} value={e.id}>{localizedExerciseName(e)}</option>)}
                 </select>
               </div>
             </IOSList>
           )}
-          {exercise && <div className="text-[12px] text-[#8E8E93] px-4 -mb-2">{exercise.name}</div>}
+          {exercise && <div className="text-[12px] text-[#8E8E93] px-4 -mb-2">{entry ? stehtText : exercise.name}</div>}
 
           <IOSList header={'✗ ' + t('fb.problem')}>
             <div className="px-4 py-3">
@@ -14700,19 +14703,21 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
                 <select value={gruppe} onChange={e => setGruppe(e.target.value)}
                   className="flex-1 bg-transparent text-[15px] outline-none appearance-none text-right">
                   <option value="">{t('fb.whereNone')}</option>
+                  {gruppe && !gruppen.some(g => g.id === gruppe) && <option value={gruppe}>—</option>}
                   {gruppen.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
               </div>
             )}
             <div className="px-4 py-3 flex items-center gap-3">
               <label className="text-[15px] w-32 shrink-0">{t('fb.from')}</label>
-              <select value={fremd ? 'other' : 'me'} onChange={e => setFremd(e.target.value === 'other')}
+              <select value={geber} onChange={e => setGeber(e.target.value)}
                 className="flex-1 bg-transparent text-[15px] outline-none appearance-none text-right">
+                {entry && war.current?.geber === GESPEICHERT && <option value={GESPEICHERT}>{geberText}</option>}
                 <option value="me">{t('fb.fromMe')}</option>
                 <option value="other">{t('fb.fromOther')}</option>
               </select>
             </div>
-            {fremd && (
+            {geber === 'other' && (
               <div className="px-4 py-3 flex items-center gap-3">
                 <label className="text-[15px] w-32 shrink-0">{t('fb.fromNamePlaceholder')}</label>
                 <input value={geberName} onChange={e => setGeberName(e.target.value)}
@@ -15192,8 +15197,10 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     const b = offeneUebung;
     // Die passende Übungszeile für den Editor, damit „Neu" hier schon die
     // richtige Übung trägt — sonst tippt man sie zum zweiten Mal.
+    // Steht sie nicht in seiner Liste, gehen Name und Nummer mit wie bei den alten Zeilen.
     const exZeile = b.code
-      ? (exercises || []).find(e => (e.uci_code || '').trim() === b.code) || null
+      ? uebungenFuerFeedback(exercises, athleteId).find(e => (e.uci_code || '').trim() === b.code)
+        || (b.name ? { id: null, name: b.name, uci_code: b.code } : null)
       : null;
     return (
       <div className="space-y-5">
@@ -15257,7 +15264,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         )}
 
         <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
-          group={group} exercises={exercises}
+          group={group} exercises={exercises} namen={namen}
           onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
       </div>
     );
@@ -15297,7 +15304,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             // Wettkampf. Vorher stand hier ein dünner Textlink — Ruben
             // (15.12.) fand die Stelle schlicht nicht: „muss es auch direkt
             // irgendwo ne Funktion geben … genau wie an anderen Stellen".
-            <button onClick={() => { setEditEntry(null); setEditorOpen(true); }}
+            <button onClick={() => { setEditEntry(null); setEditorExercise(null); setEditorOpen(true); }}
               className="px-3.5 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold flex items-center gap-1 active:scale-95 transition shrink-0">
               <Plus size={15} strokeWidth={2.6} /> {t('fb.new')}
             </button>
@@ -15465,7 +15472,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       )}
 
       <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
-        group={group} exercises={exercises}
+        group={group} exercises={exercises} namen={namen}
         onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
 
       {wechselOffen && (
@@ -16724,7 +16731,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
         ))}
 
         <FeedbackEditor open={editorOpen} athleteId={editEntry?.athlete_id || null} exercise={null}
-          entry={editEntry} group={g} exercises={exercises}
+          entry={editEntry} group={g} exercises={exercises} namen={profilNamen}
           onClose={() => setEditorOpen(false)}
           onSaved={() => { setEditorOpen(false); ladeRueck(offen, mitglieder); }} />
       </div>
@@ -17181,6 +17188,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             </div>
           </div>
         )}
+
+        <FeedbackEditor open={editorOpen} athleteId={editEntry?.athlete_id || null} exercise={null}
+          entry={editEntry} group={detail} exercises={exercises} namen={profilNamen}
+          onClose={() => setEditorOpen(false)}
+          onSaved={() => { setEditorOpen(false); ladeRueck(offen, mitglieder); }} />
 
         {/* Neue Rückmeldung für irgendjemanden aus dieser Gruppe. Die Gruppe
             steht dabei schon fest — gewählt wird nur noch der Sportler. */}
@@ -17779,7 +17791,7 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
         </button>
       )}
 
-      <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={exercise} entry={editEntry}
+      <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={exercise} entry={editEntry} namen={namen}
         onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
     </div>
   );
