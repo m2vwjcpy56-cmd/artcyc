@@ -6882,8 +6882,8 @@ export default function App() {
   // Aus der Blockliste geht es zur Auswahl: liegt ein Block-Entwurf da, öffnet
   // „Erfassen“ immer ihn, und an eine Übung käme man sonst nicht mehr.
   else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} onZurueck={wahlBlock ? () => setView('trainingwahl') : null} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
-  else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
-  else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={() => setView('blockdurchlaeufe')} onDone={() => setView('training')} />;
+  else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} startBlock={unterpfad} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
+  else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={(id) => setView('blockdurchlaeufe', id)} onDone={() => setView('training')} />;
   // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} uebungenDa={!!(geladen.exercise && geladen.session) || (!data.migrated_to_tables && isOwnAthlete)} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
@@ -21127,7 +21127,7 @@ function BlockStatistik({ data, selectedAthleteId = null, onOeffneLaeufe, onDone
                     </span>
                   </div>
                 )}
-                <IOSListRow onClick={onOeffneLaeufe}>
+                <IOSListRow onClick={() => onOeffneLaeufe(b.id)}>
                   <span className="text-[15px] text-[#FF9500]">{t('block.stats.showRuns')}</span>
                 </IOSListRow>
               </IOSList>
@@ -21139,10 +21139,10 @@ function BlockStatistik({ data, selectedAthleteId = null, onOeffneLaeufe, onDone
   );
 }
 
-function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onBlockRunChanged = null }) {
+function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onBlockRunChanged = null, startBlock = null }) {
   const { t } = useI18n();
   const athleteId = selectedAthleteId || null;
-  const [filter, setFilter] = useState(null);     // block_id oder null = alle
+  const [wahl, setWahl] = useState(startBlock);   // block_id oder null = alle
   const [offen, setOffen] = useState(null);       // aufgeklappter Durchlauf
   const [loescht, setLoescht] = useState(null);
 
@@ -21164,6 +21164,11 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
     return Array.from(gesehen, ([id, name]) => ({ id, name }));
   }, [alle, t]);
 
+  // Ist der letzte Lauf des gewählten Blocks gelöscht, sind wieder alle zu sehen.
+  const filter = bloecke.some(b => b.id === wahl) ? wahl : null;
+  // Bestzeit, Schnitt und Quote gelten für EINEN Block: über verschiedene hinweg
+  // vergleichen sie zwei Übungen mit fünfzehn.
+  const vergleichbar = !!filter || bloecke.length < 2;
   const laeufe = filter ? alle.filter(r => r.block_id === filter) : alle;
   const zeiten = laeufe.map(r => Number(r.seconds)).filter(v => Number.isFinite(v) && v > 0);
   // Nur Durchläufe mit Urteil zählen in die Quote — ein Lauf, bei dem niemand
@@ -21208,9 +21213,10 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
           {/* Kennzahlen */}
           <div className="card-surface rounded-[20px] px-2 py-3 flex items-stretch">
             {[[t('block.runCount'), String(laeufe.length)],
-              [t('block.best'), zeiten.length ? zeitText(Math.min(...zeiten), true) : '–'],
-              [t('block.avg'), zeiten.length ? zeitText(zeiten.reduce((a, b) => a + b, 0) / zeiten.length, true) : '–'],
-              ...(quote == null ? [] : [[t('block.worked'), quote + '%']])
+              ...(vergleichbar ? [
+                [t('block.best'), zeiten.length ? zeitText(Math.min(...zeiten), true) : '–'],
+                [t('block.avg'), zeiten.length ? zeitText(zeiten.reduce((a, b) => a + b, 0) / zeiten.length, true) : '–'],
+                ...(quote == null ? [] : [[t('block.worked'), quote + '%']])] : [])
             ].map(([titel, wert], i, arr) => (
               <div key={titel} className={'flex-1 text-center px-1 ' + (i < arr.length - 1 ? 'border-r border-[#C6C6C8]/40' : '')}>
                 <div className="text-[17px] font-semibold tabular-nums">{wert}</div>
@@ -21223,7 +21229,7 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
           {bloecke.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {[{ id: null, name: t('block.allBlocks') }, ...bloecke].map(b => (
-                <button key={b.id || 'alle'} onClick={() => { setFilter(b.id); setOffen(null); }}
+                <button key={b.id || 'alle'} onClick={() => { setWahl(b.id); setOffen(null); }}
                   className={'shrink-0 px-3 py-1.5 rounded-full text-[13px] font-medium transition '
                     + (filter === b.id ? 'bg-[#FF9500] text-white' : 'bg-white text-[#3C3C43] active:opacity-70')}>
                   {b.name}
