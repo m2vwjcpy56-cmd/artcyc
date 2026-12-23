@@ -6877,7 +6877,8 @@ export default function App() {
   }, [userDataKey]);
 
   const logout = useCallback(async () => {
-    await supabase.auth.signOut();
+    // Nur dieses Gerät: ohne Angabe meldet Supabase die Person überall ab.
+    await supabase.auth.signOut({ scope: 'local' });
     setData(null);
     setView('dashboard');
   }, []);
