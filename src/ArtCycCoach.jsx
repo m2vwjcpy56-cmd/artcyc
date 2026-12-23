@@ -1,4 +1,5 @@
 import { heuteISO, tagISO } from './lib/datum.js';
+import { anzahlText, fest } from './lib/zahl.js';
 import { entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, loescheKontoEntwuerfe, verschiebeEntwuerfe,
          uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -2808,7 +2809,7 @@ function CompMetricChart({ compList }) {
   const series = [...compList].reverse().map(c => ({ name: c.competition.name || 'Wettkampf', date: c.competition.date, v: val(c) }));
   const realMax = Math.max(...series.map(s => s.v), 0);
   const max = Math.max(realMax, metric === 'abzug' ? 0.5 : 1);
-  const fmt = (v) => metric === 'abzug' ? '−' + v.toFixed(2) : (metric === 'schw' ? Math.round(v) + ' %' : (Number.isInteger(v) ? String(v) : v.toFixed(1)));
+  const fmt = (v) => metric === 'abzug' ? '−' + fest(v) : (metric === 'schw' ? Math.round(v) + ' %' : anzahlText(v));
   return (
     <div className="space-y-2">
       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
@@ -3312,7 +3313,7 @@ function appendCompetitionInsight(lines, exercise, programs, competitions, train
     return;
   }
   const avgDedRaw = abzugVon(stats) / stats.wettkaempfe;
-  const avgDed = avgDedRaw.toFixed(2);
+  const avgDed = fest(avgDedRaw);
 
   if      (avgDedRaw < 0.15) lines.push(t('aiInsight.compClean',  { n: stats.wettkaempfe, avgDed }));
   else if (avgDedRaw < 0.6)  lines.push(t('aiInsight.compMixed',  { n: stats.wettkaempfe, avgDed }));
@@ -3330,10 +3331,10 @@ function appendCompetitionInsight(lines, exercise, programs, competitions, train
 
   if (symbols.length > 0) {
     const top = [...symbols].sort((a, b) => (b.count * b.weight) - (a.count * a.weight))[0];
-    const avgPerWk = (top.count / stats.wettkaempfe).toFixed(1).replace('.', ',');
+    const avgPerWk = fest(top.count / stats.wettkaempfe, 1).replace('.', ',');
     const name = top.count === 1 ? top.keySingular : top.keyPlural;
     lines.push(t('aiInsight.compTopSymbol', {
-      name, sym: top.sym, total: top.count, avg: avgPerWk, n: stats.wettkaempfe
+      name, sym: top.sym, total: anzahlText(top.count), avg: avgPerWk, n: stats.wettkaempfe
     }));
   }
 
@@ -8947,7 +8948,7 @@ function DeductionTrendChart({ series }) {
       </svg>
       <div className="flex justify-between text-[11px] text-slate-400 px-1 mt-1 tabular-nums">
         <span>{jahr(series[0].date)}</span>
-        <span>{series.length} Wettkämpfe · Ø {(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)}</span>
+        <span>{series.length} Wettkämpfe · Ø {fest(vals.reduce((a, b) => a + b, 0) / vals.length)}</span>
         <span>{jahr(series[series.length - 1].date)}</span>
       </div>
     </div>
@@ -10503,7 +10504,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
             <div className="grid grid-cols-2 gap-3">
               <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={best ? best.v.toFixed(2) : '—'}
                 sub={best ? formatDateShort(best.date) : '—'} />
-              <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg != null ? avg.toFixed(2) : '—'}
+              <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg != null ? fest(avg) : '—'}
                 sub={recent.length === 1 ? '1 Trainingsprogramm' : recent.length + ' Trainingsprogramme'} />
               <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={last ? last.v.toFixed(2) : '—'}
                 sub={last ? formatDateShort(last.date) : 'noch keine Wertung'} />
@@ -14847,14 +14848,14 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
                 .replace('{n}', b.eintraege.length)}
             </span>
             {b.schnitt > 0 && (
-              <span className="text-[#FF9500] font-medium tabular-nums">Ø {b.schnitt.toFixed(1)}</span>
+              <span className="text-[#FF9500] font-medium tabular-nums">Ø {fest(b.schnitt, 1)}</span>
             )}
           </div>
         </header>
 
         {b.noten.length > 0 && (
           <div className="card-surface rounded-2xl px-4 py-3 text-[13px] text-[#8E8E93]">
-            {b.noten.map(n => `${n.label} Ø ${n.wert.toFixed(1)}`).join(' · ')}
+            {b.noten.map(n => `${n.label} Ø ${fest(n.wert, 1)}`).join(' · ')}
           </div>
         )}
 
@@ -15050,7 +15051,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
                   <span className="font-semibold tabular-nums">{b.eintraege.length}×</span>
                   {b.letzter && <span>{tagText(b.letzter)}</span>}
                   {b.schnitt > 0 && (
-                    <span className="text-[#FF9500] font-medium tabular-nums">Ø {b.schnitt.toFixed(1)}</span>
+                    <span className="text-[#FF9500] font-medium tabular-nums">Ø {fest(b.schnitt, 1)}</span>
                   )}
                 </div>
               </div>
@@ -17651,8 +17652,8 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                   {[['Kreuz', compStats.cross, false], ['Welle', compStats.wave, false], ['Strich', compStats.bar, false], ['Sturz', compStats.circle, true]].map(([sym, n, danger], i) => (
                     <div key={i} className={'rounded-xl py-2.5 ' + (danger ? 'bg-rose-50 border border-rose-100' : 'bg-slate-100')}>
                       <div className={'text-[11px] font-bold leading-none ' + (danger ? 'text-rose-600' : 'text-slate-500')}>{sym}</div>
-                      <div className={'font-bold text-[17px] leading-tight mt-1 tabular-nums ' + (danger ? 'text-rose-700' : 'text-slate-900')}>Ø {(compStats.wettkaempfe ? n / compStats.wettkaempfe : 0).toFixed(1)}</div>
-                      <div className={'text-[10px] leading-tight tabular-nums ' + (danger ? 'text-rose-400' : 'text-slate-400')}>{n} gesamt</div>
+                      <div className={'font-bold text-[17px] leading-tight mt-1 tabular-nums ' + (danger ? 'text-rose-700' : 'text-slate-900')}>Ø {fest(compStats.wettkaempfe ? n / compStats.wettkaempfe : 0, 1)}</div>
+                      <div className={'text-[10px] leading-tight tabular-nums ' + (danger ? 'text-rose-400' : 'text-slate-400')}>{anzahlText(n)} gesamt</div>
                     </div>
                   ))}
                 </div>
@@ -17666,7 +17667,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                         <div className="text-[12px] text-amber-900 font-medium">Ø Abzug / Wertung</div>
                         {dedSchw > 0 && <div className="text-[10px] text-amber-700/70">{t('exercise.inclDifficulty')}</div>}
                       </div>
-                      <div className="font-bold text-[22px] text-slate-900 dark:text-white tabular-nums">−{avgDed.toFixed(2)}</div>
+                      <div className="font-bold text-[22px] text-slate-900 dark:text-white tabular-nums">−{fest(avgDed)}</div>
                     </div>
                   );
                 })()}
@@ -18549,7 +18550,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
               <span>·</span>
               {totalDeduction === 0
                 ? <span className="text-[#34C759]">Ø sauber ✓</span>
-                : <span>Ø −{avgDeduction.toFixed(2).replace('.', ',')} Pkt</span>}
+                : <span>Ø −{fest(avgDeduction).replace('.', ',')} Pkt</span>}
             </>
           )}
         </div>
@@ -18651,7 +18652,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
     .filter(v => v > 0);   // 0 heißt „nicht erfasst", wie am iPhone
   const statSessions = (data.sessions || []).filter(s => inStatRange(s.date));
   const statStreak = trainingWeekStreak(data.sessions || []);
-  const statFmt = (v) => v != null ? v.toFixed(2) : '—';
+  const statFmt = (v) => v != null ? fest(v) : '—';
   const statHasData = statWk.length || statTr.length || statSessions.length;
 
   // Wettkämpfe im Zeitraum — Grundlage für beide Verlaufs-Kurven.
@@ -18737,8 +18738,8 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
             {statWk.length > 0 && statTr.length > 0 && (() => {
               const d = statAvg(statWk) - statAvg(statTr);
               const txt = Math.abs(d) < 0.05 ? 'gleich stark wie im Training'
-                : d < 0 ? Math.abs(d).toFixed(2) + ' Pkt schwächer als im Training'
-                : d.toFixed(2) + ' Pkt stärker als im Training';
+                : d < 0 ? fest(Math.abs(d)) + ' Pkt schwächer als im Training'
+                : fest(d) + ' Pkt stärker als im Training';
               return (
                 <div className="card-surface rounded-[22px] px-4 py-3 flex items-center gap-3">
                   <Activity size={17} className="text-[#FF9500] shrink-0" />
@@ -23406,7 +23407,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
           <div className="font-medium text-[15px] truncate">{c.name}</div>
           <div className="text-[13px] text-[#8E8E93] mt-0.5 truncate">
             {formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}{athlete ? ' · ' + athlete.name : ''}
-            {avgDedEx != null && avgDedEx > 0 && <span className="text-slate-900 dark:text-white font-medium"> · Ø −{avgDedEx.toFixed(2).replace('.', ',')}/Üb.</span>}
+            {avgDedEx != null && avgDedEx > 0 && <span className="text-slate-900 dark:text-white font-medium"> · Ø −{fest(avgDedEx).replace('.', ',')}/Üb.</span>}
           </div>
         </IOSListRow>
       );
@@ -23517,7 +23518,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
             return (
               <div className="grid grid-cols-2 gap-3">
                 <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={stats.best ? stats.best.final.toFixed(2) : '—'} sub={stats.best ? stats.best.c.name : '—'} subLines={2} />
-                <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg12 != null ? avg12.toFixed(2) : '—'}
+                <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg12 != null ? fest(avg12) : '—'}
                   sub={recent.length === 1 ? '1 ' + t('competition.competitions') : recent.length + ' ' + t('competition.competitions')} />
                 <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={stats.last && stats.last.final != null ? stats.last.final.toFixed(2) : '—'}
                   sub={stats.last ? formatDateShort(stats.last.c.date) : '—'} />
@@ -23582,13 +23583,13 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <div className={'text-[14px] font-semibold tabular-nums ' + (r.avgDeduction >= 0.6 ? 'text-rose-600' : r.avgDeduction >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{r.avgDeduction.toFixed(2)}</div>
+                        <div className={'text-[14px] font-semibold tabular-nums ' + (r.avgDeduction >= 0.6 ? 'text-rose-600' : r.avgDeduction >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{fest(r.avgDeduction)}</div>
                         <div className="text-[11px] font-mono text-[#8E8E93]">
                           {/* Ø je Durchlauf statt Gesamtzahl: „85 Wellen" sagt nichts,
                               solange man nicht weiß, über wie viele Durchläufe. */}
                           {[['x', r.cross], ['~', r.wave], ['|', r.bar], ['○', r.circle]]
                             .filter(([, n]) => n > 0)
-                            .map(([s, n]) => s + (r.competitions > 0 ? (n / r.competitions).toFixed(1).replace('.', ',') : '–'))
+                            .map(([s, n]) => s + (r.competitions > 0 ? fest(n / r.competitions, 1).replace('.', ',') : '–'))
                             .join(' ')}
                         </div>
                       </div>
@@ -23619,7 +23620,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                                 <div className={'text-[17px] font-semibold tabular-nums '
                                   + (r.avgDeduction >= 0.6 ? 'text-rose-600'
                                     : r.avgDeduction >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>
-                                  −{r.avgDeduction.toFixed(2)}
+                                  −{fest(r.avgDeduction)}
                                 </div>
                               </div>
                               {/* Je Durchlauf, nicht absolut: „85 Wellen" sagt
@@ -23630,19 +23631,13 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                                   <div className="flex items-center gap-1.5 text-[#FF9500]">
                                     <Fehlerzeichen art={art} groesse={13} />
                                     <span className="text-[17px] font-semibold tabular-nums text-[#3C3C43] dark:text-slate-100">
-                                      {(anz / n).toFixed(1).replace('.', ',')}
+                                      {fest(anz / n, 1).replace('.', ',')}
                                     </span>
                                   </div>
                                   <div className="text-[11px] text-[#8E8E93] tabular-nums">
                                     {/* Über die Kampfgerichte gemittelt, darum
-                                        können halbe Zeichen herauskommen —
-                                        deutsches Komma, und ganze Zahlen ohne
-                                        überflüssige Null. */}
-                                    {t('stats.perRun', {
-                                      n: (Math.round(anz * 10) % 10 === 0
-                                        ? String(Math.round(anz))
-                                        : anz.toFixed(1).replace('.', ',')),
-                                    })}
+                                        können halbe Zeichen herauskommen. */}
+                                    {t('stats.perRun', { n: anzahlText(anz) })}
                                   </div>
                                 </div>
                               ))}
@@ -23676,7 +23671,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                               {[...r.series].reverse().map((s, j) => (
                                 <div key={j} className="flex items-center justify-between gap-2 text-[13px]">
                                   <span className="truncate text-[#3C3C43] dark:text-slate-300">{s.name} <span className="text-[#8E8E93]">· {formatDateShort(s.date)}</span></span>
-                                  <span className={'font-semibold tabular-nums shrink-0 ' + (s.ded >= 0.6 ? 'text-rose-600' : s.ded >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{s.ded.toFixed(2)}</span>
+                                  <span className={'font-semibold tabular-nums shrink-0 ' + (s.ded >= 0.6 ? 'text-rose-600' : s.ded >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{fest(s.ded)}</span>
                                 </div>
                               ))}
                             </div>
@@ -29261,7 +29256,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
               icon={BarChart3}
               label={kgN > 1 ? 'Gesamt-Abzug' : 'Abzug'}
               value={t1.abzugGesamt.toFixed(2)}
-              sub={kgN > 1 ? '÷ ' + kgN + ' KG = ' + (t1.abzugGesamt / kgN).toFixed(2) : 'Ausführung ' + t1.abzugAusfuehrung.toFixed(2) + ' · Schw. ' + t1.abzugSchwierigkeit.toFixed(2)}
+              sub={kgN > 1 ? '÷ ' + kgN + ' KG = ' + fest(t1.abzugGesamt / kgN) : 'Ausführung ' + t1.abzugAusfuehrung.toFixed(2) + ' · Schw. ' + t1.abzugSchwierigkeit.toFixed(2)}
               color="sky"
             />
           ) : kgRes.map((r, i) => (
@@ -29325,7 +29320,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                 // Stand vorher über der zweiten, nach Abzug sortierten Liste — die ist
                 // weg (dieselben Übungen doppelt), die Kennzahl bleibt.
                 const avg = compAvgDeductionPerExercise(effProgram, competition);
-                return avg != null ? <span className="text-[13px] text-slate-500 tabular-nums">Ø −{avg.toFixed(2)}/Übung</span> : null;
+                return avg != null ? <span className="text-[13px] text-slate-500 tabular-nums">Ø −{fest(avg)}/Übung</span> : null;
               })()}
             </div>
             <div className="space-y-1.5">
