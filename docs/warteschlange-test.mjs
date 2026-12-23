@@ -1,5 +1,5 @@
 // node docs/warteschlange-test.mjs — nachsenden ohne Verlust, ohne Browser.
-import { abarbeiten, allein, aufsetzen, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, schluessel,
+import { stufenZu, abarbeiten, allein, aufsetzen, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, schluessel,
   grundlage, nurGeaendertes, schreibeUm, schreibSpeicher, unterschied, vermerke, versucheVon, versucheZusammen } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 console.warn = () => {};
@@ -212,5 +212,16 @@ t('nur eine Notiz wartete: die Grundlage kommt dazu', liste[0].row.notes === 'n'
 const offenes = { id: 't', entries: V('sf'), notes: '', date: 'd1' };
 t('Fenster offen, Liste neuer: nur das Geänderte gilt', JSON.stringify(nurGeaendertes({ ...offenes, entries: V('sfx'), notes: 'iPhone' }, offenes, { ...offenes, entries: V('sfs'), notes: null, date: 'd2' }))
   === JSON.stringify({ id: 't', entries: V('sfxs'), notes: 'iPhone', date: 'd2' }));
+// Taktische Stufen gehören zu ihrem Versuch.
+const gl = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+t('ein Versuch weniger: seine Stufe geht mit', gl(stufenZu(['success', 'fail'], [2, 3, 0]), [2, 0]));
+t('kein Versuch mit Stufe mehr: leer', stufenZu(['fail'], [2]) === null && stufenZu(['success'], null) === null && stufenZu([], [1]) === null);
+t('ein neuer Versuch beginnt ohne Stufe', gl(stufenZu(['success', 'success'], [2]), [2, 0]));
+const mitStufe = { id: 't', entries: ['success', 'success'], repCounts: [2, 1] };
+t('Fenster offen: das iPhone hängt an, die Stufen bleiben bei ihren Versuchen',
+  gl(nurGeaendertes({ ...mitStufe, entries: [...mitStufe.entries, 'success'], repCounts: [2, 1, 3] }, mitStufe, { ...mitStufe, entries: ['success', 'fail'], repCounts: [2, 0] }),
+    { id: 't', entries: ['success', 'fail', 'success'], repCounts: [2, 0, 3] }));
+t('Stufe weg: ausdrücklich leer', nurGeaendertes(mitStufe, mitStufe, { ...mitStufe, entries: [], repCounts: null }).repCounts === null);
+t('nur eine Notiz: Stufen aus Nullen bleiben, wie sie sind', gl(nurGeaendertes({ id: 't', entries: ['fail'], repCounts: [0] }, { id: 't', entries: ['fail'], repCounts: [0] }, { id: 't', entries: ['fail'], repCounts: [0], notes: 'n' }).repCounts, [0]));
 
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

@@ -23,7 +23,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, unterschied, vermerke, versucheVon, versucheZusammen } from './lib/warteschlange.js';
+import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, planAbgleich, umhaengen, vormerken } from './lib/plaene.js';
@@ -10883,11 +10883,17 @@ function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
   const fail = entries.filter(e => e === 'fail').length;
   const third = entries.filter(e => e === 'third').length;
 
+  // Fällt ein Versuch weg oder wird er umgetippt, geht seine taktische Stufe mit.
+  const [anfangs] = useState(entries);
+  const [stufen, setStufen] = useState(session.repCounts || null);
+  useEffect(() => { if (entries !== anfangs) setStufen(alt => stufenZu(entries, alt)); }, [entries, anfangs]);
+
   const handleSave = () => {
     onSave({
       ...session,
       date,
       entries,
+      repCounts: stufen,
       notes: notes.trim() || null,
       withRope: exercise && exercise.has_rope_variant ? withRope : null
     });
@@ -11587,7 +11593,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
           frisch.current.add(id);
           sessions = [...sessions, { id, date: today, athleteId, exerciseId: exId, exerciseName: ex?.name || '', entries, notes: null, withRope: rope || (ex?.has_rope_variant ? false : null), created: new Date().toISOString() }];
         } else if (JSON.stringify(mein.entries || []) !== JSON.stringify(entries)) {
-          sessions = sessions.map(s => (s === mein ? { ...s, entries } : s));
+          sessions = sessions.map(s => (s === mein ? { ...s, entries, repCounts: stufenZu(entries, s.repCounts) } : s));
         }
       }
       // Markieren/entmarkieren (gleiches Schlüssel-Format wie native).
@@ -11727,7 +11733,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
       const war = s.entries || [];
       if (i < war.length) {
         const neu = fn(war, i), da = dataRef.current;
-        setData({ ...da, sessions: neu.length ? da.sessions.map(x => (x.id === s.id ? { ...x, entries: neu } : x)) : da.sessions.filter(x => x.id !== s.id) });
+        setData({ ...da, sessions: neu.length ? da.sessions.map(x => (x.id === s.id ? { ...x, entries: neu, repCounts: stufenZu(neu, x.repCounts) } : x)) : da.sessions.filter(x => x.id !== s.id) });
         return;
       }
       i -= war.length;
@@ -21549,10 +21555,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
   // Fällt ein Versuch weg oder wird er umgetippt, geht seine Stufe mit — sonst
   // erbte sie der nächste.
   useEffect(() => {
-    setRepCounts(a => {
-      const n = a.slice(0, entries.length).map((v, i) => (entries[i] === 'success' ? v : 0));
-      return n.length === a.length && n.every((v, i) => v === a[i]) ? a : n;
-    });
+    setRepCounts(a => (a.length ? stufenZu(entries, a) || [] : a));
   }, [entries]);
 
   const exercise = data.exercises.find(e => e.id === exerciseId);
@@ -21640,9 +21643,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
         withRope: exercise.has_rope_variant ? withRope : null,
         repCount: null,
         // Auf die Laenge von entries bringen — die DB erwartet beide gleich lang.
-        repCounts: repCounts.some(v => v > 0)
-          ? entries.map((_, i) => Number(repCounts[i] || 0))
-          : null,
+        repCounts: stufenZu(entries, repCounts),
         created: new Date().toISOString()   // Uhrzeit für Reihenfolge + Anzeige
       }]
     });

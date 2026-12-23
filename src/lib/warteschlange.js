@@ -41,6 +41,12 @@ export const versucheZusammen = (neu, dort, basis) => [
 /** Grundlage der Versuche eines Trainings, nicht die der Blöcke (eine Liste). */
 export const istVersuche = (basis) => Array.isArray(basis?.entries);
 export const versucheVon = (z) => ({ entries: z?.entries || [], rep_counts: z?.rep_counts || null });
+/** Die taktischen Stufen zu geänderten Versuchen: gleich viele, nur bei „geklappt“. null, wenn
+ *  keine übrig ist. Sonst erbte der nächste Versuch auf dem Platz die Stufe. */
+export const stufenZu = (entries, stufen) => {
+  const neu = (entries || []).map((e, i) => (e === 'success' ? Number(stufen?.[i] || 0) : 0));
+  return neu.some(Boolean) ? neu : null;
+};
 // Versuch und seine taktische Aufwertung gehören zusammen.
 const paare = (z) => (z.entries || []).map((e, i) => e + '|' + Number(z.rep_counts?.[i] || 0));
 const beginntMit = (lang, kurz) => kurz.every((v, i) => lang[i] === v);
@@ -67,9 +73,17 @@ export const aufsetzen = (da, { action, row, basis, bogen, gesendet }) => ({ ...
 export const gleicherWert = (a, b) => JSON.stringify(a === '' ? null : a ?? null) === JSON.stringify(b === '' ? null : b ?? null);
 /** Ein Training war im Fenster offen, die Liste kann inzwischen neuer sein: nur was dort
  *  geändert wurde, gilt. `vorher` = das Training beim Öffnen. */
-export const nurGeaendertes = (jetzt, vorher, neu) => ({ ...jetzt,
-  ...Object.fromEntries(Object.entries(neu).filter(([k, v]) => !gleicherWert(v, vorher[k]))),
-  entries: versucheZusammen(neu.entries || [], jetzt.entries || [], vorher.entries || []) });
+export const nurGeaendertes = (jetzt, vorher, neu) => {
+  // Versuch und Stufe als Paar, sonst rutschten die Stufen auf die Versuche der anderen Seite.
+  const p = (x) => paare({ entries: x.entries, rep_counts: x.repCounts });
+  const alle = versucheZusammen(p(neu), p(jetzt), p(vorher)).map(v => v.split('|'));
+  const stufen = alle.map(v => Number(v[1]));
+  return { ...jetzt,
+    ...Object.fromEntries(Object.entries(neu).filter(([k, v]) => !gleicherWert(v, vorher[k]))),
+    entries: alle.map(v => v[0]),
+    ...(stufen.some(Boolean) ? { repCounts: stufen }
+      : (jetzt.repCounts || []).some(Boolean) ? { repCounts: null } : 'repCounts' in jetzt ? { repCounts: jetzt.repCounts } : {}) };
+};
 
 // Zwei Block-Änderungen nacheinander: es gilt die erste Grundlage. Was die zweite
 // zurücknimmt, kommt aber dazu — es könnte schon am Server stehen und nur die Antwort
