@@ -11803,12 +11803,19 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   // zuverlässig (im Gegensatz zur asynchronen DB-/Cloud-Schreibung, die iOS beim
   // Suspendieren abbricht). Das ist Theresas „Zähler nach Schließen weg"-Fix.
   const bufKey = 'artcyc:plantap:' + (athleteId || 'me') + ':' + today;
-  const optimisticRef = useRef(null); // exId -> entries[]
-  if (optimisticRef.current === null) {
-    let init = {};
-    try { const raw = localStorage.getItem(bufKey); if (raw) init = JSON.parse(raw) || {}; } catch { /* egal */ }
-    optimisticRef.current = init;
-  }
+  // Mit und ohne Seil sind getrennte Trainings, wie auf dem iPhone. Bis
+  // 23.12.2026 galt je Übung nur ein Topf: wer mittags ohne Seil erfasst hatte
+  // und abends die Zeile „mit Seil" tippte, dem wurde das erste GELÖSCHT.
+  const logKey = (exId, rope) => exId + '|' + (rope ? 1 : 0);
+  const pufferLesen = () => {
+    let roh = {};
+    try { roh = JSON.parse(localStorage.getItem(bufKey) || '{}') || {}; } catch { /* egal */ }
+    // Heutige Tipps der alten Fassung stehen noch ohne Seil-Teil da.
+    return Object.fromEntries(Object.entries(roh).map(([k, v]) =>
+      [k.includes('|') ? k : logKey(k, (plan?.items || []).find(i => i.exerciseId === k)?.hasRope), v]));
+  };
+  const optimisticRef = useRef(null); // logKey -> entries[]
+  if (optimisticRef.current === null) optimisticRef.current = pufferLesen();
   const persistBuf = () => {
     try { localStorage.setItem(bufKey, JSON.stringify(optimisticRef.current)); } catch { /* egal */ }
   };
@@ -11820,8 +11827,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   // Puffer beim Athleten-/Tageswechsel neu laden; alte Tages-Puffer aufräumen
   // (sie wurden tagsüber bereits in die DB geschrieben → „Reset am Tagesende").
   useEffect(() => {
-    let init = {};
-    try { const raw = localStorage.getItem(bufKey); if (raw) init = JSON.parse(raw) || {}; } catch { /* egal */ }
+    const init = pufferLesen();
     optimisticRef.current = init;
     let initDone = {};
     try { const raw = localStorage.getItem(doneBufKey); if (raw) initDone = JSON.parse(raw) || {}; } catch { /* egal */ }
@@ -11841,28 +11847,20 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
 
   // Genau EINE Tages-Session pro Übung lesen (nicht über mehrere summieren —
   // das war Theresas Bug: Zahl schaukelte sich auf / war bei jedem Öffnen anders).
-  const todayEntries = (exId) => {
-    const s = (dataRef.current.sessions || []).find(x => x.exerciseId === exId && x.date === today);
-    return s ? (s.entries || []) : [];
-  };
-  const getEntries = (exId) => exId in optimisticRef.current ? optimisticRef.current[exId] : todayEntries(exId);
-  // Seil-Wahl kommt aus dem PLAN-Eintrag (im Editor festgelegt), NICHT im Logging
-  // umschaltbar — sonst ändert man es versehentlich. Default: mit Seil.
-  const ropeRef = useRef({});
-  const getRope = (ex) => {
-    if (!ex?.has_rope_variant) return null;
-    const it = (plan?.items || []).find(i => i.exerciseId === ex.id);
-    return it ? !!it.hasRope : true;
-  };
-
+  // Was aus einem Block-Durchlauf stammt, gehört nicht dem Plan.
+  const passt = (s, exId, rope) => s.exerciseId === exId && s.date === today && !s.blockRunId && !!s.withRope === !!rope;
+  const todayEntries = (exId, rope) =>
+    (dataRef.current.sessions || []).find(x => passt(x, exId, rope))?.entries || [];
+  const getEntries = (exId, rope) => optimisticRef.current[logKey(exId, rope)] || todayEntries(exId, rope);
   // Lenkerdrehung & Co.: zusätzlich zur Geklappt/Nicht-Wertung die erreichte Anzahl.
   const isRotation = (it, ex) => /drehung|fach/.test(((it?.label || '') + ' ' + (ex?.name || '')).toLowerCase());
-  const repKeyFor = (ex) => today + '|' + ex.id + '|' + (getRope(ex) ? 1 : 0);
-  const planRepCount = (ex) => (plan && ex) ? Number(plan.logged?.[repKeyFor(ex)]?.repCount || 0) : 0;
-  const setPlanRepCount = (ex, n) => {
+  // Die Seil-Wahl steht am PLAN-Eintrag (im Editor festgelegt) und gilt je Zeile.
+  const repKeyFor = (ex, rope) => today + '|' + logKey(ex.id, rope);
+  const planRepCount = (ex, rope) => (plan && ex) ? Number(plan.logged?.[repKeyFor(ex, rope)]?.repCount || 0) : 0;
+  const setPlanRepCount = (ex, rope, n) => {
     if (!plan || !ex) return;
     const logged = { ...(plan.logged || {}) };
-    logged[repKeyFor(ex)] = { ...(logged[repKeyFor(ex)] || {}), repCount: Math.max(0, n) };
+    logged[repKeyFor(ex, rope)] = { ...(logged[repKeyFor(ex, rope)] || {}), repCount: Math.max(0, n) };
     setData({ ...data, trainingPlans: (data.trainingPlans || []).map(p => p.id === plan.id ? { ...p, logged } : p) });
   };
 
@@ -11957,30 +11955,27 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
       const curPlan = (dataRef.current.trainingPlans || []).find(p => p.id === selectedId);
       let logged = curPlan ? { ...(curPlan.logged || {}) } : null;
       let logChanged = false;
-      for (const exId of Object.keys(optimisticRef.current)) {
-        const entries = optimisticRef.current[exId];
-        const todays = sessions.filter(s => s.exerciseId === exId && s.date === today);
+      for (const [topf, entries] of Object.entries(optimisticRef.current)) {
+        const [exId, seil] = topf.split('|');
+        const rope = seil === '1';
+        const ex = activeExercises.find(e => e.id === exId);
+        // Nur das ERSTE passende Training des Tages gehört dem Plan. Alles andere
+        // (anderes Seil, zweites Training, Block) bleibt unangetastet.
+        const mein = sessions.find(s => passt(s, exId, rope));
         if (entries.length === 0) {
-          // Alle heutigen Sessions dieser Übung entfernen.
-          if (todays.length) { sessions = sessions.filter(s => !(s.exerciseId === exId && s.date === today)); changed = true; }
-        } else if (todays.length >= 1) {
-          // EINE behalten (mit den aktuellen Einträgen), eventuelle Duplikate löschen.
-          const keepId = todays[0].id;
-          const ex = activeExercises.find(e => e.id === exId);
-          const rope = getRope(ex);
-          sessions = sessions
-            .filter(s => !(s.exerciseId === exId && s.date === today && s.id !== keepId))
-            .map(s => (s.exerciseId === exId && s.date === today) ? { ...s, entries, withRope: rope } : s);
-          changed = true;
+          if (mein) { sessions = sessions.filter(s => s !== mein); changed = true; }
+        } else if (mein) {
+          if (JSON.stringify(mein.entries || []) !== JSON.stringify(entries)) {
+            sessions = sessions.map(s => (s === mein ? { ...s, entries } : s));
+            changed = true;
+          }
         } else {
-          const ex = activeExercises.find(e => e.id === exId);
-          sessions = [...sessions, { id: uid(), date: today, athleteId, exerciseId: exId, exerciseName: ex?.name || '', entries, notes: null, withRope: getRope(ex), created: new Date().toISOString() }];
+          sessions = [...sessions, { id: uid(), date: today, athleteId, exerciseId: exId, exerciseName: ex?.name || '', entries, notes: null, withRope: rope || (ex?.has_rope_variant ? false : null), created: new Date().toISOString() }];
           changed = true;
         }
         // Markieren/entmarkieren (gleiches Schlüssel-Format wie native).
         if (logged) {
-          const ex = activeExercises.find(e => e.id === exId);
-          const key = today + '|' + exId + '|' + (getRope(ex) ? 1 : 0);
+          const key = today + '|' + topf;
           if (entries.length === 0) { if (key in logged) { delete logged[key]; logChanged = true; } }
           else if (!(key in logged)) { logged[key] = {}; logChanged = true; }
         }
@@ -12003,7 +11998,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
       const ex = it.loggable && it.exerciseId ? activeExercises.find(e => e.id === it.exerciseId) : null;
       if (ex) {
         const key = runKeyEx(ex.id, !!it.hasRope);
-        const all = getEntries(ex.id);
+        const all = getEntries(ex.id, it.hasRope);
         baseline[key] = all.length;
         const mine = all.slice(Math.min(runBase(key), all.length));
         total += mine.length;
@@ -12073,11 +12068,12 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   }, []);
 
   const logEntry = (it, exId, kind) => {
-    optimisticRef.current[exId] = [...getEntries(exId), kind];
+    const topf = logKey(exId, it.hasRope);
+    optimisticRef.current[topf] = [...getEntries(exId, it.hasRope), kind];
     persistBuf(); rerender(); scheduleFlush();
     const reps = Number(it.reps || 0);
     const usedUp = runBase(runKeyEx(exId, !!it.hasRope));
-    if (reps > 0 && optimisticRef.current[exId].length - usedUp === reps) {
+    if (reps > 0 && optimisticRef.current[topf].length - usedUp === reps) {
       const ex = activeExercises.find(e => e.id === exId);
       const title = (it.label || '').trim() || (ex ? localizedExerciseName(ex) : 'Übung');
       setCelebrate({ id: it.id, title, reps });
@@ -12085,24 +12081,24 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
     }
   };
   const undoEntry = (exId, rope) => {
-    const cur = getEntries(exId);
+    const cur = getEntries(exId, rope);
     if (cur.length <= runBase(runKeyEx(exId, rope))) return;
-    optimisticRef.current[exId] = cur.slice(0, -1);
+    optimisticRef.current[logKey(exId, rope)] = cur.slice(0, -1);
     persistBuf(); rerender(); scheduleFlush();
   };
   // Einzelnen Versuch umschalten — wie die nummerierten Chips im SessionEditor.
   // Bei 3-Kategorien-Übungen rotiert geklappt → nicht → dritte → geklappt.
-  const toggleEntryAt = (exId, idx, use3) => {
-    const cur = getEntries(exId).slice();
+  // `idx` zählt ab dem laufenden Durchgang, gespeichert wird ab dem ersten Versuch.
+  const toggleEntryAt = (exId, rope, nr, use3) => {
+    const cur = getEntries(exId, rope).slice();
+    const idx = nr + Math.min(runBase(runKeyEx(exId, rope)), cur.length);
     if (idx < 0 || idx >= cur.length) return;
     // Dieselbe Reihenfolge wie die Knöpfe daneben.
     const order = catFor(activeExercises.find(e => e.id === exId), use3 ? 3 : 2);
     cur[idx] = order[(order.indexOf(cur[idx]) + 1) % order.length];
-    optimisticRef.current[exId] = cur;
+    optimisticRef.current[logKey(exId, rope)] = cur;
     persistBuf(); rerender(); scheduleFlush();
   };
-  // Seil-Wahl für heute umschalten.
-  const setRope = (exId, val) => { ropeRef.current[exId] = val; rerender(); scheduleFlush(); };
 
   // Protokoll-Modus eines Eintrags setzen (Editor). 'check' = nur abhaken,
   // '2'/'3' = Geklappt/Nicht bzw. mit dritter Kategorie. Die echte (eigene)
@@ -12265,14 +12261,14 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
                 {plan.items.map((it, i) => {
                   const ex = it.loggable && it.exerciseId ? activeExercises.find(e => e.id === it.exerciseId) : null;
                   // Nur was seit dem letzten abgeschlossenen Durchgang dazukam.
-                  const allEntries = ex ? getEntries(ex.id) : [];
+                  const allEntries = ex ? getEntries(ex.id, it.hasRope) : [];
                   const entries = allEntries.slice(Math.min(ex ? runBase(runKeyEx(ex.id, !!it.hasRope)) : 0, allEntries.length));
                   const succ = entries.filter(e => e === 'success').length;
                   const fail = entries.filter(e => e === 'fail').length;
                   const third = entries.filter(e => e === 'third').length;
                   const use3 = ex && ex.category_mode === 3;
                   const thirdLbl = (ex && ex.third_label) || 'Dritte';
-                  const ropeOn = ex && ex.has_rope_variant ? getRope(ex) : null;
+                  const ropeOn = ex && ex.has_rope_variant ? !!it.hasRope : null;
                   const reps = Number(it.reps || 0);
                   const complete = ex && reps > 0 && entries.length >= reps;
                   return (
@@ -12359,10 +12355,10 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
                             <div className="mt-3 flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-100 rounded-xl px-3 py-2">
                               <span className="text-[13px] text-slate-600">{t('plan.turnsAchieved')}</span>
                               <div className="flex items-center gap-2">
-                                <button onClick={() => setPlanRepCount(ex, planRepCount(ex) - 1)}
+                                <button onClick={() => setPlanRepCount(ex, it.hasRope, planRepCount(ex, it.hasRope) - 1)}
                                   className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 text-lg leading-none active:scale-90">−</button>
-                                <span className="text-[15px] font-bold tabular-nums w-7 text-center text-slate-900 dark:text-white">{planRepCount(ex)}</span>
-                                <button onClick={() => setPlanRepCount(ex, planRepCount(ex) + 1)}
+                                <span className="text-[15px] font-bold tabular-nums w-7 text-center text-slate-900 dark:text-white">{planRepCount(ex, it.hasRope)}</span>
+                                <button onClick={() => setPlanRepCount(ex, it.hasRope, planRepCount(ex, it.hasRope) + 1)}
                                   className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 text-lg leading-none active:scale-90">+</button>
                               </div>
                             </div>
@@ -12371,7 +12367,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
                           {entries.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mt-3">
                               {entries.map((s, idx) => (
-                                <button key={idx} onClick={(ev) => { pressFeedback(ev, 'light'); toggleEntryAt(ex.id, idx, use3); }}
+                                <button key={idx} onClick={(ev) => { pressFeedback(ev, 'light'); toggleEntryAt(ex.id, it.hasRope, idx, use3); }}
                                   className={'w-9 h-9 rounded-lg font-bold text-white text-sm flex items-center justify-center active:scale-90 transition-transform ' +
                                     (s === 'success' ? 'bg-emerald-600' : s === 'third' ? 'bg-amber-500' : 'bg-rose-600')}>
                                   {idx + 1}
