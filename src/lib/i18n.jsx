@@ -22,7 +22,6 @@
 // =============================================================
 
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { setzeZahlSprache } from './zahl.js';
 
 // `label` (der deutsche Name der Sprache) stand hier bis 10.12.2026 und wurde
 // als Zusatz hinter den Eigennamen gesetzt — auf spanischer Oberfläche stand
@@ -1000,7 +999,7 @@ const dict = {
     'common.pts': 'Pkt',
     'stats.perRun': '{n}× gesamt',
     'stats.showEachRun': 'Jeden Wettkampf einzeln ({n})',
-    'stats.deductionNote': 'Ø Abzug je Übung: Ausführung (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0) und Schwierigkeit. Daneben die Erfolgsquote im Training.',
+    'stats.deductionNote': 'Ø Abzug je Übung: Ausführung (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0). Daneben die Erfolgsquote im Training.',
     'competition.scoreOnlyHint': 'Schnell ohne Einzelübungen erfassen',
     'competition.recordSheet': 'Wertungsbogen erfassen',
     'field.competitionNameRequired': 'Wettkampf-Name *',
@@ -2797,7 +2796,7 @@ const dict = {
     'common.pts': 'pts',
     'stats.perRun': '{n}× total',
     'stats.showEachRun': 'Each competition ({n})',
-    'stats.deductionNote': 'Average deduction per exercise: execution (x 0.2 · ~ 0.5 · | 1.0 · ○ 2.0) and difficulty. Next to it, the success rate in training.',
+    'stats.deductionNote': 'Average deduction per exercise: execution (x 0.2 · ~ 0.5 · | 1.0 · ○ 2.0). Next to it, the success rate in training.',
     'competition.scoreOnlyHint': 'Quick entry without individual exercises',
     'competition.recordSheet': 'Record score sheet',
     'field.competitionNameRequired': 'Competition name *',
@@ -4589,7 +4588,7 @@ const dict = {
     'common.pts': 'pts',
     'stats.perRun': '{n}× au total',
     'stats.showEachRun': 'Chaque compétition ({n})',
-    'stats.deductionNote': 'Déduction moyenne par exercice : exécution (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0) et difficulté. À côté, le taux de réussite à l’entraînement.',
+    'stats.deductionNote': 'Déduction moyenne par exercice : exécution (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0). À côté, le taux de réussite à l’entraînement.',
     'competition.scoreOnlyHint': 'Saisie rapide sans les exercices',
     'competition.recordSheet': 'Saisir une feuille de notation',
     'field.competitionNameRequired': 'Nom de la compétition *',
@@ -6381,7 +6380,7 @@ const dict = {
     'common.pts': 'pt',
     'stats.perRun': '{n}× in totale',
     'stats.showEachRun': 'Ogni gara ({n})',
-    'stats.deductionNote': 'Detrazione media per esercizio: esecuzione (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0) e difficoltà. Accanto, la percentuale di riuscita in allenamento.',
+    'stats.deductionNote': 'Detrazione media per esercizio: esecuzione (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0). Accanto, la percentuale di riuscita in allenamento.',
     'competition.scoreOnlyHint': 'Registrazione rapida senza i singoli esercizi',
     'competition.recordSheet': 'Registra foglio di valutazione',
     'field.competitionNameRequired': 'Nome della gara *',
@@ -8173,7 +8172,7 @@ const dict = {
     'common.pts': 'pts',
     'stats.perRun': '{n}× en total',
     'stats.showEachRun': 'Cada competición ({n})',
-    'stats.deductionNote': 'Deducción media por ejercicio: ejecución (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0) y dificultad. Al lado, el porcentaje de acierto en el entrenamiento.',
+    'stats.deductionNote': 'Deducción media por ejercicio: ejecución (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0). Al lado, el porcentaje de acierto en el entrenamiento.',
     'competition.scoreOnlyHint': 'Registro rápido sin los ejercicios',
     'competition.recordSheet': 'Registrar hoja de puntuación',
     'field.competitionNameRequired': 'Nombre de la competición *',
@@ -9588,7 +9587,7 @@ const dict = {
     'common.pts': 'b.',
     'stats.perRun': 'celkem {n}×',
     'stats.showEachRun': 'Každý závod ({n})',
-    'stats.deductionNote': 'Průměrná srážka na cvik: provedení (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0) a obtížnost. Vedle je úspěšnost v tréninku.',
+    'stats.deductionNote': 'Průměrná srážka na cvik: provedení (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0). Vedle je úspěšnost v tréninku.',
     'common.ptsShort': 'b.',
     'common.readOnlyView': 'Zobrazení jen pro čtení',
     'common.readingFile': 'Soubor se načítá …',
@@ -11341,7 +11340,7 @@ const dict = {
     'common.pts': 'p.',
     'stats.perRun': 'összesen {n}×',
     'stats.showEachRun': 'Minden verseny ({n})',
-    'stats.deductionNote': 'Átlagos levonás gyakorlatonként: kivitelezés (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0) és nehézség. Mellette a sikerarány edzésen.',
+    'stats.deductionNote': 'Átlagos levonás gyakorlatonként: kivitelezés (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0). Mellette a sikerarány edzésen.',
     'common.ptsShort': 'p.',
     'common.readOnlyView': 'Csak olvasható nézet',
     'common.readingFile': 'A fájl beolvasása …',
@@ -13094,7 +13093,7 @@ const dict = {
     'common.pts': '点',
     'stats.perRun': '計{n}回',
     'stats.showEachRun': '大会ごと（{n}）',
-    'stats.deductionNote': '種目ごとの平均減点：実施（x 0.2 · ~ 0.5 · | 1.0 · ○ 2.0）と難度。横は練習での成功率です。',
+    'stats.deductionNote': '種目ごとの平均減点：実施（x 0.2 · ~ 0.5 · | 1.0 · ○ 2.0）。横は練習での成功率です。',
     'common.ptsShort': '点',
     'common.readOnlyView': '閲覧のみの表示',
     'common.readingFile': 'ファイルを読み込んでいます …',
@@ -14382,7 +14381,7 @@ export function I18nProvider({ children }) {
   });
 
   const lang = langPref === 'auto' ? detectBrowserLang() : langPref;
-  setzeZahlSprache(lang);   // vor den Kindern: sie schreiben ihre Zahlen beim selben Zeichnen
+
   setzeTextSprache(lang);
 
   useEffect(() => {

@@ -214,7 +214,6 @@ function zeichenVon(boegen, n, ex, i) {
 // Schwierigkeits-Histogramm. Platzhalter-Namen („Übung 12") werden über die Punktfolge
 // hergeleitet; Einträge ohne Nummer werden mit gleichnamigen MIT Nummer zusammengeführt
 // (sonst taucht dieselbe Übung doppelt auf).
-// Abzug heißt hier wie im Endergebnis: Ausführung und Schwierigkeit.
 export function calcDeductionRanking(programs, competitions, exercises, sessions) {
   const isPlaceholder = (n) => /^übung\s*\d+$/i.test((n || '').trim());
   const programMap = new Map((programs || []).map(p => [p.id, p]));
@@ -261,13 +260,13 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
       if (!nk) return;
       const key = uebungsNr(ex.code) || codeByName.get(nk) || nk;
       let s = acc.get(key);
-      if (!s) { s = { key, name, competitions: 0, cross: 0, wave: 0, bar: 0, circle: 0, schwPts: 0, schwPctHist: {}, series: [] }; acc.set(key, s); }
+      if (!s) { s = { key, name, competitions: 0, cross: 0, wave: 0, bar: 0, circle: 0, schwPctHist: {}, series: [] }; acc.set(key, s); }
       if (isPlaceholder(s.name) && !isPlaceholder(name)) s.name = name;
       // Über die Kampfgerichte MITTELN, nicht summieren: alle bewerten dieselbe Kür.
       const z = zeichenVon(boegen, n, ex, idx);
-      for (const k of ['cross', 'wave', 'bar', 'circle', 'schwPts']) s[k] += z.avg[k];
+      for (const k of ['cross', 'wave', 'bar', 'circle']) s[k] += z.avg[k];
       z.stufen.forEach(p => { s.schwPctHist[p] = (s.schwPctHist[p] || 0) + 1; });
-      dedThis.set(key, (dedThis.get(key) || 0) + abzugVon(z.avg));
+      dedThis.set(key, (dedThis.get(key) || 0) + calcExerciseDeduction(z.avg));
       if (!seen.has(key)) { s.competitions += 1; seen.add(key); }
     });
     for (const [key, ded] of dedThis) acc.get(key).series.push({ name: comp.name || 'Wettkampf', date: comp.date || '', ded });
@@ -290,7 +289,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
       s.series.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
       const ex = exByKey.get(s.key);
       const tr = ex ? bySessions.get(ex.id) : null;
-      return { ...s, avgDeduction: abzugVon(s) / s.competitions,
+      return { ...s, avgDeduction: calcExerciseDeduction(s) / s.competitions,
                trainingRate: tr && tr.total > 0 ? Math.round(tr.success / tr.total * 100) : null };
     })
     .filter(s => s.avgDeduction > 0)

@@ -15,18 +15,8 @@ export function runde(v, stellen = 2) {
 /** Mit fester Stellenzahl: „44.03". */
 export const fest = (v, stellen = 2) => runde(Number(v), stellen).toFixed(stellen);
 
-// Komma oder Punkt nach der Sprache der App: Englisch und Japanisch schreiben den Punkt.
-// Die Sprache setzt I18nProvider. Bewusst ohne Tausenderzeichen: Eingabefelder lesen sie nicht.
-let trenner = ',';
-export const setzeZahlSprache = (lang) => { trenner = lang === 'en' || lang === 'ja' ? '.' : ','; };
-export const zahlTrenner = () => trenner;
-
-/** Zahl für den Bildschirm mit fester Stellenzahl: „44,03", auf Englisch „44.03". Nie für
- *  Export, Schlüssel oder den Server; Eingaben verstehen beides. */
-export const zahlText = (v, stellen = 2) => fest(v, stellen).replace('.', trenner);
-
-/** Dieselbe Schreibweise mit so vielen Stellen, wie da sind: 47,2 oder 10. */
-export const zahlKurz = (v, stellen = 2) => String(runde(Number(v), stellen)).replace('.', trenner);
-
 /** Eine Anzahl, die durch das Mitteln halb sein kann: ganze Zahl ohne Komma, sonst eine Stelle. */
-export const anzahlText = (v) => zahlKurz(v, 1);
+export function anzahlText(v) {
+  const g = runde(Number(v), 1);
+  return Number.isInteger(g) ? String(g) : g.toFixed(1).replace('.', ',');
+}
