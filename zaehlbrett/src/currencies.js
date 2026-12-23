@@ -219,14 +219,15 @@ export function denomLabel(cur, d, isNote) {
 ///
 /// Die Zahlentastatur zeigt je nach Region des iPhones Komma oder Punkt (Schweiz,
 /// Großbritannien, USA). „150.50“ muss deshalb dasselbe sein wie „150,50“, aber
-/// „1.500“ bleibt eintausendfünfhundert.
+/// „1.500“ bleibt eintausendfünfhundert. Allein stehende oder mehrfache Zeichen
+/// zählen deshalb nur mit ein oder zwei Ziffern dahinter als Komma.
 export function parseMoney(cur, text) {
   const s = String(text).replace(/[^\d,.]/g, "");
   const at = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
   const after = s.length - at - 1;
   const mixed = s.includes(",") && s.includes(".");
   const once = s.indexOf(s[at]) === at;
-  const isDecimal = at >= 0 && (mixed || (once && (s[at] === "," || after !== 3)));
+  const isDecimal = at >= 0 && (mixed || (once && (s[at] === "," || after < 3)) || after === 1 || after === 2);
   const digits = (t) => t.replace(/\D/g, "");
   const n = parseFloat(isDecimal ? digits(s.slice(0, at)) + "." + digits(s.slice(at)) : digits(s));
   return Number.isFinite(n) ? Math.min(99999999, Math.max(0, Math.round(n * unit(cur)))) : 0;

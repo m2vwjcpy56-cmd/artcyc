@@ -12,6 +12,7 @@ import { buildCsv, buildText, buildPdf, csvFileName, shareFile, shareText, clean
 import {
   CURRENCIES, CURRENCY_CODES, getCurrency, entryCurrency, entryDenoms, formatMoney, denomName as curDenomName, denomLabel,
   parseMoney as curParseMoney, moneyText as curMoneyText,
+  plainMoney,
 } from "./currencies.js";
 
 // Eigenes kleines Plugin (MainViewController.swift): stellt das ganze Fenster
@@ -149,25 +150,49 @@ buildRows();
 // Solange sie offen ist, ist die Seite kleiner (MainViewController.swift). iOS
 // scrollt aber nicht mit, wenn man mit dem Pfeil über der Tastatur ins nächste
 // Feld springt, und die Speichern-Leiste zählt es nicht als Hindernis.
+// Schlimmer: Liegt das nächste Feld unter der Leiste, überspringt der Pfeil es,
+// und die Zahl landet in der falschen Zeile. Deshalb bleiben auch die Nachbarn frei.
+const bar = document.querySelector(".bar");
 function visibleArea() {
-  const bar = document.querySelector(".bar").getBoundingClientRect();
+  const box = bar.getBoundingClientRect();
+  const hint = $("toast").hidden ? Infinity : $("toast").getBoundingClientRect().top;
   return {
     top: parseFloat(getComputedStyle(document.body, "::before").height) || 0,
-    bottom: bar.height ? bar.top : window.innerHeight,
+    // Direkt nach dem Öffnen der Tastatur meldet iOS für die Leiste noch die alte
+    // Stelle. Sie klebt aber immer am unteren Rand.
+    bottom: Math.min(box.height ? box.top : Infinity, window.innerHeight - box.height, hint),
   };
 }
-function keepFieldVisible() {
+function keepFieldVisible(behavior) {
   const inp = document.activeElement;
   if (inp === $("set-float")) { inp.scrollIntoView({ block: "center" }); return; }
-  if (!inp || !inputs.includes(inp)) return;
-  const row = inp.closest(".row").getBoundingClientRect();
+  const i = inputs.indexOf(inp);
+  if (i < 0) return;
+  const box = (el) => el.closest(".row").getBoundingClientRect();
+  const row = box(inp);
   const { top, bottom } = visibleArea();
-  if (row.top >= top && row.bottom <= bottom) return;
+  if (box(inputs[i - 1] || inp).top >= top && box(inputs[i + 1] || inp).bottom <= bottom) return;
   // In die Mitte: so sieht man auch, was davor und danach kommt.
-  window.scrollBy({ top: (row.top + row.bottom - top - bottom) / 2, behavior: smooth() });
+  window.scrollBy({ top: (row.top + row.bottom - top - bottom) / 2, behavior });
 }
-document.addEventListener("focusin", () => requestAnimationFrame(keepFieldVisible));
-window.addEventListener("resize", keepFieldVisible);
+let moving;
+document.addEventListener("focusin", () => {
+  // Solange die Liste noch rollt, verdeckt die Leiste nichts: auch wer schnell auf
+  // den Pfeil tippt, überspringt so kein Feld.
+  bar.classList.add("see-through");
+  clearTimeout(moving);
+  moving = setTimeout(() => bar.classList.remove("see-through"), 600);
+  requestAnimationFrame(() => keepFieldVisible(smooth()));
+});
+// Die Tastatur geht auf oder zu. Hier ohne Bewegung: iOS stellt dabei selbst noch
+// die Scrollposition um und bricht ein sanftes Scrollen ab. Deshalb auch der
+// zweite Blick kurz danach.
+let settle;
+window.addEventListener("resize", () => {
+  keepFieldVisible("auto");
+  clearTimeout(settle);
+  settle = setTimeout(() => keepFieldVisible("auto"), 350);
+});
 
 function sumLine(el, count, cents) {
   el.textContent = count + " Stk · ";
@@ -480,11 +505,16 @@ function deleteEntries(ids, msg) {
   // alle. pendingDel vorher leeren, damit das Ende des alten Hinweises nichts
   // endgültig macht.
   const removed = (pendingDel ? pendingDel.removed : []).concat(now);
+  // Ob das Löschen auch für die anderen Geräte gilt, hat die Rückfrage gerade gesagt.
+  // Wer in den Sekunden danach den iCloud-Schalter umlegt, ändert daran nichts mehr.
+  // Ohne Abgleich gibt es keinen Grabstein: Er würde die Zählungen beim
+  // Wiedereinschalten sonst auch auf den anderen Geräten löschen.
+  const everywhere = (pendingDel ? pendingDel.everywhere : []).concat(settings.cloud ? now : []);
   pendingDel = null;
   closeToast();
   if (removed.length > now.length) msg = removed.length + " Zählungen gelöscht";
   history = history.filter((h) => !ids.has(h.id));
-  pendingDel = { removed };
+  pendingDel = { removed, everywhere };
   openId = null;
   renderHistory();
   renderSettings();
@@ -501,9 +531,7 @@ function deleteEntries(ids, msg) {
 
 function commitDelete() {
   if (!pendingDel) return;
-  // Ist der Abgleich ausgeschaltet, gilt das Löschen nur hier. Ein Grabstein würde
-  // die Zählungen sonst beim Wiedereinschalten auch auf den anderen Geräten löschen.
-  if (settings.cloud) pendingDel.removed.forEach((h) => { tombstones[h.id] = Math.max(Date.now(), h.at); });
+  pendingDel.everywhere.forEach((h) => { tombstones[h.id] = Math.max(Date.now(), h.at); });
   pendingDel = null;
   save(HIST_KEY, history);
   save(TOMB_KEY, tombstones);
@@ -681,13 +709,14 @@ function renderCloud() {
 }
 
 // Was unter den Einstellungen liegt, darf weder die Tab-Taste noch VoiceOver erreichen.
+// (inert kennt iOS erst ab 15.5, aria-hidden schon immer.)
 const behindSheet = document.querySelectorAll(".wrap, .bar");
 function openSettings() {
   renderSettings();
   $("settings").hidden = false;
   $("settings").scrollTop = 0;
   document.body.classList.add("sheet-open");
-  behindSheet.forEach((el) => { el.inert = true; });
+  behindSheet.forEach((el) => { el.inert = true; el.setAttribute("aria-hidden", "true"); });
   // Fokus aufs Blatt selbst (für VoiceOver), ohne sichtbaren Ring am Fertig-Knopf.
   $("settings").focus({ preventScroll: true });
 }
@@ -695,7 +724,7 @@ function closeSettings() {
   if (document.activeElement === $("set-float")) $("set-float").blur();
   $("settings").hidden = true;
   document.body.classList.remove("sheet-open");
-  behindSheet.forEach((el) => { el.inert = false; });
+  behindSheet.forEach((el) => { el.inert = false; el.removeAttribute("aria-hidden"); });
   $("btn-settings").focus({ preventScroll: true });
 }
 $("btn-settings").addEventListener("click", openSettings);
@@ -709,7 +738,12 @@ $("set-float").addEventListener("input", () => {
   saveSettings();
   update();
 });
-$("set-float").addEventListener("focus", () => $("set-float").select());
+// Beim Bearbeiten ohne Tausenderpunkt: aus „1.500“ und einer 0 mehr würde sonst
+// „1.5000“, und das liest niemand sicher richtig.
+$("set-float").addEventListener("focus", () => {
+  $("set-float").value = settings.float ? plainMoney(cur, settings.float) : "";
+  $("set-float").select();
+});
 const tidyFloat = () => { $("set-float").value = moneyText(settings.float); };
 $("set-float").addEventListener("blur", tidyFloat);
 $("set-float").addEventListener("change", tidyFloat);

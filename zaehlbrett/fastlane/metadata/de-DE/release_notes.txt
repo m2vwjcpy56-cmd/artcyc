@@ -9,4 +9,4 @@ Behoben:
 • Große Beträge passen auf kleine iPhones
 • Zuverlässigerer iCloud-Abgleich
 
-Wenn du mehrere Geräte nutzt, aktualisiere bitte alle: Ältere Versionen zeigen andere Währungen als Euro an.
+Wenn du mehrere Geräte nutzt, aktualisiere bitte alle: Ältere Versionen zeigen Beträge in anderen Währungen fälschlich mit €-Zeichen.

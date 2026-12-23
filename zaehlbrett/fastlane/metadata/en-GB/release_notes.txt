@@ -9,6 +9,6 @@ Fixed:
 • Large amounts fit on small iPhones
 • More reliable iCloud sync
 
-If you use several devices, please update all of them: older versions show other currencies as euros.
+If you use several devices, please update all of them: older versions wrongly show amounts in other currencies with a € sign.
 
 The app itself is in German.
