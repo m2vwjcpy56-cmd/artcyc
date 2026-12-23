@@ -14220,6 +14220,8 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   // Das Formular, wie es beim Öffnen stand. Beim Ändern geht nur hinaus, was davon abweicht:
   // Sonst war die Übung weg, sobald sie nicht in der eigenen Liste stand.
   const anfang = useRef(null);
+  const stand = { fehlerbild, handlung, datum, gruppe, fremd, geberName, dartfish, uebung, ratings };
+  const druckNeben = useRef(false);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -14282,7 +14284,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     setBusy(true); setErr('');
     const { data: { user } } = await angemeldet();
     const payload = feedbackFelder({
-      athlet, fehlerbild, handlung, datum, gruppe, fremd, geberName, dartfish, ratings,
+      ...stand, athlet,
       uebung: geblieben ? uebung : uebungDesSportlers(uebung, uebungenFuerFeedback(exercises, athlet)),
     }, user?.id);
     if (entry) {
@@ -14301,17 +14303,28 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     neueId.current = null;
     setBusy(false); onSaved();
   };
+  // Eingetipptes geht nie ohne Rückfrage verloren.
+  const schliessen = () => {
+    if (JSON.stringify(stand) === JSON.stringify(anfang.current) || confirm(t('competition.discardChanges'))) onClose();
+  };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="sticky top-0 bg-[var(--surface,#F2F2F7)]/95 backdrop-blur-xl px-4 py-3 flex items-center justify-between z-10">
-          <button onClick={onClose} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
-          <h3 className="font-semibold text-[17px]">{entry ? t('fb.edit') : t('fb.new')}</h3>
-          <button onClick={save} disabled={!canSave}
-            className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
-            {busy ? '…' : t('common.save')}
-          </button>
+    // Schließt nur, wenn der Druck auch daneben begann: Wer beim Markieren von Text aus dem
+    // Formular hinausrutscht, meint das nicht. Tipps in die Auswahlblätter zählen nicht.
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm"
+      onMouseDown={e => { druckNeben.current = e.target === e.currentTarget; }}
+      onClick={e => { if (e.target === e.currentTarget && druckNeben.current) schliessen(); }}>
+      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto">
+        <div className="sticky top-0 bg-[var(--surface,#F2F2F7)]/95 backdrop-blur-xl px-4 py-3 z-10">
+          <div className="flex items-center justify-between">
+            <button onClick={schliessen} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
+            <h3 className="font-semibold text-[17px]">{entry ? t('fb.edit') : t('fb.new')}</h3>
+            <button onClick={save} disabled={!canSave}
+              className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
+              {busy ? '…' : t('common.save')}
+            </button>
+          </div>
+          {err && <div role="alert" className="text-[13px] text-[#FF3B30] px-1 pt-2">✗ {err}</div>}
         </div>
 
         <div className="px-3 py-4 space-y-5">
@@ -14411,27 +14424,22 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
               </div>
             ))}
           </IOSList>
-
-          {err && <div className="text-[13px] text-[#FF3B30] px-4">✗ {err}</div>}
         </div>
       </div>
 
-      {/* Ein Tipp neben ein Auswahlblatt schließt nur das Blatt, nicht das Formular. */}
-      <div onClick={e => e.stopPropagation()}>
-        {athletWahl && (
-          <NamenWahl
-            titel={t('fb.forWhomPick')}
-            leute={athleten || []}
-            gewaehlt={athlet}
-            onWahl={id => { setAthlet(id); setAthletWahl(false); }}
-            onZu={() => setAthletWahl(false)} />
-        )}
-        {uebungWahl && (
-          <UebungsWahl athleteId={athlet || null} exercises={exercises}
-            onWahl={ex => { setUebung(ex); setUebungWahl(false); }}
-            onZu={() => setUebungWahl(false)} />
-        )}
-      </div>
+      {athletWahl && (
+        <NamenWahl
+          titel={t('fb.forWhomPick')}
+          leute={athleten || []}
+          gewaehlt={athlet}
+          onWahl={id => { setAthlet(id); setAthletWahl(false); }}
+          onZu={() => setAthletWahl(false)} />
+      )}
+      {uebungWahl && (
+        <UebungsWahl athleteId={athlet || null} exercises={exercises}
+          onWahl={ex => { setUebung(ex); setUebungWahl(false); }}
+          onZu={() => setUebungWahl(false)} />
+      )}
     </div>
   );
 }
