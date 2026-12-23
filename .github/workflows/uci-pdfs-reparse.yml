@@ -3,8 +3,9 @@ name: UCI-PDFs neu parsen (manuell)
 # Manuell anzustoßen, wenn die wöchentliche Check-Action (uci-rules-cron)
 # eine Hash-Änderung gemeldet hat. Lädt die PDFs runter, parst sie und
 # committet die aktualisierten docs/uci-exercises-<lang>-seed.sql-Files.
-# Der nächste Push auf main triggert dann den DB-Sync via dem
-# bestehenden deploy-edge-functions-Workflow.
+# In die Datenbank kommen sie NICHT von selbst: danach im Actions-Tab
+# „Deploy Supabase Edge Functions" von Hand starten und den Haken bei
+# uci_seeds setzen (seit 23.12.2026, Begründung dort).
 on:
   workflow_dispatch:
     inputs:

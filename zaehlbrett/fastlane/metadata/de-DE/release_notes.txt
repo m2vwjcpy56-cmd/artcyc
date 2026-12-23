@@ -1,1 +1,20 @@
-Erste Version: Scheine und Münzen zählen, Gesamtsumme sehen, Wechselgeld abziehen, Zählungen speichern und als PDF, Text oder Tabelle weitergeben. Vor dem Löschen fragt die App nach, danach lässt es sich noch kurz rückgängig machen. In den Einstellungen: iCloud-Abgleich, Vibration und Hell/Dunkel.
+Viel Neues für den Kassenabschluss:
+
+• Entnahme-Vorschlag: Zählbrett sagt dir, welche Scheine und Münzen du herausnimmst, damit genau dein Wechselgeld in der Kasse bleibt
+• Soll laut Kasse: Bareinnahmen vom Tagesabschluss eintragen und sofort sehen, ob zu viel oder zu wenig da ist
+• Name und Notiz für jede Zählung, auch im PDF
+• Gespeicherte Zählungen öffnen und ändern
+• Verlauf nach Monaten, mit der Summe deiner Einnahmen
+• Volle Münzrollen extra zählen (Einstellungen → Scheine und Münzen)
+• Scheine und Münzen ausblenden, die du nie hast
+• Andere Währungen: Schweizer Franken, Pfund, US-Dollar, Złoty, Kronen und Forint
+• Jetzt auch auf Englisch
+
+Außerdem behoben:
+• Beim Eintippen bleibt das Feld über der Tastatur sichtbar
+• „Rückgängig“ holt auch dann alles zurück, wenn du mehrere Zählungen kurz nacheinander löschst
+• Beim Wechselgeld gilt auch der Punkt als Komma, zum Beispiel 150.50
+• Große Beträge passen auf kleine iPhones
+• Zuverlässigerer iCloud-Abgleich
+
+Wenn du mehrere Geräte nutzt, aktualisiere bitte alle: Ältere Versionen zeigen Beträge in anderen Währungen fälschlich mit €-Zeichen.

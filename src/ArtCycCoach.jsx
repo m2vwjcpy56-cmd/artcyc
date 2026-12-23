@@ -28,7 +28,7 @@ import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mi
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
+import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
@@ -4899,7 +4899,8 @@ function useEdgeSwipeBack(onBack, enabled = true) {
     const THRESH = 72;   // nötige Wischdistanz nach rechts
     let sx = 0, sy = 0, tracking = false, fired = false;
     const ts = (e) => {
-      if (e.touches.length !== 1) { tracking = false; return; }
+      // Unter einem offenen Blatt geht nichts zurück: Sonst nimmt der Wisch das Getippte mit.
+      if (e.touches.length !== 1 || offeneOverlays > 0) { tracking = false; return; }
       const t = e.touches[0];
       if (t.clientX > EDGE) { tracking = false; return; }
       sx = t.clientX; sy = t.clientY; tracking = true; fired = false;
@@ -5206,6 +5207,8 @@ function hintergrundFreigeben() {
  * Vordergrund habe. Das ist an vielen Punkten im System so." — Beides hängt
  * an derselben Bedingung („ein Overlay ist offen"), deshalb an derselben
  * Stelle: sonst laufen die zwei Listen auseinander.
+ *
+ * Gibt `schliessen` false zurück, bleibt das Overlay offen (Rückfrage verneint).
  */
 function useZurueckSchliesst(offen, schliessen) {
   useEffect(() => {
@@ -5249,7 +5252,12 @@ function useZurueckSchliesst(offen, schliessen) {
       const oben = obersteMarke();
       if (oben === marke || overlayVerwaist.has(oben)) return;
       eigenerEintrag = false;
-      zuRef.current();
+      if (zuRef.current() !== false) return;
+      // Bleibt offen: Der Eintrag ist verbraucht, das nächste Zurück braucht wieder einen.
+      try {
+        window.history.pushState({ artcycOverlay: marke }, '', window.location.href);
+        eigenerEintrag = true;
+      } catch { /* egal */ }
     };
     window.addEventListener('popstate', zurueck);
     return () => {
@@ -6059,7 +6067,8 @@ export default function App() {
       } else if (!error && localData) {
         snapshotAendern({ anlegen: true });   // Server leer, hier liegt etwas: hochladen
       }
-      if (chosen) setActiveDb(chosen.uci_custom);
+      // Leer hieße: zurück auf den eingebauten Katalog. Der aus der Datenbank ist besser.
+      if (chosen?.uci_custom?.length) setActiveDb(chosen.uci_custom);
       setLoading(false);
 
       // Auto-Migration (Hintergrund): alle Nutzer tabellen-first, ohne manuellen
@@ -6511,7 +6520,7 @@ export default function App() {
       setSaveError(t('save.otherAthlete'));
       return false;
     }
-    setActiveDb(next.uci_custom);
+    if (next.uci_custom?.length) setActiveDb(next.uci_custom);   // siehe Start: nie mit leerer Liste
 
     // Neues Konto. Gibt es am Server schon einen Stand (das Laden war nur
     // gescheitert), gewinnt der.
@@ -6804,6 +6813,8 @@ export default function App() {
   const istReinerTrainer = athletesGeladen && isCoach && !myAthleteId;
   // Mindestens eine Liste stammt noch aus dem Vorrat, auch im WLAN ohne Internet.
   const alterStand = Object.keys(abrufe.current).some(k => k.startsWith('vorrat:') && !geladen[k.slice(7)]);
+  // Für die Feedback-Seite: Wer ich bin, steht erst fest, wenn die Sportlerliste da ist.
+  const sportlerStand = athletesGeladen ? 'da' : athletesGeladen === false ? 'fehler' : 'laedt';
   // Export ist jetzt eine Sektion innerhalb der Einstellungen, nicht mehr im Nav.
   // `desktopOnly` heißt: nur in der Seitenleiste. Die Mobil-Leiste bleibt bei den
   // vier Tabs der nativen App — sonst wandern dort Einträge hinein, die es auf
@@ -6873,7 +6884,7 @@ export default function App() {
           {nav.find(n => n.id === view)?.label || ''}
         </h1>
       </header>
-      <TrainerOhneSportler onGruppen={() => setView('gruppen')} onSportler={() => setView('sportler')}
+      <TrainerOhneSportler onGruppen={(hat) => setView(hat ? 'rueckmeldungen' : 'gruppen')} onSportler={() => setView('sportler')}
         onAngelegt={refreshAthletes} />
     </div>
   );
@@ -6918,7 +6929,7 @@ export default function App() {
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
   else if (view === 'rueckmeldungen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
-    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} onAngelegt={refreshAthletes}
+    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} istAdmin={profile?.role === 'admin'} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
     fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')}
     offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   // 'gruppen' bleibt als Einstieg bestehen: aus den Einstellungen und aus
@@ -6926,7 +6937,7 @@ export default function App() {
   // zusammengelegten Punkt, mit dem Streifen auf der Gruppen-Seite.
   else if (view === 'gruppen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
-    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} onAngelegt={refreshAthletes}
+    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} istAdmin={profile?.role === 'admin'} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
     fremd={false} startWahl="verwalten" onBack={() => setView('einstellungen')} />;
   else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView} defaultName={[profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
   else if (view === 'kuer' || view === 'video') {
@@ -7439,6 +7450,14 @@ function AuthWheel() {
   );
 }
 
+// Der Rahmen steht bewusst außerhalb von EinladungAnnehmen: Darin wäre er bei jedem Buchstaben eine neue Komponente,
+// und der Cursor spränge aus dem Namensfeld.
+const EinladungRahmen = ({ children }) => (
+  <div className="min-h-dvh flex items-center justify-center p-4">
+    <div className="card-surface rounded-3xl w-full max-w-sm p-6 space-y-4">{children}</div>
+  </div>
+);
+
 // =============================================================
 // EINLADUNG ANNEHMEN — die Seite hinter dem Link aus der Mail.
 //
@@ -7457,6 +7476,8 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
   const { t } = useI18n();
   const [info, setInfo] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [profilFehler, setProfilFehler] = useState(false);
+  const [versuch, setVersuch] = useState(0);
   const [gewaehlt, setGewaehlt] = useState('');   // Athleten-ID oder '__neu'
   const [vorname, setVorname] = useState('');
   const [nachname, setNachname] = useState('');
@@ -7484,6 +7505,8 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
 
       const eigene = await fetchMyAthleteProfiles();
       if (abgebrochen) return;
+      setProfilFehler(!eigene);
+      if (!eigene) return;   // sonst legte „Annehmen“ ein zweites Profil an
       setProfile(eigene);
       // Nur vorbelegen, wenn es nichts zu entscheiden gibt. Bei mehreren
       // Profilen (eigener Eintrag, Zweier-Paar …) soll die Wahl bewusst fallen
@@ -7498,7 +7521,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
       setNachname(p?.last_name || '');
     })();
     return () => { abgebrochen = true; };
-  }, [token, gruppenCode]);
+  }, [token, gruppenCode, versuch]);
 
   // Ein Endzustand bleibt einer: den Token wegwerfen, sobald feststeht, dass
   // nichts mehr anzunehmen ist. Sonst steht die Seite bei JEDEM Aufruf wieder
@@ -7530,21 +7553,15 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
     setFertig(true);
   };
 
-  const Rahmen = ({ children }) => (
-    <div className="min-h-dvh flex items-center justify-center p-4">
-      <div className="card-surface rounded-3xl w-full max-w-sm p-6 space-y-4">{children}</div>
-    </div>
-  );
-
   if (!info) {
-    return <Rahmen><div className="flex items-center gap-2 text-[15px] text-[#8E8E93]">
+    return <EinladungRahmen><div className="flex items-center gap-2 text-[15px] text-[#8E8E93]">
       <Loader2 size={18} className="animate-spin" /> {t('common.loading')}
-    </div></Rahmen>;
+    </div></EinladungRahmen>;
   }
 
   if (fertig) {
     return (
-      <Rahmen>
+      <EinladungRahmen>
         <div className="w-12 h-12 rounded-full bg-[#34C759]/15 flex items-center justify-center">
           <Check size={26} className="text-[#34C759]" strokeWidth={2.6} />
         </div>
@@ -7555,7 +7572,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
           className="w-full py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px]">
           {t('invite.toGroup')}
         </button>
-      </Rahmen>
+      </EinladungRahmen>
     );
   }
 
@@ -7572,7 +7589,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
 
   if (problem) {
     return (
-      <Rahmen>
+      <EinladungRahmen>
         <div className="w-12 h-12 rounded-full bg-[#FF9500]/15 flex items-center justify-center">
           <AlertTriangle size={24} className="text-[#FF9500]" />
         </div>
@@ -7582,7 +7599,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
           className="w-full py-3 rounded-xl bg-[#78788014] font-medium text-[15px]">
           {t('invite.toApp')}
         </button>
-      </Rahmen>
+      </EinladungRahmen>
     );
   }
 
@@ -7591,7 +7608,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
     && session.user.email.toLowerCase() !== info.email.toLowerCase();
 
   return (
-    <Rahmen>
+    <EinladungRahmen>
       <div>
         <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">
           {t(gruppenCode ? 'group.linkTitle' : 'invite.title')}
@@ -7629,7 +7646,8 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
             {t('invite.chooseProfile')}
           </div>
           {profile === null ? (
-            <Loader2 size={16} className="animate-spin text-[#8E8E93]" />
+            profilFehler ? <LadeHinweis onNochmal={() => setVersuch(v => v + 1)} />
+              : <Loader2 size={16} className="animate-spin text-[#8E8E93]" />
           ) : (
             <>
               <select value={gewaehlt} onChange={e => setGewaehlt(e.target.value)}
@@ -7673,7 +7691,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
           {busy ? '…' : t('invite.accept')}
         </button>
       </div>
-    </Rahmen>
+    </EinladungRahmen>
   );
 }
 
@@ -9908,7 +9926,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
   useEffect(() => {
     if (!viewingAthleteId) { setFeedbackEntries([]); return undefined; }
     let cancelled = false;
-    fetchFeedback(viewingAthleteId).then(fb => { if (!cancelled) setFeedbackEntries(fb); });
+    fetchFeedback(viewingAthleteId).then(fb => { if (!cancelled) setFeedbackEntries(fb || []); });
     return () => { cancelled = true; };
   }, [viewingAthleteId]);
   const fbByBase = useMemo(() => {
@@ -14143,6 +14161,40 @@ const zeitraumText = (tage, t) => {
   return t('ov.recurringMonths', { n: monate });
 };
 
+/// Das Laden ist gescheitert. Dann steht das da und nicht „noch nichts vorhanden“. Kommt die
+/// Verbindung zurück, lädt es von selbst nach. `alt`: Darunter steht noch der letzte Stand.
+function LadeHinweis({ onNochmal, alt = false }) {
+  const { t } = useI18n();
+  const [laeuft, setLaeuft] = useState(false);
+  const nochmal = async () => {
+    if (laeuft) return;
+    setLaeuft(true);
+    await onNochmal();
+    setLaeuft(false);
+  };
+  const nochmalRef = useRef(nochmal);
+  nochmalRef.current = nochmal;
+  useEffect(() => {
+    const los = () => nochmalRef.current();
+    window.addEventListener('online', los);
+    return () => window.removeEventListener('online', los);
+  }, []);
+  return (
+    <div role="alert" className="card-surface rounded-2xl px-4 py-3 flex items-center gap-3">
+      <span className="flex-1 text-[14px] leading-snug">{t(alt ? 'load.old' : 'load.failed')}</span>
+      <button onClick={nochmal} disabled={laeuft}
+        className="shrink-0 text-[14px] font-semibold text-[#FF9500] active:opacity-60 disabled:opacity-60">
+        {laeuft ? t('common.loadingShort') : t('load.retry')}
+      </button>
+    </div>
+  );
+}
+
+const LadeKarte = () => {
+  const { t } = useI18n();
+  return <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('common.loadingShort')}</div>;
+};
+
 // Tag einer Rückmeldung: given_on, ersatzweise der Erfassungstag (Altdaten).
 const fbTag = (f) => (f.given_on || (f.created_at || '').slice(0, 10));
 // Örtlicher Tag, NICHT der UTC-Tag. `toISOString()` rechnet nach UTC um: in
@@ -14248,19 +14300,22 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   const [geber, setGeber] = useState('me');   // 'me' | 'other' | GESPEICHERT
   const [geberName, setGeberName] = useState('');
   const [dartfish, setDartfish] = useState('');
-  const [exRef, setExRef] = useState('');
-  const [exGewaehlt, setExGewaehlt] = useState(null);   // die Übung zu exRef, auch aus dem Reglement
-  const [exWahl, setExWahl] = useState(false);
+  const [uebung, setUebung] = useState('');   // { id, name, uci_code, base_code }, '' = ohne, oder GESPEICHERT
+  const [uebungWahl, setUebungWahl] = useState(false);
   const [ratings, setRatings] = useState({});
   const [notenOffen, setNotenOffen] = useState(false);
   const [gruppen, setGruppen] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  // Das Formular beim Öffnen. Beim Ändern geht nur hinaus, was davon abweicht.
+  // Das Formular, wie es beim Öffnen stand. Beim Ändern geht nur hinaus, was davon abweicht,
+  // und nur dann fragt das Schließen nach.
   const war = useRef(null);
   // Kennung einer neu angelegten Rückmeldung — bleibt über einen fehlgeschlagenen
   // Versuch hinweg stehen, damit der zweite Anlauf dieselbe Zeile trifft.
   const neueId = useRef(null);
+  const formular = { athlet, uebung, fehlerbild, handlung, datum, gruppe, geber, geberName, dartfish,
+    noten: Object.fromEntries(FB_RATINGS.map(r => [r.key, ratings[r.key] || 0])) };
+  const druckNeben = useRef(false);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -14268,8 +14323,8 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     // Zur Wahl stehen meine Gruppen, und die, die schon am Feedback steht.
     (async () => {
       const alle = await fetchGroups();
-      const meine = await fetchMyGroups(alle);
-      if (!ab) setGruppen(alle.filter(g => meine.includes(g) || g.id === entry?.group_id));
+      const meine = alle && await fetchMyGroups(alle);
+      if (!ab && meine) setGruppen(alle.filter(g => meine.includes(g) || g.id === entry?.group_id));
     })();
     return () => { ab = true; };
   }, [open, entry?.group_id]);
@@ -14291,61 +14346,80 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   }, [open, entry?.id, athleteId]);
 
   useEffect(() => {
-    if (entry) {
-      const f = formularAus(entry, FB_RATINGS.map(r => r.key), fbTag(entry), currentUserId());
-      war.current = f;
-      setFehlerbild(f.fehlerbild); setHandlung(f.handlung); setDatum(f.datum); setGruppe(f.gruppe);
-      setGeber(f.geber); setGeberName(f.geberName); setDartfish(f.dartfish); setExRef(f.uebung); setRatings(f.noten);
-      setNotenOffen(Object.values(f.noten).some(n => n > 0));
-    } else {
-      setFehlerbild(''); setHandlung(''); setDatum(heuteIso());
-      setGruppe(group?.id || ''); setGeber('me'); setGeberName('');
-      setDartfish(''); setExRef(exercise?.id || ''); setRatings({}); setNotenOffen(false);
-    }
-    setErr(''); setExGewaehlt(null); setExWahl(false);
+    const f = entry ? formularAus(entry, FB_RATINGS.map(r => r.key), fbTag(entry), currentUserId()) : {
+      athlet: '', uebung: exercise || '', fehlerbild: '', handlung: '', datum: heuteIso(), gruppe: group?.id || '',
+      geber: 'me', geberName: '', dartfish: '', noten: Object.fromEntries(FB_RATINGS.map(r => [r.key, 0])),
+    };
+    war.current = f;
+    setFehlerbild(f.fehlerbild); setHandlung(f.handlung); setDatum(f.datum); setGruppe(f.gruppe);
+    setGeber(f.geber); setGeberName(f.geberName); setDartfish(f.dartfish); setUebung(f.uebung);
+    setRatings(f.noten); setNotenOffen(Object.values(f.noten).some(n => n > 0));
+    setErr(''); setUebungWahl(false);
     neueId.current = null;
-  }, [entry, open, exercise?.id, group?.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry, open, exercise?.id, exercise?.name, group?.id]);
+
+  // Eingetipptes geht nie ohne Rückfrage verloren, auch nicht über die Zurück-Taste.
+  const schliessen = () => {
+    const ohneAthlet = (f) => JSON.stringify({ ...f, athlet: '' });
+    if (ohneAthlet(formular) !== ohneAthlet(war.current) && !confirm(t('competition.discardChanges'))) return false;
+    onClose();
+    return true;
+  };
+  useZurueckSchliesst(open, schliessen);
 
   if (!open) return null;
   const canSave = (fehlerbild.trim() || handlung.trim()) && !busy && !!athlet;
   const athletName = (athleten || []).find(a => a.id === athlet)?.name || '';
-  // Übung: fest vorgegeben (Aufruf aus der Übung) oder hier wählbar.
-  const waehlbar = uebungenFuerFeedback(exercises, athlet || null);
-  const wahl = (!entry && exercise) || (exRef && exRef !== GESPEICHERT ? uebungFuer(exGewaehlt, waehlbar) : null);
+  // Übung: beim Anlegen fest vorgegeben (Aufruf aus der Übung) oder hier wählbar.
+  const fest = !entry && exercise ? exercise : null;
   // Was am Feedback steht, auch wenn es in keiner Liste vorkommt.
-  const steht = entry ? fbUebung(entry, exercise ? [exercise] : (exercises || [])) : null;
-  const stehtText = (steht && (steht.name || (steht.code && `${t('prog.noShort')} ${steht.code}`)))
-    || (entry?.base_code && grunduebungName(entry.base_code)) || '—';
+  const steht = entry ? fbUebung(entry, [...(exercises || []), ...(exercise ? [exercise] : [])]) : null;
+  const uebungText = uebung === GESPEICHERT
+    ? ((steht && (steht.name || (steht.code && `${t('prog.noShort')} ${steht.code}`)))
+      || (entry?.base_code && grunduebungName(entry.base_code)) || '—')
+    : (uebung ? localizedExerciseName(uebung) : t('fb.noExercise'));
+  const uebungNummer = uebung === GESPEICHERT ? (steht?.name && steht.code) : uebung?.uci_code;
   const geberText = (entry && (namen[entry.given_by_user] || (entry.given_by || '').trim())) || '—';
 
   const save = async () => {
     if (!canSave) return;
     setBusy(true); setErr('');
-    const { data: { user } } = await supabase.auth.getUser();
-    const f = { athlet, uebung: exRef, fehlerbild, handlung, datum, gruppe, geber, geberName, dartfish,
-      noten: Object.fromEntries(FB_RATINGS.map(r => [r.key, ratings[r.key] || 0])) };
+    const { data: { user } } = await angemeldet();
+    const wahl = fest || (uebung && uebung !== GESPEICHERT ? uebungFuer(uebung, uebungenFuerFeedback(exercises, athlet)) : null);
     // Beim Anlegen trägt die Rückmeldung ihre Kennung von hier. Scheitert der
     // erste Versuch (Verbindung), legt ein zweiter Klick auf Speichern dieselbe
     // Zeile an statt einer zweiten.
     if (!entry && !neueId.current) neueId.current = uid();
-    const neu = entry ? geaendertesFeedback(entry, war.current, f, { uebung: wahl, ich: user?.id }) : null;
-    const res = !entry ? await addFeedback({ ...neuesFeedback(f, { uebung: wahl, ich: user?.id, heute: heuteIso() }), id: neueId.current })
+    const neu = entry ? geaendertesFeedback(entry, war.current, formular, { uebung: wahl, ich: user?.id }) : null;
+    const res = !entry ? await addFeedback({ ...neuesFeedback(formular, { uebung: wahl, ich: user?.id, heute: heuteIso() }), id: neueId.current })
       : Object.keys(neu).length ? await updateFeedback(entry.id, neu) : {};
-    if (res.error) { setErr(res.error.message || t('fb.saveFailed')); setBusy(false); return; }
+    if (res.error) {
+      // „nicht ändern oder löschen“ passt nur zu einem Feedback, das es schon gibt.
+      setErr(feedbackFehler(res.error, t, 'fb.saveFailed', entry ? undefined : 'fb.saveFailed'));
+      setBusy(false); return;
+    }
     neueId.current = null;
     setBusy(false); onSaved();
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="sticky top-0 bg-[var(--surface,#F2F2F7)]/95 backdrop-blur-xl px-4 py-3 flex items-center justify-between z-10">
-          <button onClick={onClose} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
-          <h3 className="font-semibold text-[17px]">{entry ? t('fb.edit') : t('fb.new')}</h3>
-          <button onClick={save} disabled={!canSave}
-            className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
-            {busy ? '…' : t('common.save')}
-          </button>
+    // Schließt nur, wenn der Druck auch daneben begann: Wer beim Markieren von Text aus dem
+    // Formular hinausrutscht, meint das nicht. Tipps in die Auswahlblätter zählen nicht.
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm"
+      onMouseDown={e => { druckNeben.current = e.target === e.currentTarget; }}
+      onClick={e => { if (e.target === e.currentTarget && druckNeben.current) schliessen(); }}>
+      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto">
+        <div className="sticky top-0 bg-[var(--surface,#F2F2F7)]/95 backdrop-blur-xl px-4 py-3 z-10">
+          <div className="flex items-center justify-between">
+            <button onClick={schliessen} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
+            <h3 className="font-semibold text-[17px]">{entry ? t('fb.edit') : t('fb.new')}</h3>
+            <button onClick={save} disabled={!canSave}
+              className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
+              {busy ? '…' : t('common.save')}
+            </button>
+          </div>
+          {err && <div role="alert" className="text-[13px] text-[#FF3B30] px-1 pt-2">✗ {err}</div>}
         </div>
 
         <div className="px-3 py-4 space-y-5">
@@ -14362,19 +14436,20 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
             </IOSList>
           )}
 
-          {!exercise && (
-            <IOSList header={t('log.exercise')} footer={t('fb.noExerciseFooter')}>
-              <button onClick={() => setExWahl(true)}
+          {fest ? (
+            <div className="text-[12px] text-[#8E8E93] px-4 -mb-2">{localizedExerciseName(fest) || `${t('prog.noShort')} ${fest.uci_code}`}</div>
+          ) : (
+            <IOSList header={t('log.exercise')} footer={uebung ? null : t('fb.noExerciseFooter')}>
+              <button onClick={() => setUebungWahl(true)}
                 className="w-full px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
-                <span className="flex-1 text-[15px]">
-                  {exRef === GESPEICHERT ? stehtText : wahl ? localizedExerciseName(wahl) : t('fb.noExercise')}
-                </span>
-                {wahl && wahl.uci_code && <span className="text-[12px] text-[#8E8E93]">{t('prog.noShort')} {wahl.uci_code}</span>}
-                <ChevronRight size={16} className="text-[#C7C7CC]" />
+                <span className={'flex-1 text-[15px] ' + (uebung ? '' : 'text-[#8E8E93]')}>{uebungText}</span>
+                {uebungNummer && (
+                  <span className="text-[12px] text-[#8E8E93] shrink-0">{t('prog.noShort')} {uebungNummer}</span>
+                )}
+                <ChevronRight size={16} className="text-[#C7C7CC] shrink-0" />
               </button>
             </IOSList>
           )}
-          {exercise && <div className="text-[12px] text-[#8E8E93] px-4 -mb-2">{entry ? stehtText : exercise.name}</div>}
 
           <IOSList header={'✗ ' + t('fb.problem')}>
             <div className="px-4 py-3">
@@ -14446,28 +14521,161 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
               </div>
             ))}
           </IOSList>
-
-          {err && <div className="text-[13px] text-[#FF3B30] px-4">✗ {err}</div>}
         </div>
       </div>
 
-      {/* Ein Tipp neben ein Auswahlblatt schließt nur das Blatt, nicht das Formular. */}
-      <div onClick={e => e.stopPropagation()}>
-        {athletWahl && (
-          <NamenWahl
-            titel={t('fb.forWhomPick')}
-            leute={athleten || []}
-            gewaehlt={athlet}
-            onWahl={id => { setAthlet(id); setAthletWahl(false); }}
-            onZu={() => setAthletWahl(false)} />
-        )}
-        <ExercisePickerSheet
-          open={exWahl}
-          title={t('log.exercise')}
-          exercises={waehlbar}
-          onOhne={() => { setExRef(''); setExGewaehlt(null); }}
-          onClose={() => setExWahl(false)}
-          onPick={(ex, ausRegeln) => { setExRef(ausRegeln ? 'nr:' + ex.uci_code : ex.id); setExGewaehlt(ex); }} />
+      {athletWahl && (
+        <NamenWahl
+          titel={t('fb.forWhomPick')}
+          leute={athleten || []}
+          gewaehlt={athlet}
+          onWahl={id => { setAthlet(id); setAthletWahl(false); }}
+          onZu={() => setAthletWahl(false)} />
+      )}
+      {uebungWahl && (
+        <UebungsWahl athleteId={athlet || null} exercises={exercises}
+          onWahl={ex => { setUebung(ex || ''); setUebungWahl(false); }}
+          onZu={() => setUebungWahl(false)} />
+      )}
+    </div>
+  );
+}
+
+/** Feedback nach Übung gebündelt, in der Reihenfolge der Einträge. Geschlüsselt wird über die
+ *  AUFGELÖSTE Übung, nicht über den gespeicherten Text: in den Altdaten stehen 68
+ *  Schreibweisen für ein paar Dutzend Übungen. */
+function feedbackNachUebung(eintraege, exercises) {
+  const buckets = new Map();
+  for (const f of eintraege) {
+    const u = fbUebung(f, exercises);
+    const code = ((u && u.code) || '').trim();
+    const name = ((u && u.name) || '').trim();
+    const key = code ? `nr:${code}` : (name ? `nm:${exerciseBaseKey(name)}` : '__ohne');
+    if (!buckets.has(key)) buckets.set(key, { key, name, code, eintraege: [] });
+    const b = buckets.get(key);
+    if (!b.name && name) b.name = name;     // den sprechendsten Titel behalten
+    if (!b.code && code) b.code = code;
+    b.eintraege.push(f);
+  }
+  return [...buckets.values()];
+}
+
+/** Die Übung eines Bündels, wie ein neues Feedback sie braucht, um daneben zu stehen. */
+function uebungAusBuendel(b, exercises, athleteId) {
+  if (b.key === '__ohne') return null;
+  const ex = uebungenFuerFeedback(exercises, athleteId).find(e => (b.code
+    ? (e.uci_code || '').trim() === b.code : b.eintraege.some(f => f.exercise_ref === e.id)));
+  const grund = new Set(b.eintraege.map(f => f.base_code).filter(Boolean));
+  return {
+    id: ex?.id || null, name: ex?.name || b.name, uci_code: b.code,
+    base_code: ex?.base_code || (grund.size === 1 ? [...grund][0] : null),
+  };
+}
+
+// Die Übung zu einem Feedback wählen: Grundübungen und Reglement, wie am iPhone. Bis
+// 23.12.2026 standen hier nur die eigenen Übungen, und wer eine Gruppe leitet, hat keine.
+// Oben steht, wozu dieser Sportler schon Feedback hat. Darum geht es meistens wieder.
+function UebungsWahl({ athleteId, exercises, onWahl, onZu }) {
+  const { t } = useI18n();
+  useZurueckSchliesst(true, onZu);
+  const kbInset = useKeyboardInset();
+  const [suche, setSuche] = useState('');
+  const [disziplin, setDisziplin] = useState('1er');
+  const [zuletzt, setZuletzt] = useState([]);
+  const [grund, setGrund] = useState(null);   // null = lädt noch
+  const [fehler, setFehler] = useState(false);
+  const laden = useCallback(async () => {
+    const [fb, g] = await Promise.all([fetchFeedback(athleteId), fetchBaseExercises()]);
+    if (fb) {
+      const seine = feedbackNachUebung(fb.filter(f => f.athlete_id === athleteId), exercises || [])
+        .map(b => uebungAusBuendel(b, exercises, athleteId)).filter(Boolean);
+      setZuletzt(seine);
+      const d = { 2: '2er', 4: '4er', 6: '6er' }[(seine.find(u => u.uci_code)?.uci_code || '')[0]];
+      if (d) setDisziplin(d);
+    }
+    if (g) setGrund(g);
+    setFehler(!fb || !g);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [athleteId]);
+  useEffect(() => { laden(); }, [laden]);
+
+  const q = suche.trim();
+  const passt = (name, nr) => !q || exerciseMatches(q, name, nr);
+  const schonDa = new Set(zuletzt.map(u => u.id).filter(Boolean));
+  const eigene = uebungenFuerFeedback(exercises, athleteId)
+    .filter(e => e.active !== false && !schonDa.has(e.id) && passt(e.name, e.uci_code));
+  // Gebräuchliche Namen mitsuchen: „Lenkerdrehung“ steht in keinem Reglement.
+  const grundTreffer = (grund || []).filter(b => (!b.discipline || b.discipline === disziplin)
+    && passt([b.name_de, b.name_en, b.name_fr, ...(b.aliases || [])].filter(Boolean).join(' '), ''));
+  const zeile = (u, key) => (
+    <button key={key} onClick={() => onWahl(u)}
+      className="w-full px-4 py-3 text-left flex items-center gap-3 active:opacity-60">
+      <span className="flex-1 min-w-0 text-[15px] truncate">{localizedExerciseName(u)}</span>
+      {u.uci_code && <span className="text-[12px] text-[#8E8E93] shrink-0">{t('prog.noShort')} {u.uci_code}</span>}
+    </button>
+  );
+  const zuletztTreffer = zuletzt.filter(u => passt(localizedExerciseName(u), u.uci_code));
+
+  return (
+    <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onZu}>
+      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md h-[85vh] flex flex-col"
+        style={kbInset > 0 ? { marginBottom: kbInset, height: 'calc(100dvh - ' + kbInset + 'px - 16px)' } : undefined}
+        onClick={e => e.stopPropagation()}>
+        <div className="px-4 py-3 flex items-center justify-between">
+          <h3 className="font-semibold text-[17px]">{t('log.exercise')}</h3>
+          <button onClick={onZu} className="p-1 text-[#8E8E93] active:opacity-60" aria-label={t('common.close')}>
+            <X size={20} />
+          </button>
+        </div>
+        <div className="px-4 pb-3 space-y-2.5">
+          <div className="rounded-2xl bg-black/5 dark:bg-white/10 px-3.5 flex items-center gap-2">
+            <Search size={16} className="text-[#8E8E93] shrink-0" />
+            <input value={suche} onChange={e => setSuche(e.target.value)} placeholder={t('fblink.searchPlaceholder')}
+              className="flex-1 min-w-0 bg-transparent py-2.5 text-[16px] outline-none placeholder:text-[#8E8E93]" />
+            {suche && (
+              <button onClick={() => setSuche('')} className="p-1 text-[#8E8E93] active:opacity-60"
+                aria-label={t('common.remove')}><X size={15} /></button>
+            )}
+          </div>
+          <div className="bg-[#E5E5EA]/70 rounded-xl p-0.5 flex">
+            {DISCIPLINES.map(d => (
+              <button key={d.id} onClick={() => setDisziplin(d.id)}
+                className={'flex-1 py-1.5 text-[13px] font-medium rounded-[10px] transition '
+                  + (disziplin === d.id ? 'ios-seg-active' : 'text-[#3C3C43]')}>{d.id}</button>
+            ))}
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto px-3 pb-6 space-y-5">
+          {fehler && <LadeHinweis onNochmal={laden} />}
+          {!q && (
+            <IOSList>
+              <button onClick={() => onWahl(null)} className="w-full px-4 py-3 text-left text-[15px] active:opacity-60">
+                {t('fb.noExercise')}
+              </button>
+            </IOSList>
+          )}
+          {zuletztTreffer.length > 0 && (
+            <IOSList header={t('fblink.recent')}>{zuletztTreffer.map((u, i) => zeile(u, 'z' + i))}</IOSList>
+          )}
+          {eigene.length > 0 && (
+            <IOSList header={t('fb.ownExercises')}>
+              {eigene.map(e => zeile({ id: e.id, name: e.name, uci_code: e.uci_code, base_code: e.base_code }, e.id))}
+            </IOSList>
+          )}
+          {grundTreffer.length > 0 && (
+            <IOSList header={t('reglement.baseSection')}>
+              {grundTreffer.map(b => zeile({ id: null, name: b.name_de || b.code, uci_code: '', base_code: b.code }, b.code))}
+            </IOSList>
+          )}
+          <div className="space-y-1.5">
+            <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] px-4 font-medium">{t('fb.fromRules')}</div>
+            {q.length < 2
+              ? <div className="px-4 text-[13px] text-[#8E8E93]">{t('fblink.searchHint')}</div>
+              : <UciPicker discipline={disziplin} suche={q}
+                  onSelect={e => onWahl({ id: null, name: e.n, uci_code: e.c, base_code: null })} />}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -14557,6 +14765,24 @@ function fbUebung(f, exercises = []) {
   return text ? { name: text, code } : null;
 }
 
+/** Was schiefging, in der Sprache der App statt als Meldung der Datenbank. `verboten`: was
+ *  dasteht, wenn die Datenbank es nicht zulässt. */
+function feedbackFehler(error, t, sonst, verboten = 'fb.notAllowed') {
+  if (['keine-zeile', '42501'].includes(error.code)) return t(verboten);
+  // „JWT expired“: Die Anmeldung gilt noch, ließ sich aber gerade nicht erneuern.
+  if (/fetch|network|load failed|timed? ?out|jwt expired/i.test(error.message || '')) return t('fb.offline');
+  if (error.code === 'abgemeldet' || /jwt/i.test(error.message || '')) return t('fb.signedOut');
+  return t(sonst);
+}
+
+/** Nach Rückfrage löschen. true, wenn das Feedback weg ist. */
+async function feedbackLoeschen(id, t) {
+  if (!confirm(t('feedback.deleteConfirm'))) return false;
+  const { error } = await deleteFeedback(id);
+  if (error) alert(feedbackFehler(error, t, 'fb.deleteFailed'));
+  return !error;
+}
+
 function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeUebung = true, zeigeDatum = true, sportler = null, zeigeGruppe = true, onEdit, onDelete }) {
   const { t } = useI18n();
   const tag = fbTag(f);
@@ -14617,18 +14843,20 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
           {noten.map(r => `${t(r.label)} ${f[r.key]}/4`).join(' · ')}
         </div>
       )}
-      <div className="flex items-center justify-between mt-2">
+      {(f.dartfish_url || onEdit || onDelete) && <div className="flex items-center justify-between mt-2">
         {f.dartfish_url
           ? <a href={f.dartfish_url} target="_blank" rel="noreferrer"
                className="text-[12px] text-[#007AFF] font-medium active:opacity-60">{t('feedback.video')} ↗</a>
           : <span />}
         <div className="flex gap-1">
           {onEdit && <button onClick={() => onEdit(f)}
+            aria-label={t('common.edit')}
             className="p-1.5 text-[#007AFF] active:bg-[#D1D1D6]/40 rounded-full"><Edit2 size={15} /></button>}
           {onDelete && <button onClick={() => onDelete(f.id)}
+            aria-label={t('common.delete')}
             className="p-1.5 text-[#FF3B30] active:bg-[#D1D1D6]/40 rounded-full"><Trash2 size={15} /></button>}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -14653,17 +14881,20 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
 /// springt oben zwischen den Leuten seiner Gruppe, ohne zurückzugehen.
 function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null,
                               mitglieder = [], onWechsel = null, fremd = false, onBack,
-                              offeneId = null, setOffeneId = null, nameFallback = null }) {
+                              offeneId = null, setOffeneId = null, nameFallback = null,
+                              nachladen = null, darfAendern = () => true }) {
   const { t, lang } = useI18n();
   // Wessen Feedback hier steht. Für den leeren Zustand das Wichtigste: wer
   // oben versehentlich ein Team ausgewählt hat, soll das sehen statt eine
   // Seite, die kaputt aussieht.
   const wessen = (mitglieder.find(m => m.athleteId === athleteId) || {}).name
     || titel || nameFallback || null;
-  const [alle, setAlle] = useState([]);
+  // Das Feedback und von WEM es ist: Beim Wechsel darf nie das des vorigen dastehen.
+  const [stand, setStand] = useState({ von: null, liste: [], fehler: false });
+  const alle = useMemo(() => (stand.von === athleteId ? stand.liste : []), [stand, athleteId]);
+  const loading = !!athleteId && stand.von !== athleteId;
   const [gruppen, setGruppen] = useState([]);
   const [namen, setNamen] = useState({});
-  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
@@ -14705,23 +14936,27 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     else setLokalOffen(wert ?? null);
   }, [setOffeneId, uebungOffen]);
 
+  const athletRef = useRef(athleteId);
+  athletRef.current = athleteId;
   const load = useCallback(async () => {
-    if (!athleteId) { setAlle([]); setLoading(false); return; }
-    setLoading(true);
+    if (!athleteId) return;
     const fb = await fetchFeedback(athleteId);
+    if (athletRef.current !== athleteId) return;   // inzwischen ist jemand anderes gewählt
     // Auf athlete_id gefiltert kommt es schon aus der Abfrage — zur Sicherheit
     // trotzdem hier noch einmal: ein Leiter darf fremde Zeilen lesen.
-    setAlle((fb || []).filter(f => f.athlete_id === athleteId));
-    setLoading(false);
+    setStand(v => ({
+      von: athleteId, fehler: !fb,
+      liste: fb ? fb.filter(f => f.athlete_id === athleteId) : (v.von === athleteId ? v.liste : []),
+    }));
   }, [athleteId]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     let ab = false;
     fetchGroups().then(g => { if (!ab) setGruppen(g || []); });
     fetchProfiles().then(ps => {
-      if (ab) return;
+      if (ab || !ps) return;
       const m = {};
-      for (const pr of (ps || [])) m[pr.id] = [pr.display_name, pr.last_name].filter(Boolean).join(' ');
+      for (const pr of ps) m[pr.id] = [pr.display_name, pr.last_name].filter(Boolean).join(' ');
       setNamen(m);
     });
     return () => { ab = true; };
@@ -14742,27 +14977,13 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
   }, [treffer]);
 
-  /// Nach Übung gruppiert. Geschlüsselt wird über die AUFGELÖSTE Übung, nicht
-  /// über den gespeicherten Text: in den Altdaten stehen 68 Schreibweisen für
-  /// ein paar Dutzend Übungen.
+  /// Nach Übung gruppiert.
   // Bewusst über ALLE Zeilen, nicht über die Suchtreffer: Die Übungsliste ist
   // jetzt die Seite selbst. Eine Suche darf sie nicht zusammenschrumpfen —
   // gesucht wird flach (siehe unten), und wer eine Übung offen hat, soll dort
   // ihre ganze Geschichte sehen, nicht einen Ausschnitt.
   const bloecke = useMemo(() => {
-    const buckets = new Map();
-    for (const f of alle) {
-      const u = fbUebung(f, exercises);
-      const code = ((u && u.code) || '').trim();
-      const name = ((u && u.name) || '').trim();
-      const key = code ? `nr:${code}` : (name ? `nm:${exerciseBaseKey(name)}` : '__ohne');
-      if (!buckets.has(key)) buckets.set(key, { key, name, code, eintraege: [] });
-      const b = buckets.get(key);
-      if (!b.name && name) b.name = name;     // den sprechendsten Titel behalten
-      if (!b.code && code) b.code = code;
-      b.eintraege.push(f);
-    }
-    const liste = [...buckets.values()].map(b => {
+    const liste = feedbackNachUebung(alle, exercises).map(b => {
       let summe = 0, anzahl = 0;
       const noten = [];
       for (const r of FB_RATINGS) {
@@ -14821,7 +15042,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     if (!bereich) { setGesehenBis(null); return undefined; }
     let ab = false;
     fetchFeedbackSeen([bereich]).then(m => {
-      if (ab) return;
+      if (ab || !m) return;
       const stand = m[bereich] || null;
       setGesehenBis(stand);
       // Beim ERSTEN Besuch gibt es keinen Merker. Dann wird er still auf
@@ -14865,11 +15086,18 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   }, [chronik]);
 
   const del = async (id) => {
-    if (!confirm(t('feedback.deleteConfirm'))) return;
-    await deleteFeedback(id); load();
+    if (await feedbackLoeschen(id, t)) load();
   };
+  // Stift und Papierkorb nur, wo die Datenbank es auch zulässt.
+  const knoepfe = (f) => (darfAendern(f) ? {
+    onEdit: (x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }, onDelete: del,
+  } : {});
   const tagText = (k) => (k === heuteIso() ? t('date.today')
     : k === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(k));
+
+  const hinweis = (athleteId && !loading && stand.fehler) || nachladen
+    ? <LadeHinweis alt={alle.length > 0} onNochmal={() => Promise.all([load(), nachladen && nachladen()])} />
+    : null;
 
   // Die offene Übung wird über ihren Schlüssel GESUCHT, nicht gespeichert:
   // So steht sie nach jeder Änderung (neue Rückmeldung, gelöschte Zeile)
@@ -14909,13 +15137,9 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // ---------------------------------------------------------------
   if (offeneUebung) {
     const b = offeneUebung;
-    // Die passende Übungszeile für den Editor, damit „Neu" hier schon die
-    // richtige Übung trägt — sonst tippt man sie zum zweiten Mal.
-    // Steht sie nicht in seiner Liste, gehen Name und Nummer mit wie bei den alten Zeilen.
-    const exZeile = b.code
-      ? uebungenFuerFeedback(exercises, athleteId).find(e => (e.uci_code || '').trim() === b.code)
-        || (b.name ? { id: null, name: b.name, uci_code: b.code } : null)
-      : null;
+    // Die Übung dieser Seite für den Editor, damit „Neu" hier schon die richtige
+    // trägt — auch wenn es sie nur als Name am Feedback gibt.
+    const exZeile = uebungAusBuendel(b, exercises, athleteId);
     return (
       <div className="space-y-5">
         <header className="pt-2 px-1">
@@ -14923,8 +15147,10 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
             <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('fb.title')}
           </button>
-          <div className="flex items-end justify-between gap-3">
-            <h1 className="text-[28px] font-bold tracking-tight leading-tight">{b.titel}</h1>
+          {/* So breit wie das längste Wort: Nur wenn das nicht neben den Knopf passt, rutscht
+              der Knopf darunter. Vorher schoben lange Namen ihn aus dem Bild. */}
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h1 className="w-min grow min-w-0 break-words text-[28px] font-bold tracking-tight leading-tight">{b.titel}</h1>
             {athleteId && (
               <button onClick={() => { setEditEntry(null); setEditorExercise(exZeile); setEditorOpen(true); }}
                 className="px-3.5 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold flex items-center gap-1 active:scale-95 transition shrink-0 mb-0.5">
@@ -14946,6 +15172,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           </div>
         </header>
 
+        {hinweis}
+
         {b.noten.length > 0 && (
           <div className="card-surface rounded-2xl px-4 py-3 text-[13px] text-[#8E8E93]">
             {b.noten.map(n => `${n.label} Ø ${zahlText(n.wert, 1)}`).join(' · ')}
@@ -14957,7 +15185,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             {liste.map(f => (
               <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
                 zeigeDatum={false} zeigeUebung={false}
-                onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }} onDelete={del} />
+                {...knoepfe(f)} />
             ))}
           </IOSList>
         ))}
@@ -14972,7 +15200,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             {grundEintraege.map(f => (
               <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
                 zeigeUebung={false}
-                onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }} onDelete={del} />
+                {...knoepfe(f)} />
             ))}
           </IOSList>
         )}
@@ -14992,7 +15220,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
           </button>
         )}
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           {/* Der Sportler-Wechsel sitzt in der Überschrift, nicht in einer
               Leiste darüber: So bleibt der Platz für Inhalt. Bei fünfzehn
               Leuten im Kader hiess das vorher fünfzehnmal Zurück. */}
@@ -15004,14 +15232,14 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
               überall sonst — mit Suche, sobald es viele Namen sind. */}
           {mitglieder.length > 1 && onWechsel ? (
             <button onClick={() => setWechselOffen(true)}
-              className="flex items-center gap-1.5 -ml-0.5 max-w-full artcyc-tipp text-left">
-              <span className="text-[34px] font-bold tracking-tight leading-none truncate">
+              className="w-min grow min-w-0 flex items-center gap-1.5 -ml-0.5 artcyc-tipp text-left">
+              <span className="min-w-0 break-words text-[34px] font-bold tracking-tight leading-none">
                 {mitglieder.find(m => m.athleteId === athleteId)?.name || titel || t('fb.title')}
               </span>
               <ChevronDown size={22} strokeWidth={2.6} className="text-[#8E8E93] shrink-0 mt-1" />
             </button>
           ) : (
-            <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel || t('fb.title')}</h1>
+            <h1 className="w-min grow min-w-0 break-words text-[34px] font-bold tracking-tight leading-none">{titel || t('fb.title')}</h1>
           )}
           {athleteId && (
             // Dieselbe orange Pille wie „Erfassen" im Training und im
@@ -15025,6 +15253,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           )}
         </div>
       </header>
+
+      {hinweis}
 
       {/* Nur wenn es wirklich einen Fund gibt. Eine Box, die „kein Muster
           erkennbar" schreibt, ist keine Information — sie nimmt nur Platz
@@ -15083,7 +15313,9 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         className="w-full card-surface rounded-2xl px-4 py-2.5 text-[15px] outline-none placeholder:text-[#C7C7CC]" />
 
       {loading ? (
-        <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('common.loadingShort')}</div>
+        <LadeKarte />
+      ) : stand.fehler && alle.length === 0 ? (
+        null   // der Hinweis oben sagt es; „noch kein Feedback“ wäre geraten
       ) : suche ? (
         // Beim Suchen zählt der Satz, nicht die Übung: Wer „Lenker" tippt,
         // will die Zeile sehen, in der das steht — nicht erst eine Übung
@@ -15094,7 +15326,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           <IOSList key={k} header={tagText(k)}>
             {liste.map(f => (
               <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises} zeigeDatum={false}
-                onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }} onDelete={del} />
+                {...knoepfe(f)} />
             ))}
           </IOSList>
         ))
@@ -15176,9 +15408,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             <IOSList key={k} header={tagText(k)}>
               {liste.map(f => (
                 <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
-                  zeigeDatum={false}
-                  onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }}
-                  onDelete={del} />
+                  zeigeDatum={false} {...knoepfe(f)} />
               ))}
             </IOSList>
           ))}
@@ -15246,6 +15476,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 function NamenZuordnen({ onBack }) {
   const { t, lang } = useI18n();
   const [namen, setNamen] = useState(null);     // null = lädt
+  const [ladeFehler, setLadeFehler] = useState(false);
   const [i, setI] = useState(0);
   const [vorschlaege, setVorschlaege] = useState(null);
   const [beispiele, setBeispiele] = useState(null);
@@ -15267,7 +15498,9 @@ function NamenZuordnen({ onBack }) {
   const [autoFertig, setAutoFertig] = useState(null);
 
   const laden = useCallback(async () => {
-    setNamen(await fetchOpenExerciseNames());
+    const offene = await fetchOpenExerciseNames();
+    setLadeFehler(!offene);
+    if (offene) setNamen(offene);
     setEindeutige(await fetchEindeutigeZuordnungen());
   }, []);
   useEffect(() => { laden(); }, [laden]);
@@ -15341,9 +15574,7 @@ function NamenZuordnen({ onBack }) {
     v.punkte != null ? `${zahlKurz(v.punkte)} ${t('common.points')}` : '',
   ].filter(Boolean).join(' · ');
 
-  if (namen === null) {
-    return <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">…</div>;
-  }
+  if (namen === null) return ladeFehler ? <LadeHinweis onNochmal={laden} /> : <LadeKarte />;
 
   const fertig = !aktuell;
   const anteil = namen.length ? Math.round((i / namen.length) * 100) : 100;
@@ -15756,14 +15987,16 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
   // Gruppen schon geladen) und auf den vier Sportler-Seiten (dort nicht).
   // Statt die Liste durch den halben Dispatcher zu reichen, holt sie sie
   // selbst, wenn sie keine bekommt.
-  const [selbstGeladen, setSelbstGeladen] = useState([]);
+  const [selbstGeladen, setSelbstGeladen] = useState(null);
   useEffect(() => {
     if (gruppen) return;
     let ab = false;
     fetchMyGroups().then(g => { if (!ab) setSelbstGeladen(g); });
     return () => { ab = true; };
   }, [gruppen]);
-  const hatGruppen = (gruppen || selbstGeladen).length > 0;
+  // null, solange es niemand weiß: dann steht dort nur „Gruppen“, das stimmt immer.
+  const bekannt = gruppen || selbstGeladen;
+  const hatGruppen = bekannt ? bekannt.length > 0 : null;
   // Seit 17.12. der erste Weg: Wer selbst fährt, braucht dafür kein zweites
   // Konto mehr — die Rolle ist kein Entweder-oder (siehe `RollenAbschnitt`).
   const [selbstBusy, setSelbstBusy] = useState(false);
@@ -15776,13 +16009,17 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
     if (onAngelegt) await onAngelegt();
     setSelbstBusy(false);
   };
+  const zuGruppen = { id: 'g', icon: Users,
+    titel: t(hatGruppen === null ? 'group.title' : hatGruppen ? 'fb.coachOpenGroups' : 'fb.coachNewGroup'),
+    text: hatGruppen === null ? '' : t(hatGruppen ? 'fb.coachOpenGroupsHint' : 'fb.coachNewGroupHint'),
+    tun: () => onGruppen(hatGruppen) };
+  // Wer schon Gruppen hat, will zu seinen Leuten: Der Weg steht dann oben. „Ich
+  // fahre selbst" legt ein Sportlerprofil an und gehört dort nicht an erste Stelle.
   const wege = [
+    hatGruppen !== false && zuGruppen,
     { id: 's', icon: User, titel: t('fb.coachSelfAthlete'), text: t('fb.coachSelfAthleteHint'), tun: ichFahreSelbst },
     onSportler && { id: 'a', icon: UserPlus, titel: t('fb.coachAddAthlete'), text: t('fb.coachAddAthleteHint'), tun: onSportler },
-    { id: 'g', icon: Users,
-      titel: hatGruppen ? t('fb.coachOpenGroups') : t('fb.coachNewGroup'),
-      text: hatGruppen ? t('fb.coachOpenGroupsHint') : t('fb.coachNewGroupHint'),
-      tun: onGruppen },
+    hatGruppen === false && zuGruppen,
   ].filter(Boolean);
   return (
     <div className="card-surface rounded-2xl p-4 space-y-3">
@@ -15793,7 +16030,7 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
             falsch, und der Satz soll ihn ja genau dorthin schicken, wo seine
             Rückmeldungen stehen. */}
         <div className="text-[14px] text-[#8E8E93] leading-snug mt-0.5">
-          {t(hatGruppen ? 'fb.coachNoneTextGroups' : 'fb.coachNoneText')}
+          {t(hatGruppen === false ? 'fb.coachNoneText' : 'fb.coachNoneTextGroups')}
         </div>
       </div>
       {wege.map(w => (
@@ -15827,28 +16064,54 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
 function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
                         athleteId = null, fremd = false, onBack,
                         meineSportler = [], onWaehleSportler = null, setView = null,
-                        istTrainer = false, onAngelegt = null,
+                        istTrainer = false, onAngelegt = null, sportlerStand = 'da',
+                        istAdmin = false,
                         startWahl = 'eigene', offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
-  const [gruppen, setGruppen] = useState([]);
+  const [gruppen, setGruppen] = useState(null);   // null = noch nie geladen
+  const [ladeFehler, setLadeFehler] = useState(false);
   // 'eigene' | 'verwalten' | Gruppen-Id
   const [wahl, setWahl] = useState(startWahl);
   const [offeneNamen, setOffeneNamen] = useState(0);
   const [zuordnen, setZuordnen] = useState(false);
 
-  useEffect(() => {
-    let ab = false;
-    (async () => {
-      const gs = await fetchMyGroups();
-      if (!ab) setGruppen(gs);
-      // Wie viele Übungsnamen noch keiner Übung zugeordnet sind. Steht als
-      // Karte über den eigenen Rückmeldungen — sonst fände das Werkzeug
-      // niemand, und die 170 Altlasten blieben für immer liegen.
-      const n = await fetchOpenExerciseNames();
-      if (!ab) setOffeneNamen((n || []).length);
-    })();
-    return () => { ab = true; };
-  }, [zuordnen]);
+  // Wer eine Gruppe leitet und selbst kein Feedback hat, landet gleich in seiner Gruppe
+  // statt auf einer leeren Seite. Genau einmal je Besuch und nie gegen eine Wahl: ein Tipp
+  // auf den Streifen, eine Übung in der Adresse oder ein anderer Sportler beenden die Suche.
+  const [suchtNoch, setSucht] = useState(startWahl === 'eigene');
+  const werSteht = sportlerStand === 'da';
+  const andererGewaehlt = werSteht
+    && (athleteId ? athleteId !== myAthleteId : (meineSportler || []).length > 0);
+  const sucht = suchtNoch && !andererGewaehlt && !offeneId;
+  useEffect(() => { if (!sucht) setSucht(false); }, [sucht]);   // einmal beendet, bleibt beendet
+  const suchtRef = useRef(sucht);
+  suchtRef.current = sucht;
+  const waehle = (id) => { setSucht(false); setWahl(id); };
+
+  const laden = useCallback(async () => {
+    const suche = suchtRef.current;
+    const eigenes = Promise.resolve(suche && athleteId ? fetchFeedback(athleteId) : []);
+    eigenes.then(fb => { if (fb?.length) setSucht(false); });   // sofort zeigen, nicht auf die Gruppen warten
+    const mitglieder = fetchGroupMembers();
+    const [gs, ms, fb] = await Promise.all([fetchMyGroups(null, mitglieder), mitglieder, eigenes]);
+    if (gs) setGruppen(gs);
+    setLadeFehler(!gs || !fb);
+    // Nur was wirklich leer ankam, ist leer.
+    if (suche && suchtRef.current && gs && fb && !fb.length && werSteht) {
+      const g = gs.find(x => x.created_by === myUserId || ms.some(m => m.group_id === x.id
+        && m.user_id === myUserId && ['leiter', 'trainer'].includes(m.role)));
+      if (g) setWahl(g.id);
+      setSucht(false);
+    }
+    // Wie viele Übungsnamen noch keiner Übung zugeordnet sind. Steht als
+    // Karte über den eigenen Rückmeldungen — sonst fände das Werkzeug
+    // niemand, und die 170 Altlasten blieben für immer liegen.
+    const n = await fetchOpenExerciseNames();
+    if (n) setOffeneNamen(n.length);
+  }, [athleteId, werSteht, myUserId]);
+  useEffect(() => { laden(); }, [laden, zuordnen]);
+  // Geht an die Ansicht darunter: ihr Hinweis steht dann für beides.
+  const nachladen = ladeFehler ? laden : null;
 
   // Eine gelöschte oder verlassene Gruppe darf nicht als Auswahl hängen
   // bleiben — sonst zeigt die Seite dauerhaft ins Leere.
@@ -15859,7 +16122,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   // aufgefallen — der Knopf sah schlicht kaputt aus).
   useEffect(() => {
     if (wahl !== 'eigene' && wahl !== 'verwalten'
-        && gruppen.length && !gruppen.some(g => g.id === wahl)) {
+        && gruppen?.length && !gruppen.some(g => g.id === wahl)) {
       setWahl('eigene');
     }
   }, [gruppen, wahl]);
@@ -15900,14 +16163,14 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   const leute = leerprobe ? [] : (meineSportler || []).filter(a => a && a.id);
   const streifen = (
     <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-      {[{ id: 'eigene', name: nurTrainer ? t('fb.myAthletes') : t('fb.mine') }, ...gruppen].map(g => (
-        <button key={g.id} onClick={() => setWahl(g.id)}
+      {[{ id: 'eigene', name: nurTrainer ? t('fb.myAthletes') : t('fb.mine') }, ...(gruppen || [])].map(g => (
+        <button key={g.id} onClick={() => waehle(g.id)}
           className={'shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-medium transition active:opacity-60 '
             + (wahl === g.id ? 'bg-[#FF9500] text-white' : 'card-surface text-[#8E8E93]')}>
           {g.name}
         </button>
       ))}
-      <button onClick={() => setWahl('verwalten')}
+      <button onClick={() => waehle('verwalten')}
         aria-label={t('group.title')}
         className={'shrink-0 px-3 py-1.5 rounded-full transition active:opacity-60 '
           + (wahl === 'verwalten' ? 'bg-[#FF9500] text-white' : 'card-surface text-[#FF9500]')}>
@@ -15920,14 +16183,29 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     return <NamenZuordnen onBack={() => setZuordnen(false)} />;
   }
 
+  // Wer ich bin, steht noch nicht fest: Vorher sähe jeder aus wie jemand ohne Sportler,
+  // und die Seite behauptete „noch kein Feedback“.
+  if (wahl === 'eigene' && (sucht || (!athleteId && !werSteht))) {
+    return (
+      <div className="space-y-4">
+        {streifen}
+        {sportlerStand === 'fehler' || (sucht && ladeFehler)
+          ? <LadeHinweis onNochmal={() => Promise.all([onAngelegt && onAngelegt(), nachladen && nachladen()])} />
+          : <LadeKarte />}
+      </div>
+    );
+  }
+
   // ── Trainer ohne eigenes Sportlerprofil ──────────────────────────────────
   if (wahl === 'eigene' && nurTrainer) {
     if (leute.length === 0) {
       return (
         <div className="space-y-4">
           {streifen}
-          <TrainerOhneSportler gruppen={gruppen} onGruppen={() => setWahl('verwalten')}
-            onSportler={setView ? () => setView('sportler') : null} onAngelegt={onAngelegt} />
+          {gruppen === null ? (ladeFehler ? <LadeHinweis onNochmal={laden} /> : <LadeKarte />) : (
+            <TrainerOhneSportler gruppen={gruppen} onGruppen={() => setWahl('verwalten')}
+              onSportler={setView ? () => setView('sportler') : null} onAngelegt={onAngelegt} />
+          )}
         </div>
       );
     }
@@ -15942,7 +16220,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
         <RueckmeldungenView athleteId={aktiv.id} titel={aktiv.name} exercises={exercises}
           mitglieder={leute.map(a => ({ athleteId: a.id, name: a.name }))}
           onWechsel={onWaehleSportler ? (m) => onWaehleSportler(m.athleteId) : null}
-          fremd onBack={onBack}
+          fremd onBack={onBack} nachladen={nachladen}
           offeneId={offeneId} setOffeneId={setOffeneId} />
       </div>
     );
@@ -15966,7 +16244,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
           </button>
         )}
         <RueckmeldungenView athleteId={athleteId} exercises={exercises}
-          fremd={fremd} onBack={onBack}
+          fremd={fremd} onBack={onBack} nachladen={nachladen}
           nameFallback={(meineSportler.find(a => a && a.id === athleteId) || {}).name || null}
           offeneId={offeneId} setOffeneId={setOffeneId} />
       </div>
@@ -15983,7 +16261,8 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     // nur REIN Anzeige!"
     <GruppenView myUserId={myUserId} myAthleteId={myAthleteId} exercises={exercises}
       startGroupId={wahl === 'verwalten' ? null : wahl} kopf={streifen} onBack={onBack}
-      onGeladen={setGruppen} nurAnzeige={wahl !== 'verwalten'} />
+      onGeladen={setGruppen} nurAnzeige={wahl !== 'verwalten'} nachladen={nachladen}
+      darfAendern={f => istAdmin || f.created_by === myUserId || (meineSportler || []).some(a => a.id === f.athlete_id)} />
   );
 }
 
@@ -16093,11 +16372,23 @@ function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@
 /// tritt. Ohne die beiden verhält sich die Ansicht wie vorher — der eigene
 /// Einstieg über die Gruppenliste bleibt also erhalten.
 function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
-                       startGroupId = null, kopf = null, onGeladen = null, nurAnzeige = false }) {
+                       startGroupId = null, kopf = null, onGeladen = null, nurAnzeige = false, nachladen = null,
+                       darfAendern = () => false }) {
   const { t } = useI18n();
+  // Erst wenn Gruppen und Mitglieder einmal da waren, darf hier „keine Gruppe“ stehen.
+  const [geladen, setGeladen] = useState(false);
+  // Was beim letzten Laden nicht ankam: { gruppen, namen, rueck }
+  const [fehlt, setFehlt] = useState({});
+  const melde = useCallback((was, da) => setFehlt(v => (!!v[was] === !da ? v : { ...v, [was]: !da })), []);
   const [gruppen, setGruppen] = useState([]);
   const [mitglieder, setMitglieder] = useState([]);
-  const [namen, setNamen] = useState({});
+  // Namen der Mitglieder aus zwei Quellen, getrennt gehalten: die Sportlerzeilen, die ich
+  // lesen darf (eine Gruppenleitung oft nur die eigene), und die Namen, die die Datenbank
+  // der Leitung für ihre Gruppe gibt. Bis 23.12.2026 lagen beide in EINEM Topf, und je nach
+  // Weg überschrieb die erste Quelle die zweite: statt der Namen standen Striche da.
+  const [zeilenNamen, setZeilenNamen] = useState({});
+  const [gruppenNamen, setGruppenNamen] = useState({});
+  const namen = useMemo(() => ({ ...gruppenNamen, ...zeilenNamen }), [gruppenNamen, zeilenNamen]);
   const [offen, setOffen] = useState(startGroupId); // id der geöffneten Gruppe
   // Wechselt der Streifen die Gruppe, muss die Detailansicht mitziehen.
   // Beim Wechsel auf einen Gruppen-Chip die Gruppe öffnen — beim Wechsel auf
@@ -16115,7 +16406,10 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const [busy, setBusy] = useState(false);
   // Rückmeldungen ALLER Mitglieder der geöffneten Gruppe — die Sicht des
   // Lehrgangsleiters. Ohne sie musste er Mitglied für Mitglied öffnen.
-  const [rueck, setRueck] = useState([]);
+  // `von`: zu welcher Gruppe sie gehören. Beim Wechsel darf nie die vorige dastehen.
+  const [rueckStand, setRueckStand] = useState({ von: null, liste: [] });
+  const rueckDa = rueckStand.von === offen;
+  const rueck = useMemo(() => (rueckStand.von === offen ? rueckStand.liste : []), [rueckStand, offen]);
   const [profilNamen, setProfilNamen] = useState({});
   const [zeigeFeed, setZeigeFeed] = useState(false);
   // Wann DIESER Leiter zuletzt in die Rückmeldungen der Gruppe geschaut hat.
@@ -16168,7 +16462,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   useZurueckSchliesst(!!verschiebeZiel, () => setVerschiebeZiel(null));
   // Eigene Sportlerprofile — beim Beitritt per Code steht zur Wahl, unter
   // welchem man in der Gruppe erscheint.
-  const [meineProfile, setMeineProfile] = useState([]);
+  const [meineProfile, setMeineProfile] = useState(null);   // null = noch nicht geladen
+  const [profilFehler, setProfilFehler] = useState(false);
   const [profilWahl, setProfilWahl] = useState('');
   // Der Beitritts-Code der geöffneten Gruppe. Kommt einzeln, weil die Spalte
   // seit 11.12.2026 nicht mehr in der Gruppenzeile steht.
@@ -16200,49 +16495,61 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const [nachnameFuer, setNachnameFuer] = useState(null); // { mitglied, name, eingabe }
   useZurueckSchliesst(!!nachnameFuer, () => setNachnameFuer(null));
 
-  const load = useCallback(async () => {
-    const m = await fetchGroupMembers();
-    const g = await fetchMyGroups(null, m);
-    setGruppen(g); setMitglieder(m || []);
-    if (onGeladen) onGeladen(g);   // die Reiter oben: gelöscht, umbenannt, neu
-    // Dazulegen statt ersetzen: Die Namen aus fetchGroupMemberNames können schon da sein.
-    const ausProfil = await fetchAthleteNames((m || []).map(x => x.athlete_id));
-    setNamen(vorher => ({ ...vorher, ...ausProfil }));
-  }, [onGeladen]);
-  useEffect(() => { load(); }, [load]);
+  const ladeGruppen = useCallback(async () => {
+    const liste = fetchGroupMembers();
+    const [g, m] = await Promise.all([fetchMyGroups(null, liste), liste]);
+    if (g) {
+      setGruppen(g);
+      if (onGeladen) onGeladen(g);   // die Reiter oben: gelöscht, umbenannt, neu
+    }
+    if (m) setMitglieder(m);
+    if (g && m) setGeladen(true);
+    const n = m && await fetchAthleteNames(m.map(x => x.athlete_id));
+    if (n) setZeilenNamen(v => ({ ...v, ...n }));
+    melde('gruppen', !!(g && n));
+  }, [melde, onGeladen]);
+  useEffect(() => { ladeGruppen(); }, [ladeGruppen]);
+  // Fremde Sportlerzeilen darf eine Leitung nicht lesen, sonst stünde überall „—".
+  // Siehe fetchGroupMemberNames. Dazu die Namen der Konten: für „von wem" in der Zeile
+  // und für Mitglieder ohne Sportlerprofil.
+  const [namenDa, setNamenDa] = useState(null);   // für welche Gruppe die Namen da sind
+  const ladeNamen = useCallback(async (gid) => {
+    const [n, ps] = await Promise.all([fetchGroupMemberNames(gid), fetchProfiles()]);
+    if (n) setGruppenNamen(v => ({ ...v, ...n }));
+    if (ps) setProfilNamen(Object.fromEntries(
+      ps.map(p => [p.id, [p.display_name, p.last_name].filter(Boolean).join(' ')])));
+    if (n && ps) setNamenDa(gid);
+    melde('namen', !!(n && ps));
+  }, [melde]);
+  useEffect(() => { ladeNamen(offen); }, [offen, ladeNamen]);
+  // Nach jeder Änderung beides: sonst steht ein nachgetragener Nachname nicht da.
+  const load = () => Promise.all([ladeGruppen(), ladeNamen(offen)]);
 
-  useEffect(() => {
-    fetchMyAthleteProfiles().then(p => {
-      setMeineProfile(p);
-      // Nur bei genau einem Profil vorbelegen — bei mehreren (eigener Eintrag,
-      // Zweier-Paar …) soll die Wahl bewusst fallen.
-      setProfilWahl(p.length === 1 ? p[0].id : '');
-    });
+  const ladeProfile = useCallback(async () => {
+    const p = await fetchMyAthleteProfiles();
+    setProfilFehler(!p);
+    if (!p) return;
+    setMeineProfile(p);
+    // Nur bei genau einem Profil vorbelegen — bei mehreren (eigener Eintrag,
+    // Zweier-Paar …) soll die Wahl bewusst fallen.
+    setProfilWahl(p.length === 1 ? p[0].id : '');
   }, []);
+  useEffect(() => { ladeProfile(); }, [ladeProfile]);
 
-  // Namen der Konten — für „von wem" in der Zeile. `namen` oben sind
-  // Sportler-Namen, die passen dafür nicht (anderer Schlüssel).
-  useEffect(() => {
-    let ab = false;
-    fetchProfiles().then(ps => {
-      if (ab) return;
-      const m = {};
-      for (const pr of (ps || [])) m[pr.id] = [pr.display_name, pr.last_name].filter(Boolean).join(' ');
-      setProfilNamen(m);
-    });
-    return () => { ab = true; };
-  }, []);
-
+  const offenRef = useRef(offen);
+  offenRef.current = offen;
   const ladeRueck = useCallback(async (gid, members) => {
-    if (!gid) { setRueck([]); return; }
-    const ids = (members || []).filter(m => m.group_id === gid).map(m => m.athlete_id).filter(Boolean);
+    const ids = (members || []).filter(m => gid && m.group_id === gid).map(m => m.athlete_id).filter(Boolean);
     const fb = await fetchFeedbackForAthletes(ids);
+    if (offenRef.current !== gid) return;   // inzwischen ist eine andere Gruppe offen
+    melde('rueck', !!fb);
+    if (!fb) return;
     // Client-seitig nachfiltern: Wer mehrere Gruppen leitet, bekommt über RLS
     // auch Zeilen der anderen — die dürfen hier nicht auftauchen.
     const erlaubt = new Set(ids);
-    setRueck((fb || []).filter(f => erlaubt.has(f.athlete_id)));
-  }, []);
-  useEffect(() => { ladeRueck(offen, mitglieder); }, [offen, mitglieder, ladeRueck]);
+    setRueckStand({ von: gid, liste: fb.filter(f => erlaubt.has(f.athlete_id)) });
+  }, [melde]);
+  useEffect(() => { if (geladen) ladeRueck(offen, mitglieder); }, [geladen, offen, mitglieder, ladeRueck]);
 
   // Der Stand DIESES Leiters für die geöffnete Gruppe.
   useEffect(() => {
@@ -16250,7 +16557,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     let ab = false;
     const bereich = 'group:' + offen;
     fetchFeedbackSeen([bereich]).then(m => {
-      if (ab) return;
+      if (ab || !m) return;
       const stand = m[bereich] || null;
       setGesehenBis(stand);
       // Erster Besuch: still auf jetzt setzen, gezählt wird ab dem nächsten
@@ -16288,8 +16595,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const meine = (g) => mitgliederVon(g.id).find(m => m.user_id === myUserId) || null;
   const leitet = (g) => g.created_by === myUserId || ['leiter', 'trainer'].includes(meine(g)?.role);
   const verwaltet = (g) => g.created_by === myUserId || meine(g)?.role === 'leiter';
-  // Wer kein Sportlerprofil hat, steht mit dem Namen seines Kontos da, wie am iPhone.
-  const mitgliedName = (m) => namen[m.athlete_id] || profilNamen[m.user_id] || '—';
+  // Leitung und Trainer sind meist selbst nicht zum Fahren da: Ohne Feedback fehlt ihnen nichts.
+  const fuehrt = (m) => ['leiter', 'trainer'].includes(m.role);
+  // Ohne Sportlerprofil oder ohne Namen darin: der Name am Konto, wie am iPhone (memberName).
+  const mitgliedName = (m) => namen[m.athlete_id] || profilNamen[m.user_id]
+    || (namenDa === offen ? '—' : '…');
   /// Fehlt der Nachname? In der Optimierten Förderung stehen drei Sportler
   /// namens „Simon" und zwei namens „Hannah" — ohne Nachnamen lassen sich
   /// deren Rückmeldungen später nicht mehr auseinanderhalten.
@@ -16302,13 +16612,17 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     const n = namen[m.athlete_id];
     return !!m.athlete_id && !!n && !n.includes(' ');
   };
-  const sportlerName = (aid) => namen[aid] || null;
+  const sportlerName = (aid) => namen[aid]
+    || profilNamen[mitglieder.find(m => m.athlete_id === aid)?.user_id] || null;
   /// Anzahl und jüngster Tag je Mitglied. Der Tag ist das eigentlich Nützliche:
   /// Er zeigt, wen man beim letzten Lehrgang übersehen hat.
   const standVon = (m) => {
     const liste = rueck.filter(f => f.athlete_id === m.athlete_id);
     return { anzahl: liste.length, letzter: juengsterTag(liste, fbTag) };
   };
+  // Eine Leitung, zu der nichts weiter zu sagen ist: Dann steht nur die Rolle da.
+  const ohneAlles = (m) => fuehrt(m) && !!m.athlete_id && rueckDa
+    && !brauchtNachname(m) && standVon(m).anzahl === 0;
   const tagText = (k) => (k === heuteIso() ? t('date.today')
     : k === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(k));
 
@@ -16332,23 +16646,6 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const ladeEinladungen = useCallback(async (gid) => {
     setEinladungen(gid ? await fetchGroupInvites(gid) : []);
   }, []);
-  // Namen der Mitglieder nachholen: fremde Sportlerzeilen darf eine Leitung
-  // nicht lesen, sonst stünde überall „—". Siehe fetchGroupMemberNames.
-  useEffect(() => {
-    if (!offen) return;
-    let ab = false;
-    fetchGroupMemberNames(offen).then(zusatz => {
-      if (ab) return;
-      // Die Namen aus `athletes` haben Vorrang, der Zusatz füllt nur Lücken.
-      setNamen(vorher => {
-        const next = { ...zusatz };
-        for (const [k, v] of Object.entries(vorher)) if (v) next[k] = v;
-        return next;
-      });
-    });
-    return () => { ab = true; };
-  }, [offen]);
-
   useEffect(() => {
     const g = gruppen.find(x => x.id === offen);
     if (!g || !(g.created_by === myUserId
@@ -16390,6 +16687,12 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     await ladeEinladungen(offen);
   };
 
+  // Geladen wird das Feedback von selbst mit, sobald die Mitglieder neu da sind.
+  const hinweis = nachladen || Object.values(fehlt).some(Boolean)
+    ? <LadeHinweis alt={geladen && (!offen || (rueckDa && namenDa === offen))}
+        onNochmal={() => Promise.all([load(), nachladen && nachladen()])} />
+    : null;
+
   if (zeigeSportler) {
     const g = gruppen.find(x => x.id === offen) || null;
     // Die Leute DIESER Gruppe mit Sportler-Eintrag — mehr darf der Wechsler
@@ -16400,12 +16703,23 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           athleteId: m.athlete_id, name: mitgliedName(m), anzahl: standVon(m).anzahl,
         }))
       : [];
-    return <RueckmeldungenView athleteId={zeigeSportler.athleteId} titel={zeigeSportler.name}
+    return <RueckmeldungenView athleteId={zeigeSportler.athleteId}
+      titel={sportlerName(zeigeSportler.athleteId) || zeigeSportler.name}
       exercises={exercises} group={g}
       fremd={!myAthleteId || zeigeSportler.athleteId !== myAthleteId}
       mitglieder={wechselbar} onWechsel={(m) => setZeigeSportler({ athleteId: m.athleteId, name: m.name })}
-      onBack={() => setZeigeSportler(null)} />;
+      darfAendern={darfAendern} onBack={() => setZeigeSportler(null)} />;
   }
+
+  // Stift nur, wo die Datenbank es zulässt: Eine Leitung sieht das Feedback der Gruppe,
+  // ändern darf sie, was sie selbst geschrieben hat.
+  const aendern = (f) => (darfAendern(f) ? (x) => { setEditEntry(x); setEditorOpen(true); } : undefined);
+  const aenderBlatt = (
+    <FeedbackEditor open={editorOpen} athleteId={editEntry?.athlete_id || null} exercise={null}
+      entry={editEntry} group={gruppen.find(x => x.id === offen) || null} exercises={exercises} namen={profilNamen}
+      onClose={() => setEditorOpen(false)}
+      onSaved={() => { setEditorOpen(false); ladeRueck(offen, mitglieder); }} />
+  );
 
   // ── Alle Rückmeldungen der Gruppe, chronologisch ─────────────────────────
   // Die Einzelsicht beantwortet „was hat Lena bekommen?". Ein Lehrgangsleiter
@@ -16433,6 +16747,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('group.feedTitle')}</h1>
         </header>
 
+        {hinweis}
+
         <input value={feedQ} onChange={e => setFeedQ(e.target.value)} placeholder={t('common.search')}
           className="w-full card-surface rounded-2xl px-4 py-2.5 text-[15px] outline-none placeholder:text-[#C7C7CC]" />
 
@@ -16444,24 +16760,24 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           <IOSList key={k} header={tagText(k)}>
             {liste.map(f => (
               <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={profilNamen} exercises={exercises}
-                zeigeDatum={false} sportler={sportlerName(f.athlete_id)}
-                onEdit={(x) => { setEditEntry(x); setEditorOpen(true); }} />
+                zeigeDatum={false} sportler={sportlerName(f.athlete_id)} onEdit={aendern(f)} />
             ))}
           </IOSList>
         ))}
 
-        <FeedbackEditor open={editorOpen} athleteId={editEntry?.athlete_id || null} exercise={null}
-          entry={editEntry} group={g} exercises={exercises} namen={profilNamen}
-          onClose={() => setEditorOpen(false)}
-          onSaved={() => { setEditorOpen(false); ladeRueck(offen, mitglieder); }} />
+        {aenderBlatt}
       </div>
     );
   }
 
+  // Eine bestimmte Gruppe ist gewünscht, aber noch nichts da: weder die Liste noch
+  // „Du bist in keiner Gruppe“ wäre jetzt wahr.
+  if (!geladen) return <div className="space-y-5">{kopf}{hinweis || <LadeKarte />}</div>;
+
   const detail = gruppen.find(g => g.id === offen);
   if (detail) {
     const ms = [...mitgliederVon(detail.id)].sort((a, b) => {
-      const al = ['leiter', 'trainer'].includes(a.role), bl = ['leiter', 'trainer'].includes(b.role);
+      const al = fuehrt(a), bl = fuehrt(b);
       if (al !== bl) return al ? -1 : 1;
       return mitgliedName(a).localeCompare(mitgliedName(b));
     });
@@ -16510,14 +16826,16 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           </div>
         </header>
 
+        {hinweis}
+
         {leitet(detail) && (() => {
           // Reihenfolge nach dem, was ein Lehrgangsleiter zuerst braucht:
-          // erst die Wege (Übersicht, ganzer Verlauf), dann die Zahlen, dann
+          // erst der Weg in den ganzen Verlauf, dann die Zahlen, dann
           // die Namen. Bis 11.12.2026 stand hier ein fünf Einträge langer
           // Rückmeldungs-Strom VOR der Mitgliederliste — die Namen, also das
           // eigentliche Arbeitsmittel, lagen weit unterhalb des Bildrands.
           const mitProfil = ms.filter(m => m.athlete_id);
-          const ohne = mitProfil.filter(m => standVon(m).anzahl === 0).length;
+          const ohne = mitProfil.filter(m => !fuehrt(m) && standVon(m).anzahl === 0).length;
           const uebungen = new Set(
             rueck.map(f => f.exercise_id || f.uci_code || f.exercise_name).filter(Boolean)
           ).size;
@@ -16527,39 +16845,30 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             // Mehrzahl, wenn es mehrere sind. „167 Feedback" las sich falsch
             // (Ruben, 15.12.2026). In manchen Sprachen ist beides gleich —
             // Englisch kennt kein „feedbacks" —, dafür sind es zwei Schlüssel.
-            [String(rueck.length), t(rueck.length === 1 ? 'fb.countLabelOne' : 'fb.countLabel')],
-            [String(uebungen), ohneZahl(t, 'n.exercises', uebungen)],
-            [String(ohne), t('group.statWithout')],
-            [rueck.length ? formatDateShort(juengsterTag(rueck, fbTag)) : '—', t('group.statLatest')],
+            [rueckDa ? String(rueck.length) : '…', t(rueck.length === 1 ? 'fb.countLabelOne' : 'fb.countLabel')],
+            [rueckDa ? String(uebungen) : '…', ohneZahl(t, 'n.exercises', uebungen)],
+            [rueckDa ? String(ohne) : '…', t('group.statWithout')],
+            [!rueckDa ? '…' : rueck.length ? formatDateShort(juengsterTag(rueck, fbTag)) : '—', t('group.statLatest')],
           ];
-          const ersterSportler = mitProfil[0];
           return (
             <>
-              <div className="flex flex-col sm:flex-row gap-2">
-                {ersterSportler && (
-                  <button onClick={() => setZeigeSportler({ athleteId: ersterSportler.athlete_id, name: mitgliedName(ersterSportler) })}
-                    className="flex-1 px-4 py-3 rounded-2xl bg-[#FF9500] text-white text-[15px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition">
-                    <BarChart3 size={17} strokeWidth={2.4} /> {t('group.openOverview')}
-                  </button>
-                )}
-                {rueck.length > 0 && (
-                  // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
-                  // damit sie nicht erst auffällt, wenn man schon drin ist.
-                  <button onClick={() => {
-                      setFeedQ(''); setZeigeFeed(true);
-                      markFeedbackSeen('group:' + detail.id);
-                    }}
-                    className="flex-1 card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
-                    <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
-                    {t('fb.showAll').replace('{n}', rueck.length)}
-                    {neuInGruppe > 0 && (
-                      <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
-                        +{neuInGruppe}
-                      </span>
-                    )}
-                  </button>
-                )}
-              </div>
+              {rueck.length > 0 && (
+                // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
+                // damit sie nicht erst auffällt, wenn man schon drin ist.
+                <button onClick={() => {
+                    setFeedQ(''); setZeigeFeed(true);
+                    markFeedbackSeen('group:' + detail.id);
+                  }}
+                  className="w-full card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
+                  <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
+                  {t('fb.showAll').replace('{n}', rueck.length)}
+                  {neuInGruppe > 0 && (
+                    <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
+                      +{neuInGruppe}
+                    </span>
+                  )}
+                </button>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {kacheln.map(([wert, label]) => (
                   <div key={label} className="card-surface rounded-2xl px-4 py-4">
@@ -16582,16 +16891,17 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                   className="flex-1 text-left active:opacity-60 disabled:opacity-100">
                   <div className="text-[15px]">{mitgliedName(m)}</div>
                   <div className="text-[12px] text-[#8E8E93]">
-                    {['leiter', 'trainer'].includes(m.role) && (
-                      <span className="text-[#FF9500] font-semibold">{t(groupRoleKey(m.role))} · </span>
+                    {fuehrt(m) && (
+                      <span className="text-[#FF9500] font-semibold">{t(groupRoleKey(m.role))}{ohneAlles(m) ? '' : ' · '}</span>
                     )}
-                    {!m.athlete_id ? t('group.noAthlete') : (() => {
+                    {ohneAlles(m) ? null : !m.athlete_id ? t('group.noAthlete') : (() => {
                       // Steht VOR dem Rückmeldungs-Stand: ein Name, der sich
                       // nicht zuordnen lässt, wiegt schwerer als die Frage, ob
                       // schon jemand eine Rückmeldung bekommen hat.
                       if (brauchtNachname(m)) {
                         return <span className="text-[#FF9500] font-medium">{t('group.lastNameMissing')}</span>;
                       }
+                      if (!rueckDa) return '…';
                       const s = standVon(m);
                       // Orange, weil hier etwas zu TUN ist (jemand hat noch
                       // nichts bekommen) — nicht, weil eine Zahl schlecht wäre.
@@ -16652,8 +16962,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                 {liste.map(f => (
                   <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={profilNamen}
                     exercises={exercises} zeigeDatum={false} sportler={sportlerName(f.athlete_id)}
-                    zeigeGruppe={false}
-                    onEdit={verwaltet(detail) ? ((x) => { setEditEntry(x); setEditorOpen(true); }) : undefined} />
+                    zeigeGruppe={false} onEdit={aendern(f)} />
                 ))}
               </IOSList>
             ))}
@@ -16909,11 +17218,6 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           </div>
         )}
 
-        <FeedbackEditor open={editorOpen} athleteId={editEntry?.athlete_id || null} exercise={null}
-          entry={editEntry} group={detail} exercises={exercises} namen={profilNamen}
-          onClose={() => setEditorOpen(false)}
-          onSaved={() => { setEditorOpen(false); ladeRueck(offen, mitglieder); }} />
-
         {/* Neue Rückmeldung für irgendjemanden aus dieser Gruppe. Die Gruppe
             steht dabei schon fest — gewählt wird nur noch der Sportler. */}
         <FeedbackEditor open={fbNeuOffen} athleteId={null} exercise={null} entry={null}
@@ -16922,6 +17226,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           group={detail} exercises={exercises}
           onClose={() => setFbNeuOffen(false)}
           onSaved={() => { setFbNeuOffen(false); ladeRueck(offen, mitglieder); }} />
+        {aenderBlatt}
 
         {/* Alles, was man mit der Gruppe tun kann — an einer Stelle, oben.
             Vorher lag jedes Werkzeug in einem eigenen Abschnitt am Seitenende;
@@ -17292,6 +17597,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
         <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('group.title')}</h1>
       </header>
 
+      {hinweis}
+
       {gruppen.length === 0 ? (
         <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('group.empty')}</div>
       ) : (
@@ -17319,7 +17626,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           className="w-full px-4 py-3 text-left text-[15px] text-[#FF9500] font-medium active:opacity-60">
           {t('group.create')}
         </button>
-        <button onClick={() => { setBeitrittOffen(true); setFehler(''); }}
+        <button onClick={() => { setBeitrittOffen(true); setFehler(''); if (!meineProfile) ladeProfile(); }}
           className="w-full px-4 py-3 text-left text-[15px] text-[#FF9500] font-medium active:opacity-60">
           {t('group.join')}
         </button>
@@ -17356,7 +17663,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             {/* Unter welchem Profil man erscheint — nur zu fragen, wenn es
                 wirklich etwas zu wählen gibt. Bei genau einem Profil wäre die
                 Zeile eine Pflichtentscheidung ohne Alternative. */}
-            {meineProfile.length > 1 && (
+            {!meineProfile && (profilFehler ? <LadeHinweis onNochmal={ladeProfile} /> : <LadeKarte />)}
+            {meineProfile?.length > 1 && (
               <div>
                 <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium mb-1.5">
                   {t('invite.chooseProfile')}
@@ -17370,14 +17678,14 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                 </select>
               </div>
             )}
-            {meineProfile.length === 0 && (
+            {meineProfile?.length === 0 && (
               <p className="text-[13px] text-[#FF9500] leading-snug">{t('group.joinNoProfile')}</p>
             )}
             <p className="text-[12px] text-[#8E8E93] leading-snug">{t('group.joinFooter')}</p>
             {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
             <div className="flex gap-2">
               <button onClick={() => setBeitrittOffen(false)} className="flex-1 py-2.5 rounded-xl bg-[#78788014] text-[15px]">{t('common.cancel')}</button>
-              <button onClick={beitreten} disabled={code.trim().length < 4 || busy || (meineProfile.length > 1 && !profilWahl)}
+              <button onClick={beitreten} disabled={code.trim().length < 4 || busy || !meineProfile || (meineProfile.length > 1 && !profilWahl)}
                 className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">{t('group.joinAction')}</button>
             </div>
           </div>
@@ -17389,8 +17697,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
 
 function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = false }) {
   const { t } = useI18n();
-  const [entries, setEntries] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Das Feedback, und wozu es gehört: Beim Wechsel darf nie das vorige dastehen.
+  const zu = athleteId + ':' + exercise.id;
+  const [stand, setStand] = useState({ zu: null, liste: [], fehler: false });
+  const entries = useMemo(() => (stand.zu === zu ? stand.liste : []), [stand, zu]);
+  const loading = stand.zu !== zu;
   const [editorOpen, setEditorOpen] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
   const [open, setOpen] = useState(defaultOpen);
@@ -17401,18 +17712,21 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
     let ab = false;
     fetchGroups().then(g => { if (!ab) setGruppen(g || []); });
     fetchProfiles().then(ps => {
-      if (ab) return;
+      if (ab || !ps) return;
       const m = {};
-      for (const pr of (ps || [])) m[pr.id] = [pr.display_name, pr.last_name].filter(Boolean).join(' ');
+      for (const pr of ps) m[pr.id] = [pr.display_name, pr.last_name].filter(Boolean).join(' ');
       setNamen(m);
     });
     return () => { ab = true; };
   }, []);
 
+  const zuRef = useRef(zu);
+  zuRef.current = zu;
   const load = useCallback(async () => {
-    if (!athleteId) { setEntries([]); setLoading(false); return; }
-    setLoading(true);
+    if (!athleteId) return;
     const all = await fetchFeedback(athleteId);
+    if (zuRef.current !== zu) return;
+    if (!all) { setStand(v => ({ zu, liste: v.zu === zu ? v.liste : [], fehler: true })); return; }
     const code = (exercise.uci_code || '').trim();
     const base = exerciseBaseKey(exercise.name);
     const gkey = groupFeedbackKey(exercise);   // Hauptübungs-Name (UCI-Brücke)
@@ -17423,8 +17737,8 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
         || (base && fk === base)                // Namens-Gruppierung
         || (gkey && fk === gkey);               // Hauptübungs-Gruppierung (Varianten)
     });
-    setEntries(mine); setLoading(false);
-  }, [athleteId, exercise.id, exercise.uci_code, exercise.name]);
+    setStand({ zu, liste: mine, fehler: false });
+  }, [zu, athleteId, exercise.id, exercise.uci_code, exercise.name]);
   useEffect(() => { load(); }, [load]);
 
   // KI-Zusammenfassung (ab 2 Feedbacks), pro Session gecacht (kein Doppel-Call).
@@ -17451,9 +17765,7 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
   }, [entries, athleteId, exercise.name]);
 
   const del = async (id) => {
-    if (!confirm(t('feedback.deleteConfirm'))) return;
-    await deleteFeedback(id);
-    load();
+    if (await feedbackLoeschen(id, t)) load();
   };
 
   return (
@@ -17469,6 +17781,8 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
           </button>
         )}
       </div>
+
+      {!!athleteId && !loading && stand.fehler && <LadeHinweis alt={entries.length > 0} onNochmal={load} />}
 
       {(summary || summaryBusy) && (
         <div className="bg-[#FF9500]/10 border border-[#FF9500]/25 rounded-2xl px-4 py-3">
@@ -17488,6 +17802,8 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
         </div>
       ) : loading ? (
         <div className="bg-white rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">{t('common.loadingShort')}</div>
+      ) : stand.fehler && entries.length === 0 ? (
+        null   // der Hinweis oben sagt es
       ) : entries.length === 0 ? (
         <div className="bg-white rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
           {t('feedback.noneForExercise')}
@@ -18566,7 +18882,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   useEffect(() => {
     if (!proto || !viewingAthleteId) { setFeedbackEntries([]); return undefined; }
     let cancelled = false;
-    fetchFeedback(viewingAthleteId).then(fb => { if (!cancelled) setFeedbackEntries(fb); });
+    fetchFeedback(viewingAthleteId).then(fb => { if (!cancelled) setFeedbackEntries(fb || []); });
     return () => { cancelled = true; };
   }, [proto, viewingAthleteId]);
   const fbByBase = useMemo(() => {
@@ -19402,8 +19718,7 @@ function useKeyboardInset() {
   return inset;
 }
 
-// `onOhne`: bietet zusätzlich „Ohne Übung“ an (Feedback zum ganzen Training).
-function ExercisePickerSheet({ open, onClose, onPick, onOhne = null, exercises, programs = [], athleteId = null, title }) {
+function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], athleteId = null, title }) {
   const { t } = useI18n();
   const kbInset = useKeyboardInset();
   const [query, setQuery] = useState('');
@@ -19463,12 +19778,6 @@ function ExercisePickerSheet({ open, onClose, onPick, onOhne = null, exercises, 
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-4">
-          {onOhne && (
-            <button onClick={() => { onOhne(); onClose(); }}
-              className="w-full text-left px-4 py-3 bg-white dark:bg-white/5 rounded-2xl text-[15px] active:bg-[#D1D1D6]/40">
-              {t('fb.noExercise')}
-            </button>
-          )}
           <div>
             <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] px-3 font-medium mb-1">{t('exercises.mine')}</div>
             <div className="bg-white dark:bg-white/5 rounded-2xl overflow-hidden">
@@ -19522,10 +19831,12 @@ function ExercisePickerSheet({ open, onClose, onPick, onOhne = null, exercises, 
   );
 }
 
+// `suche`: Das Suchfeld steht schon außen (Übung zum Feedback). Dann bleibt hier nur die Liste.
 function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, usedCodes = null,
-                     zeilen = null, zielIndex = -1, ageClass = 'elite' }) {
+                     zeilen = null, zielIndex = -1, ageClass = 'elite', suche = null }) {
   const { t } = useI18n();
-  const [query, setQuery] = useState('');
+  const [eingabe, setQuery] = useState('');
+  const query = suche ?? eingabe;
   const haveIt = (code) => !!(existingCodes && existingCodes.has(String(code || '').trim().toLowerCase()));
   // Schon im Programm? Geprueft wird der STAMM — 1124c und 1124d schliessen
   // einander aus, nicht nur zweimal dasselbe `c` (Regel 2 in uciRules).
@@ -19649,6 +19960,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
 
   return (
     <div>
+      {suche === null && (<>
       <label className="text-sm font-medium block mb-1.5">{t('uci.exerciseSearch')}</label>
       <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -19656,6 +19968,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
           placeholder={t('reglement.searchShort')}
           className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
       </div>
+      </>)}
 
       {selected && (
         <div className="mt-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-sm">
@@ -19664,6 +19977,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
         </div>
       )}
 
+      {suche === null && (<>
       <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
         {istZweier && chip(t('prog.filter.twoWheels'), radFilter === 'zwei',
           () => setRadFilter(radFilter === 'zwei' ? 'alle' : 'zwei'))}
@@ -19683,6 +19997,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
           {t('n.exercises', { n: filtered.length })}
         </span>
       </div>
+      </>)}
       {kontiStand.length > 0 && (
         <div className="mt-1 text-xs text-slate-400">
           {kontiStand.map(({ k, benutzt }) =>
@@ -19713,7 +20028,8 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
         </div>
       )}
 
-      <div className="mt-2 border border-slate-200 rounded-xl max-h-64 overflow-y-auto">
+      <div className={suche === null ? 'mt-2 border border-slate-200 rounded-xl max-h-64 overflow-y-auto'
+        : 'bg-white rounded-2xl overflow-hidden'}>
         {filtered.length === 0 ? (
           <div className="p-4 text-sm text-slate-500 text-center">
             {filterAktiv ? t('prog.noMatchFiltered') : t('exercises.notFound')}
@@ -19763,7 +20079,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
           })
         )}
       </div>
-      <p className="text-xs text-slate-400 mt-1">{t('picker.countOf', { ist: filtered.length, all: getUciDb().filter(e => e.d === discipline).length, disc: discipline })}</p>
+      {suche === null && <p className="text-xs text-slate-400 mt-1">{t('picker.countOf', { ist: filtered.length, all: getUciDb().filter(e => e.d === discipline).length, disc: discipline })}</p>}
     </div>
   );
 }
@@ -26826,8 +27142,8 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const [joinCode, setJoinCode] = useState('');
 
   const refreshTeamMembers = useCallback(async () => {
-    const liste = await fetchTeamMembers();
-    if (liste) setTeamMembers(liste);
+    const tm = await fetchTeamMembers();
+    if (tm) setTeamMembers(tm);
   }, []);
   useEffect(() => { refreshTeamMembers(); }, [refreshTeamMembers]);
 

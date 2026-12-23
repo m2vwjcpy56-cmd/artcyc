@@ -240,17 +240,33 @@ export function gespeicherteSitzung() {
   if (DEMO_MODE) return null;
   try { const s = JSON.parse(localStorage.getItem(SITZUNG_KEY)); return s?.refresh_token && s.user?.id ? s : null; } catch { return null; }
 }
-/** Abmelden, auch ohne Netz: dort scheitert signOut und ließe die Anmeldung liegen.
+/** Abmelden, nur auf diesem Gerät: Ohne „local“ meldet Supabase alle Geräte ab, und Tablet und
+ *  Handy standen Stunden später ohne Meldung da.
+ *  Auch ohne Netz: dort scheitert signOut und ließe die Anmeldung liegen.
  *  @returns false: Seite neu laden. Was von signOut oder vom Erneuern noch hängt, träfe
  *  sonst den, der sich als Nächster anmeldet. */
 export async function abmelden() {
   const { error } = navigator.onLine === false ? { error: true } : await Promise.race([
-    supabase.auth.signOut().catch(error => ({ error })), new Promise(r => { setTimeout(r, 3000, { error: true }); })]);
+    supabase.auth.signOut({ scope: 'local' }).catch(error => ({ error })), new Promise(r => { setTimeout(r, 3000, { error: true }); })]);
   if (error) try { localStorage.removeItem(SITZUNG_KEY); } catch { /* egal */ }
   return !error;
 }
 
+/** Läuft der Zugang ab und lässt er sich gerade nicht erneuern, schickt supabase-js die
+ *  Anfrage ohne Anmeldung hinaus. Die Datenbank antwortet dann nicht mit einem Fehler, sondern
+ *  mit einer leeren Liste, und in der App stand „noch kein Feedback“. Deshalb geht der alte
+ *  Zugang mit: Gilt er noch, kommen die Daten, sonst ein Fehler, den die App als Fehler zeigt. */
+const OHNE_ANMELDUNG = 'Bearer ' + SUPABASE_ANON_KEY;
+const mitAnmeldung = (url, init) => {
+  if (String(url).includes('/rest/v1/') && init?.headers?.get?.('Authorization') === OHNE_ANMELDUNG) {
+    const s = gespeicherteSitzung();
+    if (s) init.headers.set('Authorization', 'Bearer ' + s.access_token);
+  }
+  return fetch(url, init);
+};
+
 export const supabase = DEMO_MODE ? createDemoClient() : createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  global: { fetch: mitAnmeldung },
   auth: {
     storageKey: SITZUNG_KEY,
     persistSession: true,
@@ -266,11 +282,21 @@ export const supabase = DEMO_MODE ? createDemoClient() : createClient(SUPABASE_U
 // zu erneuern, und ohne Kennung landen Entwürfe daneben und fremde Übungen in der Auswahl.
 let _currentUserId = gespeicherteSitzung()?.user?.id || null;
 supabase.auth.getSession().then(({ data }) => { _currentUserId = (data?.session || gespeicherteSitzung())?.user?.id || null; }).catch(() => {});
-supabase.auth.onAuthStateChange((_evt, s) => { _currentUserId = (s || gespeicherteSitzung())?.user?.id || null; });
+let _nutzer = null;   // nur gebraucht, wenn der Browser das Speichern sperrt
+supabase.auth.onAuthStateChange((_evt, s) => { _nutzer = s?.user || null; _currentUserId = (s || gespeicherteSitzung())?.user?.id || null; });
 export function currentUserId() { return _currentUserId; }
 
+/** Wer angemeldet ist, ohne den Server zu fragen. `auth.getUser()` tat das bei jedem Aufruf
+ *  und hielt so lange die Sperre auf der Anmeldung: Bei schlechtem Empfang brachen dadurch die
+ *  Abfragen daneben ab, und in der App stand „Du bist in keiner Gruppe“. Ob die Anmeldung
+ *  noch gilt, prüft die Datenbank bei jeder Anfrage selbst. */
+export async function angemeldet() {
+  if (DEMO_MODE) return supabase.auth.getUser();
+  return { data: { user: gespeicherteSitzung()?.user || _nutzer } };
+}
+
 export async function getCurrentProfile() {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return null;
   const { data: profile } = await supabase
     .from('profiles')
@@ -283,7 +309,7 @@ export async function getCurrentProfile() {
 // Setzt den Vornamen/Anzeigenamen (profiles.display_name) + spiegelt ihn in den
 // eigenen Sportler-Eintrag (athletes.name) und die Auth-Metadaten.
 export async function updateMyDisplayName(name) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const clean = (name || '').trim();
   if (!clean) return { error: { message: 'Vorname darf nicht leer sein' } };
@@ -298,7 +324,7 @@ export async function updateMyDisplayName(name) {
 // Wird beim Nachtrag-Pop-up für Bestands-User genutzt. Schreibt zusätzlich
 // in die Auth-Metadaten, damit der Wert konsistent bleibt.
 export async function updateMyLastName(lastName) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const clean = (lastName || '').trim();
   const { data, error } = await supabase
@@ -317,7 +343,7 @@ export async function updateMyLastName(lastName) {
 
 // Setzt die Lizenznummer (profiles.license_no) des eingeloggten Users.
 export async function updateMyLicense(licenseNo) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const clean = (licenseNo || '').trim();
   const { data, error } = await supabase
@@ -335,7 +361,7 @@ export async function updateMyLicense(licenseNo) {
 export async function saveLicenseIfEmpty(licenseNo) {
   const clean = (licenseNo || '').trim();
   if (!clean) return { skipped: true };
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { skipped: true };
   const { data: prof } = await supabase
     .from('profiles').select('license_no').eq('id', user.id).maybeSingle();
@@ -346,7 +372,7 @@ export async function saveLicenseIfEmpty(licenseNo) {
 
 // Setzt den Verein (athletes.notes) des eigenen Sportler-Eintrags.
 export async function updateMyClub(club) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const clean = (club || '').trim();
   const { data, error } = await supabase
@@ -365,12 +391,12 @@ export async function updateMyClub(club) {
 // Der eigene Snapshot. „Nicht gelesen“ (error) und „gibt es nicht“ (data null)
 // sind zwei verschiedene Antworten: nach einem Fehler darf nicht geschrieben werden.
 export async function leseSnapshot(targetUserId = null) {
-  const user_id = targetUserId || (await supabase.auth.getSession()).data?.session?.user?.id;
+  const user_id = targetUserId || (await angemeldet()).data.user?.id;
   if (!user_id) return { data: null, error: { message: 'Nicht angemeldet' } };
   return supabase.from('user_data_snapshots').select('data, updated_at').eq('user_id', user_id).maybeSingle();
 }
 export async function aendereSnapshot(stand) {
-  const user_id = (await supabase.auth.getSession()).data?.session?.user?.id;
+  const user_id = (await angemeldet()).data.user?.id;
   if (!user_id) return { error: { message: 'Nicht angemeldet' } };
   const { data, error } = await supabase.from('user_data_snapshots')
     .update({ data: stand, updated_at: new Date().toISOString() }).eq('user_id', user_id).select('user_id');
@@ -378,7 +404,7 @@ export async function aendereSnapshot(stand) {
 }
 // insert statt upsert: eine doch vorhandene Zeile wird so nie ersetzt.
 export async function legeSnapshotAn(stand) {
-  const user_id = (await supabase.auth.getSession()).data?.session?.user?.id;
+  const user_id = (await angemeldet()).data.user?.id;
   if (!user_id) return { error: { message: 'Nicht angemeldet' } };
   const { error } = await supabase.from('user_data_snapshots').insert({ user_id, data: stand });
   return { error };
@@ -392,11 +418,13 @@ export async function legeSnapshotAn(stand) {
 
 // Lädt alle Profiles (Display-Name + Rolle) für Anzeige.
 // RLS erlaubt allen Authenticated das Lesen der Profile-Tabelle.
-// Wie fetchSessions: null bei Fehler, damit der Aufrufer seinen Stand behält.
+//
+// ⚠️ null heißt hier und bei allen Abfragen unten, die das so sagen: nicht geladen. Eine
+// leere Liste behauptet „gibt es nicht“, und genau das stand dann auf der Seite.
 export async function fetchProfiles() {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, role, display_name');
+    .select('id, role, display_name, last_name');
   if (error) {
     console.warn('Profiles fetch fehlgeschlagen:', error.message);
     return null;
@@ -422,7 +450,7 @@ export async function fetchAthletes() {
 }
 
 export async function createAthlete({ name, last_name = '', type = 'athlete', notes = '', email = '' }) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const payload = {
     name,
@@ -488,7 +516,7 @@ export async function fetchFeedbackCounts() {
 // =============================================================
 
 // Lädt alle Feedbacks für ein Subjekt (Sportler oder Team). Optional auf eine
-// Übung gefiltert (exercise_ref ODER exercise_code).
+// Übung gefiltert (exercise_ref ODER exercise_code). null bei Fehler.
 export async function fetchFeedback(athleteId) {
   if (!athleteId) return [];
   const { data, error } = await supabase
@@ -498,7 +526,7 @@ export async function fetchFeedback(athleteId) {
     .is('deleted_at', null)
     .order('given_on', { ascending: false })
     .order('created_at', { ascending: false });
-  if (error) { console.warn('feedback fetch fehlgeschlagen:', error.message); return []; }
+  if (error) { console.warn('feedback fetch fehlgeschlagen:', error.message); return null; }
   return data || [];
 }
 
@@ -508,7 +536,7 @@ export async function fetchFeedback(athleteId) {
 //
 // Was zurückkommt, entscheidet weiterhin RLS (`group_feedback_access`); die
 // Liste muss trotzdem client-seitig auf die Mitglieder DIESER Gruppe gefiltert
-// werden, wer mehrere Gruppen leitet, bekommt sonst Zeilen aus allen.
+// werden, wer mehrere Gruppen leitet, bekommt sonst Zeilen aus allen. null bei Fehler.
 export async function fetchFeedbackForAthletes(ids) {
   const liste = [...new Set((ids || []).filter(Boolean))];
   if (!liste.length) return [];
@@ -519,7 +547,7 @@ export async function fetchFeedbackForAthletes(ids) {
     .is('deleted_at', null)
     .order('given_on', { ascending: false })
     .order('created_at', { ascending: false });
-  if (error) { console.warn('gruppen-feedback fetch fehlgeschlagen:', error.message); return []; }
+  if (error) { console.warn('gruppen-feedback fetch fehlgeschlagen:', error.message); return null; }
   return data || [];
 }
 
@@ -532,14 +560,15 @@ export async function fetchFeedbackForAthletes(ids) {
 // Merker in der Datenbank an `auth.uid()` und nicht in localStorage — sonst
 // wäre er am zweiten Gerät weg und für den zweiten Leiter falsch.
 //
-// `scope` ist 'group:<id>' oder 'athlete:<id>'.
+// `scope` ist 'group:<id>' oder 'athlete:<id>'. null bei Fehler — sonst sähe es wie der
+// erste Besuch aus, und der Merker spränge ungelesen auf jetzt.
 
 export async function fetchFeedbackSeen(scopes) {
   const liste = [...new Set((scopes || []).filter(Boolean))];
   if (!liste.length) return {};
   const { data, error } = await supabase
     .from('feedback_seen').select('scope,seen_at').in('scope', liste);
-  if (error) { console.warn('gesehen laden:', error.message); return {}; }
+  if (error) { console.warn('gesehen laden:', error.message); return null; }
   const map = {};
   for (const z of data || []) map[z.scope] = z.seen_at;
   return map;
@@ -548,7 +577,7 @@ export async function fetchFeedbackSeen(scopes) {
 /** Merkt sich: bis hierhin ist alles gesehen. `bis` ist ein ISO-Zeitpunkt. */
 export async function markFeedbackSeen(scope, bis = null) {
   if (!scope) return { error: null };
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const { error } = await supabase.from('feedback_seen')
     .upsert({ user_id: user.id, scope, seen_at: bis || new Date().toISOString() },
@@ -561,8 +590,8 @@ export async function markFeedbackSeen(scope, bis = null) {
 // Schreibvorgang, kann derselbe Eintrag später noch einmal losgeschickt werden,
 // ohne eine zweite Zeile anzulegen (onConflict: id).
 export async function addFeedback(entry) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: { message: 'Nicht angemeldet' } };
+  const { data: { user } } = await angemeldet();
+  if (!user) return { error: { code: 'abgemeldet', message: 'Nicht angemeldet' } };
   const id = entry.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined);
   const payload = { ...entry, ...(id ? { id } : {}), created_by: user.id };
   const { data, error } = await supabase
@@ -570,16 +599,14 @@ export async function addFeedback(entry) {
   return { data, error };
 }
 
+// Verbietet die Datenbank eine Änderung, kommt kein Fehler, sondern es trifft keine Zeile.
 export async function updateFeedback(id, fields) {
   const { data, error } = await supabase
-    .from('feedback_entries').update(fields).eq('id', id).select().single();
-  return { data, error };
+    .from('feedback_entries').update(fields).eq('id', id).select('id');
+  return { error: error || (data?.length ? null : { code: 'keine-zeile' }) };
 }
 
-export async function deleteFeedback(id) {
-  const { error } = await supabase.from('feedback_entries').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-  return { error };
-}
+export const deleteFeedback = (id) => updateFeedback(id, { deleted_at: new Date().toISOString() });
 
 // =============================================================
 // GRUPPEN — Lehrgang, Kader, Verein: eine LISTE VON MENSCHEN.
@@ -593,15 +620,17 @@ export async function deleteFeedback(id) {
 const GROUP_COLS = 'id, name, kind, created_by, note, created_at';
 const GROUP_MEMBER_COLS = 'id, group_id, user_id, athlete_id, role, share, joined_at';
 
+// null bei Fehler.
 export async function fetchGroups() {
   const { data, error } = await supabase
     .from('groups').select(GROUP_COLS).is('deleted_at', null)
     .order('created_at', { ascending: false });
-  if (error) { console.warn('groups fetch fehlgeschlagen:', error.message); return []; }
+  if (error) { console.warn('groups fetch fehlgeschlagen:', error.message); return null; }
   return data || [];
 }
 
-/** Die Gruppen, in denen ich bin. `fetchGroups` gibt einem Admin alle: gut für Namen, falsch für Listen. */
+/** Die Gruppen, in denen ich bin. `fetchGroups` gibt einem Admin alle: gut für Namen, falsch für
+ *  Listen. null bei Fehler. `mitglieder` darf auch noch unterwegs sein. */
 export async function fetchMyGroups(alle = null, mitglieder = null) {
   const ich = currentUserId();
   const [g, m, profile] = await Promise.all([
@@ -609,6 +638,7 @@ export async function fetchMyGroups(alle = null, mitglieder = null) {
     mitglieder || fetchGroupMembers(),
     ich ? supabase.from('athletes').select('id, auth_user_id').eq('auth_user_id', ich) : { data: [] },
   ]);
+  if (!g || !m || profile.error) return null;
   return meineGruppen(g, m, ich, profile.data);
 }
 
@@ -627,7 +657,7 @@ export async function fetchMyGroups(alle = null, mitglieder = null) {
 /// Setzt „Ich betreue andere". Öffnet bzw. schließt serverseitig das Anlegen
 /// fremder Sportler (`is_coach()` in der Schreibregel von `athletes`).
 export async function setzeBetreueAndere(an) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: new Error('nicht angemeldet') };
   const { error } = await supabase.from('profiles')
     .update({ role: an ? 'coach' : 'athlete' }).eq('id', user.id);
@@ -661,7 +691,7 @@ export async function sportlerprofilEntfernen() {
 // Varianten. Rückmeldungen hängen oft daran statt an einer Nummer: von 173
 // Einträgen 54 an einer Grundübung und nur 3 an einer Übungsnummer.
 
-/// Die Grundübungen selbst — für den Picker.
+/// Die Grundübungen selbst — für den Picker. null bei Fehler.
 export async function fetchBaseExercises() {
   const { data, error } = await supabase
     .from('base_exercises')
@@ -669,7 +699,7 @@ export async function fetchBaseExercises() {
     // Reglement — es ist das, was die Fahrer sagen (Ruben, 18.12.2026).
     .select('code, name_de, name_en, name_fr, discipline, kind, aliases')
     .order('name_de');
-  if (error) { console.warn('base_exercises:', error.message); return []; }
+  if (error) { console.warn('base_exercises:', error.message); return null; }
   return data || [];
 }
 
@@ -742,16 +772,17 @@ export async function fetchAthleteCodes(athleteId) {
   return { claim_code: r?.claim_code || null, join_code: r?.join_code || null };
 }
 
+// null bei Fehler.
 export async function fetchGroupMembers() {
   const { data, error } = await supabase
     .from('group_members').select(GROUP_MEMBER_COLS).order('joined_at', { ascending: true });
-  if (error) { console.warn('group_members fetch fehlgeschlagen:', error.message); return []; }
+  if (error) { console.warn('group_members fetch fehlgeschlagen:', error.message); return null; }
   return data || [];
 }
 
 // Legt die Gruppe an, trägt den Gründer als Leitung ein und erzeugt den Code.
 export async function createGroup({ name, kind = 'lehrgang' }) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const sauber = (name || '').trim();
   if (!sauber) return { error: { message: 'Name fehlt' } };
@@ -883,15 +914,15 @@ export async function acceptGroupInvite(token, chosenAthlete = null) {
 /// `athletes`-Zeile mit `type = 'team'` — an der hängt niemandes Konto. Ohne
 /// diesen Zweig konnte ein Paar einem Lehrgang gar nicht beitreten und tauchte
 /// in der Auswahl nicht auf. Dieselbe Regel steht in der Datenbank als
-/// `beitritts_profil(id)` — hier die Anzeige, dort der Riegel.
+/// `beitritts_profil(id)` — hier die Anzeige, dort der Riegel. null bei Fehler.
 export async function fetchMyAthleteProfiles() {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return [];
   const { data, error } = await supabase
     .from('athletes').select('id, name, last_name, type, created_by_coach_id, auth_user_id, created_at')
     .or(`auth_user_id.eq.${user.id},and(type.eq.team,created_by_coach_id.eq.${user.id})`)
     .order('created_at', { ascending: true });
-  if (error) { console.warn('eigene Profile:', error.message); return []; }
+  if (error) { console.warn('eigene Profile:', error.message); return null; }
   const eigene = (data || []).filter(a => a.auth_user_id === user.id).map(a => a.id);
   // Teams, in denen der eigene Eintrag Mitglied ist — die holt die Abfrage oben
   // nicht, weil die Zugehörigkeit in `team_members` steht.
@@ -915,7 +946,7 @@ export async function fetchMyAthleteProfiles() {
 /// Gebraucht beim Annehmen einer Einladung durch jemanden, der sich als
 /// Trainer registriert hat: `handle_new_user` legt dort keins an.
 export async function createMyAthleteProfile(firstName, lastName = '') {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const vorname = (firstName || '').trim();
   if (!vorname) return { error: { message: 'Name fehlt' } };
@@ -956,26 +987,29 @@ export async function moveGroupMember(memberId, targetGroupId) {
   return { error };
 }
 
-// Namen der Mitglieder: RLS gibt Leitung/Trainern genau diese Zeilen frei.
+// Namen der Mitglieder: RLS gibt Leitung/Trainern genau diese Zeilen frei. null bei Fehler.
 export async function fetchAthleteNames(ids) {
   const liste = [...new Set((ids || []).filter(Boolean))];
   if (!liste.length) return {};
   const { data, error } = await supabase
     .from('athletes').select('id, name, last_name').in('id', liste);
-  if (error) { console.warn('athlete names fehlgeschlagen:', error.message); return {}; }
+  if (error) { console.warn('athlete names fehlgeschlagen:', error.message); return null; }
   const out = {};
-  for (const a of (data || [])) out[a.id] = [a.name, a.last_name].filter(Boolean).join(' ');
+  for (const a of (data || [])) {
+    const n = [a.name, a.last_name].filter(Boolean).join(' ').trim();
+    if (n) out[a.id] = n;   // wie unten: ein leerer Name ist keiner
+  }
   return out;
 }
 
 /// Namen der Mitglieder EINER Gruppe. Die Sportlerzeilen fremder Leute darf
 /// eine Leitung nicht lesen — RLS kennt dort keine Gruppen, und in der Zeile
 /// stünden auch Einlöse- und Beitritts-Code. Deshalb eine Funktion, die nur
-/// Namen herausgibt. Nur die Leitung bekommt etwas zurück.
+/// Namen herausgibt. Nur die Leitung bekommt etwas zurück. null bei Fehler.
 export async function fetchGroupMemberNames(groupId) {
   if (!groupId) return {};
   const { data, error } = await supabase.rpc('group_member_names', { gid: groupId });
-  if (error) { console.warn('group member names fehlgeschlagen:', error.message); return {}; }
+  if (error) { console.warn('group member names fehlgeschlagen:', error.message); return null; }
   const out = {};
   for (const r of (data || [])) {
     const n = [r.vorname, r.nachname].filter(Boolean).join(' ').trim();
@@ -1011,10 +1045,10 @@ export async function setMemberLastName(athleteId, lastName) {
 // Ähnlichkeit und sind zwei verschiedene Übungen.
 // =============================================================
 
-/// Offene Namen, nach Häufigkeit. Die Liste, die abgearbeitet wird.
+/// Offene Namen, nach Häufigkeit. Die Liste, die abgearbeitet wird. null bei Fehler.
 export async function fetchOpenExerciseNames() {
   const { data, error } = await supabase.rpc('open_exercise_names');
-  if (error) { console.warn('offene Namen:', error.message); return []; }
+  if (error) { console.warn('offene Namen:', error.message); return null; }
   return data || [];
 }
 
@@ -1081,7 +1115,7 @@ export async function fetchGoals(athleteId) {
 /// `vorher` = das Ziel, wie es beim Öffnen war: dann geht nur hinaus, was hier geändert
 /// wurde. Das andere Gerät kann inzwischen etwas anderes daran geändert haben.
 export async function saveGoal(goal, vorher) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const felder = {
     athlete_id: goal.athlete_id, exercise_id: goal.exercise_id,
@@ -1177,7 +1211,7 @@ export async function fetchTeamMembers() {
 // Legt ein Team-Subjekt an und fügt den Ersteller (falls er einen eigenen
 // Athleten-Eintrag hat) direkt als Captain hinzu.
 export async function createTeam({ name, discipline = '', club = '' }) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const { data: team, error } = await supabase
     .from('athletes')
@@ -1216,7 +1250,7 @@ export async function deleteTeam(id) {
 }
 
 export async function addTeamMember(teamId, athleteId, role = 'member') {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await angemeldet();
   const { data, error } = await supabase
     .from('team_members')
     .insert({ team_id: teamId, athlete_id: athleteId, role, added_by: user?.id || null })
@@ -1634,7 +1668,7 @@ export async function deleteCoachInvite(id) {
   return { error };
 }
 
-// null bei Fehler
+// null bei Fehler.
 export async function fetchAthleteCoaches(athleteId = null) {
   let q = supabase.from('athlete_coaches')
     .select('athlete_id, coach_id, added_at, is_admin')

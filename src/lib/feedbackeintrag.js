@@ -24,17 +24,23 @@ export const formularAus = (e, noten, tag, ich) => ({
 
 /**
  * Die gewählte Übung, wie sie am Feedback stehen soll. Gibt es sie bei diesem Sportler (Kennung, sonst
- * Nummer), dann diese. Sonst nur Name und Nummer, ohne Kennung: aus dem Reglement gewählt legt das
- * keine Übung an, und die Übung eines anderen Sportlers wird nicht angehängt.
+ * Nummer), dann diese. Sonst nur Name, Nummer und Grundübung, ohne Kennung: aus dem Reglement gewählt
+ * legt das keine Übung an, und die Übung eines anderen Sportlers wird nicht angehängt.
  */
 export function uebungFuer(gewaehlt, liste) {
   if (!gewaehlt) return null;
   const nr = (e) => text(e.uci_code).toLowerCase();
-  return liste.find(e => gewaehlt.id && e.id === gewaehlt.id) || liste.find(e => nr(gewaehlt) && nr(e) === nr(gewaehlt))
-    || { id: null, name: gewaehlt.name, uci_code: gewaehlt.uci_code };
+  const seine = liste.find(e => gewaehlt.id && e.id === gewaehlt.id) || liste.find(e => nr(gewaehlt) && nr(e) === nr(gewaehlt));
+  return seine ? { ...seine, base_code: gewaehlt.base_code || seine.base_code }
+    : { id: null, name: gewaehlt.name, uci_code: gewaehlt.uci_code, base_code: gewaehlt.base_code };
 }
 
-const uebungsFelder = (ex) => ({ exercise_ref: ex?.id || null, exercise_name: ex?.name || '', exercise_code: ex?.uci_code || '' });
+// Immer alle vier zusammen, sonst passte die Grundübung nicht zur neuen Wahl.
+// „fbx:“ sind Übungen, die es nur in der Anzeige gibt.
+const uebungsFelder = (ex) => ({
+  exercise_ref: (ex?.id && !String(ex.id).startsWith('fbx:') && ex.id) || null,
+  exercise_name: ex?.name || '', exercise_code: ex?.uci_code || '', base_code: ex?.base_code || null,
+});
 const geberFelder = (f, ich) => (f.geber === 'me' ? { given_by_user: ich || null, given_by: '' } : { given_by_user: null, given_by: text(f.geberName) });
 
 /** Alle Felder, für ein neues Feedback. `uebung`: die gewählte Übung oder null. */
@@ -49,10 +55,7 @@ export const neuesFeedback = (f, { uebung, ich, heute }) => ({
 export function geaendertesFeedback(entry, war, ist, { uebung, ich }) {
   const neu = {};
   if (ist.athlet && ist.athlet !== war.athlet) neu.athlete_id = ist.athlet;
-  if (ist.uebung !== war.uebung && ist.uebung !== GESPEICHERT) {
-    Object.assign(neu, uebungsFelder(uebung));
-    if (entry.base_code) neu.base_code = null;   // die Grundübung gehörte zur alten Wahl
-  }
+  if (ist.uebung !== war.uebung && ist.uebung !== GESPEICHERT) Object.assign(neu, uebungsFelder(uebung));
   if (text(ist.fehlerbild) !== text(war.fehlerbild)) neu.fehlerbild = text(ist.fehlerbild);
   if (text(ist.handlung) !== text(war.handlung)) neu.handlungsanweisung = text(ist.handlung);
   if (ist.datum && ist.datum !== war.datum) neu.given_on = ist.datum;

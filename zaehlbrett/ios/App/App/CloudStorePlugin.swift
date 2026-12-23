@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import Capacitor
 
 /// Bringt Apples iCloud-Schlüsselspeicher in die Web-Oberfläche.
@@ -29,17 +29,21 @@ public class CloudStorePlugin: CAPPlugin, CAPBridgedPlugin {
             name: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
             object: store
         )
+        // Apple empfiehlt das Abholen beim Start und bei jeder Rückkehr in die App.
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.store.synchronize() }
         store.synchronize()
     }
 
-    /// Ohne angemeldete iCloud gibt es keinen Container. Die App muss dann trotzdem
-    /// laufen – nur eben ohne Abgleich, rein lokal.
-    private var isSignedIn: Bool {
-        FileManager.default.ubiquityIdentityToken != nil
-    }
-
+    /// `signedIn` ist nur ein Hinweis für die Texte: Das Token gehört zu iCloud Drive,
+    /// nicht zum Schlüsselspeicher. Ist iCloud Drive aus, fehlt es, obwohl der Abgleich
+    /// geht. Ob der Speicher benutzbar ist, sagt deshalb `synchronize()`. Ohne
+    /// angemeldete iCloud behält er alles auf dem Gerät und gleicht nach der
+    /// Anmeldung ab.
     @objc func available(_ call: CAPPluginCall) {
-        call.resolve(["available": isSignedIn])
+        let signedIn = FileManager.default.ubiquityIdentityToken != nil
+        call.resolve(["available": signedIn || store.synchronize(), "signedIn": signedIn])
     }
 
     @objc func get(_ call: CAPPluginCall) {
@@ -61,8 +65,11 @@ public class CloudStorePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Das andere Gerät hat etwas geändert. Die Weboberfläche führt dann zusammen.
+    /// Dieselbe Nachricht kommt, wenn der Speicher voll ist: dann darf sie nicht
+    /// gleich wieder schreiben, sonst dreht sich das im Kreis.
     @objc private func storeChangedExternally(_ note: Notification) {
         let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String] ?? []
-        notifyListeners("change", data: ["keys": keys])
+        let reason = note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
+        notifyListeners("change", data: ["keys": keys, "quota": reason == NSUbiquitousKeyValueStoreQuotaViolationChange])
     }
 }

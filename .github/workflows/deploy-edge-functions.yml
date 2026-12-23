@@ -1,17 +1,34 @@
 name: Deploy Supabase Edge Functions
 
-# Läuft automatisch wenn:
-#   - in supabase/functions/** etwas committed wurde (push auf main)
-#   - in docs/*.sql etwas committed wurde (DB-Migrationen)
-#   - oder manuell vom „Run workflow"-Knopf im Actions-Tab
+# Läuft automatisch, wenn in supabase/functions/** etwas auf main landet, oder
+# von Hand über „Run workflow" im Actions-Tab.
+#
+# DATENBANK: Dieser Workflow fasst sie von allein NICHT mehr an (seit 23.12.2026).
+# Früher liefen bei jedem Lauf alle docs/*-setup.sql und docs/*-seed.sql erneut.
+# Das hat neuere Funktionen und Regeln still zurückgesetzt (merge_athlete) und
+# dreimal das Datum der importierten Rückmeldungen zerstört. Änderungen laufen
+# nur noch gezielt über supabase/migrations.
+# Einzige Ausnahme, nur von Hand mit gesetztem Haken: die Reglement-Seeds
+# docs/uci-exercises-*-seed.sql (kommen aus uci-pdfs-reparse.yml).
+#
+# ALTE LÄUFE NIE WIEDERHOLEN: „Re-run" eines Laufs von vor dem 23.12.2026 oder
+# „Run workflow" auf einem alten Zweig nimmt die ALTE Fassung dieser Datei und
+# spielt das ganze SQL wieder ein. Darum heißt das Geheimnis jetzt
+# SUPABASE_DEPLOY_TOKEN: Ist SUPABASE_ACCESS_TOKEN in GitHub gelöscht, brechen
+# die alten Fassungen von selbst ab. Bis dahin gilt hier noch der alte Name.
 on:
   push:
     branches: [main]
     paths:
       - 'supabase/functions/**'
-      - 'docs/*.sql'
       - '.github/workflows/deploy-edge-functions.yml'
   workflow_dispatch: # manuell ausführbar
+    inputs:
+      uci_seeds:
+        description: 'Reglement-Seeds (docs/uci-exercises-*-seed.sql) in die Datenbank einspielen'
+        type: boolean
+        required: false
+        default: false
 
 # Project-Ref liegt fest beim ArtCyc-Coach-Projekt. Der Access-Token kommt
 # aus den Repo-Secrets (Settings → Secrets and variables → Actions).
@@ -38,8 +55,12 @@ jobs:
 
       - name: Verify token + CLI
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_DEPLOY_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Das Geheimnis SUPABASE_DEPLOY_TOKEN fehlt."
+            exit 1
+          fi
           echo "Token length: ${#SUPABASE_ACCESS_TOKEN}"
           echo "Token prefix: ${SUPABASE_ACCESS_TOKEN:0:4}..."
           echo "Supabase CLI version:"
@@ -47,21 +68,30 @@ jobs:
           echo "Function file:"
           ls -la supabase/functions/chat/
 
-      - name: Apply DB-Setup-Skripte (idempotent)
+      - name: Reglement-Seeds einspielen (nur von Hand)
+        if: github.event_name == 'workflow_dispatch' && inputs.uci_seeds
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_DEPLOY_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::error::SUPABASE_ACCESS_TOKEN-Secret fehlt."
+            echo "::error::Das Geheimnis SUPABASE_DEPLOY_TOKEN fehlt."
             exit 1
           fi
-          # Alle docs/*-setup.sql und docs/*-seed.sql Files via Supabase
-          # Management API auf die DB anwenden. Die Skripte selbst sind
-          # idempotent (CREATE IF NOT EXISTS, ON CONFLICT DO UPDATE, ...)
-          # — können also gefahrlos bei jedem Lauf erneut ausgeführt werden.
+          # NUR die Reglement-Seeds. Das Muster nicht erweitern: die übrigen
+          # SQL-Dateien in docs/ sind historisch und würden Neueres überschreiben.
           shopt -s nullglob
-          for sql in docs/*-setup.sql docs/*-seed.sql; do
+          for sql in docs/uci-exercises-*-seed.sql; do
             echo "─── $sql ───"
+            # Riegel gegen Versehen (kein Schutz gegen Absicht): ein Reglement-
+            # Seed schreibt nur in uci_exercises. Geprüft wird jeder Befehl am
+            # Zeilenanfang und nach einem Semikolon mitten in der Zeile.
+            befehl='(insert|update|delete|drop|alter|create|truncate|grant|revoke|do|call|copy|select|with)'
+            fremd=$(grep -ioE "(^|;)[[:space:]]*$befehl[[:space:]]+[^[:space:](]+([[:space:]]+[^[:space:](]+)?" "$sql" \
+                    | grep -ivcE '^;?[[:space:]]*(insert[[:space:]]+into|update)[[:space:]]+(public\.)?uci_exercises([[:space:]]|$)' || true)
+            if [ "$fremd" != "0" ]; then
+              echo "::error::'$sql' enthält mehr als Reglement-Einträge — nicht eingespielt."
+              exit 1
+            fi
             # Payload in Datei schreiben statt als Kommandozeilen-Argument
             # an curl — sonst ARG_MAX-Overflow bei großen Seeds (z. B.
             # uci-exercises-de-seed.sql mit ~600 kB).
@@ -81,7 +111,7 @@ jobs:
 
       - name: Push Edge-Function-Secrets aus GitHub-Secrets
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_DEPLOY_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
           RESEND_API_KEY:        ${{ secrets.RESEND_API_KEY }}
           FEEDBACK_EMAIL:        ${{ secrets.FEEDBACK_EMAIL }}
           ANTHROPIC_API_KEY:     ${{ secrets.ANTHROPIC_API_KEY }}
@@ -112,7 +142,7 @@ jobs:
 
       - name: Deploy all functions
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_DEPLOY_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           # Alle Functions im supabase/functions-Ordner deployen.
           # JWT-Verification bleibt aktiv (Default) — sowohl chat als

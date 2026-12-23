@@ -1,0 +1,18 @@
+Zählbrett is now available in English. And there is a lot more:
+
+• Suggested withdrawal: Zählbrett tells you which notes and coins to take out so that exactly your float stays in the till
+• Expected amount: enter the cash takings from your end-of-day report and see at once whether you are over or short
+• A name and note for every count, also in the PDF
+• Open and change saved counts
+• History by month with your total takings
+• Count full coin bags or rolls separately (Settings → Notes and coins)
+• Hide notes and coins you never have
+• More currencies: British pound, US dollar, Swiss franc, złoty, koruna, krone, krona and forint
+
+Also fixed:
+• The field you are typing in stays visible above the keyboard
+• Undo brings everything back when you delete several counts in a row
+• Large amounts fit on small iPhones
+• More reliable iCloud sync
+
+If you use several devices, please update all of them: older versions wrongly show amounts in other currencies with a € sign.

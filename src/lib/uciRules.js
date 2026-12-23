@@ -22,7 +22,7 @@
 // =============================================================
 
 import { heuteISO } from './datum.js';
-import { supabase } from './supabase.js';
+import { supabase, angemeldet } from './supabase.js';
 
 export const RULES_LANG_KEY = 'artcyc:rulesLang';   // 'auto' | 'de' | 'en' | 'fr'
 export const SUPPORTED_RULES_LANGS = ['de', 'en', 'fr'];
@@ -255,7 +255,7 @@ export async function loadUciExercisesFromDb(lang, version) {
  */
 export async function fetchActiveNotices() {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await angemeldet();
     if (!user) return [];
     const [{ data: notices }, { data: dismissed }] = await Promise.all([
       supabase.from('app_notices').select('*').eq('active', true).order('created_at', { ascending: false }),
@@ -272,7 +272,7 @@ export async function fetchActiveNotices() {
 
 export async function dismissNotice(noticeId) {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await angemeldet();
     if (!user) return false;
     const { error } = await supabase
       .from('app_notices_dismissed')
