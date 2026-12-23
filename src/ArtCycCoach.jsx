@@ -2984,6 +2984,16 @@ function findOwnExerciseByCode(exercises, code, myUserId, athleteId = null) {
       || null;
 }
 
+/** Dieselbe Nummer oder Grundübung noch einmal beim selben Sportler? Das lehnt der Server ab.
+ *  Parität zu iOS `nummerVergeben`. */
+function schonVergeben(exercises, ex) {
+  const gleich = (a, b) => !!String(a || '').trim() && String(a).trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const me = currentUserId();
+  return (ex.active !== false && (exercises || []).find(e => e.id !== ex.id && e.active !== false && !e.deleted_at
+    && (e.athlete_id || null) === (ex.athlete_id || null) && (e.owner_id || me) === (ex.owner_id || me)
+    && (gleich(e.uci_code, ex.uci_code) || gleich(e.base_code, ex.base_code)))) || null;
+}
+
 // Die Übungen, die für diesen Sportler gelten: seine eigenen plus die
 // Konto-Übungen, zu denen er noch keine eigene hat. Nach Reglement-Nummer
 // entdoppelt, damit nicht „Drehsprung" zweimal in der Liste steht.
@@ -6113,6 +6123,7 @@ export default function App() {
     id: e.id,
     name: e.name,
     uci_code: e.uci_code,
+    base_code: e.base_code || null,     // Grundübung statt Nummer
     uci_disc: e.uci_disc,
     points: e.points,
     active: e.active,
@@ -6157,7 +6168,10 @@ export default function App() {
     category_order: e.category_order || null,
     default_series: e.default_series || 10,
     target_rate: e.target_rate,
-    has_rope_variant: !!e.has_rope_variant
+    has_rope_variant: !!e.has_rope_variant,
+    // „Gilt für“ und Grundübung, auch das Leeren. Nur wenn der Eintrag sie kennt.
+    ...('athlete_id' in e ? { athlete_id: e.athlete_id || null } : {}),
+    ...('base_code' in e ? { base_code: e.base_code || null } : {})
   }), []);
 
   // Athleten-Auswahl: standardmäßig eigener Athlet (wenn vorhanden),
@@ -10007,6 +10021,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     return <ExerciseEditor
       exercise={editingExercise}
       athletes={dbAthletes}
+      vorhandene={data.exercises}
       defaultAthleteId={data._viewingAthleteId || null}
       sessions={data.sessions || []}
       existingCodes={new Set((data.exercises || []).filter(e => findOwnExerciseByCode([e], e.uci_code)).map(e => String(e.uci_code).trim().toLowerCase()))}
@@ -18571,6 +18586,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
     return <ExerciseEditor
       exercise={editing}
       athletes={dbAthletes}
+      vorhandene={data.exercises}
       defaultAthleteId={data._viewingAthleteId || null}
       sessions={data.sessions || []}
       existingCodes={new Set((data.exercises || []).filter(e => findOwnExerciseByCode([e], e.uci_code)).map(e => String(e.uci_code).trim().toLowerCase()))}
@@ -18834,7 +18850,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
 // =============================================================
 // ÜBUNGS-EDITOR
 // =============================================================
-function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
+function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorhandene = [],
                           athletes = [], defaultAthleteId = null, sessions = [] }) {
   const { t } = useI18n();
   // Neue Übung = aus dem Reglement wählen (Parität zu iOS `ReglementPickerView`). Der
@@ -18885,6 +18901,9 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
   })();
   // Editor oben starten (sonst erbt er die Scroll-Position der vorigen Ansicht).
   useEffect(() => { window.scrollTo(0, 0); }, []);
+  // Die Übung, die im Weg steht. Eine andere Wahl nimmt den Hinweis weg.
+  const [vergeben, setVergeben] = useState(null);
+  useEffect(() => { setVergeben(null); }, [mode, baseCode, uciCode, athleteId]);
 
   // Aus UCI-Liste: setzt Code + Disziplin + Punkte + übernimmt den Namen.
   const handleUciSelect = (selected) => {
@@ -18918,7 +18937,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
     const virtual = exercise && (exercise._feedbackOnly || String(exercise.id || '').startsWith('fbx:'));
     const base = { ...(exercise || {}) };
     delete base._feedbackOnly;
-    onSave({
+    const fertig = {
       ...base,
       id: (exercise && !virtual && exercise.id) || uid(),
       name: name.trim(),
@@ -18934,7 +18953,11 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
         : (exercise && typeof exercise.points === 'number' ? exercise.points : 0),
       has_rope_variant: hasRopeVariant,
       athlete_id: athleteId || null
-    });
+    };
+    // Neu aus dem Reglement: dann öffnet onSave die vorhandene.
+    const da = (exercise || mode === 'base') && schonVergeben(vorhandene, fertig);
+    if (da) { setVergeben(da); window.scrollTo(0, 0); return; }
+    onSave(fertig);
   };
 
   const canSave = name.trim().length > 0;
@@ -18954,6 +18977,12 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null,
       </div>
 
       <div className="max-w-2xl mx-auto px-3 py-4 space-y-5">
+        {vergeben && (
+          <div role="alert" className="card-surface rounded-2xl px-4 py-3">
+            <p className="text-[15px] font-semibold text-[#FF3B30]">{t('exercise.exists')}</p>
+            <p className="text-[13px] text-[#8E8E93]">{t('exercise.existsHint', { name: localizedExerciseName(vergeben) })}</p>
+          </div>
+        )}
         {/* Modus-Wahl — iOS Segmented Control */}
         <div className="bg-[#E5E5EA]/70 rounded-xl p-0.5 flex">
           <button onClick={() => setMode('uci')}
@@ -21968,6 +21997,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
     return <ExerciseEditor
       exercise={editingExercise}
       athletes={dbAthletes}
+      vorhandene={data.exercises}
       defaultAthleteId={data._viewingAthleteId || null}
       sessions={data.sessions || []}
       onSave={(ex) => {
@@ -29678,7 +29708,8 @@ function Abgelehnte({ liste, exercises, athletes, onClose, onNochmal, onVerwerfe
     const name = von.name || von.exercise_name || o.info?.name
       || (exercises || []).find(e => e.id === von.exercise_id)?.name || '—';
     return { name, unten: [von.date && formatDateShort(von.date), a && [a.name, a.last_name].filter(Boolean).join(' '),
-      o.action === 'delete' && t('offline.rejectedDelete'), o.abgelehnt.code].filter(Boolean).join(' · ') };
+      o.action === 'delete' && t('offline.rejectedDelete'),
+      o.entity === 'exercise' && o.abgelehnt.code === '23505' ? t('exercise.exists') : o.abgelehnt.code].filter(Boolean).join(' · ') };
   };
   return (
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/40" onClick={onClose}>
