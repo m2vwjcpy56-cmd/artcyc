@@ -14378,7 +14378,11 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     const res = entry
       ? await updateFeedback(entry.id, payload)
       : await addFeedback({ ...payload, id: neueId.current });
-    if (res.error) { setErr(feedbackFehler(res.error, t, 'fb.saveFailed')); setBusy(false); return; }
+    if (res.error) {
+      // „nicht ändern oder löschen“ passt nur zu einem Feedback, das es schon gibt.
+      setErr(feedbackFehler(res.error, t, 'fb.saveFailed', entry ? undefined : 'fb.saveFailed'));
+      setBusy(false); return;
+    }
     neueId.current = null;
     setBusy(false); onSaved();
   };
@@ -14768,9 +14772,10 @@ function fbUebung(f, exercises = []) {
   return code ? { name: '', code } : null;
 }
 
-/** Was schiefging, in der Sprache der App statt als Meldung der Datenbank. */
-function feedbackFehler(error, t, sonst) {
-  if (['keine-zeile', '42501'].includes(error.code)) return t('fb.notAllowed');
+/** Was schiefging, in der Sprache der App statt als Meldung der Datenbank. `verboten`: was
+ *  dasteht, wenn die Datenbank es nicht zulässt. */
+function feedbackFehler(error, t, sonst, verboten = 'fb.notAllowed') {
+  if (['keine-zeile', '42501'].includes(error.code)) return t(verboten);
   // „JWT expired“: Die Anmeldung gilt noch, ließ sich aber gerade nicht erneuern.
   if (/fetch|network|load failed|timed? ?out|jwt expired/i.test(error.message || '')) return t('fb.offline');
   if (error.code === 'abgemeldet' || /jwt/i.test(error.message || '')) return t('fb.signedOut');
