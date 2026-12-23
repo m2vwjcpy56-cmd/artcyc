@@ -135,6 +135,19 @@ export async function buildPdf(h, version) {
     .replace(/[^\n\x20-\x7e\xa0-\xff€„“”‚‘’–—…•]/g, "").replace(/ {2,}/g, " ").trim();
   const money = (v) => safe(formatMoney(cur, v));
 
+  // jsPDF kennt die Breite von „€“ nicht und schriebe die Zahl dahinter mitten
+  // hinein. Deshalb Stück für Stück. 0,744 Geviert breit ist es in Apples Helvetica,
+  // andere Programme zeichnen es etwas schmaler.
+  const euro = () => (doc.getFontSize() * 0.744) / doc.internal.scaleFactor;
+  const widthOf = (text) => text.split("€").reduce((w, part) => w + doc.getTextWidth(part), 0) + (text.split("€").length - 1) * euro();
+  const put = (text, x, yy, right) => {
+    if (right) x -= widthOf(text);
+    text.split("€").forEach((part, i) => {
+      if (i) { doc.text("€", x, yy); x += euro(); }
+      if (part) { doc.text(part, x, yy); x += doc.getTextWidth(part); }
+    });
+  };
+
   doc.setProperties({ title: `${t("Kassenbericht")} ${dateText(d)}`, creator: "Zählbrett" });
 
   // Kopf
@@ -151,7 +164,8 @@ export async function buildPdf(h, version) {
     doc.setFontSize(9).text(t("Zuletzt geändert am {when}", { when: t("{date}, {time} Uhr", { date: dateText(e), time: timeDE(e) }) }), R, 34, { align: "right" });
   }
   const name = safe(h.name || "");
-  if (name) doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(...ink).text(name, L, 41);
+  doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(...ink);
+  put(name, L, 41);
 
   // Tabelle
   let y = 48;
@@ -170,20 +184,20 @@ export async function buildPdf(h, version) {
       const n = c[x.c] || 0;
       doc.setFont("helvetica", n ? "bold" : "normal").setFontSize(11).setTextColor(...(n ? ink : grey));
       const label = safe(denomName(cur, x));
-      doc.text(label, L + 4, y);
+      put(label, L + 4, y);
       const inRolls = rollNote(h, x);
       if (inRolls) {
-        const at = L + 6 + doc.getTextWidth(label);
+        const at = L + 6 + widthOf(label);
         doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(...grey).text(inRolls.trim(), at, y);
         doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(...ink);
       }
       doc.text(String(n), colCount, y, { align: "right" });
-      doc.text(money(n * x.c), colAmt, y, { align: "right" });
+      put(money(n * x.c), colAmt, y, true);
       y += 2.6; rule(y); y += 4.4;
     });
     doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(...ink);
     doc.text(t("Summe {title}", { title }), L + 4, y);
-    doc.text(money(sum), colAmt, y, { align: "right" });
+    put(money(sum), colAmt, y, true);
     y += 9;
   };
   section(t("Scheine"), denoms.notes, h.notes);
@@ -198,7 +212,7 @@ export async function buildPdf(h, version) {
     y += 8;
     doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(size).setTextColor(...color);
     doc.text(name, L + 5, y);
-    doc.text(value, R - 5, y, { align: "right" });
+    put(value, R - 5, y, true);
   };
   sumRow(t("Gesamtsumme Bargeld"), money(h.total), true, 14, ink);
   if (h.float) {
@@ -215,15 +229,20 @@ export async function buildPdf(h, version) {
   const note = safe(h.note || "");
   doc.setFont("helvetica", "normal").setFontSize(10);
   const noteLines = note ? doc.splitTextToSize(note, W) : [];
-  if (y + (note ? 13 + noteLines.length * 4.6 : 0) + 18 > 274) { doc.addPage(); y = 16; }
+  if (y + (note ? 12 + noteLines.length * 4.6 : 0) + 14 > 277) {
+    doc.addPage();
+    doc.setFontSize(9).setTextColor(...grey);
+    put([t("Kassenbericht"), dateText(d), name].filter(Boolean).join(" · "), L, 16);
+    y = 20;
+  }
   if (note) {
-    y += 9;
+    y += 8;
     doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(...grey).text(t("NOTIZ"), L, y);
     y += 5;
-    doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(...ink).text(noteLines, L, y);
-    y += (noteLines.length - 1) * 4.6;
+    doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(...ink);
+    noteLines.forEach((text, i) => { if (i) y += 4.6; put(text, L, y); });
   }
-  y = Math.max(y + 18, 250);
+  y = Math.max(y + 14, 250);
   doc.setDrawColor(...grey).setLineWidth(0.3);
   doc.line(L, y, L + 75, y);
   doc.line(R - 75, y, R, y);
