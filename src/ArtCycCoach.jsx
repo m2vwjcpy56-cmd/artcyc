@@ -24119,6 +24119,12 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
   const edgeTitle = edge ? edgeLabel(edge, exs.length) : null;
   const row = edge ? edgeIndex(program, edge) : idx - 1;   // Position in der Wertungstabelle
   const [kg, setKg] = useState(1);            // aktives Kampfgericht (per-KG); Gesamt = immer 1
+  // Beim Umschalten bleibt die Übung stehen. Nur wer am Ende ist, wertet für das nächste
+  // Kampfgericht von vorn.
+  const waehleKg = (n) => {
+    if (n !== kg && idx >= slotCount - 1) setIdx(0);
+    setKg(n);
+  };
   const [pulse, setPulse] = useState(0);       // Haptik-Trigger
   const tapKg = gesamt ? 1 : kg;
   const ex = (!edge && exs[row]) || {};
@@ -24179,7 +24185,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
       {!gesamt && N > 1 && (
         <div className="flex gap-1.5 px-4 pt-3 shrink-0">
           {Array.from({ length: N }, (_, i) => i + 1).map(n => (
-            <button key={n} onClick={() => setKg(n)} className={seg(kg === n)}>{N > 2 ? 'KG' : 'Kampfgericht'} {n}</button>
+            <button key={n} onClick={() => waehleKg(n)} className={seg(kg === n)}>{N > 2 ? 'KG' : 'Kampfgericht'} {n}</button>
           ))}
         </div>
       )}
