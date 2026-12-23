@@ -3572,6 +3572,9 @@ function tageHerText(wann, t) {
   return tage <= 0 ? t('date.today') : tage === 1 ? t('date.yesterday') : t('date.daysAgo', { n: tage });
 }
 
+/** Das Wort unter einer groß gesetzten Zahl, mit Einzahl: „Serie“ zu 1, sonst „Serien“. */
+const ohneZahl = (t, key, n) => t(key, { n }).replace(String(n), '').trim();
+
 function TrainingRecapCard({ data, onOpenExercise }) {
   const { t } = useI18n();
   const recap = useMemo(() => computeLastTrainingRecap(data), [data.sessions, data.exercises]);
@@ -3587,9 +3590,9 @@ function TrainingRecapCard({ data, onOpenExercise }) {
         <span className="text-[13px] text-[#8E8E93]">{formatDateShort(recap.lastDate)} · {rel}</span>
       </div>
       <div className="flex items-baseline gap-7">
-        <div><div className="text-xl font-bold">{recap.sessionCount}</div><div className="text-[11px] text-[#8E8E93]">{t('common.seriesPlural')}</div></div>
-        <div><div className="text-xl font-bold">{recap.exercises.length}</div><div className="text-[11px] text-[#8E8E93]">{t('nav.uebungen')}</div></div>
-        <div><div className="text-xl font-bold">{recap.totalReps}</div><div className="text-[11px] text-[#8E8E93]">{t('detail.attempts')}</div></div>
+        <div><div className="text-xl font-bold">{recap.sessionCount}</div><div className="text-[11px] text-[#8E8E93]">{ohneZahl(t, 'n.series', recap.sessionCount)}</div></div>
+        <div><div className="text-xl font-bold">{recap.exercises.length}</div><div className="text-[11px] text-[#8E8E93]">{ohneZahl(t, 'n.exercises', recap.exercises.length)}</div></div>
+        <div><div className="text-xl font-bold">{recap.totalReps}</div><div className="text-[11px] text-[#8E8E93]">{ohneZahl(t, 'n.attempts', recap.totalReps)}</div></div>
       </div>
       <div className="space-y-3 pt-2 border-t border-slate-100">
         {recap.exercises.slice(0, 6).map(r => {
@@ -16537,7 +16540,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             // (Ruben, 15.12.2026). In manchen Sprachen ist beides gleich —
             // Englisch kennt kein „feedbacks" —, dafür sind es zwei Schlüssel.
             [String(rueck.length), t(rueck.length === 1 ? 'fb.countLabelOne' : 'fb.countLabel')],
-            [String(uebungen), t('group.statExercises')],
+            [String(uebungen), ohneZahl(t, 'n.exercises', uebungen)],
             [String(ohne), t('group.statWithout')],
             [rueck.length ? formatDateShort(juengsterTag(rueck, fbTag)) : '—', t('group.statLatest')],
           ];
@@ -17538,7 +17541,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
   const [importPreview, setImportPreview] = useState(null);
   // Vorgabe „Gesamt" (Parität zu iOS): beim Öffnen erst das ganze Bild, dann eingrenzen.
   // Eine selbst gewählte Einschränkung bleibt weiterhin gemerkt.
-  const [period, setPeriod] = useState(() => { try { return localStorage.getItem('artcyc:exDetailPeriod') || 'all'; } catch { return 'all'; } });
+  const [period, setPeriod] = useState(() => { try { return localStorage.getItem('artcyc:exDetailPeriod') || 'total'; } catch { return 'total'; } });
   const changePeriod = (v) => { setPeriod(v); try { localStorage.setItem('artcyc:exDetailPeriod', v); } catch { /* ignore */ } };
   const [mode, setMode] = useState('all'); // all | rope | noRope — steuert den GESAMTEN Screen
   const [kpiVariant, setKpiVariant] = useState(() => { try { return localStorage.getItem('artcyc:exDetailKpi') || 'number'; } catch { return 'number'; } });
@@ -18613,12 +18616,16 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   const archivedExercises = useMemo(() => sortedExercises.filter(e => !e.active), [sortedExercises]);
   const [showArchived, setShowArchived] = useState(false);
 
+  // Ø Abzug je Übung, null ohne Wertung. Die Liste zeigt ihn und sortiert danach — derselbe Wert:
+  // Bis 23.12.2026 ordnete sie nach einem anderen (nur Wettkämpfe, nur im gewählten Zeitraum).
+  const wertung = useMemo(() => new Map([...seineUebungen, ...feedbackOnlyExercises].map(ex => {
+    const stats = calcExerciseCompetitionStats(ex, data.programs || [], data.competitions || []);
+    return [ex.id, { stats, schnitt: stats.wettkaempfe ? abzugVon(stats) / stats.wettkaempfe : null }];
+  })), [seineUebungen, feedbackOnlyExercises, data.programs, data.competitions]);
+  const wertungVon = (ex) => wertung.get(ex.id) || { stats: { wettkaempfe: 0 }, schnitt: null };
+
   const renderExerciseRow = (ex) => {
-    const compStats = calcExerciseCompetitionStats(ex, data.programs || [], data.competitions || []);
-    const dedSymbols = compStats.cross * 0.2 + compStats.wave * 0.5 + compStats.bar * 1.0 + compStats.circle * 2.0;
-    const dedSchw    = compStats.schwPts;
-    const totalDeduction = dedSymbols + dedSchw;
-    const avgDeduction = compStats.wettkaempfe > 0 ? totalDeduction / compStats.wettkaempfe : 0;
+    const { stats: compStats, schnitt: avgDeduction } = wertungVon(ex);
     // Gezählt wird über Wettkämpfe UND Trainings-Wertungen — getrennt ausweisen (wie
     // nativ Pokal/Trainings-Zähler), statt alles „× Wettkampf" zu nennen.
     const nWk = compStats.wettkaempfe > 0
@@ -18656,7 +18663,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
               {Number(ex.points) > 0 && <span>·</span>}
               <span>{countLabel}</span>
               <span>·</span>
-              {totalDeduction === 0
+              {!avgDeduction
                 ? <span className="text-[#34C759]">Ø sauber ✓</span>
                 : <span>Ø −{zahlText(avgDeduction)} Pkt</span>}
             </>
@@ -18771,25 +18778,6 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
     .map(c => ({ date: c.date || '', name: c.name || '', ded: compTotalDeduction(programForCompetition(c, statPrograms), c) }))
     .filter(x => x.ded > 0)
     .sort((a, b) => a.date.localeCompare(b.date));
-  // Ø Abzug je Übung (Wettkampf, im Zeitraum) — sortiert die Übungsliste.
-  const statDedByKey = (() => {
-    const rows = calcDeductionRanking(data.programs || [], statCompsWk, data.exercises || [], data.sessions || []);
-    const m = new Map();
-    const nrm = (n) => (n || '').toLowerCase().replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim();
-    for (const r of rows) {
-      if (r.key) m.set(r.key, r.avgDeduction);
-      // Zusätzlich unter dem Namen ablegen: der Schlüssel des Rankings ist die
-      // Übungsnummer, sobald IRGENDEIN Programm sie kennt — eine Übung ohne
-      // eigene Nummer würde sonst nie gefunden und immer hinten landen.
-      const nk = nrm(r.name);
-      if (nk && !m.has(nk)) m.set(nk, r.avgDeduction);
-    }
-    return m;
-  })();
-  const dedKeyOf = (ex) => {
-    const code = ex.uci_code && String(ex.uci_code).trim().toLowerCase();
-    return code || (ex.name || '').toLowerCase().replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim();
-  };
   const statEvents = { wk: statWk.length, tr: statTr.length };
 
   // Sortierung der Übungsliste: Abzug (Voreinstellung, absteigend), Trainingsquote
@@ -18804,7 +18792,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
       };
       return arr.sort((a, b) => rate(b) - rate(a));
     }
-    return arr.sort((a, b) => (statDedByKey.get(dedKeyOf(b)) || -1) - (statDedByKey.get(dedKeyOf(a)) || -1));
+    return arr.sort((a, b) => (wertungVon(b).schnitt ?? -1) - (wertungVon(a).schnitt ?? -1));
   };
 
   return (
@@ -23639,7 +23627,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
               <div className="grid grid-cols-2 gap-3">
                 <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={stats.best ? zahlText(stats.best.final) : '—'} sub={stats.best ? stats.best.c.name : '—'} subLines={2} />
                 <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg12 != null ? zahlText(avg12) : '—'}
-                  sub={recent.length === 1 ? '1 ' + t('competition.competitions') : recent.length + ' ' + t('competition.competitions')} />
+                  sub={t('n.competitions', { n: recent.length })} />
                 <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={stats.last && stats.last.final != null ? zahlText(stats.last.final) : '—'}
                   sub={stats.last ? formatDateShort(stats.last.c.date) : '—'} />
                 <MetricCard accent="sky" icon={Target} label={t('competition.competitions')} value={String(competitions.length)}
