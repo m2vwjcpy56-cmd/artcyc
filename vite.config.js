@@ -67,7 +67,10 @@ export default defineConfig({
         // Frische-Check, mit dem die App einen alten Cache überhaupt erkennt.
         globIgnores: ['version.json'],
         // /zaehlbrett/*: statische Seiten der Zählbrett-App (Support + Datenschutz)
-        navigateFallbackDenylist: [/^\/api/, /^\/zaehlbrett/],
+        // /av: Bestätigungs-Links aus den Mails (vercel.json leitet sie an Supabase
+        //   weiter). Ohne die Ausnahme zeigt der Service Worker stattdessen die
+        //   zwischengespeicherte App und der Klick kommt nie an.
+        navigateFallbackDenylist: [/^\/api/, /^\/zaehlbrett/, /^\/av(\?|$)/],
         // SW soll sich SOFORT aktivieren wenn neue Version da ist —
         // ohne dass der User die App schließen + wieder öffnen muss.
         skipWaiting: true,
