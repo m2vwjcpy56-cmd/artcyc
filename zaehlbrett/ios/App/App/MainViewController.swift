@@ -143,6 +143,7 @@ public class ConfirmPlugin: CAPPlugin, CAPBridgedPlugin {
         let title = call.getString("title")
         let message = call.getString("message")
         let confirm = call.getString("confirm") ?? "OK"
+        let cancel = call.getString("cancel") ?? "Abbrechen"
         let rect = CGRect(
             x: call.getDouble("x") ?? 0, y: call.getDouble("y") ?? 0,
             width: call.getDouble("w") ?? 0, height: call.getDouble("h") ?? 0
@@ -157,7 +158,7 @@ public class ConfirmPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["confirmed": true])
             })
             // Auch Tippen daneben landet hier (Sprechblase schließt mit „Abbrechen“).
-            sheet.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in
+            sheet.addAction(UIAlertAction(title: cancel, style: .cancel) { _ in
                 call.resolve(["confirmed": false])
             })
             if let pop = sheet.popoverPresentationController {
@@ -198,10 +199,12 @@ public class ReviewPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// Region und Dezimalzeichen des Geräts, für den Export als Tabelle.
+/// Sprache, Region und Dezimalzeichen des Geräts.
 ///
-/// Die Web-Seite kennt nur die Sprache der App (Deutsch). Numbers und Excel lesen
-/// Zahlen aber nach der Region: in der Schweiz ist „12,50“ keine Zahl.
+/// Region und Zeichen braucht der Export als Tabelle: Numbers und Excel lesen
+/// Zahlen nach der Region, in der Schweiz ist „12,50“ keine Zahl. Die Sprache ist
+/// die erste aus der Liste des Nutzers, auch wenn sie in iOS nur für diese App
+/// umgestellt wurde. Die App selbst kann Deutsch und Englisch (i18n.js).
 @objc(RegionPlugin)
 public class RegionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "RegionPlugin"
@@ -212,6 +215,9 @@ public class RegionPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func get(_ call: CAPPluginCall) {
         let locale = Locale.current
-        call.resolve(["code": locale.regionCode ?? "", "decimal": locale.decimalSeparator ?? ","])
+        call.resolve([
+            "code": locale.regionCode ?? "", "decimal": locale.decimalSeparator ?? ",",
+            "language": Locale.preferredLanguages.first ?? "de",
+        ])
     }
 }
