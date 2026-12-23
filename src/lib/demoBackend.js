@@ -19,9 +19,8 @@ import { tagISO } from './datum.js';
 //
 // Dieses Modul hat bewusst KEINE Seiteneffekte beim Import.
 
-const DB_KEY = 'artcyc:demo-db:v4';   // v4: Grundübungen (base_exercises,
-                                      // base_exercise_members, base_code an
-                                      // Feedbacks). Ohne den Sprung greift der
+const DB_KEY = 'artcyc:demo-db:v5';   // v5: zwei Ziele an einer Übung (mit und
+                                      // ohne Seil). Ohne den Sprung greift der
                                       // alte Bestand im Browser weiter.
 const FLAG_KEY = 'artcyc:demo';
 
@@ -266,16 +265,16 @@ function seed() {
       { id: uuid(), group_id: G1, user_id: null, athlete_id: A2, role: 'sportler', share: 'feedback', joined_at: now, added_by: ME },
       { id: uuid(), group_id: G2, user_id: ME, athlete_id: A1, role: 'sportler', share: 'feedback', joined_at: now, added_by: OTHER_COACH },
     ],
-    // Ein Ziel, damit die Zielkarte im Demo-Modus überhaupt etwas zeigt —
-    // ohne sie wäre nur der leere Zustand („Ziel setzen") prüfbar.
-    goals: [{
+    // Zwei Ziele an einer Übung, eins ohne und eins mit Seil — ohne sie wäre
+    // nur der leere Zustand („Ziel setzen") prüfbar.
+    goals: [[false, 90, -64, 70], [true, 80, -40, 55]].map(([rope, quote, frist, start]) => ({
       id: uuid(), owner_id: ME, athlete_id: A1,
       exercise_id: 'e0000000-0000-4000-8000-000000000001',
-      stage: 'einzeln', target_rate: 90, due_date: isoDaysAgo(-64),
-      counting: 'strict', rope: null, note: null, start_rate: 70,
+      stage: 'einzeln', target_rate: quote, due_date: isoDaysAgo(frist),
+      counting: 'strict', rope, note: null, start_rate: start,
       achieved_at: null, created_at: new Date(Date.now() - 56 * 86400000).toISOString(),
       deleted_at: null,
-    }],
+    })),
     user_data_snapshots: [{ user_id: ME, updated_at: now, data: {
       migrated_to_tables: true, athletes: [], programs: [], sessions: [], exercises: [], competitions: [], trainingPlans: [],
     } }],
@@ -358,6 +357,14 @@ function persist() { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } c
 function table(name) { const d = load(); if (!d[name]) d[name] = []; return d[name]; }
 const clone = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
 
+// Derselbe Riegel wie in der Datenbank (Index goals_aktiv_einmalig): je Sportler,
+// Übung, Stufe und Seil-Wahl höchstens ein offenes Ziel. `null` ist ein eigener Platz.
+function zielDoppelt(rows) {
+  const offen = rows.filter(g => !g.deleted_at && !g.achieved_at)
+    .map(g => [g.athlete_id, g.exercise_id, g.stage, g.rope ?? null].join('|'));
+  return new Set(offen).size < offen.length;
+}
+
 // ---- Abfragen (PostgREST-ähnlich) ---------------------------------------
 
 class Query {
@@ -398,6 +405,10 @@ class Query {
     const rows = table(this.t);
     const match = (r) => this.filters.every(f => f(r));
     let out = [];
+    if (this.t === 'goals' && (this.op === 'insert' || this.op === 'update') && zielDoppelt(this.op === 'insert'
+      ? [...rows, ...[].concat(this.payload)] : rows.map(r => (match(r) ? { ...r, ...this.payload } : r)))) {
+      return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "goals_aktiv_einmalig"' } };
+    }
     if (this.op === 'select') {
       out = rows.filter(match);
     } else if (this.op === 'insert' || this.op === 'upsert') {

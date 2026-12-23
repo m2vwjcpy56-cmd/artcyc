@@ -31,6 +31,7 @@ import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, zeitAbweichung, zeitLesen, blockBilanz, blockUebungen, blockIntakt,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken } from './lib/bloecke.js';
+import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile } from './lib/ziele.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL } from './lib/uciRules.js';
 
@@ -4218,6 +4219,9 @@ function coachExerciseStats(exercises, sessions) {
       id: p.id, name: p.name, discipline: p.discipline, athlete_id: p.athlete_id,
       exercises: (p.exercises || []).map(x => ({ name: x.name, points: x.points, code: x.code })),
     })),
+    // Sagt der Edge-Function: Hier gibt es ein Ziel je Seil-Wahl. Ältere iPhone-
+    // Versionen ersetzen beim Setzen das erste offene und bekommen den alten Text.
+    goals_je_seil: true,
     // Ziele samt fertig gerechnetem Stand — die KI liest nur ab.
     goals: (goals || []).map(g => {
       let st = null;
@@ -4576,22 +4580,28 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
     const quote = Number(p.targetRate);
     if (!Number.isFinite(quote) || quote < 1 || quote > 100) return '⚠ Zielquote muss zwischen 1 und 100 liegen.';
     if (!p.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(p.dueDate)) return '⚠ Keine gültige Frist angegeben.';
+    const seil = ex.has_rope_variant && typeof p.rope === 'boolean' ? p.rope : null;
     // Startquote festhalten: ohne sie gibt es keine Plan-Linie und die Karte
     // kann später nicht sagen, ob jemand vor oder hinter dem Plan liegt.
     let startQuote = null;
     try {
-      const w = goalWindowRate(data.sessions || [], ex.id, p.counting === 'lenient', p.rope ?? null);
+      const w = goalWindowRate(data.sessions || [], ex.id, p.counting === 'lenient', seil);
       startQuote = w.rate;
     } catch { startQuote = null; }
+    // Ein offenes Ziel mit derselben Seil-Wahl wird ersetzt, die anderen bleiben.
+    const da = zieleJeUebung(await fetchGoals(athleteId), ex.id).find(g => !g.achieved_at && zielPlatz(g) === seil);
     const { error } = await saveGoal({
+      id: da?.id, created_at: new Date().toISOString(),
       athlete_id: athleteId, exercise_id: ex.id, stage: 'einzeln',
       target_rate: Math.round(quote), due_date: p.dueDate,
       counting: p.counting === 'lenient' ? 'lenient' : 'strict',
-      rope: typeof p.rope === 'boolean' ? p.rope : null,
-      note: p.note || null, start_rate: startQuote,
+      rope: seil,
+      note: p.note || da?.note || null, start_rate: startQuote,
     });
-    if (error) return '⚠ DB-Fehler: ' + error.message;
-    return '✓ Ziel gesetzt: ' + ex.name + ' · ' + Math.round(quote) + ' % bis ' + p.dueDate;
+    window.dispatchEvent(new Event(ZIELE_EVENT));   // die Ansicht hinter dem Chat ist noch offen
+    if (error) return error.code === '23505' ? '⚠ Dafür gibt es schon ein Ziel.' : '⚠ DB-Fehler: ' + error.message;
+    const seilText = seil === true ? ' · mit Seil' : seil === false ? ' · ohne Seil' : '';
+    return (da ? '✓ Ziel ersetzt: ' : '✓ Ziel gesetzt: ') + ex.name + ' · ' + Math.round(quote) + ' % bis ' + p.dueDate + seilText;
   }
 
   // Rückmeldung notieren.
@@ -11630,19 +11640,9 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
 
   // Ziele EINMAL für den ganzen Plan holen, nicht je Zeile: `GoalSection` in der
   // Detailansicht lädt selbst nach, was hier zehn gleiche Abfragen wären.
-  const [goals, setGoals] = useState({});
-  const [zielFuer, setZielFuer] = useState(null);   // Übung, deren Ziel gerade bearbeitet wird
-  const ladeZiele = useCallback(() => {
-    if (!athleteId) { setGoals({}); return; }
-    fetchGoals(athleteId).then(list => {
-      const map = {};
-      for (const g of list || []) {
-        if ((g.stage || 'einzeln') === 'einzeln') map[g.exercise_id] = g;
-      }
-      setGoals(map);
-    });
-  }, [athleteId]);
-  useEffect(() => { ladeZiele(); }, [ladeZiele]);
+  const { goals, ladeZiele, setGoals } = useZiele(athleteId);
+  const [zielFuer, setZielFuer] = useState(null);   // { exercise, existing, platz } im Editor
+  useEffect(() => setZielFuer(null), [athleteId]);   // sonst wanderte das offene Ziel zum nächsten Sportler
 
   // Protokoll-Tag löschen: entweder nur diesen Tag oder ALLE Trainingsdaten
   // der beteiligten Einzelübungen.
@@ -12271,6 +12271,9 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
                   const ropeOn = ex && ex.has_rope_variant ? !!it.hasRope : null;
                   const reps = Number(it.reps || 0);
                   const complete = ex && reps > 0 && entries.length >= reps;
+                  // Jede Zeile zeigt das Ziel ihrer Seil-Wahl, sonst das für „egal".
+                  const uebZiele = ex ? zieleJeUebung(goals, ex.id) : [];
+                  const zeilenZiel = ex ? zielFuerZeile(uebZiele, ex, it.hasRope) : null;
                   return (
                     <div key={it.id} className={'card-surface rounded-2xl p-3.5 ' + (celebrate && celebrate.id === it.id ? 'acc-ring' : '')}>
                       <div className="flex items-center justify-between gap-2">
@@ -12304,19 +12307,19 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
                           Zielkarte nur in der Übungs-Detailansicht — in fünf Tagen hat
                           deshalb niemand auch nur ein einziges Ziel angelegt. */}
                       {it.loggable && ex && athleteId && (
-                        goals[ex.id] ? (
+                        zeilenZiel ? (
                           // Mitlesende sehen das Ziel, ändern können sie es nicht.
                           data._isReadOnly ? (
                             <div className="mt-2.5">
-                              <GoalStrip goal={goals[ex.id]} progress={calcGoalProgress(goals[ex.id], data.sessions || [])} />
+                              <GoalStrip goal={zeilenZiel} exercise={ex} progress={calcGoalProgress(zeilenZiel, data.sessions || [])} />
                             </div>
                           ) : (
-                            <button onClick={() => setZielFuer(ex)} className="mt-2.5 w-full text-left active:opacity-60">
-                              <GoalStrip goal={goals[ex.id]} progress={calcGoalProgress(goals[ex.id], data.sessions || [])} />
+                            <button onClick={() => setZielFuer({ exercise: ex, existing: zeilenZiel })} className="mt-2.5 w-full text-left active:opacity-60">
+                              <GoalStrip goal={zeilenZiel} exercise={ex} progress={calcGoalProgress(zeilenZiel, data.sessions || [])} />
                             </button>
                           )
                         ) : !data._isReadOnly ? (
-                          <button onClick={() => setZielFuer(ex)}
+                          <button onClick={() => setZielFuer({ exercise: ex, platz: uebZiele.length && ex.has_rope_variant ? !!it.hasRope : null })}
                             className="mt-2.5 flex items-center gap-1.5 text-[13px] text-[#FF9500] active:opacity-60">
                             <Target size={14} /> {t('goal.set')}
                           </button>
@@ -12539,10 +12542,10 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
       {/* Ein Zustand für beide Fälle: Gibt es schon ein Ziel, wird es bearbeitet,
           sonst legt der Editor ein neues an. */}
       {zielFuer && athleteId && (
-        <GoalEditorModal exercise={zielFuer} athleteId={athleteId} sessions={data.sessions || []}
-          existing={goals[zielFuer.id] || null}
-          onClose={() => setZielFuer(null)}
-          onSaved={(g) => { setGoals(m => ({ ...m, [g.exercise_id]: g })); setZielFuer(null); }}
+        <GoalEditorModal exercise={zielFuer.exercise} athleteId={athleteId} sessions={data.sessions || []}
+          existing={zielFuer.existing} platz={zielFuer.platz} ziele={zieleJeUebung(goals, zielFuer.exercise.id)}
+          onClose={() => setZielFuer(null)} onKonflikt={() => { ladeZiele(); setZielFuer(null); }}
+          onSaved={(g) => { setGoals(l => [...l.filter(x => x.id !== g.id), g]); setZielFuer(null); }}
           onDeleted={() => { ladeZiele(); setZielFuer(null); }} />
       )}
     </div>
@@ -13792,7 +13795,8 @@ function buildExerciseScreenModel(exercise, data, ropeFilter = null, period = '6
 //    Stückzahl reichte bei selten gefahrenen Übungen ein Jahr zurück.
 // 2. Zählweise: streng (nur geklappt) ist die Vorgabe, weil die Statistik
 //    daneben genauso rechnet. Mild hängt am einzelnen Ziel, nicht global.
-// 3. Seil: hängt ebenfalls am Ziel, Vorgabe egal.
+// 3. Seil: hängt ebenfalls am Ziel, Vorgabe egal. Je Seil-Wahl ist ein eigenes
+//    Ziel möglich — welches wo gilt, steht in lib/ziele.js.
 //
 // Nie über Übungen aggregieren — ein „Gesamtfortschritt" wäre die bequemste
 // und die falscheste Zahl.
@@ -13809,12 +13813,6 @@ const montagVon = (d) => {
   const x = tagBeginn(d); const wd = (x.getDay() + 6) % 7;
   x.setDate(x.getDate() - wd); return x.getTime();
 };
-
-function zielSessions(sessions, exerciseId, rope) {
-  return (sessions || [])
-    .filter(s => s.exerciseId === exerciseId)
-    .filter(s => rope == null || !!s.withRope === !!rope);
-}
 
 /** Quote im Zielfenster. Gibt { total, hits, rate } — rate = null bei zu wenig Daten. */
 function goalWindowRate(sessions, exerciseId, lenient, rope) {
@@ -13922,8 +13920,8 @@ function calcGoalProgress(goal, sessions) {
 /// Beim Erfassen will man den Stand SEHEN, nicht lesen: eine Zeile Zahlen und der
 /// Balken. Prognose, Prozess-Zahl und Bedingungen bleiben der ganzen Karte in der
 /// Detailansicht vorbehalten — der Plan ist sonst nicht mehr zu überblicken.
-/// Spiegelt `GoalStrip` in GoalViews.swift; Marken-Logik wie in `GoalSection`.
-function GoalStrip({ goal, progress }) {
+/// Spiegelt `GoalStrip` in GoalViews.swift; Marken-Logik wie in `GoalCard`.
+function GoalStrip({ goal, exercise, progress }) {
   const { t } = useI18n();
   const zahl = (n, key) => t(n === 1 ? key + 'One' : key, { n });
   const restText = goal.achieved_at ? t('goal.achieved')
@@ -13954,68 +13952,119 @@ function GoalStrip({ goal, progress }) {
         <div className="absolute top-0 h-[10px] w-[3px] rounded"
           style={{ left: 'calc(' + Math.min(100, Math.max(0, goal.target_rate)) + '% - 1.5px)', backgroundColor: 'currentColor' }} />
       </div>
+      {/* Die Zeile gilt nur mit oder nur ohne Seil. Zählt das Ziel beides, passt die Quote
+          nicht zu ihr — dann steht es dabei. */}
+      {exercise.has_rope_variant && zielPlatz(goal) === null && (
+        <div className="text-[11px] text-[#8E8E93]">{t('goal.ropeAll')}</div>
+      )}
     </div>
   );
 }
 
-function GoalSection({ exercise, athleteId, sessions, readOnly }) {
-  const { t, lang } = useI18n();
-  const [goal, setGoal] = useState(null);
-  const [laden, setLaden] = useState(true);
-  const [editor, setEditor] = useState(false);
-
-  useEffect(() => {
-    let abbruch = false;
-    if (!athleteId) { setGoal(null); setLaden(false); return; }
-    setLaden(true);
-    fetchGoals(athleteId).then(list => {
-      if (abbruch) return;
-      setGoal((list || []).find(g => g.exercise_id === exercise.id && (g.stage || 'einzeln') === 'einzeln') || null);
-      setLaden(false);
+// Alle Ziele eines Sportlers. Lädt neu beim Wechsel des Sportlers und wenn der
+// KI-Coach eins gesetzt hat: Der Chat liegt ÜBER der Ansicht, die bleibt offen.
+// Mit dem alten Stand hielte sie ein Ziel zu früh als erreicht fest oder
+// überschriebe beim nächsten Bearbeiten, was der Coach geändert hat.
+const ZIELE_EVENT = 'artcyc:ziele';
+function useZiele(athleteId) {
+  const [stand, setStand] = useState({ liste: [] });
+  const aktuell = useRef(athleteId);
+  aktuell.current = athleteId;
+  const ladeZiele = useCallback(() => {
+    fetchGoals(athleteId).then(liste => {
+      // Eine späte Antwort für den vorherigen Sportler ersetzt die richtige nicht.
+      // Scheitert das Nachladen, bleibt stehen, was schon da ist.
+      if (aktuell.current === athleteId) setStand(s => ({ fuer: athleteId, liste: liste || (s.fuer === athleteId ? s.liste : []) }));
     });
-    return () => { abbruch = true; };
-  }, [athleteId, exercise.id]);
+  }, [athleteId]);
+  useEffect(() => {
+    ladeZiele();
+    window.addEventListener(ZIELE_EVENT, ladeZiele);
+    return () => window.removeEventListener(ZIELE_EVENT, ladeZiele);
+  }, [ladeZiele]);
+  return {
+    // Beim Wechsel des Sportlers stehen kurz noch die Ziele des vorherigen da —
+    // ohne den Filter würden sie an den Trainings des neuen gemessen.
+    goals: stand.liste.filter(g => g.athlete_id === athleteId),
+    geladen: stand.fuer === athleteId, ladeZiele,
+    setGoals: (f) => setStand(s => ({ ...s, liste: f(s.liste) })),
+  };
+}
 
-  const progress = goal ? calcGoalProgress(goal, sessions) : null;
+// Alle Ziele einer Übung, je Seil-Wahl eine Karte (siehe lib/ziele.js).
+function GoalSection({ exercise, athleteId, sessions, readOnly }) {
+  const { t } = useI18n();
+  const { goals, geladen, ladeZiele, setGoals } = useZiele(athleteId);
+  const ziele = zieleJeUebung(goals, exercise.id);
+  const [blatt, setBlatt] = useState(null);   // { existing } oder { platz } im Editor
+  useEffect(() => setBlatt(null), [athleteId, exercise.id]);   // sonst wanderte das offene Ziel mit
 
   // Erreicht wird EINMAL festgehalten — danach bleibt das Ziel stehen, statt zu
   // verschwinden. Das ist die billigste Motivationsfunktion im ganzen Entwurf.
+  // Mitlesende dürfen nicht schreiben — bei ihnen stünde es nur zum Schein da.
+  const unterwegs = useRef(new Set());
+  const merkmal = ziele.map(g => [g.id, g.created_at, g.target_rate, !!g.achieved_at, calcGoalProgress(g, sessions).rate].join(':')).join('|');
   useEffect(() => {
-    if (!goal || goal.achieved_at || !progress || progress.rate == null) return;
-    if (progress.rate < goal.target_rate) return;
-    markGoalAchieved(goal.id).then(({ data: row }) => {
-      if (row) setGoal(row);
-      else setGoal(g => (g ? { ...g, achieved_at: new Date().toISOString() } : g));
-    });
-  }, [goal, progress && progress.rate]);
+    if (readOnly) return;
+    for (const g of ziele) {
+      if (g.achieved_at || unterwegs.current.has(g.id)) continue;
+      const { rate } = calcGoalProgress(g, sessions);
+      if (rate == null || rate < g.target_rate) continue;
+      unterwegs.current.add(g.id);
+      markGoalAchieved(g).then(({ data: row, error }) => {
+        if (!row && !error) { ladeZiele(); return; }   // inzwischen woanders geändert
+        setGoals(l => l.map(x => (x.id === g.id ? (row || { ...x, achieved_at: new Date().toISOString() }) : x)));
+      }).finally(() => unterwegs.current.delete(g.id));
+    }
+  }, [merkmal, readOnly]);
 
   // Ohne Sportler gibt es kein Ziel — ein Ziel hängt immer an athlete_id.
-  if (laden || !athleteId) return null;
+  if (!geladen || !athleteId || (readOnly && !ziele.length)) return null;
+
+  const platz = ziele.length ? freierSeilPlatz(ziele) : null;
+  // Ein einzelnes „egal"-Ziel heisst nur „Ziel", wie bei Übungen ohne Seil.
+  const titel = (g) => [t('goal.section'), g.rope === true ? t('log.withRope') : g.rope === false ? t('log.withoutRope')
+    : ziele.length > 1 ? t('goal.ropeAll') : null].filter(Boolean).join(' · ');
+
+  return (
+    <div>
+      <div className="space-y-4">
+        {ziele.map(g => (
+          <GoalCard key={g.id} goal={g} titel={titel(g)} exercise={exercise} sessions={sessions}
+            readOnly={readOnly} onEdit={() => setBlatt({ existing: g })} />
+        ))}
+        {!readOnly && (!ziele.length || (exercise.has_rope_variant && platz !== undefined)) && (
+          <div className="pt-2 space-y-2">
+            {!ziele.length && <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('goal.section')}</div>}
+            <IOSList>
+              <IOSListRow onClick={() => setBlatt({ platz })}>
+                <span className="flex items-center gap-3 text-[#FF9500]"><Target size={17} /> {t(ziele.length ? 'goal.addAnother' : 'goal.set')}</span>
+              </IOSListRow>
+            </IOSList>
+            <p className="px-4 text-[12px] text-[#8E8E93]">{t(ziele.length ? 'goal.addHint' : 'goal.emptyHint')}</p>
+          </div>
+        )}
+      </div>
+      {blatt && (
+        <GoalEditorModal exercise={exercise} athleteId={athleteId} sessions={sessions}
+          existing={blatt.existing} platz={blatt.platz} ziele={ziele}
+          onClose={() => setBlatt(null)} onKonflikt={() => { ladeZiele(); setBlatt(null); }}
+          onSaved={(g) => { setGoals(l => [...l.filter(x => x.id !== g.id), g]); setBlatt(null); }}
+          onDeleted={() => { setGoals(l => l.filter(x => x.id !== blatt.existing.id)); setBlatt(null); }} />
+      )}
+    </div>
+  );
+}
+
+function GoalCard({ goal, titel, exercise, sessions, readOnly, onEdit }) {
+  const { t, lang } = useI18n();
+  const progress = calcGoalProgress(goal, sessions);
 
   const datum = (iso) => {
     try { return new Date(iso).toLocaleDateString(lang === 'de' ? 'de-DE' : undefined,
       { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return iso; }
   };
   const zahl = (n, key) => t(n === 1 ? key + 'One' : key, { n });
-
-  if (!goal) {
-    if (readOnly) return null;
-    return (
-      <div className="pt-2 space-y-2">
-        <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('goal.section')}</div>
-        <IOSList>
-          <IOSListRow onClick={() => setEditor(true)}>
-            <span className="flex items-center gap-3 text-[#FF9500]"><Target size={17} /> {t('goal.set')}</span>
-          </IOSListRow>
-        </IOSList>
-        <p className="px-4 text-[12px] text-[#8E8E93]">{t('goal.emptyHint')}</p>
-        {editor && (
-          <GoalEditorModal exercise={exercise} athleteId={athleteId} sessions={sessions}
-            onClose={() => setEditor(false)} onSaved={(g) => { setGoal(g); setEditor(false); }} />
-        )}
-      </div>
-    );
-  }
 
   const planSatz = progress.rate == null ? null
     : progress.deltaToPlan == null ? null
@@ -14040,7 +14089,7 @@ function GoalSection({ exercise, athleteId, sessions, readOnly }) {
 
   return (
     <div className="pt-2 space-y-2">
-      <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('goal.section')}</div>
+      <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{titel}</div>
       <div className="card-surface rounded-[22px] p-4 space-y-3">
         <div className="flex items-baseline gap-3">
           {/* Ohne Quote KEIN Platzhalter-Strich — der sah neben „Ziel 90 %" nach
@@ -14081,7 +14130,7 @@ function GoalSection({ exercise, athleteId, sessions, readOnly }) {
           </div>
         ) : planSatz ? (
           <div className="text-[15px] font-medium">{planSatz}</div>
-        ) : (
+        ) : progress.rate != null ? null : (   // Quote da, aber beim Anlegen noch keine: es gibt keinen Plan
           <div>
             <div className="text-[15px] font-medium text-[#8E8E93]">{t('goal.tooFewData')}</div>
             <div className="text-[12px] text-[#8E8E93]">{zahl(progress.missing, 'goal.tooFewDataDetail')}</div>
@@ -14102,23 +14151,18 @@ function GoalSection({ exercise, athleteId, sessions, readOnly }) {
         </div>
 
         {!readOnly && (
-          <button onClick={() => setEditor(true)}
+          <button onClick={onEdit}
             className="w-full text-left text-[15px] text-[#FF9500] font-medium pt-1 flex items-center gap-2">
             <Target size={17} /> {t('goal.edit')}
           </button>
         )}
       </div>
-      {editor && (
-        <GoalEditorModal exercise={exercise} athleteId={athleteId} sessions={sessions} existing={goal}
-          onClose={() => setEditor(false)}
-          onSaved={(g) => { setGoal(g); setEditor(false); }}
-          onDeleted={() => { setGoal(null); setEditor(false); }} />
-      )}
     </div>
   );
 }
 
-function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onSaved, onDeleted }) {
+// `platz` = Vorgabe für ein neues Ziel, `ziele` = was es für die Übung schon gibt.
+function GoalEditorModal({ exercise, athleteId, sessions, existing, platz = null, ziele, onClose, onSaved, onDeleted, onKonflikt }) {
   const { t } = useI18n();
   useZurueckSchliesst(true, onClose);
   const [target, setTarget] = useState(existing ? existing.target_rate : 90);
@@ -14128,38 +14172,45 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onS
     return tagISO(d);
   });
   const [lenient, setLenient] = useState(existing ? existing.counting === 'lenient' : false);
-  const [rope, setRope] = useState(existing ? (existing.rope === true ? 'with' : existing.rope === false ? 'without' : 'any') : 'any');
+  const [rope, setRope] = useState(existing ? zielPlatz(existing) : platz);   // true, false oder null = egal
   const [note, setNote] = useState((existing && existing.note) || '');
   const [sichern, setSichern] = useState(false);
 
-  const ropeWert = rope === 'with' ? true : rope === 'without' ? false : null;
+  // Je Seil-Wahl nur ein Ziel: Was ein anderes schon belegt, steht nicht zur Wahl.
+  const frei = ZIEL_PLAETZE.filter(p => p === rope || !ziele.some(g => g.id !== existing?.id && zielPlatz(g) === p));
+  const ropeText = (p) => t(p === true ? 'log.withRope' : p === false ? 'log.withoutRope' : 'goal.ropeAny');
   // Die eigenen Namen der Uebung statt „streng"/„mild" — „Geklappt und Getroffen"
   // erklaert sich von selbst.
   const erfolgLbl = exercise.success_label || t('log.success');
   const mittelLbl = exercise.third_label || t('log.mid');
-  const jetzt = goalWindowRate(sessions, exercise.id, lenient, ropeWert).rate;
+  const jetzt = goalWindowRate(sessions, exercise.id, lenient, rope).rate;
 
   const speichern = async () => {
     setSichern(true);
+    // Startquote ist der Nullpunkt der Plan-Linie. Ändert sich, was gemessen wird
+    // (Ziel, Frist, Zählweise, Seil), wird sie neu gesetzt — sonst liefe der Plan
+    // vom alten Stand aus und „vor/hinter Plan" wäre falsch.
+    const neuGesetzt = !existing || existing.target_rate !== target || existing.due_date !== due
+      || (existing.counting === 'lenient') !== lenient || zielPlatz(existing) !== rope;
     const payload = {
       id: existing ? existing.id : undefined,
       athlete_id: athleteId, exercise_id: exercise.id, stage: 'einzeln',
       target_rate: target, due_date: due,
-      counting: lenient ? 'lenient' : 'strict', rope: ropeWert,
+      counting: lenient ? 'lenient' : 'strict', rope,
       note: note.trim() || null,
-      // Startquote ist der Nullpunkt der Plan-Linie. Ändert sich Ziel oder Frist,
-      // wird sie neu gesetzt — sonst liefe der Plan vom alten Stand aus und
-      // „vor/hinter Plan" wäre falsch. Eine Erreicht-Marke fällt dabei weg: Wer
-      // ein erreichtes Ziel bearbeitet, setzt sich ein neues.
-      start_rate: (!existing || existing.target_rate !== target || existing.due_date !== due)
-        ? jetzt : existing.start_rate,
-      created_at: (!existing || existing.target_rate !== target || existing.due_date !== due)
-        ? new Date().toISOString() : existing.created_at,
+      start_rate: neuGesetzt ? jetzt : existing.start_rate,
+      created_at: neuGesetzt ? new Date().toISOString() : existing.created_at,
+      // Wer ein erreichtes Ziel bearbeitet, setzt sich ein neues.
       achieved_at: null,
     };
     const { data: row, error } = await saveGoal(payload);
     setSichern(false);
-    if (error) { alert(error.message); return; }
+    if (error) {
+      // 23505: Auf einem anderen Gerät kam für dieselbe Seil-Wahl eins dazu. Nochmal
+      // sichern scheitert wieder — also zu und das andere zeigen.
+      if (error.code === '23505') { alert(t('goal.exists')); onKonflikt(); } else alert(error.message);
+      return;
+    }
     onSaved(row);
   };
 
@@ -14215,15 +14266,17 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, onClose, onS
             </div>
           )}
 
-          {exercise.has_rope_variant && (
+          {/* Auch ohne Seil-Variante, wenn das Ziel selbst eine Seil-Wahl trägt —
+              sonst käme man nach dem Abschalten nicht mehr davon weg. */}
+          {(exercise.has_rope_variant || (existing && existing.rope != null)) && (
             <div>
               <label className="text-[13px] font-medium text-slate-600">{t('goal.rope')}</label>
-              <div className="mt-1.5 flex gap-1 bg-slate-100 rounded-xl p-1">
-                <button onClick={() => setRope('any')} className={seg(rope === 'any')}>{t('goal.ropeAny')}</button>
-                <button onClick={() => setRope('with')} className={seg(rope === 'with')}>{t('log.withRope')}</button>
-                <button onClick={() => setRope('without')} className={seg(rope === 'without')}>{t('log.withoutRope')}</button>
-              </div>
-              <p className="text-[12px] text-slate-500 mt-1">{t('goal.ropeFooter')}</p>
+              {frei.length > 1 ? (
+                <div className="mt-1.5 flex gap-1 bg-slate-100 rounded-xl p-1">
+                  {frei.map(p => <button key={String(p)} onClick={() => setRope(p)} className={seg(rope === p)}>{ropeText(p)}</button>)}
+                </div>
+              ) : <div className="mt-1.5 text-[15px]">{ropeText(rope)}</div>}
+              <p className="text-[12px] text-slate-500 mt-1">{t(frei.length < 3 ? 'goal.ropeTaken' : 'goal.ropeFooter')}</p>
             </div>
           )}
 

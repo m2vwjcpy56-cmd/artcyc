@@ -1039,6 +1039,7 @@ export async function assignExerciseToName(name, art, code) {
 // can_manage_athlete (siehe Migration vom 28.11.2026).
 // =============================================================
 
+/// null = Laden gescheitert, nicht „keine Ziele".
 export async function fetchGoals(athleteId) {
   if (!athleteId) return [];
   const { data, error } = await supabase
@@ -1046,7 +1047,7 @@ export async function fetchGoals(athleteId) {
     .eq('athlete_id', athleteId)
     .is('deleted_at', null)
     .order('due_date', { ascending: true });
-  if (error) { console.warn('Ziele laden fehlgeschlagen:', error.message); return []; }
+  if (error) { console.warn('Ziele laden fehlgeschlagen:', error.message); return null; }
   return data || [];
 }
 
@@ -1076,10 +1077,14 @@ export async function deleteGoal(id) {
 }
 
 /// Einmalig beim ersten Erreichen — danach bleibt das Ziel stehen, statt zu verschwinden.
-export async function markGoalAchieved(id) {
+/// Nur solange es noch DASSELBE Ziel ist: Wer Quote, Frist, Zählweise oder Seil ändert,
+/// setzt auch `created_at` neu. Sonst gälte ein inzwischen höheres Ziel als erreicht.
+/// Keine Zeile getroffen = woanders geändert, neu laden.
+export async function markGoalAchieved(goal) {
   const { data, error } = await supabase
     .from('goals').update({ achieved_at: new Date().toISOString() })
-    .eq('id', id).is('achieved_at', null).select().maybeSingle();
+    .eq('id', goal.id).eq('created_at', goal.created_at).eq('target_rate', goal.target_rate)
+    .is('achieved_at', null).select().maybeSingle();
   return { data, error };
 }
 

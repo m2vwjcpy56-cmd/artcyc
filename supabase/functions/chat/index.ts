@@ -285,6 +285,13 @@ const TOOLS = [
   },
 ];
 
+// Seit dem 23.12.2026 gibt es ein Ziel je Seil-Wahl. Ältere iPhone-Versionen
+// ersetzen aber weiter das ERSTE offene Ziel der Übung — der neue Text geht
+// deshalb nur an Clients, die sich mit `goals_je_seil` melden.
+const GOAL_DESC_JE_SEIL = "Sets a goal on ONE exercise: a target success rate with a deadline. Use it when the user asks for a goal ('I want 90 % on the Maute jump by March', 'set me a goal for X'). An exercise has at most one open goal PER ROPE CHOICE: one for all attempts (rope omitted), one with rope (true), one without (false). They stand side by side. Proposing a goal for a rope choice that already has an open goal in app_data.goals (field `seil`) replaces exactly that one and leaves the others alone — say so in `summary`. If separate with-rope and without-rope goals exist and the user doesn't say which one they mean, ASK, do not add a third. NEVER set a goal the user did not ask for.";
+const toolsFuer = (d: any) => !d?.goals_je_seil ? TOOLS : TOOLS.map((t: any) =>
+  t.function.name === "propose_set_goal" ? { ...t, function: { ...t.function, description: GOAL_DESC_JE_SEIL } } : t);
+
 // Sprach-Anweisung am Anfang des System-Prompts. Englische Schlüssel-
 // Vokabeln (success/fail/withRope) bleiben gleich — die Übersetzungs-
 // tabelle unten passt sich je Sprache an.
@@ -517,7 +524,7 @@ ${JSON.stringify(exerciseStats, null, 2)}
 ${JSON.stringify(rhythmus, null, 2)}
 
 ## Goals with their current standing
-These come from the app's own goal calculation — the exact same numbers the athlete sees on the goal card. The window is deliberately "the last 30 attempts, none older than 90 days, at least 10"; \`stand.quote\` is null when there aren't enough attempts yet (\`stand.fehlende_versuche\` says how many are missing). \`punkte_vor_plan\` is how many percentage points ahead of (or behind, if negative) the straight line from start to target the athlete is today. Read these values — do NOT recompute a rate for a goal from the sessions list, it would use a different window and contradict the app.
+These come from the app's own goal calculation — the exact same numbers the athlete sees on the goal card. The window is deliberately "the last 30 attempts, none older than 90 days, at least 10"; \`stand.quote\` is null when there aren't enough attempts yet (\`stand.fehlende_versuche\` says how many are missing). \`punkte_vor_plan\` is how many percentage points ahead of (or behind, if negative) the straight line from start to target the athlete is today. Read these values — do NOT recompute a rate for a goal from the sessions list, it would use a different window and contradict the app. \`seil\` tells which attempts a goal counts: true = only with rope, false = only without, null = all.${appData?.goals_je_seil ? " One exercise can have several goals; always say which one you mean." : ""}
 
 ${JSON.stringify(goals, null, 2)}
 
@@ -661,7 +668,7 @@ function buildMessages(systemPrompt: string, messages: any[], langTail: string, 
   return out;
 }
 
-async function callOpenRouter(systemPrompt: string, messages: any[], langTail: string, langName: string) {
+async function callOpenRouter(systemPrompt: string, messages: any[], langTail: string, langName: string, tools: any[]) {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: openRouterHeaders(),
@@ -671,7 +678,7 @@ async function callOpenRouter(systemPrompt: string, messages: any[], langTail: s
       // der Kette — siehe _shared/llm.ts.
       models: modelChain(OPENROUTER_MODEL),
       messages: buildMessages(systemPrompt, messages, langTail, langName),
-      tools: TOOLS,
+      tools,
       tool_choice: "auto",
       max_tokens: 6000,
     }),
@@ -683,7 +690,7 @@ async function callOpenRouter(systemPrompt: string, messages: any[], langTail: s
   return await res.json();
 }
 
-async function callOpenRouterStream(systemPrompt: string, messages: any[], langTail: string, langName: string) {
+async function callOpenRouterStream(systemPrompt: string, messages: any[], langTail: string, langName: string, tools: any[]) {
   return await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: openRouterHeaders(),
@@ -693,7 +700,7 @@ async function callOpenRouterStream(systemPrompt: string, messages: any[], langT
       // der Kette — siehe _shared/llm.ts.
       models: modelChain(OPENROUTER_MODEL),
       messages: buildMessages(systemPrompt, messages, langTail, langName),
-      tools: TOOLS,
+      tools,
       tool_choice: "auto",
       max_tokens: 6000,
       stream: true,
@@ -765,7 +772,7 @@ Deno.serve(async (req: Request) => {
     // TransformStream-Pattern statt ReadableStream-pull():
     // imperativer, kein Close-Race, sauberes finally für Cleanup.
     if (wantStream) {
-      const upstream = await callOpenRouterStream(systemPrompt, messages, langTail, langName);
+      const upstream = await callOpenRouterStream(systemPrompt, messages, langTail, langName, toolsFuer(capped_app_data));
       if (!upstream.ok) {
         const txt = await upstream.text();
         return new Response(JSON.stringify({ error: `OpenRouter ${upstream.status}: ${txt}` }), {
@@ -895,7 +902,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // ─── Non-Streaming-Pfad: einmal abrufen, in altes Antwort-Format wandeln ───
-    const result = await callOpenRouter(systemPrompt, messages, langTail, langName);
+    const result = await callOpenRouter(systemPrompt, messages, langTail, langName, toolsFuer(capped_app_data));
     const choice = result?.choices?.[0];
     const msg = choice?.message || {};
     const text = typeof msg.content === "string" ? msg.content : "";
