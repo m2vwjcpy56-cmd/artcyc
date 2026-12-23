@@ -2818,7 +2818,7 @@ function CompMetricChart({ compList }) {
       case 'bar': return a.bar;
       case 'circle': return a.circle;
       case 'schw': return a.schwPct;
-      default: return a.cross * 0.2 + a.wave * 0.5 + a.bar * 1.0 + a.circle * 2.0;
+      default: return abzugVon(a);
     }
   };
   const series = [...compList].reverse().map(c => ({ name: c.competition.name || t('nav.wettkampf'), date: c.competition.date, v: val(c) }));
@@ -3337,8 +3337,7 @@ function appendCompetitionInsight(lines, exercise, programs, competitions, train
     lines.push(t('aiInsight.compFew', { n: stats.wettkaempfe }));
     return;
   }
-  const totalDeduction = stats.cross * 0.2 + stats.wave * 0.5 + stats.bar * 1.0 + stats.circle * 2.0;
-  const avgDedRaw = totalDeduction / stats.wettkaempfe;
+  const avgDedRaw = abzugVon(stats) / stats.wettkaempfe;
   // So steht er in den Sätzen darunter.
   const avgDed = fest(avgDedRaw);
 
