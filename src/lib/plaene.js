@@ -77,6 +77,13 @@ export const markeFuer = (tag, topf, betreut) => tag + '|' + topf + (betreut ? '
 export const istMarkeVon = (key, tag, betreut) => key.startsWith(tag + '|')
   && (betreut ? key.endsWith('|' + betreut) : key.split('|').length < 4);
 
+// Eine Trefferquote gilt nur für EINE Übung. Über mehrere hinweg steht im Plan die Zahl der Versuche.
+export const nurEineUebung = (ids) => new Set(ids).size === 1;
+
+/** Die Übungen eines abgeschlossenen Durchgangs: deren Zähler seit dem Durchgang davor gestiegen ist. */
+export const uebungenIm = (lauf, davor) => Object.entries(lauf.baseline || {})
+  .filter(([k, n]) => k.startsWith('ex|') && Number(n) > Number(davor?.baseline?.[k] || 0)).map(([k]) => k.split('|')[1]);
+
 /** Trainings sind von einem Sportler zum anderen umgezogen: Marken, Haken und
  *  Durchgänge im Plan ziehen mit. Hat `nach` schon einen Haken-Stand, gilt der.
  *  @param eigen `nach` ist der eigene Sportler des Kontos */

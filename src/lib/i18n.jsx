@@ -1572,6 +1572,7 @@ const dict = {
     'detail.nothingThere': 'Zu diesem Wettkampf gibt es weder ein Programm noch ein Endergebnis.',
     'editor.dropPanels': 'Bei einem anderen Kampfgericht steht schon etwas. Beim Speichern fällt es weg. Trotzdem umstellen?',
     'trash.exerciseInUse': 'An dieser Übung hängen noch Trainings oder Ziele. Damit sie nicht verloren gehen, bleibt die Übung im Papierkorb.',
+    'plan.finishAsk': 'Durchgang abschließen? Die Zähler starten danach wieder bei 0. Deine Versuche bleiben im Training gespeichert.',
   },
 
   en: {
@@ -3085,6 +3086,7 @@ const dict = {
     'detail.nothingThere': 'This competition has neither a program nor a final score.',
     'editor.dropPanels': 'Another panel already has entries. They will be removed when you save. Switch anyway?',
     'trash.exerciseInUse': 'This exercise still has training sessions or goals. To keep them from being lost, the exercise stays in the bin.',
+    'plan.finishAsk': 'Finish this round? The counters restart at 0. Your attempts stay saved in training.',
     },
 
   fr: {
@@ -4593,6 +4595,7 @@ const dict = {
     'detail.nothingThere': 'Cette compétition n’a ni programme ni résultat final.',
     'editor.dropPanels': 'Un autre jury a déjà des saisies. Elles seront supprimées à l’enregistrement. Changer quand même ?',
     'trash.exerciseInUse': 'Des entraînements ou des objectifs dépendent encore de cet exercice. Pour ne pas les perdre, l’exercice reste dans la corbeille.',
+    'plan.finishAsk': 'Terminer ce passage ? Les compteurs repartent de 0. Tes essais restent enregistrés dans l’entraînement.',
     },
 
   it: {
@@ -6101,6 +6104,7 @@ const dict = {
     'detail.nothingThere': 'Questa gara non ha né un programma né un punteggio finale.',
     'editor.dropPanels': 'Un’altra giuria ha già dei dati. Salvando andranno persi. Cambiare comunque?',
     'trash.exerciseInUse': 'A questo esercizio sono ancora legati allenamenti o obiettivi. Per non perderli, l’esercizio resta nel cestino.',
+    'plan.finishAsk': 'Concludere il giro? I contatori ripartono da 0. I tuoi tentativi restano salvati nell’allenamento.',
     },
 
   es: {
@@ -7609,6 +7613,7 @@ const dict = {
     'detail.nothingThere': 'Esta competición no tiene ni programa ni resultado final.',
     'editor.dropPanels': 'Otro jurado ya tiene datos. Se perderán al guardar. ¿Cambiar de todos modos?',
     'trash.exerciseInUse': 'Este ejercicio aún tiene entrenamientos u objetivos. Para no perderlos, el ejercicio se queda en la papelera.',
+    'plan.finishAsk': '¿Finalizar la vuelta? Los contadores vuelven a empezar en 0. Tus intentos siguen guardados en el entrenamiento.',
     },
 
   cs: {
@@ -9078,6 +9083,7 @@ const dict = {
     'detail.nothingThere': 'Tento závod nemá program ani konečný výsledek.',
     'editor.dropPanels': 'U jiného sboru rozhodčích už něco je. Při uložení se to smaže. Přesto změnit?',
     'trash.exerciseInUse': 'K tomuto cviku ještě patří tréninky nebo cíle. Aby se neztratily, cvik zůstává v koši.',
+    'plan.finishAsk': 'Ukončit průchod? Počítadla pak začnou znovu od 0. Tvoje pokusy zůstanou uložené v tréninku.',
   },
 
   hu: {
@@ -10547,6 +10553,7 @@ const dict = {
     'detail.nothingThere': 'Ehhez a versenyhez sem program, sem végeredmény nincs.',
     'editor.dropPanels': 'Egy másik bírói panelnél már van adat. Mentéskor törlődik. Mégis átváltasz?',
     'trash.exerciseInUse': 'Ehhez a gyakorlathoz még edzések vagy célok tartoznak. Hogy ne vesszenek el, a gyakorlat a lomtárban marad.',
+    'plan.finishAsk': 'Lezárod a kört? A számlálók utána újra 0-ról indulnak. A kísérleteid megmaradnak az edzésben.',
   },
 
   ja: {
@@ -12016,6 +12023,7 @@ const dict = {
     'detail.nothingThere': 'この大会にはプログラムも最終得点もありません。',
     'editor.dropPanels': '別の審判団にすでに入力があります。保存すると消えます。それでも切り替えますか？',
     'trash.exerciseInUse': 'この演技にはまだトレーニングや目標があります。失われないように、演技はゴミ箱に残ります。',
+    'plan.finishAsk': 'この周を終えますか？カウンターはこのあと0から始まります。試技の記録は練習に残ります。',
   }
 };
 

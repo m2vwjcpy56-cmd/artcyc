@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, planAbgleich, umhaengen, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
 
@@ -148,4 +148,10 @@ const zuMir = umhaengen(gemischt, 'lena', 'ich', true);
 t('… zum eigenen Sportler: ohne Kennung, der eigene Stand gilt', j(sortiert(zuMir.logged)) === j(sortiert({ [eigene]: { repCount: 4 }, 'd|ex1|0|tom': {} }))
   && j(sortiert(zuMir.items[0].doneCounts)) === j(sortiert({ d: 5, e: 1 })) && j(zuMir.runs.map(r => r.id)) === j(['r0', 'r1']) && j(zuMir.runsBetreut.map(r => r.id)) === j(['r2']));
 t('… wer nicht vorkommt, ändert nichts', j(aenderungen([gemischt, A], [gemischt, A].map(p => umhaengen(p, 'niemand', 'anna', false)))) === '{}');
+// Eine Quote gibt es nur für eine Übung, nie über mehrere zusammen.
+const lauf = (baseline) => ({ baseline }), L1 = lauf({ 'ex|sattel|0': 4, 'ex|maute|1': 3, 'check|i1': 2 });
+t('Durchgang mit zwei Übungen: keine Quote', j(uebungenIm(L1, undefined)) === j(['sattel', 'maute']) && !nurEineUebung(uebungenIm(L1, undefined)));
+t('… danach nur eine weitergezählt: ihre Quote', j(uebungenIm(lauf({ 'ex|sattel|0': 4, 'ex|maute|1': 6, 'check|i1': 5 }), L1)) === j(['maute']));
+t('mit und ohne Seil ist dieselbe Übung', nurEineUebung(uebungenIm(lauf({ 'ex|maute|0': 2, 'ex|maute|1': 3 }), undefined)));
+t('nur Abgehaktes, alte Zeile ohne baseline', !nurEineUebung(uebungenIm(lauf({ 'check|i1': 2 }), undefined)) && !nurEineUebung(uebungenIm({}, L1)));
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

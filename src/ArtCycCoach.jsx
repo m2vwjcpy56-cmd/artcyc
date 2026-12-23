@@ -27,7 +27,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
-import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, planAbgleich, umhaengen, vormerken } from './lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
@@ -11361,19 +11361,28 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     return logFromMarks(merged);
   }, [plans, data.sessions, data.exercises, today]);
 
-  // Einheitliche Protokoll-Liste: pro Tag Datum + Quote% + Treffer/Gesamt + Aufschlüsselung.
+  // Versuche eines Tages oder Durchgangs: Quote und Treffer nur, wenn es EINE Übung war.
+  const versucheText = ({ succ, total }, ids) => {
+    if (!nurEineUebung(ids)) return <span className="text-[13px] text-slate-400 tabular-nums">{t('n.attempts', { n: total })}</span>;
+    const rate = Math.round(succ / total * 100);
+    return (
+      <>
+        <span className={'text-[15px] font-semibold tabular-nums ' + rateCls(rate)}>{rate} %</span>
+        <span className="text-[12px] text-slate-400 tabular-nums">{succ}/{total}</span>
+      </>
+    );
+  };
+
+  // Einheitliche Protokoll-Liste: pro Tag das Datum und die Versuche, darunter jede Übung mit ihren Treffern.
   const renderProtocolList = (log) => (
     <div className="bg-white rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
       {log.map((d, idx) => {
-        const rate = d.total > 0 ? Math.round(d.succ / d.total * 100) : 0;
-        const rc = rateCls(rate);
         return (
           <div key={d.date} className={'px-4 py-3 ' + (idx > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
             <div className="flex items-center justify-between gap-3">
               <span className="text-[15px] font-medium text-black">{formatDateShort(d.date)}</span>
               <div className="flex items-center gap-2 shrink-0">
-                <span className={'text-[15px] font-semibold tabular-nums ' + rc}>{d.total > 0 ? rate + '%' : ''}</span>
-                <span className="text-[12px] text-slate-400 tabular-nums">{d.succ}/{d.total}</span>
+                {d.total > 0 && versucheText(d, d.items.map(it => it.exerciseId))}
                 <button onClick={() => setDeleteProtocol(d)}
                   className="p-1.5 -mr-1 text-[#FF3B30] active:bg-[#D1D1D6]/40 rounded-full" aria-label={t('common.deleteLog')}>
                   <Trash2 size={15} />
@@ -11591,7 +11600,6 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     const abzug = exAbzug(exId, rope);
     return !id || idRef.current[id]?.includes(letzterLauf?.id) ? Math.min(abzug, ausAnderen(exId, rope).length) : abzug;
   };
-  const runRate = (r) => (r.total > 0 ? Math.round((r.succ / r.total) * 100) : 0);
   const runTime = (r) => String(r.finishedAt || '').split('T')[1]?.slice(0, 5) || '';
 
   // --- Abhaken-Zähler (Modus „Abhaken") ---------------------------------------
@@ -11720,7 +11728,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   }, [data.trainingPlans]);
   // Stand des LAUFENDEN Durchgangs — Grundlage für Zusammenfassung und Abschluss.
   const currentRun = () => {
-    const baseline = {}; let succ = 0, total = 0, checks = 0;
+    const baseline = {}, uebungen = []; let succ = 0, total = 0, checks = 0;
     for (const it of (plan?.items || [])) {
       const ex = uebungVon(it);
       if (ex) {
@@ -11729,6 +11737,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
         baseline[key] = all.length || exAbzug(ex.id, !!it.hasRope);   // hier nicht gezählt: der alte Abzug gilt weiter
         const mine = all.slice(Math.min(exBase(ex.id, !!it.hasRope), all.length));
         total += mine.length;
+        if (mine.length) uebungen.push(ex.id);
         succ += mine.filter(e => e === 'success').length;
       } else {
         const key = runKeyCheck(it.id);
@@ -11737,8 +11746,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
         checks += Math.max(0, cnt - runBase(key));
       }
     }
-    return { baseline, succ, total, checks, any: total > 0 || checks > 0,
-             rate: total > 0 ? Math.round((succ / total) * 100) : 0 };
+    return { baseline, succ, total, checks, uebungen, any: total > 0 || checks > 0 };
   };
 
   // Ortszeit im selben Format wie die native App (ISO mit Zonen-Offset) — sonst
@@ -12146,10 +12154,12 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                 <div className="card-surface rounded-[22px] p-4 space-y-3">
                   {r.any && (
                     <div className="flex items-center gap-5">
-                      <div>
-                        <div className="text-[17px] font-bold tabular-nums text-slate-800 dark:text-slate-100">{r.succ}/{r.total}</div>
-                        <div className="text-[11px] text-slate-400">{t('detail.attempts')}</div>
-                      </div>
+                      {r.total > 0 && (
+                        <div>
+                          <div className="text-[17px] font-bold tabular-nums text-slate-800 dark:text-slate-100">{r.total}</div>
+                          <div className="text-[11px] text-slate-400">{ohneZahl(t, 'n.attempts', r.total)}</div>
+                        </div>
+                      )}
                       {r.checks > 0 && (
                         <div>
                           <div className="text-[17px] font-bold tabular-nums text-slate-800 dark:text-slate-100">{r.checks}</div>
@@ -12157,14 +12167,12 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                         </div>
                       )}
                       <div className="flex-1" />
-                      {r.total > 0 && (
-                        <div className={'text-[20px] font-bold tabular-nums ' + rateCls(r.rate)}>{r.rate} %</div>
-                      )}
+                      {nurEineUebung(r.uebungen) && versucheText(r, r.uebungen)}
                     </div>
                   )}
                   <button
                     onClick={() => {
-                      if (window.confirm(`${r.succ} von ${r.total} Versuchen geklappt. Durchgang abschließen? Die Zähler starten danach wieder bei 0 — deine Versuche bleiben im Training gespeichert.`)) finishRun();
+                      if (window.confirm(t('plan.finishAsk'))) finishRun();
                     }}
                     disabled={!r.any}
                     className="w-full bg-[#FF9500] text-white disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-700 dark:disabled:text-slate-500 px-4 py-3 rounded-2xl text-[15px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition shadow-sm">
@@ -12189,12 +12197,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                       <span className="text-[15px] font-medium text-slate-800 dark:text-slate-100">Durchgang {i + 1}</span>
                       <span className="text-[12px] text-slate-400 tabular-nums">{runTime(r)}</span>
                       <div className="flex-1" />
-                      {r.total > 0 && (
-                        <>
-                          <span className={'text-[15px] font-semibold tabular-nums ' + rateCls(runRate(r))}>{runRate(r)} %</span>
-                          <span className="text-[12px] text-slate-400 tabular-nums">{r.succ}/{r.total}</span>
-                        </>
-                      )}
+                      {r.total > 0 && versucheText(r, uebungenIm(r, runsToday[i - 1]))}
                       <button onClick={() => undoRun(r.id)} aria-label={t('plan.undoRun')} title={t('plan.undoRun')}
                         className="ml-2 text-slate-400 hover:text-slate-600 active:opacity-60">
                         <RotateCcw size={16} />
