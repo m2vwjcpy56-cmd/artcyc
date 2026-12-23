@@ -20615,6 +20615,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
                 setUhrHinweis(false);
                 if (laeuft) uhrAnhalten();
                 else {
+                  // Ein Block wird am Stück gefahren: Start beginnt immer bei null.
+                  setVerstrichen(0); setZeit('');
                   setStartZeit(Date.now()); setLaeuft(true);
                 }
               }}
