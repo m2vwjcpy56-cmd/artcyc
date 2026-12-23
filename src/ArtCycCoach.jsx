@@ -7547,6 +7547,14 @@ function AuthWheel() {
   );
 }
 
+// Der Rahmen steht bewusst außerhalb von EinladungAnnehmen: Darin wäre er bei jedem Buchstaben eine neue Komponente,
+// und der Cursor spränge aus dem Namensfeld.
+const EinladungRahmen = ({ children }) => (
+  <div className="min-h-dvh flex items-center justify-center p-4">
+    <div className="card-surface rounded-3xl w-full max-w-sm p-6 space-y-4">{children}</div>
+  </div>
+);
+
 // =============================================================
 // EINLADUNG ANNEHMEN — die Seite hinter dem Link aus der Mail.
 //
@@ -7642,21 +7650,15 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
     setFertig(true);
   };
 
-  const Rahmen = ({ children }) => (
-    <div className="min-h-dvh flex items-center justify-center p-4">
-      <div className="card-surface rounded-3xl w-full max-w-sm p-6 space-y-4">{children}</div>
-    </div>
-  );
-
   if (!info) {
-    return <Rahmen><div className="flex items-center gap-2 text-[15px] text-[#8E8E93]">
+    return <EinladungRahmen><div className="flex items-center gap-2 text-[15px] text-[#8E8E93]">
       <Loader2 size={18} className="animate-spin" /> {t('common.loading')}
-    </div></Rahmen>;
+    </div></EinladungRahmen>;
   }
 
   if (fertig) {
     return (
-      <Rahmen>
+      <EinladungRahmen>
         <div className="w-12 h-12 rounded-full bg-[#34C759]/15 flex items-center justify-center">
           <Check size={26} className="text-[#34C759]" strokeWidth={2.6} />
         </div>
@@ -7667,7 +7669,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
           className="w-full py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px]">
           {t('invite.toGroup')}
         </button>
-      </Rahmen>
+      </EinladungRahmen>
     );
   }
 
@@ -7684,7 +7686,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
 
   if (problem) {
     return (
-      <Rahmen>
+      <EinladungRahmen>
         <div className="w-12 h-12 rounded-full bg-[#FF9500]/15 flex items-center justify-center">
           <AlertTriangle size={24} className="text-[#FF9500]" />
         </div>
@@ -7694,7 +7696,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
           className="w-full py-3 rounded-xl bg-[#78788014] font-medium text-[15px]">
           {t('invite.toApp')}
         </button>
-      </Rahmen>
+      </EinladungRahmen>
     );
   }
 
@@ -7703,7 +7705,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
     && session.user.email.toLowerCase() !== info.email.toLowerCase();
 
   return (
-    <Rahmen>
+    <EinladungRahmen>
       <div>
         <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">
           {t(gruppenCode ? 'group.linkTitle' : 'invite.title')}
@@ -7788,7 +7790,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
           {busy ? '…' : t('invite.accept')}
         </button>
       </div>
-    </Rahmen>
+    </EinladungRahmen>
   );
 }
 
