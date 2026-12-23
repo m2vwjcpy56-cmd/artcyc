@@ -17,7 +17,7 @@ import {
   CheckCircle2, Circle, Layers, Play, Square, Timer
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
-import { calcExerciseDeduction, calcExerciseSchwierigkeit, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, nurEndergebnis, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
+import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, nurEndergebnis, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -2795,14 +2795,14 @@ function CompMetricChart({ compList }) {
   ];
   // Je KG gemittelt wie im Endergebnis (exerciseCompRows: 1–4 KG bzw. Gesamt-Modus).
   const val = (c) => {
-    const a = c.avg || { cross: 0, wave: 0, bar: 0, circle: 0, schwPct: 0 };
+    const a = c.avg;
     switch (metric) {
       case 'cross': return a.cross;
       case 'wave': return a.wave;
       case 'bar': return a.bar;
       case 'circle': return a.circle;
       case 'schw': return a.schwPct;
-      default: return a.cross * 0.2 + a.wave * 0.5 + a.bar * 1.0 + a.circle * 2.0;
+      default: return abzugVon(a);
     }
   };
   const series = [...compList].reverse().map(c => ({ name: c.competition.name || 'Wettkampf', date: c.competition.date, v: val(c) }));
@@ -3301,8 +3301,7 @@ function appendCompetitionInsight(lines, exercise, programs, competitions, train
     lines.push(t('aiInsight.compFew', { n: stats.wettkaempfe }));
     return;
   }
-  const totalDeduction = stats.cross * 0.2 + stats.wave * 0.5 + stats.bar * 1.0 + stats.circle * 2.0;
-  const avgDedRaw = totalDeduction / stats.wettkaempfe;
+  const avgDedRaw = abzugVon(stats) / stats.wettkaempfe;
   const avgDed = avgDedRaw.toFixed(2);
 
   if      (avgDedRaw < 0.15) lines.push(t('aiInsight.compClean',  { n: stats.wettkaempfe, avgDed }));
@@ -23646,7 +23645,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                     {showAllDeductions ? 'Nur Top 5 anzeigen' : `Alle ${ranking.length} Übungen anzeigen`}
                   </button>
                 )}
-                <p className="text-[11px] text-[#8E8E93] pt-1 leading-snug">Ø-Punktabzug pro Übung über alle Wettkämpfe (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0) — daneben die Trainings-Erfolgsquote zum Vergleich.</p>
+                <p className="text-[11px] text-[#8E8E93] pt-1 leading-snug">{t('stats.deductionNote')}</p>
               </div>
             );
           })()}
