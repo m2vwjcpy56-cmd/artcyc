@@ -227,6 +227,17 @@ pruefe('vier Paare erzeugt', paare.length === 4, `gefunden ${paare.length}`);
 ].forEach(([suche, name]) =>
   pruefe(`„${suche}" findet „${name.slice(0, 32)}…"`, fold(name).includes(fold(suche))));
 
+// ── Der Katalog aus der Datenbank bleibt
+// Der eigene Katalog in den Konto-Daten ist fast immer leer. Leer übernommen hieß: zurück auf den
+// eingebauten, ohne die neuen Übungen und auf Englisch.
+console.log('\nKatalog — eine leere eigene Liste ändert nichts');
+const helfer = jsx.match(/^function nimmEigenenKatalog\(.*\}$/m)?.[0] || 'function nimmEigenenKatalog() {}';
+const gesetzt = [];
+const nimm = new Function('setActiveDb', helfer + '; return nimmEigenenKatalog;')(l => gesetzt.push(l));
+[undefined, null, [], [{ c: '1001a' }]].forEach(l => nimm(l));
+pruefe('nur eine gefüllte Liste zählt', gesetzt.length === 1 && gesetzt[0][0].c === '1001a');
+pruefe('kein Weg daran vorbei', !/setActiveDb\([^)]*uci_custom/.test(jsx) && jsx.split('nimmEigenenKatalog(').length === 6);
+
 fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
 console.log(`\n${ok} von ${ok + fehlt} Prüfungen bestanden.`);
 process.exit(fehlt ? 1 : 0);

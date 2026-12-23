@@ -2200,6 +2200,9 @@ function setActiveDb(db) {
   activeUciDb = (db && db.length > 0) ? db : UCI_DB_2026;
   activeUciByCode = new Map(activeUciDb.map(e => [e.c, e]));
 }
+/** Der eigene Katalog aus den Konto-Daten. Fast immer ist er leer, und leer hieße: zurück auf den
+ *  eingebauten. Der aus der Datenbank ist besser und schon da, deshalb zählt nur ein gefüllter. */
+function nimmEigenenKatalog(liste) { if (liste?.length) setActiveDb(liste); }
 
 // Lokalisierter Übungs-Name: wenn die Übung einen UCI-Code hat, ziehen wir
 // den Namen aus der aktiven UCI-DB (die schon in der gewählten Reglement-
@@ -5965,7 +5968,7 @@ export default function App() {
         // Einmal umgezogen bleibt umgezogen, auch wenn der Snapshot es nicht weiß.
         if (dataJetzt.current?.migrated_to_tables) stand.migrated_to_tables = true;
         if (!dataJetzt.current || JSON.stringify(ohneTabellen(dataJetzt.current)) !== JSON.stringify(ohneTabellen(stand))) {
-          setActiveDb(stand.uci_custom);
+          nimmEigenenKatalog(stand.uci_custom);
           setzeData(stand);
         }
         return stand;
@@ -6054,7 +6057,7 @@ export default function App() {
       // Vorgemerktes ist, was dieser Browser zuletzt zeigte: hier gibt es nichts abzugleichen.
       const offen = { ...liesSpeicher(snapshotKey, null), basis: null, gesendet: null };
       setzeData(localData ? anwenden(localData, offen) : null);
-      if (localData) setActiveDb(localData.uci_custom);
+      if (localData) nimmEigenenKatalog(localData.uci_custom);
       if (localData || navigator.onLine === false) setTimeout(() => setLoading(false), navigator.onLine === false ? 0 : 3000);
 
       // 2. Serverstand holen. Er gewinnt; nur was hier noch wartet, liegt obenauf.
@@ -6067,8 +6070,7 @@ export default function App() {
       } else if (!error && localData) {
         snapshotAendern({ anlegen: true });   // Server leer, hier liegt etwas: hochladen
       }
-      // Leer hieße: zurück auf den eingebauten Katalog. Der aus der Datenbank ist besser.
-      if (chosen?.uci_custom?.length) setActiveDb(chosen.uci_custom);
+      if (chosen) nimmEigenenKatalog(chosen.uci_custom);
       setLoading(false);
 
       // Auto-Migration (Hintergrund): alle Nutzer tabellen-first, ohne manuellen
@@ -6520,7 +6522,7 @@ export default function App() {
       setSaveError(t('save.otherAthlete'));
       return false;
     }
-    if (next.uci_custom?.length) setActiveDb(next.uci_custom);   // siehe Start: nie mit leerer Liste
+    nimmEigenenKatalog(next.uci_custom);
 
     // Neues Konto. Gibt es am Server schon einen Stand (das Laden war nur
     // gescheitert), gewinnt der.
