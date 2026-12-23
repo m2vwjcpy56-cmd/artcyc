@@ -192,7 +192,12 @@ function composeWeb(shot, img) {
   </body></html>`;
 }
 
-const server = await createServer({ root, logLevel: "error", server: { port: 0 } });
+// Fester Bereich statt „port: 0“: Vite versteht 0 als „nicht gesetzt“ und nimmt 5173.
+// Dort läuft oft schon ArtCyc, und „localhost“ zeigt dann mal auf die eine, mal auf die andere App.
+const server = await createServer({
+  root, logLevel: "error",
+  server: { host: "127.0.0.1", port: 5373 + Math.floor(Math.random() * 90), strictPort: true },
+});
 await server.listen();
 const url = server.resolvedUrls.local[0];
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
