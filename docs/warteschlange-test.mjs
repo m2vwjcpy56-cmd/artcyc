@@ -1,11 +1,14 @@
 // node docs/warteschlange-test.mjs — nachsenden ohne Verlust, ohne Browser.
-import { abarbeiten, allein, einblenden, einreihen, mitZeitgrenze, schluessel } from '../src/lib/warteschlange.js';
+import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, schluessel,
+  schreibeUm, schreibSpeicher, unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 console.warn = () => {};
 const op = (id, v = 1, action = 'upsert', entity = 'session') => ({ entity, action, row: { id, v } });
 let liste = []; const lies = () => JSON.parse(JSON.stringify(liste)), schreib = l => { liste = l; };
 const NETZ = new TypeError('Failed to fetch'), NEIN = { code: '42501', message: 'RLS' };
-const lauf = (sende, darf) => abarbeiten({ lies, schreib, sende, darf });
+// Einzeln hinsehen: `je` bekommt jeden Vorgang des Pakets, der erste Fehler zählt fürs Ganze.
+const einzeln = (je) => async (paket) => { for (const o of paket) { const f = await je(o); if (f) return f; } return null; };
+const lauf = (je, darf, mehr) => abarbeiten({ lies, schreib, sende: einzeln(je), darf, ...mehr });
 
 liste = [op('a'), op('b')]; let raus = [];
 t('beide angekommen', await lauf(async o => { raus.push(o.row.id); }) === 2 && raus.join() === 'a,b' && !liste.length);
@@ -22,17 +25,72 @@ liste = [op('a')]; raus = [];
 await lauf(async o => { raus.push(o.action); if (o.action === 'upsert') schreib(einreihen(lies(), [op('a', 1, 'delete')])); });
 t('während des Sendens gelöscht: Löschen zuletzt', raus.join() === 'upsert,delete' && !liste.length);
 liste = [op('a'), op('b'), op('c')]; raus = [];
-t('Abgelehntes hält den Rest nicht auf', await lauf(async o => { raus.push(o.row.id); return o.row.id === 'a' ? NEIN : null; }) === 2 && liste.map(o => o.row.id).join() === 'a' && raus.join() === 'a,b,c');
+t('Abgelehntes hält den Rest nicht auf', await lauf(async o => (o.row.id === 'a' ? NEIN : null)) === 2 && liste.map(o => o.row.id).join() === 'a');
+t('… und ist als abgelehnt gekennzeichnet', liste[0].abgelehnt.code === '42501' && liste[0].abgelehnt.message === 'RLS');
+let mal = 0;
+await lauf(async () => { mal++; return NEIN; }, undefined, { auchAbgelehnte: false });
+t('Abgelehntes geht im Takt nicht noch einmal raus', mal === 0 && liste.length === 1);
+t('… auf Wunsch schon, und kommt es an, ist es weg', await lauf(async () => {}) === 1 && !liste.length);
+liste = [{ ...op('a'), abgelehnt: NEIN }];
+t('eine neue Änderung versucht es von selbst wieder', !einreihen(liste, [op('a', 2, 'update')])[0].abgelehnt);
 liste = [op('a'), op('b')]; raus = [];
 await lauf(async o => { raus.push(o.row.id); throw NETZ; });
 t('kein Netz: nach dem ersten Versuch Schluss, nichts weg', raus.join() === 'a' && liste.length === 2);
-liste = [op('a'), op('b')]; let konto = true;
+liste = [op('a'), op('b', 1, 'upsert', 'competition')]; let konto = true;
 await lauf(async () => { konto = false; }, () => konto);
 t('Kontowechsel mittendrin: nur das Erste', liste.map(o => o.row.id).join() === 'b');
-liste = [op('a')]; let mal = 0;
+liste = [op('a')]; mal = 0;
 await abarbeiten({ lies, schreib: () => {}, sende: async () => { mal++; } });
 t('Speicher gesperrt: keine Endlosschleife', mal === 1);
 liste = []; t('leer', await lauf(async () => { throw 1; }) === 0);
+
+// Pakete
+liste = Array.from({ length: 250 }, (_, i) => op('s' + i)); let pakete = [];
+t('großer Import: in Paketen statt Zeile für Zeile', await abarbeiten({ lies, schreib, sende: async p => { pakete.push(p.length); } }) === 250 && pakete.join() === '100,100,50' && !liste.length);
+liste = Array.from({ length: 250 }, (_, i) => op('s' + i)); pakete = [];
+t('eine faule Zeile im Import: nur sie bleibt liegen', await abarbeiten({ lies, schreib, sende: async p => { pakete.push(p.length); return p.some(o => o.row.id === 's120') ? NEIN : null; } }) === 249
+  && liste.map(o => o.row.id).join() === 's120' && liste[0].abgelehnt && pakete.length < 25);
+liste = [op('a', 1, 'delete'), op('b'), op('c', 1, 'delete')]; pakete = [];
+await abarbeiten({ lies, schreib, sende: async p => { pakete.push(p.map(o => o.action + o.row.id).join('+')); } });
+t('nur Gleichartiges zusammen', pakete.join() === 'deletea+deletec,upsertb');
+liste = [{ entity: 'competition', action: 'upsert', row: { id: 'gross', t: 'x'.repeat(50000) } }, { entity: 'competition', action: 'upsert', row: { id: 'gross2', t: 'x'.repeat(50000) } }]; pakete = [];
+await abarbeiten({ lies, schreib, sende: async p => { pakete.push(p.length); } });
+t('dicke Zeilen einzeln', pakete.join() === '1,1');
+t('Ablehnung oder Störung', istAblehnung(NEIN) && istAblehnung({ code: '23503' }) && istAblehnung({ code: 'PGRST204' })
+  && !istAblehnung(NETZ) && !istAblehnung({ code: '' }) && !istAblehnung({ code: '57014' }) && !istAblehnung({ code: 'PGRST301' }) && !istAblehnung({ code: '40001' }));
+
+t('Reihenfolge: Programm vor Wettkampf, Übung vor Training', einreihen([op('w', 1, 'upsert', 'competition'), op('s')], [op('p', 1, 'upsert', 'program'), op('u', 1, 'upsert', 'exercise')]).map(o => o.row.id).join() === 'u,p,s,w');
+const feld = (id, f, action = 'update') => ({ entity: 'session', action, row: { id, ...f } });
+t('zwei Teiländerungen ergänzen sich', JSON.stringify(einreihen([feld('a', { notes: 'x' })], [feld('a', { date: 'd' })])[0]) === JSON.stringify(feld('a', { notes: 'x', date: 'd' })));
+t('Teiländerung auf Neuem: bleibt eine ganze Zeile', JSON.stringify(einreihen([feld('a', { notes: 'x', v: 1 }, 'upsert')], [feld('a', { v: 2 })])[0]) === JSON.stringify(feld('a', { notes: 'x', v: 2 }, 'upsert')));
+
+// Unterschied zweier Stände
+const zeile = x => ({ name: x.name || '', punkte: x.punkte, liste: x.liste || [] });
+const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222', U3 = '33333333-3333-4333-8333-333333333333';
+const vor = [{ id: U1, name: 'A', punkte: 1 }, { id: U2, name: 'B', punkte: 2 }];
+t('nichts geändert, nichts gesendet', unterschied(vor, vor.map(x => ({ ...x })), 'program', zeile).length === 0);
+const u1 = unterschied(vor, [{ ...vor[0], punkte: 5 }, vor[1]], 'program', zeile, { info: x => ({ name: x.name }) });
+t('nur das geänderte Feld', JSON.stringify(u1) === JSON.stringify([{ entity: 'program', action: 'update', info: { name: 'A' }, row: { id: U1, punkte: 5 } }]));
+const u2 = unterschied(vor, [vor[0], { id: U3, name: 'C' }], 'program', zeile);
+t('neu = ganze Zeile, weg = löschen', u2.map(o => o.action).join() === 'upsert,delete' && u2[0].row.name === 'C' && u2[0].row.id === U3 && u2[1].row.id === U2);
+t('Import-Kennung wird ersetzt', /^[0-9a-f-]{36}$/.test(unterschied([], [{ id: 'imp_1' }], 'session', zeile)[0].row.id));
+t('alles weg: veralteter Stand, kein Löschwunsch', unterschied(vor, [], 'session', zeile).length === 0);
+t('das einzige löschen geht', unterschied([vor[0]], [], 'session', zeile)[0].action === 'delete');
+t('alles ersetzen löscht das Alte', unterschied(vor, [{ id: U3 }], 'session', zeile).filter(o => o.action === 'delete').length === 2);
+t('nicht verglichene Felder', unterschied(vor, [{ ...vor[0], name: 'Z' }, vor[1]], 'session', zeile, { ohne: ['name'] }).length === 0);
+t('leeres Feld wird geleert, nicht vergessen', unterschied(vor, [{ ...vor[0], punkte: undefined }, vor[1]], 'session', zeile)[0].row.punkte === null);
+
+const um = schreibeUm([{ entity: 'session', action: 'upsert', row: { id: 'a', athlete_id: 'alt' }, abgelehnt: NEIN }, op('b'),
+  { entity: 'session', action: 'delete', row: { id: 'c' }, info: { athlete_id: 'alt' } }], 'alt', 'neu');
+t('Zusammenführen: Wartendes zieht mit um', um[0].row.athlete_id === 'neu' && !um[0].abgelehnt && um[1].row.athlete_id === undefined && um[2].info.athlete_id === 'neu' && !('athlete_id' in um[2].row));
+
+const fach = {}; let voll = false;
+globalThis.localStorage = { getItem: k => fach[k] ?? null, setItem: (k, v) => { if (voll) throw new Error('voll'); fach[k] = v; } };
+t('Speicher: hin und zurück', schreibSpeicher('k', [1]) && liesSpeicher('k', []).join() === '1' && !istNurHier('k'));
+voll = true;
+t('Speicher voll: ehrlich sagen, trotzdem behalten', schreibSpeicher('k', [1, 2]) === false && liesSpeicher('k', []).join() === '1,2' && istNurHier('k'));
+voll = false;
+t('… und wieder ablegen, sobald Platz ist', schreibSpeicher('k', [3]) && !istNurHier('k') && fach.k === '[3]' && liesSpeicher('leer', []).length === 0);
 
 t('je Zeile nur der letzte Stand', einreihen([op('a', 1), op('b')], [op('a', 2)]).map(o => o.row.id + o.row.v).join() === 'a2,b1');
 t('gleiche Kennung, andere Art: getrennt', einreihen([op('a')], [op('a', 1, 'upsert', 'program')]).length === 2);
@@ -42,6 +100,7 @@ t('Schlüssel', schluessel(op('a')) === 'session:a');
 const server = [{ id: 'x', v: 0, name: 'S' }, { id: 'y', v: 0 }];
 const e = einblenden(server, [op('neu'), op('x', 5), op('y', 1, 'delete'), op('p', 1, 'upsert', 'program')], 'session');
 t('einblenden: neu, geändert, gelöscht, fremde Art', JSON.stringify(e) === JSON.stringify([{ id: 'x', v: 5, name: 'S' }, { id: 'neu', v: 1 }]));
+t('einblenden: Teiländerung nur auf Bekanntes', JSON.stringify(einblenden(server, [feld('x', { v: 7 }), feld('weg', { v: 1 })], 'session')) === JSON.stringify([{ id: 'x', v: 7, name: 'S' }, { id: 'y', v: 0 }]));
 t('Serverstand bleibt unberührt', server[0].v === 0 && einblenden(null, [], 'session').length === 0);
 
 const z = await mitZeitgrenze(new Promise(() => {}), 20);

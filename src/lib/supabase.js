@@ -339,34 +339,25 @@ export async function updateMyClub(club) {
 // Cloud-Snapshot (Phase 3a — JSONB-basierte Datensynchronisation)
 // =============================================================
 
-// Lädt den letzten Snapshot des aktuellen Users.
-// Mit targetUserId: lädt Snapshot eines anderen Users (Coach-Lesezugriff).
-// Gibt zurück: { data, updated_at } oder null wenn nichts vorhanden.
-export async function fetchCloudSnapshot(targetUserId = null) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-  const uid = targetUserId || user.id;
-  const { data, error } = await supabase
-    .from('user_data_snapshots')
-    .select('data, updated_at')
-    .eq('user_id', uid)
-    .maybeSingle();
-  if (error) {
-    console.warn('Cloud-Snapshot fetch fehlgeschlagen:', error.message);
-    return null;
-  }
-  return data;
+// Der eigene Snapshot. „Nicht gelesen“ (error) und „gibt es nicht“ (data null)
+// sind zwei verschiedene Antworten: nach einem Fehler darf nicht geschrieben werden.
+export async function leseSnapshot(targetUserId = null) {
+  const user_id = targetUserId || (await supabase.auth.getSession()).data?.session?.user?.id;
+  if (!user_id) return { data: null, error: { message: 'Nicht angemeldet' } };
+  return supabase.from('user_data_snapshots').select('data, updated_at').eq('user_id', user_id).maybeSingle();
 }
-
-// Schreibt den aktuellen App-State in die Cloud.
-// upsert: ersetzt vorhandene Zeile. Last-write-wins.
-export async function pushCloudSnapshot(appData) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: { message: 'Nicht angemeldet' } };
-  const { error } = await supabase
-    .from('user_data_snapshots')
-    .upsert({ user_id: user.id, data: appData, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-  if (error) console.warn('Cloud-Push fehlgeschlagen:', error.message);
+export async function aendereSnapshot(stand) {
+  const user_id = (await supabase.auth.getSession()).data?.session?.user?.id;
+  if (!user_id) return { error: { message: 'Nicht angemeldet' } };
+  const { data, error } = await supabase.from('user_data_snapshots')
+    .update({ data: stand, updated_at: new Date().toISOString() }).eq('user_id', user_id).select('user_id');
+  return { error: error || (data?.length ? null : { message: 'Snapshot nicht gefunden' }) };
+}
+// insert statt upsert: eine doch vorhandene Zeile wird so nie ersetzt.
+export async function legeSnapshotAn(stand) {
+  const user_id = (await supabase.auth.getSession()).data?.session?.user?.id;
+  if (!user_id) return { error: { message: 'Nicht angemeldet' } };
+  const { error } = await supabase.from('user_data_snapshots').insert({ user_id, data: stand });
   return { error };
 }
 
@@ -1308,56 +1299,47 @@ export async function fetchSessions() {
   return all;
 }
 
-export async function insertSession({ athlete_id, exercise_id, date, entries, notes = '', exercise_name = '', with_rope = null, rep_count = null, rep_counts = null, block_run_id = null }) {
-  const { data, error } = await supabase
-    .from('sessions')
-    .insert({ athlete_id, exercise_id, date, entries, notes, exercise_name, with_rope, rep_count, rep_counts, block_run_id })
-    .select()
-    .single();
-  return { data, error };
-}
-
-export async function updateSession(id, fields) {
-  const { data, error } = await supabase.from('sessions').update(fields).eq('id', id).select().single();
-  return { data, error };
-}
-
-export async function deleteSession(id) {
-  const { error } = await supabase.from('sessions').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-  return { error };
-}
-
-export async function bulkInsertSessions(sessions) {
-  if (!sessions || sessions.length === 0) return { data: [], error: null };
-  const { data, error } = await supabase.from('sessions').insert(sessions).select();
-  return { data, error };
-}
-
-// Idempotenter Upsert für die Offline-Outbox (Phase 2): die Zeilen tragen ihre
-// CLIENT-generierte id → ein erneuter Flush (Retry nach Verbindungsabbruch)
-// aktualisiert dieselbe Zeile statt eine Dublette anzulegen (onConflict: id).
-export async function upsertSessions(rows) {
-  if (!rows || rows.length === 0) return { data: [], error: null };
-  const { data, error } = await supabase.from('sessions').upsert(rows, { onConflict: 'id' }).select();
-  return { data, error };
-}
-
-export async function deleteSessionsByExercise(exerciseId) {
-  const { error } = await supabase.from('sessions').update({ deleted_at: new Date().toISOString() }).eq('exercise_id', exerciseId);
-  return { error };
-}
+// === Schreiben: der EINE Weg für Trainings, Wettkämpfe, Programme, Übungen ===
+const TABELLE = { session: 'sessions', competition: 'competitions', program: 'programs', exercise: 'exercises' };
+const NICHT_GEFUNDEN = { code: 'P0002', message: 'Zeile nicht gefunden oder nicht änderbar' };
 
 /**
- * Sessions in einer SQL-Anfrage massenhaft aktualisieren.
- * filter: { exercise_id?, with_rope_is? } — beides optional, beide AND-kombiniert
- * fields: { with_rope?, notes?, date?, entries? } — DB-Feldnamen (snake_case)
+ * Ein Paket gleichartiger Vorgänge aus der Warteschlange (lib/warteschlange.js).
+ * upsert: ganze Zeilen mit eigener id, erneutes Senden legt nichts doppelt an.
+ * update: in allen Zeilen dieselben Felder. delete: Papierkorb.
  */
-export async function bulkUpdateSessions(filter = {}, fields = {}) {
-  let q = supabase.from('sessions').update(fields);
-  if (filter.exercise_id) q = q.eq('exercise_id', filter.exercise_id);
-  if (typeof filter.with_rope_is === 'boolean') q = q.eq('with_rope', filter.with_rope_is);
-  const { data, error } = await q.select('id');
-  return { data, error, count: data?.length || 0 };
+export async function schreibeZeilen(entity, action, rows, meineId) {
+  const tabelle = TABELLE[entity];
+  const ids = rows.map(r => r.id);
+  if (tabelle && action === 'upsert') {
+    // owner_id IMMER setzen — die Regeln für Programme und Übungen verlangen es,
+    // und ohne gälte eine Übung als „gehört allen“.
+    const zeilen = entity === 'program' || entity === 'exercise'
+      ? rows.map(r => ({ ...r, owner_id: r.owner_id || meineId })) : rows;
+    const { error } = await supabase.from(tabelle).upsert(zeilen, { onConflict: 'id' });
+    return ohneProgramm(error, entity, rows, () => supabase.from(tabelle).upsert({ ...zeilen[0], program_id: null }, { onConflict: 'id' }));
+  }
+  if (tabelle && action === 'update') {
+    const { id, ...felder } = rows[0];
+    const { data, error } = await supabase.from(tabelle).update(felder).in('id', ids).select('id');
+    // Null Zeilen getroffen heißt: nichts gespeichert, und das ohne Fehler.
+    if (!error && (data || []).length < ids.length) return { error: NICHT_GEFUNDEN };
+    return ohneProgramm(error, entity, rows, () => supabase.from(tabelle).update({ ...felder, program_id: null }).eq('id', id));
+  }
+  if (tabelle && action === 'delete') {
+    const { data, error } = await supabase.from(tabelle).update({ deleted_at: new Date().toISOString() }).in('id', ids).select('id');
+    if (error || data.length === ids.length) return { error };
+    // Nicht getroffen ist nur dann ein Fehler, wenn die Zeile noch dasteht.
+    const { data: noch, error: e2 } = await supabase.from(tabelle).select('id').in('id', ids).is('deleted_at', null);
+    return { error: e2 || (noch?.length ? NICHT_GEFUNDEN : null) };
+  }
+  return { error: { code: 'unbekannt', message: entity + ':' + action } };
+}
+// Das Programm zum Wettkampf fehlt: lieber der Wettkampf ohne Verknüpfung als gar
+// nicht. Der Bogen trägt seine Übungen selbst.
+async function ohneProgramm(error, entity, rows, nochmal) {
+  if (error?.code !== '23503' || entity !== 'competition' || rows.length > 1 || !rows[0].program_id) return { error };
+  return { error: (await nochmal()).error };
 }
 
 // === Competitions ===
@@ -1370,18 +1352,6 @@ export async function fetchCompetitions() {
   if (error) { console.warn('Competitions fetch:', error.message); return null; }
   return data || [];
 }
-export async function upsertCompetition(comp) {
-  const payload = { ...comp };
-  // Falls keine id, lass DB generieren
-  if (!payload.id) delete payload.id;
-  const { data, error } = await supabase.from('competitions').upsert(payload).select().single();
-  return { data, error };
-}
-export async function deleteCompetition(id) {
-  const { error } = await supabase.from('competitions').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-  return { error };
-}
-
 // === Programs ===
 export async function fetchPrograms() {
   const { data, error } = await supabase
@@ -1391,20 +1361,6 @@ export async function fetchPrograms() {
     .order('created_at', { ascending: true });
   if (error) { console.warn('Programs fetch:', error.message); return null; }
   return data || [];
-}
-export async function upsertProgram(prog) {
-  const payload = { ...prog };
-  if (!payload.id) delete payload.id;
-  // owner_id IMMER setzen — die RLS-Policy programs_write verlangt
-  // owner_id = auth.uid() im WITH CHECK. Ohne owner_id wird der INSERT
-  // still verworfen (z. B. ein beim Wettkampf-Import neu angelegtes Programm),
-  // wodurch danach auch der Wettkampf (program_id-FK) nicht gespeichert wird.
-  if (payload.owner_id == null) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) payload.owner_id = user.id;
-  }
-  const { data, error } = await supabase.from('programs').upsert(payload).select().single();
-  return { data, error };
 }
 // === Block-Durchläufe ===
 //
@@ -1451,11 +1407,6 @@ export async function deleteBlockRun(id) {
   return { error };
 }
 
-export async function deleteProgram(id) {
-  const { error } = await supabase.from('programs').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-  return { error };
-}
-
 // === Exercises ===
 export async function fetchExercises() {
   const { data, error } = await supabase
@@ -1466,24 +1417,6 @@ export async function fetchExercises() {
   if (error) { console.warn('Exercises fetch:', error.message); return null; }
   return data || [];
 }
-export async function upsertExercise(ex) {
-  const payload = { ...ex };
-  if (!payload.id) delete payload.id;
-  // owner_id IMMER setzen — sonst landen Bulk-Importe als „globale UCI-Übungen"
-  // (owner_id IS NULL), was nur Admin-/Seed-Daten vorbehalten ist und beim
-  // PDF-Import zu Müll-Einträgen mit generischen Namen geführt hat.
-  if (payload.owner_id == null) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) payload.owner_id = user.id;
-  }
-  const { data, error } = await supabase.from('exercises').upsert(payload).select().single();
-  return { data, error };
-}
-export async function deleteExercise(id) {
-  const { error } = await supabase.from('exercises').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-  return { error };
-}
-
 // =============================================================
 // Papierkorb / Soft-Delete (zuletzt gelöscht — 30 Tage)
 // =============================================================

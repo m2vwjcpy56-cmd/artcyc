@@ -1,51 +1,131 @@
-// Warteschlange für alles, was der Server noch nicht angenommen hat.
+// Warteschlange für alles, was an den Server geht.
 //
 // Liegt im Browser-Speicher als Liste von { entity, action, row }. Hier steht nur
 // die Logik, ohne React und ohne Supabase — geprüft in docs/warteschlange-test.mjs.
 //
+// JEDE Änderung wird erst vorgemerkt und dann gesendet, auch mit gutem Netz: bis
+// 23.12.2026 stand ein Training erst nach dem Scheitern in der Liste, wer davor
+// das Fenster schloss, verlor es.
+//
 // Regel für jede Änderung hier: Zwischen zwei Anfragen vergeht Zeit, in der Neues
 // dazukommt. Deshalb die Liste IMMER frisch lesen und nie einen gemerkten Stand
 // zurückschreiben (bis 23.12.2026 gingen genau so Einträge verloren).
+//
+// action: 'upsert' = ganze Zeile (neu angelegt; ältere Fassungen auch beim Ändern),
+//         'update' = nur die geänderten Felder, 'delete' = löschen.
+// abgelehnt: { code, message } — der Server nimmt die Zeile nicht an.
+// info: { date, name, athlete_id } — nur für die Anzeige.
 
 export const schluessel = (op) => op.entity + ':' + (op.row && op.row.id);
+
+// Worauf andere verweisen, geht zuerst: ein Wettkampf braucht sein Programm.
+const RANG = { exercise: 0, program: 1, session: 2, competition: 3 };
+const rang = (op) => RANG[op.entity] ?? 9;
 
 /** Neue Vorgänge anhängen. Je Zeile zählt nur der letzte Stand. */
 export function einreihen(liste, neue) {
   const m = new Map(liste.map(o => [schluessel(o), o]));
-  for (const op of neue) m.set(schluessel(op), op);
-  return [...m.values()];
+  for (const op of neue) {
+    const wartet = m.get(schluessel(op));
+    m.set(schluessel(op), op.action === 'update' && wartet && wartet.action !== 'delete'
+      ? { ...op, action: wartet.action, row: { ...wartet.row, ...op.row } } : op);
+  }
+  return [...m.values()].sort((a, b) => rang(a) - rang(b));
 }
 
+const istUuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const neueKennung = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
+
 /**
- * Schickt die Liste der Reihe nach, ältestes zuerst.
+ * Was hat sich zwischen zwei Ständen derselben Ansicht geändert?
+ *
+ * @param zeile  Eintrag → Datenbank-Zeile
+ * @param ohne   Felder, die beim Ändern nicht verglichen werden
+ * @param info   Eintrag → { date, name, athlete_id } für die Anzeige
+ */
+export function unterschied(alt, neu, entity, zeile, { ohne = [], info = () => undefined } = {}) {
+  const war = new Map((alt || []).filter(x => x && x.id).map(x => [x.id, x]));
+  const ops = [];
+  for (const x of neu || []) {
+    if (!x) continue;
+    const jetzt = zeile(x);
+    const davor = war.get(x.id);
+    if (!davor) {
+      // Import-Kennungen wie „imp_…“ nimmt die Datenbank nicht (Spalte ist uuid).
+      ops.push({ entity, action: 'upsert', row: { ...jetzt, id: istUuid(x.id) ? x.id : neueKennung() } });
+      continue;
+    }
+    war.delete(x.id);
+    const vorher = zeile(davor);
+    const anders = Object.keys(jetzt).filter(k => !ohne.includes(k)
+      && JSON.stringify(jetzt[k] ?? null) !== JSON.stringify(vorher[k] ?? null));
+    if (anders.length) {
+      ops.push({ entity, action: 'update', info: info(x),
+        row: { id: x.id, ...Object.fromEntries(anders.map(k => [k, jetzt[k] ?? null])) } });
+    }
+  }
+  // Wer ALLES wegräumt, will nichts löschen, sondern hat einen veralteten Stand.
+  if (war.size > 1 && !(neu || []).length) {
+    console.warn('Abgleich wollte alle', war.size, 'Zeilen löschen — abgelehnt:', entity);
+    return ops;
+  }
+  for (const x of war.values()) ops.push({ entity, action: 'delete', info: info(x), row: { id: x.id } });
+  return ops;
+}
+
+/** Hat der Server DIESE Zeile abgelehnt? Ohne Code kam gar nichts an; Überlastung
+ *  und abgelaufene Anmeldung gehen von selbst vorbei. */
+export const istAblehnung = (f) => !!(f && f.code) && !/^(08|40|53|57|58|XX|PGRST0|PGRST3)/.test(String(f.code));
+
+// Was zusammen in eine Anfrage darf: gleiche Art und gleiche Felder.
+const art = (o) => o.entity + ':' + o.action + ':' + (o.action === 'upsert' ? Object.keys(o.row).sort().join()
+  : o.action === 'update' ? JSON.stringify({ ...o.row, id: 0 }) : '');
+const PAKET = 100;
+const PAKET_ZEICHEN = 60000;   // mehr geht bei einem Balken Empfang nicht durch
+
+/**
+ * Schickt die Liste in Paketen, ältestes zuerst.
  *
  * @param lies   () => Liste            aktueller Stand
  * @param schreib (Liste) => void
- * @param sende  async (op) => Fehler | null
+ * @param sende  async (Vorgänge) => Fehler | null
  * @param darf   () => boolean          false bricht ab (Konto gewechselt)
+ * @param auchAbgelehnte  schon einmal Abgelehntes noch einmal versuchen
  * @returns Anzahl der angekommenen Vorgänge
  */
-export async function abarbeiten({ lies, schreib, sende, darf = () => true }) {
+export async function abarbeiten({ lies, schreib, sende, darf = () => true, auchAbgelehnte = true }) {
   const versucht = new Set();
   let angekommen = 0;
+  let groesse = PAKET;
   for (;;) {
-    const op = darf() && lies().find(o => !versucht.has(JSON.stringify(o)));
-    if (!op) return angekommen;
-    const stand = JSON.stringify(op);
-    versucht.add(stand);
+    const offen = darf() ? lies().filter(o => (auchAbgelehnte || !o.abgelehnt) && !versucht.has(JSON.stringify(o))) : [];
+    if (!offen.length) return angekommen;
+    const gleich = art(offen[0]);
+    let zeichen = 0;
+    const paket = offen.filter(o => art(o) === gleich).slice(0, groesse)
+      .filter((o, i) => (zeichen += JSON.stringify(o).length) < PAKET_ZEICHEN || !i);
+    const staende = new Set(paket.map(o => JSON.stringify(o)));
     let fehler = null;
-    try { fehler = await sende(op); } catch (e) { fehler = e; }
-    if (fehler) {
-      console.warn('Warteschlange:', fehler.message || fehler);
-      // Mit Code hat der Server DIESE Zeile abgelehnt: sie bleibt stehen, der
-      // Rest geht weiter. Ohne Code kam gar nichts an: später noch einmal.
-      if (fehler.code) continue;
-      return angekommen;
+    try { fehler = await sende(paket); } catch (e) { fehler = e; }
+    if (!fehler) {
+      staende.forEach(s => versucht.add(s));
+      // Nur genau das Gesendete streichen. Wurde die Zeile inzwischen geändert,
+      // steht der neue Stand in der Liste und geht als Nächstes raus.
+      schreib(lies().filter(o => !staende.has(JSON.stringify(o))));
+      angekommen += paket.length;
+      groesse = Math.min(PAKET, groesse * 2);
+      continue;
     }
-    // Nur genau das Gesendete streichen. Wurde die Zeile inzwischen geändert,
-    // steht der neue Stand in der Liste und geht als Nächstes raus.
-    schreib(lies().filter(o => JSON.stringify(o) !== stand));
-    angekommen++;
+    console.warn('Warteschlange:', fehler.message || fehler);
+    if (!istAblehnung(fehler)) return angekommen;   // kein Netz: später noch einmal
+    // Eine Zeile passt dem Server nicht: das Paket halbieren, bis sie allein
+    // steht. Sie bleibt als abgelehnt stehen, der Rest geht weiter.
+    if (paket.length > 1) { groesse = Math.ceil(paket.length / 2); continue; }
+    const [stand] = staende;
+    const zurueck = { ...paket[0], abgelehnt: { code: String(fehler.code), message: String(fehler.message || '') } };
+    versucht.add(stand).add(JSON.stringify(zurueck));
+    schreib(lies().map(o => (JSON.stringify(o) === stand ? zurueck : o)));
   }
 }
 
@@ -74,8 +154,33 @@ export function einblenden(liste, ops, entity) {
   const m = new Map((liste || []).map(x => [x.id, x]));
   for (const o of ops) {
     if (o.entity !== entity || !o.row) continue;
+    const da = m.get(o.row.id);
     if (o.action === 'delete') m.delete(o.row.id);
-    else m.set(o.row.id, { ...m.get(o.row.id), ...o.row });
+    else if (da || o.action !== 'update') m.set(o.row.id, { ...da, ...o.row });
   }
   return [...m.values()];
+}
+
+/** Zwei Sportler wurden zusammengeführt: Wartendes geht an den, den es noch gibt. */
+export const schreibeUm = (liste, von, nach) => liste.map(o => {
+  if (o.row?.athlete_id !== von && o.info?.athlete_id !== von) return o;
+  const { abgelehnt, ...rest } = o;
+  return { ...rest,
+    row: o.row.athlete_id === von ? { ...o.row, athlete_id: nach } : o.row,
+    ...(o.info?.athlete_id === von ? { info: { ...o.info, athlete_id: nach } } : {}) };
+});
+
+// Browser-Speicher voll oder gesperrt: dann hält der Arbeitsspeicher den Stand,
+// solange das Fenster offen ist.
+const nurHier = new Map();
+export const istNurHier = (key) => nurHier.has(key);
+export function liesSpeicher(key, leer) {
+  if (nurHier.has(key)) return JSON.parse(nurHier.get(key));
+  try { return JSON.parse(localStorage.getItem(key)) || leer; } catch { return leer; }
+}
+/** @returns false, wenn der Stand ein Schließen des Fensters nicht übersteht. */
+export function schreibSpeicher(key, wert) {
+  const text = JSON.stringify(wert);
+  try { localStorage.setItem(key, text); nurHier.delete(key); return true; }
+  catch { nurHier.set(key, text); return false; }
 }

@@ -365,6 +365,21 @@ function zielDoppelt(rows) {
   return new Set(offen).size < offen.length;
 }
 
+// Dieselben Fremdschlüssel wie in der Datenbank — nur so lässt sich „vom Server
+// abgelehnt" im Demo nachspielen.
+const BEZUG = { sessions: { athlete_id: 'athletes', exercise_id: 'exercises' },
+                competitions: { athlete_id: 'athletes', program_id: 'programs' } };
+function verweisFehlt(t, zeilen, neu) {
+  for (const z of zeilen) for (const [feld, ziel] of Object.entries(BEZUG[t] || {})) {
+    if (z[feld] == null) {
+      if (neu && feld !== 'program_id') return { code: '23502', message: `null value in column "${feld}" violates not-null constraint` };
+    } else if (!table(ziel).some(x => x.id === z[feld])) {
+      return { code: '23503', message: `insert or update on table "${t}" violates foreign key constraint "${t}_${feld}_fkey"` };
+    }
+  }
+  return null;
+}
+
 // ---- Abfragen (PostgREST-ähnlich) ---------------------------------------
 
 class Query {
@@ -425,6 +440,10 @@ class Query {
       ? [...rows, ...[].concat(this.payload)] : rows.map(r => (match(r) ? { ...r, ...this.payload } : r)))) {
       return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "goals_aktiv_einmalig"' } };
     }
+    if (this.op === 'insert' || this.op === 'upsert' || this.op === 'update') {
+      const error = verweisFehlt(this.t, [].concat(this.payload || []), this.op !== 'update');
+      if (error) return { data: null, error };
+    }
     if (this.op === 'select') {
       out = rows.filter(match);
     } else if (this.op === 'insert' || this.op === 'upsert') {
@@ -434,6 +453,9 @@ class Query {
         // Wie PostgREST: undefined-Felder fallen beim JSON weg und bleiben unverändert.
         const row = JSON.parse(JSON.stringify(raw));
         if (this.t !== 'user_data_snapshots' && this.t !== 'app_notices_dismissed' && !row.id) row.id = uuid();
+        if (this.op === 'insert' && this.t === 'user_data_snapshots' && rows.some(x => x[key] === row[key])) {
+          return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "user_data_snapshots_pkey"' } };
+        }
         const i = (this.op === 'upsert' && row[key] != null) ? rows.findIndex(x => x[key] === row[key]) : -1;
         if (i >= 0 && this.opts.ignoreDuplicates) continue;
         if (i >= 0) { rows[i] = { ...rows[i], ...row }; out.push(rows[i]); continue; }
@@ -656,6 +678,10 @@ function rpc(name, args = {}) {
 
 export function createDemoClient() {
   load();
+  // Zugriff von außen, um in der Konsole das iPhone zu spielen:
+  // demoTabelle('user_data_snapshots')[0].data.trainingPlans.push(…)
+  // Steht HIER und nicht oben: dort bliebe das ganze Demo im Live-Bundle hängen.
+  window.demoTabelle = table;
   let signedIn = true;
   const listeners = new Set();
   const session = () => (signedIn ? { access_token: 'demo', token_type: 'bearer', user: { ...DEMO_USER, aud: 'authenticated' } } : null);

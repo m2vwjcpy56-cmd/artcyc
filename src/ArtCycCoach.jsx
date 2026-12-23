@@ -21,8 +21,9 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { abarbeiten, allein, einblenden, einreihen, mitZeitgrenze, schluessel } from './lib/warteschlange.js';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
+import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, schluessel, schreibeUm, schreibSpeicher, unterschied } from './lib/warteschlange.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, vormerken } from './lib/plaene.js';
+import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -4033,6 +4034,15 @@ const storage = {
   }
 };
 
+// Was in den Snapshot gehört: bei Konten mit Tabellen stehen Trainings, Wettkämpfe,
+// Programme und Übungen dort nicht; Felder mit „_“ gibt es nur in der Anzeige.
+const TABELLEN_FELDER = ['sessions', 'competitions', 'programs', 'exercises'];
+const ohneTabellen = (d) => {
+  const rest = Object.fromEntries(Object.entries(d || {}).filter(([k]) => !k.startsWith('_')));
+  if (rest.migrated_to_tables) for (const k of TABELLEN_FELDER) rest[k] = [];
+  return rest;
+};
+
 // Einmalige Migration: alte Maute-Sprung-Labels (third_label='Gefährlich')
 // auf neues Schema (third='Getroffen', fail='Gefährlich') anpassen.
 // Idempotent — mehrfacher Aufruf richtet keinen Schaden an.
@@ -5983,14 +5993,28 @@ export default function App() {
   // Warteschlange (siehe „Offline-Outbox" weiter unten). Steht hier oben, weil jedes
   // Neuladen Wartendes wieder einblenden muss.
   const outboxKey = session ? 'artcyc:outbox:v2:' + session.user.id : null;
-  const readOutbox = useCallback(() => {
-    try { return outboxKey ? JSON.parse(localStorage.getItem(outboxKey) || '[]') : []; } catch { return []; }
-  }, [outboxKey]);
+  const readOutbox = useCallback(() => (outboxKey ? liesSpeicher(outboxKey, []) : []), [outboxKey]);
+  const outboxKeyJetzt = useRef(outboxKey);
+  useEffect(() => { outboxKeyJetzt.current = outboxKey; }, [outboxKey]);
+  // Eine Antwort zeigt den Stand von dem Moment, als sie losgeschickt wurde. Was
+  // seither gesendet wurde oder noch wartet, wird darübergelegt; kommt eine
+  // ältere Antwort nach einer neueren, zählt sie nicht mehr.
+  const gesendet = useRef([]);
+  const abrufe = useRef({ nr: 0 });
+  const [geladen, setGeladen] = useState({});   // { session: true, … } — einmal wirklich angekommen
+  const hole = useCallback(async (entity, laden, setzen) => {
+    const nr = ++abrufe.current.nr;
+    const ab = gesendet.current.length;
+    const list = await laden();
+    if (list == null || outboxKeyJetzt.current !== outboxKey || nr < (abrufe.current[entity] || 0)) return;
+    abrufe.current[entity] = nr;
+    setzen(einblenden(list, [...gesendet.current.slice(ab), ...readOutbox()], entity));
+    setGeladen(g => (g[entity] ? g : { ...g, [entity]: true }));
+  }, [outboxKey, readOutbox]);
   const refreshSessions = useCallback(async () => {
-    if (!session) { setDbSessions([]); return; }
-    const list = await fetchSessions();
-    if (list != null) setDbSessions(einblenden(list, readOutbox(), 'session'));
-  }, [session, readOutbox]);
+    if (!session) { setDbSessions([]); setGeladen({}); return; }
+    await hole('session', fetchSessions, setDbSessions);
+  }, [session, hole]);
   const refreshBlockRuns = useCallback(async () => {
     if (!session) { setDbBlockRuns([]); return; }
     const list = await fetchBlockRuns();
@@ -6009,25 +6033,22 @@ export default function App() {
   }, [refreshBlockRuns]);
   const refreshCompetitions = useCallback(async () => {
     if (!session) { setDbCompetitions([]); return; }
-    const list = await fetchCompetitions();
-    if (list != null) setDbCompetitions(einblenden(list, readOutbox(), 'competition'));
-  }, [session, readOutbox]);
+    await hole('competition', fetchCompetitions, setDbCompetitions);
+  }, [session, hole]);
   const [uebungenDa, setUebungenDa] = useState(false);
   const [programmeDa, setProgrammeDa] = useState(false);
   const refreshPrograms = useCallback(async () => {
     if (!session) { setDbPrograms([]); setProgrammeDa(false); return; }
     try {
-      const list = await fetchPrograms();
-      if (list != null) setDbPrograms(einblenden(list, readOutbox(), 'program'));
+      await hole('program', fetchPrograms, setDbPrograms);
     } finally { setProgrammeDa(true); }
-  }, [session, readOutbox]);
+  }, [session, hole]);
   const refreshExercises = useCallback(async () => {
     if (!session) { setDbExercises([]); setUebungenDa(false); return; }
     try {
-      const list = await fetchExercises();
-      if (list != null) setDbExercises(list);
+      await hole('exercise', fetchExercises, setDbExercises);
     } finally { setUebungenDa(true); }
-  }, [session]);
+  }, [session, hole]);
   // Das Erfassen wartet, bis Übungen, Programme und Sportler da sind: ein Neuladen
   // auf /web/erfassen baute das Formular sonst mit leerer Liste auf, fand die
   // Übung des Entwurfs nicht und warf ihn weg. Nach fünf Sekunden geht es auch
@@ -6041,7 +6062,8 @@ export default function App() {
   // Ein beiseitegelegter Entwurf ist erledigt, sobald sein Training da ist —
   // vom Server oder aus der Warteschlange.
   useEffect(() => {
-    if (session?.user?.id) raeumeGesicherte(session.user.id, selectedAthleteId, dbSessions);
+    // Liegt die Warteschlange nur im Arbeitsspeicher, bleibt der Entwurf die Sicherung.
+    if (session?.user?.id && !istNurHier(outboxKey)) raeumeGesicherte(session.user.id, selectedAthleteId, dbSessions);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dbSessions]);
   const erfassenBereit = (uebungenDa && programmeDa && athletesGeladen) || wartenVorbei;
@@ -6067,8 +6089,10 @@ export default function App() {
   }, [refreshAthletes, refreshSessions, refreshBlockRuns, refreshCompetitions, refreshPrograms, refreshExercises]);
 
   // Pull-to-Refresh: alle relationalen Tabellen + Athleten neu laden
+  const abgleichRef = useRef(null);   // steht weiter unten
   const refreshAll = useCallback(async () => {
     await Promise.all([
+      abgleichRef.current?.(),
       refreshAthletes(),
       refreshSessions(),
       refreshBlockRuns(),
@@ -6086,38 +6110,30 @@ export default function App() {
   // Offline-Indikator (Paket D, Phase 1): Verbindungsstatus live überwachen.
   const [isOnlineWeb, setIsOnlineWeb] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
 
-  // ── Offline-Outbox (Phase 2): offline erfasste/geänderte Datensätze warten hier
-  //    persistiert (localStorage) auf den nächsten Online-Moment. Jede Zeile trägt
-  //    eine Client-id; geflusht wird per Upsert (onConflict:id) → idempotent, keine
-  //    Dubletten bei Retry. Entitäten: session, competition, program. Greift NUR
-  //    offline; der Online-Pfad in save() bleibt unverändert.
+  // ── Warteschlange: JEDE Änderung wird hier vorgemerkt, bevor sie rausgeht
+  //    (siehe lib/warteschlange.js). Jede Zeile trägt eine Client-id, erneutes
+  //    Senden legt deshalb keine Dublette an.
   const legacySessionsKey = session ? 'artcyc:outbox:sessions:' + session.user.id : null;
-  const [outboxCount, setOutboxCount] = useState(0);
-  const outboxKeyJetzt = useRef(outboxKey);
-  useEffect(() => { outboxKeyJetzt.current = outboxKey; }, [outboxKey]);
-  const writeOutbox = useCallback((ops) => {
-    try { if (outboxKey) localStorage.setItem(outboxKey, JSON.stringify(ops)); } catch { /* egal */ }
-    setOutboxCount(ops.length);
-  }, [outboxKey]);
-  const enqueueOps = useCallback((newOps) => {
-    if (!newOps || !newOps.length) return;
-    writeOutbox(einreihen(readOutbox(), newOps));
-  }, [readOutbox, writeOutbox]);
-  const mergeRows = useCallback((prev, rows) => {
-    if (!rows || !rows.length) return prev || [];
-    const byId = new Map((prev || []).map(x => [x.id, x]));
-    for (const r of rows) byId.set(r.id, { ...(byId.get(r.id) || {}), ...r });
-    return [...byId.values()];
+  const [outboxCount, setOutboxCount] = useState(0);      // wartet auf Empfang
+  const [abgelehnte, setAbgelehnte] = useState([]);       // nimmt der Server nicht an
+  const zeigeOutbox = useCallback((ops) => {
+    setOutboxCount(ops.filter(o => !o.abgelehnt).length);
+    setAbgelehnte(vorher => { const neu = ops.filter(o => o.abgelehnt); return neu.length || vorher.length ? neu : vorher; });
   }, []);
-  const newRowId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
-  // Die Erfassungsmaske vergibt schon eine echte UUID (uid()); ältere Import-Pfade
-  // bauen aber Kennungen wie „imp_<übung>_3_1765…". Die darf die Datenbank nicht
-  // sehen (Spalte ist uuid) — für die gibt es eine frische.
-  const istUuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  const writeOutbox = useCallback((ops) => {
+    if (!outboxKey) return false;
+    const sicher = schreibSpeicher(outboxKey, ops);
+    zeigeOutbox(ops);
+    return sicher;
+  }, [outboxKey, zeigeOutbox]);
+  // Ein Eintrag erscheint sofort in seiner Liste, nicht erst mit der Antwort.
+  const zeigeVorab = useCallback((ops) => {
+    const setzen = { session: setDbSessions, competition: setDbCompetitions, program: setDbPrograms, exercise: setDbExercises };
+    for (const entity of new Set(ops.map(o => o.entity))) setzen[entity]?.(prev => einblenden(prev, ops, entity));
+  }, []);
   const sessionBlobToRow = useCallback((s) => ({
-    id: istUuid(s.id) ? s.id : newRowId(),
     athlete_id: s.athleteId || s.athlete_id || null,
-    exercise_id: s.exerciseId || s.exercise_id,
+    exercise_id: s.exerciseId || s.exercise_id || null,
     date: s.date,
     entries: s.entries || [],
     notes: s.notes || '',
@@ -6130,43 +6146,42 @@ export default function App() {
     // ließe seine Versuche in der Erfolgsquote stehen.
     block_run_id: s.blockRunId || s.block_run_id || null,
   }), []);
-  // Neue/geänderte Listen-Items (competition/program) → Upsert-Ops mit Client-id.
-  const diffToUpsertOps = useCallback((oldList, newList, normalizeFn, entity) => {
-    const oldNorm = new Map((oldList || []).filter(x => x && x.id).map(x => [x.id, JSON.stringify(normalizeFn(x))]));
-    const ops = [];
-    for (const item of (newList || [])) {
-      if (!item) continue;
-      const norm = normalizeFn(item);
-      const bekannt = item.id && oldNorm.has(item.id);
-      const changed = !bekannt || oldNorm.get(item.id) !== JSON.stringify(norm);
-      if (changed) ops.push({ entity, action: 'upsert', row: { ...norm, id: bekannt || istUuid(item.id) ? item.id : newRowId() } });
-    }
-    return ops;
-  }, []);
-  const flushOutbox = useCallback(async () => {
-    if (!outboxKey || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
-    if (!readOutbox().length) { setOutboxCount(0); return; } // evtl. hat es ein anderes Fenster erledigt
-    const wege = {
-      'session:upsert': (row) => upsertSessions([row]), 'session:delete': (row) => deleteSession(row.id),
-      'competition:upsert': upsertCompetition, 'competition:delete': (row) => deleteCompetition(row.id),
-      'program:upsert': upsertProgram, 'program:delete': (row) => deleteProgram(row.id),
-    };
-    const angekommen = await allein(() => abarbeiten({
+  const nachfassen = useRef(null);
+  const flushOutbox = useCallback(async (auchAbgelehnte = false) => {
+    if (!outboxKey || (typeof navigator !== 'undefined' && !navigator.onLine)) return false;
+    zeigeOutbox(readOutbox());   // evtl. hat es ein anderes Fenster erledigt
+    if (!readOutbox().some(o => auchAbgelehnte || !o.abgelehnt)) return false;
+    const uid = session.user.id;
+    const dran = new Set();
+    let lief = false;
+    await allein(() => { lief = true; return abarbeiten({
       lies: readOutbox,
       schreib: writeOutbox,
-      sende: async (op) => {
-        const weg = wege[op.entity + ':' + op.action];
-        return weg ? (await mitZeitgrenze(weg(op.row))).error : { code: 'unbekannt' };
-      },
+      sende: async (paket) => (await mitZeitgrenze((async () => {
+        // Eine abgelaufene Anmeldung sähe aus wie eine Ablehnung der Zeile.
+        const { data: s } = await supabase.auth.getSession();
+        if (s?.session?.user?.id !== uid) return { error: { message: 'nicht angemeldet' } };
+        const { error } = await schreibeZeilen(paket[0].entity, paket[0].action, paket.map(o => o.row), uid);
+        if (!error) { gesendet.current.push(...paket); dran.add(paket[0].entity); }
+        return { error };
+      })())).error,
       // Nach einem Kontowechsel nichts mehr unter dem neuen Konto verschicken.
       darf: () => outboxKeyJetzt.current === outboxKey,
-    }));
-    if (!readOutbox().length) setSaveError(e => (e === 'wartet' ? null : e)); // erledigt, Hinweis weg
-    if (angekommen && !readOutbox().length) { await refreshSessions(); await refreshCompetitions(); await refreshPrograms(); }
-  }, [outboxKey, readOutbox, writeOutbox, refreshSessions, refreshCompetitions, refreshPrograms]);
+      auchAbgelehnte,
+    }); });
+    // Es läuft schon ein Durchgang (hier oder im zweiten Fenster): der nimmt Neues
+    // meist mit. Falls er gerade am Ende war, kurz darauf selbst nachsehen.
+    if (!lief) { clearTimeout(nachfassen.current); nachfassen.current = setTimeout(() => flushOutbox(auchAbgelehnte), 1500); return false; }
+    const offen = readOutbox().some(o => !o.abgelehnt);
+    setCloudStatus(offen ? 'error' : 'idle');
+    if (!offen) setSaveError(e => (e === 'wartet' ? null : e)); // erledigt, Hinweis weg
+    const laden = { session: refreshSessions, competition: refreshCompetitions, program: refreshPrograms, exercise: refreshExercises };
+    Promise.all([...dran].map(e => laden[e]()));
+    return true;
+  }, [outboxKey, session, readOutbox, writeOutbox, zeigeOutbox, refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises]);
 
   useEffect(() => {
-    const on = () => { setIsOnlineWeb(true); flushOutbox(); };
+    const on = () => { setIsOnlineWeb(true); flushOutbox(true); };
     const off = () => setIsOnlineWeb(false);
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
@@ -6201,53 +6216,108 @@ export default function App() {
       }
     } catch { /* egal */ }
     const ops = readOutbox();
-    setOutboxCount(ops.length);
-    const opt = (setter, ent) => { if (ops.length) setter(prev => einblenden(prev, ops, ent)); };
-    opt(setDbSessions, 'session');
-    opt(setDbCompetitions, 'competition');
-    opt(setDbPrograms, 'program');
-    flushOutbox();
-  }, [session, outboxKey, legacySessionsKey, readOutbox, writeOutbox, mergeRows, flushOutbox]);
+    zeigeOutbox(ops);
+    zeigeVorab(ops);
+    flushOutbox(true);
+  }, [session, outboxKey, legacySessionsKey, readOutbox, writeOutbox, zeigeOutbox, zeigeVorab, flushOutbox]);
+
+  // ── Snapshot: Trainingspläne und Konto-Felder, geteilt mit dem iPhone.
+  //    Eigene Änderungen werden vorgemerkt und beim Abgleich in den FRISCHEN
+  //    Serverstand eingesetzt (siehe lib/plaene.js) — nie der ganze Stand zurück.
+  const snapshotKey = session ? 'artcyc:snapshot-offen:v1:' + session.user.id : null;
+  const dataJetzt = useRef(null);
+  // Setzt sofort, nicht erst beim nächsten Zeichnen: zwei schnelle Tipps rechnen
+  // sonst beide mit demselben alten Plan, und der zweite wirft den ersten weg.
+  const setzeData = useCallback((neu) => { dataJetzt.current = neu; setData(neu); }, []);
+  const snapshotKette = useRef(Promise.resolve());
+  const snapshotUhr = useRef(null);
+  const snapshotAbgleich = useCallback(() => {
+    clearTimeout(snapshotUhr.current);
+    const lauf = snapshotKette.current.then(async () => {
+      if (!snapshotKey || outboxKeyJetzt.current !== outboxKey) return { error: { message: 'Konto gewechselt' } };
+      const lies = () => liesSpeicher(snapshotKey, null);
+      const r = await abgleichen({
+        lies, schreib: (o) => schreibSpeicher(snapshotKey, o),
+        hole: async () => mitZeitgrenze(leseSnapshot()),
+        aendere: async (stand) => mitZeitgrenze(aendereSnapshot(stand)),
+        lege: async (stand) => mitZeitgrenze(legeSnapshotAn(stand)),
+        grund: () => ohneTabellen(dataJetzt.current || {}),
+      }).catch(error => ({ error }));
+      if (outboxKeyJetzt.current !== outboxKey) return { error: { message: 'Konto gewechselt' } };
+      setCloudStatus(r.error && !istLeer(lies()) ? 'error' : 'idle');
+      if (!r.stand) return r;
+      const stand = anwenden(migrateExerciseLabels(r.stand).data, lies());
+      // Einmal umgezogen bleibt umgezogen, auch wenn der Snapshot es nicht weiß.
+      if (dataJetzt.current?.migrated_to_tables) stand.migrated_to_tables = true;
+      if (dataJetzt.current && JSON.stringify(ohneTabellen(dataJetzt.current)) !== JSON.stringify(ohneTabellen(stand))) {
+        setActiveDb(stand.uci_custom);
+        setzeData(stand);
+      }
+      try { await storage.set(userDataKey, JSON.stringify(ohneTabellen(stand))); } catch { /* nur der Vorrat für ohne Netz */ }
+      return { stand };
+    });
+    snapshotKette.current = lauf.catch(() => {});
+    return lauf;
+  }, [snapshotKey, outboxKey, userDataKey, setzeData]);
+  abgleichRef.current = snapshotAbgleich;
+  const snapshotAendern = useCallback((neu) => {
+    if (!snapshotKey) return;
+    if (!schreibSpeicher(snapshotKey, vormerken(liesSpeicher(snapshotKey, null), neu))) setSaveError(t('offline.storageFull'));
+    setCloudStatus('syncing');
+    clearTimeout(snapshotUhr.current);
+    snapshotUhr.current = setTimeout(snapshotAbgleich, document.hidden ? 0 : 2000);
+  }, [snapshotKey, snapshotAbgleich, t]);
+  // Der EINE Weg, Trainingspläne zu ändern: fn bekommt den neuesten Stand.
+  const planAendern = useCallback((fn) => {
+    const alt = dataJetzt.current?.trainingPlans || [];
+    const plaene = aenderungen(alt, fn(alt));
+    if (!Object.keys(plaene).length) return;
+    setzeData({ ...dataJetzt.current, trainingPlans: einarbeiten(alt, plaene) });
+    snapshotAendern({ plaene });
+  }, [setzeData, snapshotAendern]);
+  // Nachsenden, was liegen blieb; beim Zurückkommen auf den Tab holen, was das
+  // iPhone inzwischen geändert hat. Programme gleich mit: ihre Blöcke gehen als
+  // ganze Liste hinaus.
   useEffect(() => {
-    if (!session) { setLoading(false); return; }
+    if (!snapshotKey) return undefined;
+    const offen = () => !istLeer(liesSpeicher(snapshotKey, null));
+    const takt = setInterval(() => { if (!document.hidden && navigator.onLine && offen()) snapshotAbgleich(); }, 20000);
+    const sicht = () => {
+      if (!document.hidden) { snapshotAbgleich(); refreshPrograms(); } else if (offen()) snapshotAbgleich();
+    };
+    document.addEventListener('visibilitychange', sicht);
+    window.addEventListener('online', snapshotAbgleich);
+    return () => {
+      clearInterval(takt);
+      document.removeEventListener('visibilitychange', sicht);
+      window.removeEventListener('online', snapshotAbgleich);
+    };
+  }, [snapshotKey, snapshotAbgleich, refreshPrograms]);
+
+  useEffect(() => {
+    if (!session) { setzeData(null); setLoading(false); return; }
     setLoading(true);
     (async () => {
-      // 1. Lokale Daten laden (für sofortige Anzeige + Offline-Fallback)
+      // 1. Lokale Daten laden (für den Fall ohne Netz)
       let localData = null;
       const r = await storage.get(userDataKey);
       if (r && r.value) {
-        try {
-          const parsed = JSON.parse(r.value);
-          const { data: migrated } = migrateExerciseLabels(parsed);
-          localData = migrated;
-        } catch (_) { localData = null; }
+        try { localData = migrateExerciseLabels(JSON.parse(r.value)).data; } catch (_) { localData = null; }
       }
+      const offen = () => liesSpeicher(snapshotKey, null);
+      setzeData(localData ? anwenden(localData, offen()) : null);
 
-      // 2. Cloud-Snapshot ziehen
-      let cloud = null;
-      try { cloud = await fetchCloudSnapshot(); } catch (_) { cloud = null; }
-
-      let chosen = localData;
-      if (cloud && cloud.data) {
-        // Wenn Cloud vorhanden: Cloud gewinnt (other-device-Szenario).
-        // Falls lokal aber neuer (lokal hat lokales Bearbeitungs-Datum?), nehmen wir lokal.
-        // Vereinfachung: wenn lokal leer → Cloud nehmen. Wenn beides vorhanden → Cloud nehmen
-        // (da Cloud-Push bei jeder Änderung, sind sie in der Regel synchron).
-        if (!localData) chosen = migrateExerciseLabels(cloud.data).data;
-        else chosen = migrateExerciseLabels(cloud.data).data;
-      } else if (localData) {
-        // Cloud leer, lokal vorhanden → später wird beim ersten save() automatisch hochgeladen
-        chosen = localData;
+      // 2. Serverstand holen. Er gewinnt; nur was hier noch wartet, liegt obenauf.
+      const { stand, error } = await snapshotAbgleich();
+      if (outboxKeyJetzt.current !== outboxKey) return;
+      let chosen = dataJetzt.current;
+      if (stand) {
+        chosen = stand;
+        setzeData(chosen);
+      } else if (!error && localData) {
+        snapshotAendern({ anlegen: true });   // Server leer, hier liegt etwas: hochladen
       }
-
-      if (chosen) {
-        setActiveDb(chosen.uci_custom);
-        setData(chosen);
-        // Lokal cachen
-        await storage.set(userDataKey, JSON.stringify(chosen));
-      } else {
-        setData(null);
-      }
+      if (chosen) setActiveDb(chosen.uci_custom);
       setLoading(false);
 
       // Auto-Migration (Hintergrund): alle Nutzer tabellen-first, ohne manuellen
@@ -6256,10 +6326,10 @@ export default function App() {
       // das Flag auch im Cloud-Snapshot, daher höchstens einmal nötig.
       if (chosen && !chosen.migrated_to_tables) {
         try {
-          const { error } = await migrateBlobToTables();
-          if (!error) {
-            const migratedData = { ...chosen, migrated_to_tables: true };
-            setData(migratedData);
+          const { error: nein } = await migrateBlobToTables();
+          if (!nein && dataJetzt.current) {
+            const migratedData = { ...dataJetzt.current, migrated_to_tables: true };
+            setzeData(migratedData);
             await storage.set(userDataKey, JSON.stringify(migratedData));
             await Promise.all([refreshSessions(), refreshCompetitions(), refreshPrograms(), refreshExercises()]);
           }
@@ -6267,9 +6337,6 @@ export default function App() {
       }
     })();
   }, [userDataKey]);
-
-  // Cloud-Push debounced — bei jeder Änderung 2s warten, dann hochladen
-  const cloudPushTimer = useMemo(() => ({ id: null, last: null }), []);
 
   // DB-Shapes ↔ Blob-Shapes Mapping (für rückwärtskompatible UI-Anzeige)
   const dbSessionToBlob = useCallback((s) => ({
@@ -6356,143 +6423,6 @@ export default function App() {
     athlete_id: e.athlete_id || null,
     has_rope_variant: !!e.has_rope_variant
   }), []);
-
-  const seilVon = (v) => (typeof v?.withRope === 'boolean' ? v.withRope : (typeof v?.with_rope === 'boolean' ? v.with_rope : null));
-  const sessionGeaendert = (old, s) =>
-    (old.date || '') !== (s.date || '') ||
-    JSON.stringify(old.entries || []) !== JSON.stringify(s.entries || []) ||
-    (old.notes || '') !== (s.notes || '') ||
-    (old.exerciseId || old.exercise_id || '') !== (s.exerciseId || s.exercise_id || '') ||
-    seilVon(old) !== seilVon(s) ||
-    (old.repCount || old.rep_count || null) !== (s.repCount || s.rep_count || null) ||
-    JSON.stringify(old.repCounts || old.rep_counts || null) !== JSON.stringify(s.repCounts || s.rep_counts || null);
-
-  // Phase 9d-3: Diff-basierter Sync Blob → DB-Tabellen
-  // Gibt { errors, failed } zurück: `failed` sind Outbox-Ops für alles, was NICHT
-  // am Server angekommen ist. Vorher endete ein fehlgeschlagener Schreibvorgang in
-  // einem console.warn — der Eintrag war danach still weg (Blob speichert bei
-  // migrierten Konten keine Sessions mehr, und refreshSessions holt den Serverstand).
-  // Genau das hat Hannah gemeldet. Jede Zeile trägt jetzt eine Client-id und geht
-  // per Upsert raus, damit der Nachzügler aus der Outbox keine Dublette anlegt.
-  // `wartet(entity, id)`: Diese Zeile steht schon in der Warteschlange. Dann geht
-  // auch die neue Fassung dorthin statt daran vorbei — sonst käme die alte später
-  // an und überschriebe sie, oder ein Löschen liefe ins Leere.
-  const syncSessionsToDb = useCallback(async (oldSessions, newSessions, wartet = () => false) => {
-    const errors = [];
-    const failed = [];
-    const oldById = new Map((oldSessions || []).filter(s => s && s.id).map(s => [s.id, s]));
-    const newById = new Map((newSessions || []).filter(s => s && s.id).map(s => [s.id, s]));
-    const toInsert = (newSessions || []).filter(s => !s || !s.id || !oldById.has(s.id));
-    if (toInsert.length > 0) {
-      const payload = toInsert.map(sessionBlobToRow).filter(p => p.exercise_id);
-      if (payload.length > 0) {
-        let error = null;
-        try { ({ error } = await upsertSessions(payload)); } catch (e) { error = e; }
-        if (error) {
-          console.warn('Session bulk insert:', error.message || error);
-          errors.push(error.message || String(error));
-          failed.push(...payload.map(row => ({ entity: 'session', action: 'upsert', row })));
-        }
-      }
-    }
-    // UPDATES — vorhandene Sessions, deren Inhalt sich geändert hat
-    // (z. B. nachträglich bearbeitet: Datum, Geklappt/Nicht, Seil, Notiz).
-    for (const s of (newSessions || [])) {
-      if (!s || !s.id) continue;
-      const old = oldById.get(s.id);
-      if (!old) continue; // war ein Insert (oben behandelt)
-      if (!sessionGeaendert(old, s)) continue;
-      if (wartet('session', s.id)) { failed.push({ entity: 'session', action: 'upsert', row: sessionBlobToRow(s) }); continue; }
-      let error = null;
-      try {
-        ({ error } = await updateSession(s.id, {
-          date: s.date,
-          entries: s.entries || [],
-          notes: s.notes || '',
-          exercise_id: s.exerciseId || s.exercise_id,
-          with_rope: seilVon(s),
-          rep_count: s.repCount || s.rep_count || null,
-          // Taktische Aufwertung je Versuch — fehlte hier, sodass ein
-          // nachträgliches Bearbeiten sie wegwarf.
-          rep_counts: s.repCounts || s.rep_counts || null
-        }));
-      } catch (e) { error = e; }
-      if (error) {
-        console.warn('Session update:', error.message || error);
-        errors.push(error.message || String(error));
-        failed.push({ entity: 'session', action: 'upsert', row: sessionBlobToRow(s) });
-      }
-    }
-    // Löschen. Ein Diff, der ALLES wegräumen will, ist kein Löschwunsch, sondern
-    // ein veralteter Stand (z. B. ein zweiter Speichervorgang auf einer Ansicht,
-    // die den eben erfassten Eintrag noch nicht kennt). Dann lieber nichts tun.
-    const toDelete = (oldSessions || []).filter(o => o && o.id && !newById.has(o.id));
-    const alleWeg = toDelete.length > 0 && (newSessions || []).length === 0 && (oldSessions || []).length > 1;
-    if (alleWeg) {
-      console.warn('Sessions-Diff wollte alle', toDelete.length, 'Zeilen löschen — abgelehnt (veralteter Stand).');
-    } else {
-      for (const o of toDelete) {
-        if (wartet('session', o.id)) { failed.push({ entity: 'session', action: 'delete', row: { id: o.id } }); continue; }
-        let error = null;
-        try { ({ error } = await deleteSession(o.id)); } catch (e) { error = e; }
-        if (error) {
-          console.warn('Session delete:', error.message || error);
-          errors.push(error.message || String(error));
-          failed.push({ entity: 'session', action: 'delete', row: { id: o.id } });
-        }
-      }
-    }
-    return { errors, failed };
-  }, [sessionBlobToRow]);
-
-  // Generischer Diff-Sync für upsertable Entitäten (competitions, programs, exercises)
-  // Gibt { errors, failed } zurück. `failed` sind Outbox-Ops für alles, was nicht
-  // durchkam — `entity` null (Übungen) heißt: keine Outbox, nur Fehlermeldung.
-  const syncListToDb = useCallback(async (oldList, newList, upsertFn, deleteFn, normalizeFn, entity = null, wartet = () => false) => {
-    const errors = [];
-    const failed = [];
-    const merke = (op) => { if (entity) failed.push({ entity, ...op }); };
-    const oldById = new Map((oldList || []).filter(x => x && x.id).map(x => [x.id, x]));
-    const newById = new Map((newList || []).filter(x => x && x.id).map(x => [x.id, x]));
-    // Inserts + Updates. Auch neue Zeilen bekommen eine Client-id, damit ein
-    // Nachzügler aus der Outbox dieselbe Zeile trifft statt eine zweite anzulegen.
-    for (const item of (newList || [])) {
-      if (!item) continue;
-      const payload = normalizeFn(item);
-      const istUpdate = item.id && oldById.has(item.id);
-      const row = { ...payload, id: istUpdate || istUuid(item.id) ? item.id : newRowId() };
-      if (istUpdate) {
-        const oldStr = JSON.stringify(normalizeFn(oldById.get(item.id)));
-        if (oldStr === JSON.stringify(payload)) continue; // unverändert
-      }
-      if (entity && wartet(entity, row.id)) { merke({ action: 'upsert', row }); continue; }
-      let error = null;
-      try { ({ error } = await upsertFn(row)); } catch (e) { error = e; }
-      if (error) {
-        console.warn('Upsert:', error.message || error);
-        errors.push(error.message || String(error));
-        merke({ action: 'upsert', row });
-      }
-    }
-    // DELETES — wie bei den Sessions: ein Diff, der alles löschen will, ist ein
-    // veralteter Stand, kein Löschwunsch.
-    const toDelete = (oldList || []).filter(o => o && o.id && !newById.has(o.id));
-    if (toDelete.length > 0 && (newList || []).length === 0 && (oldList || []).length > 1) {
-      console.warn('Listen-Diff wollte alle', toDelete.length, 'Zeilen löschen — abgelehnt (veralteter Stand).');
-      return { errors, failed };
-    }
-    for (const o of toDelete) {
-      if (entity && wartet(entity, o.id)) { merke({ action: 'delete', row: { id: o.id } }); continue; }
-      let error = null;
-      try { ({ error } = await deleteFn(o.id)); } catch (e) { error = e; }
-      if (error) {
-        console.warn('Delete:', error.message || error);
-        errors.push(error.message || String(error));
-        merke({ action: 'delete', row: { id: o.id } });
-      }
-    }
-    return { errors, failed };
-  }, []);
 
   // Normalizer: Blob-Shape → DB-Shape (für upserts)
   // (normalizeCompetition steht weiter unten — es braucht selectedAthleteId/myAthleteId.)
@@ -6775,142 +6705,136 @@ export default function App() {
     return p.owner_id === undefined || p.owner_id === (session?.user?.id || null);
   }, [selectedAthleteId, session?.user?.id]);
 
-  const saveImpl = useCallback(async (next) => {
+  // Die Übungen dieser Ansicht — EINE Regel für Anzeige und Speichern, wie bei
+  // programInView. Bis 23.12.2026 verglich das Speichern gegen ALLE Übungen, die
+  // die Datenbank herausgibt, und hielt die fremden jedes Mal für gelöscht.
+  //
+  // ⚠️ ZUERST nach dem Konto filtern. Die Datenbank gibt einem Trainer auch die
+  // Übungen anderer Konten heraus (Lesen über betreute Sportler).
+  //
+  // Ruben sah am 14.12.2026 fünf Maute-Sprünge mit derselben Nummer 1186a:
+  // fünf verschiedene Konten, jedes mit seinem eigenen, korrekten Eintrag.
+  // Von 118 aktiven Übungen gehörten ihm 12 — 103 waren fremde.
+  //
+  // owner_id == null heißt „gehört allen" (Seed-Übungen), die bleiben.
+  //
+  // ⚠️ UND: Übungen, auf die eigene Trainings zeigen, bleiben ebenfalls —
+  // auch wenn sie einem fremden Konto gehören. Beim Prüfen kam heraus, dass
+  // Ruben und Theresa sich zwei Übungen teilen: „Sattellenkerstand rw. 8"
+  // trägt 104 Trainings, davon 44 von ihm und 60 von ihr. Ein reiner
+  // Besitzer-Filter hätte seine 44 von ihrer Übung getrennt — die Einträge
+  // blieben, aber die Statistik je Übung wäre auseinandergefallen. Lieber
+  // zwei fremde Zeilen in der Liste als eine zerrissene Auswertung.
+  const meinKonto = session?.user?.id || null;
+  const uebungenInSicht = useMemo(() => {
+    const selbstTrainiert = new Set((dbSessions || []).map(s => s.exercise_id).filter(Boolean));
+    return dbExercises
+      .filter(e => !meinKonto || e.owner_id == null || e.owner_id === meinKonto || selbstTrainiert.has(e.id))
+      .map(e => {
+        const blob = dbExerciseToBlob(e);
+        // Maute-Sprung: has_rope_variant auto-aktivieren falls in DB nicht gesetzt
+        return !blob.has_rope_variant && (blob.name || '').toLowerCase().includes('maute')
+          ? { ...blob, has_rope_variant: true } : blob;
+      });
+  }, [dbExercises, dbSessions, dbExerciseToBlob, meinKonto]);
+
+  // Speichern: vergleicht `next` mit dem Stand, aus dem die Ansicht es gebaut hat,
+  // und merkt NUR den Unterschied vor — sofort und bevor irgendetwas gesendet wird.
+  // Danach zeigt die Liste ihn schon, das Senden läuft im Hintergrund.
+  const save = useCallback(async (next) => {
+    // Riegel: `next` muss zum gewählten Sportler gehören. Ein Stand von A gegen
+    // die Trainings von B verglichen hieße: alles von B löschen, A bei B anlegen.
+    if (next._viewingAthleteId && next._viewingAthleteId !== (selectedAthleteId || myAthleteId)) {
+      console.warn('Speichern abgelehnt: anderer Sportler');
+      setSaveError(t('save.otherAthlete'));
+      return false;
+    }
     setActiveDb(next.uci_custom);
 
-    // Athleten-Scope für DB-Sync:
-    //  • selectedAthleteId gesetzt → wir bearbeiten genau diesen Athleten.
-    //    Sessions/Competitions werden auf athlete_id gefiltert (für current UND next),
-    //    damit der Diff nur Daten dieses Athleten anfasst — Daten anderer Athleten
-    //    bleiben in der DB unangetastet.
-    //  • Programs/Exercises: nur wenn eigener Athlet schreiben (sonst würde der
-    //    Trainer die Programme des Sportlers mit owner_id=trainer überschreiben).
-    const filterId = selectedAthleteId;
-    const sf = (s) => !filterId || (s.athleteId || s.athlete_id) === filterId;
-    const cf = (c) => !filterId || (c.athlete_id || c.athleteId) === filterId;
-    const ownerWritable = isOwnAthlete; // = eigener Athlet ODER kein Filter
-    // Programme/Übungen sind immer schreibbar: Was mir gehört sowieso, und für einen
-    // betreuten Sportler lässt die Datenbank es seit 05.10.2026 über den Sportler zu
-    // (programs_write: owner_id = ich ODER can_manage_athlete). Einzelne fremde
-    // Einträge lehnt dann die Datenbank ab — das meldet der Sync, statt dass hier
-    // pauschal gar nichts gespeichert wird (Fehler: „Programm nicht speicherbar").
-    const catalogWritable = true;
+    // Neues Konto. Gibt es am Server schon einen Stand (das Laden war nur
+    // gescheitert), gewinnt der.
+    if (!data) { setzeData(next); snapshotAendern({ anlegen: true }); return true; }
 
-    if (data && data.migrated_to_tables) {
-      const syncErrors = [];
-      const offline = typeof navigator !== 'undefined' && !navigator.onLine;
-      // Alles, was der Server NICHT angenommen hat. Landet unten in der Outbox und
-      // bleibt sichtbar — „online" heißt bei wackeligem Empfang nicht „angekommen".
-      const gescheitert = [];
-      const schonDrin = new Set(readOutbox().map(schluessel));
-      const wartet = (entity, id) => schonDrin.has(entity + ':' + id);
-      // ERST vormerken, dann neu laden: so übersteht der Eintrag auch ein Schließen
-      // mittendrin. Danach einblenden, falls das Laden selbst nicht durchkam.
-      const merkeUndLade = async (r, lade, setzen, entity) => {
-        const failed = r?.failed || [];
-        gescheitert.push(...failed);
-        enqueueOps(failed);
-        await lade();
-        if (failed.length) setzen(prev => einblenden(prev, failed, entity));
+    // Dieselbe Regel wie in effectiveData: für betreute Sportler immer Tabellen.
+    const tabellen = data.migrated_to_tables || (selectedAthleteId && !isOwnAthlete);
+    if (tabellen) {
+      // Ohne Netz gestartet ist die Sportlerliste leer; dann gilt der zuletzt gewählte.
+      let gemerkt = null;
+      try { gemerkt = localStorage.getItem('artcyc:selectedAthlete:' + meinKonto); } catch { /* egal */ }
+      const sportler = selectedAthleteId || myAthleteId || gemerkt || null;
+      const mitSportler = (zeile) => (x) => { const z = zeile(x); return { ...z, athlete_id: z.athlete_id || sportler }; };
+      const wer = (x) => ({ date: x.date, name: x.name || x.exerciseName || x.exercise_name, athlete_id: x.athlete_id || x.athleteId });
+      // Zeilen anderer Sportler gehen diese Ansicht nichts an.
+      const fremd = (liste) => new Set(selectedAthleteId ? liste.filter(x => x.athlete_id !== selectedAthleteId).map(x => x.id) : []);
+      const jeSportler = (db, blob, neu, entity, zeile, ohne) => {
+        if (!neu) return [];
+        const andere = fremd(db);
+        return unterschied(db.filter(x => !andere.has(x.id)).map(blob), neu.filter(x => x && !andere.has(x.id)),
+          entity, mitSportler(zeile), { info: wer, ohne });
       };
-      try {
-        // Übungen: offline (noch) nicht in die Outbox — werden selten offline erstellt.
-        if (catalogWritable && next.exercises && !offline) {
-          const current = dbExercises.map(dbExerciseToBlob);
-          const r = await syncListToDb(current, next.exercises, upsertExercise, deleteExercise, normalizeExercise);
-          syncErrors.push(...(r?.errors || []));
-          await refreshExercises();
-        }
-        if (catalogWritable && next.programs) {
-          // Nur die sichtbaren Programme vergleichen (siehe programInView).
-          const current = dbPrograms.filter(programInView).map(dbProgramToBlob);
-          if (offline) {
-            const ops = diffToUpsertOps(current, next.programs, normalizeProgram, 'program');
-            if (ops.length) { enqueueOps(ops); setDbPrograms(prev => mergeRows(prev, ops.map(o => o.row))); }
-          } else {
-            const r = await syncListToDb(current, next.programs, upsertProgram, deleteProgram, normalizeProgram, 'program', wartet);
-            syncErrors.push(...(r?.errors || []));
-            await merkeUndLade(r, refreshPrograms, setDbPrograms, 'program');
-          }
-        }
-        if (next.sessions) {
-          const current = dbSessions.map(dbSessionToBlob).filter(sf);
-          const newOnes = (next.sessions || []).filter(sf);
-          if (offline) {
-            // OFFLINE: neue Sessions in die Outbox (mit Client-id) statt sie zu verlieren,
-            // und optimistisch anzeigen. Flush + echter Sync passieren beim Reconnect.
-            // Auch GEÄNDERTE: bis 23.12.2026 war eine offline bearbeitete Einheit still weg.
-            const alt = new Map(current.filter(s => s && s.id).map(s => [s.id, s]));
-            const rows = newOnes.filter(s => !alt.has(s.id) || sessionGeaendert(alt.get(s.id), s)).map(sessionBlobToRow).filter(r => r.exercise_id);
-            if (rows.length) { enqueueOps(rows.map(r => ({ entity: 'session', action: 'upsert', row: r }))); setDbSessions(prev => mergeRows(prev, rows)); }
-          } else {
-            const r = await syncSessionsToDb(current, newOnes, wartet);
-            syncErrors.push(...(r?.errors || []));
-            await merkeUndLade(r, refreshSessions, setDbSessions, 'session');
-          }
-        }
-        if (next.competitions) {
-          const current = dbCompetitions.map(dbCompetitionToBlob).filter(cf);
-          const newOnes = (next.competitions || []).filter(cf);
-          if (offline) {
-            // OFFLINE: Wettkämpfe + Trainings-Wertungen in die Outbox (Upsert, idempotent).
-            const ops = diffToUpsertOps(current, newOnes, normalizeCompetition, 'competition');
-            if (ops.length) { enqueueOps(ops); setDbCompetitions(prev => mergeRows(prev, ops.map(o => o.row))); }
-          } else {
-            const r = await syncListToDb(current, newOnes, upsertCompetition, deleteCompetition, normalizeCompetition, 'competition', wartet);
-            syncErrors.push(...(r?.errors || []));
-            await merkeUndLade(r, refreshCompetitions, setDbCompetitions, 'competition');
-          }
-        }
-      } catch (e) {
-        console.warn('DB-Sync fehlgeschlagen:', e);
-        syncErrors.push(String(e?.message || e));
-      }
-      // Kein Fehler, nur hinter Wartendem eingereiht: gleich einen Anlauf nehmen.
-      if (gescheitert.length && !syncErrors.length) flushOutbox();
-      if (syncErrors.length > 0) {
-        setCloudStatus('error');
-        setSaveError(gescheitert.length ? 'wartet' : t('offline.saveFailed', { e: syncErrors[0] }));
+      const wartend = new Map(readOutbox().map(o => [schluessel(o), o]));
+      const programme = dbPrograms.filter(programInView).map(dbProgramToBlob);
+      const ops = [
+        ...(next.exercises ? unterschied(uebungenInSicht, next.exercises, 'exercise', normalizeExercise, { info: wer }) : [])
+          // Fremde Übungen löschen wir nie.
+          .filter(o => o.action !== 'delete' || !uebungenInSicht.some(e => e.id === o.row.id && e.owner_id && e.owner_id !== meinKonto)),
+        ...(next.programs ? unterschied(programme, next.programs, 'program', normalizeProgram, { info: wer }) : [])
+          .map(o => {
+            // Zwei Block-Änderungen kurz nacheinander: die zweite kennt die erste
+            // noch nicht. Nur die eigenen Blöcke in den wartenden Stand einsetzen.
+            const schon = wartend.get(schluessel(o))?.row?.blocks;
+            const vorher = programme.find(p => p.id === o.row.id)?.blocks;
+            if (o.action !== 'update' || !o.row.blocks || !schon || JSON.stringify(schon) === JSON.stringify(vorher)) return o;
+            return { ...o, row: { ...o.row, blocks: einarbeiten(schon, aenderungen(vorher, o.row.blocks)) } };
+          }),
+        ...jeSportler(dbSessions, dbSessionToBlob, next.sessions, 'session', sessionBlobToRow, ['athlete_id', 'exercise_name', 'block_run_id']),
+        ...jeSportler(dbCompetitions, dbCompetitionToBlob, next.competitions, 'competition', normalizeCompetition),
+      ];
+      if (ops.length) {
+        const sicher = writeOutbox(einreihen(readOutbox(), ops));
+        zeigeVorab(ops);
+        setCloudStatus('syncing');
+        if (!sicher) setSaveError(t('offline.storageFull'));
+        flushOutbox().then(versucht => {
+          if (versucht && sicher && readOutbox().some(o => !o.abgelehnt)) setSaveError('wartet');
+        });
       }
     }
 
-    // localStorage/Cloud-Snapshot nur bei eigenem Athleten anfassen.
-    // Bei fremdem Athleten: data + Blob unverändert lassen — die UI rebuildet
-    // sich nach refreshSessions/Competitions über effectiveData neu.
-    if (ownerWritable) {
-      const blobNext = (data && data.migrated_to_tables)
-        ? { ...next, sessions: [], competitions: [], programs: [], exercises: [] }
-        : next;
-      setData(next);
-      if (userDataKey) await storage.set(userDataKey, JSON.stringify(blobNext));
-      if (cloudPushTimer.id) clearTimeout(cloudPushTimer.id);
-      setCloudStatus('syncing');
-      cloudPushTimer.id = setTimeout(async () => {
-        const { error } = await pushCloudSnapshot(blobNext);
-        setCloudStatus(error ? 'error' : 'idle');
-      }, 2000);
+    // Konto-Felder im Snapshot: nur, was sich geändert hat. Trainingspläne haben
+    // mit planAendern ihren eigenen Weg — `next` trägt sie nur zum Anzeigen mit.
+    const felder = {};
+    for (const [k, v] of Object.entries(next)) {
+      if (k.startsWith('_') || k === 'trainingPlans' || (tabellen && (TABELLEN_FELDER.includes(k) || k === 'blockRuns'))) continue;
+      if (JSON.stringify(v) !== JSON.stringify(data[k])) felder[k] = v;
     }
+    if (Object.keys(felder).length) {
+      setzeData({ ...dataJetzt.current, ...felder });
+      snapshotAendern({ felder });
+    }
+    return true;
   }, [
-    userDataKey, cloudPushTimer, data,
-    dbSessions, dbCompetitions, dbPrograms, dbExercises,
-    dbSessionToBlob, dbCompetitionToBlob, dbProgramToBlob, dbExerciseToBlob,
-    syncSessionsToDb, syncListToDb,
-    refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises,
+    data, setzeData, snapshotAendern, dbSessions, dbCompetitions, dbPrograms, uebungenInSicht, meinKonto,
+    dbSessionToBlob, dbCompetitionToBlob, dbProgramToBlob, sessionBlobToRow,
     normalizeCompetition, normalizeProgram, normalizeExercise,
-    selectedAthleteId, isOwnAthlete, programInView, selectedAthlete,
-    enqueueOps, readOutbox, flushOutbox, mergeRows, diffToUpsertOps, sessionBlobToRow, t
+    selectedAthleteId, myAthleteId, isOwnAthlete, programInView,
+    readOutbox, writeOutbox, zeigeVorab, flushOutbox, t
   ]);
 
-  // Speichervorgänge hintereinander, nie nebeneinander. Wer in der Halle zügig
-  // einen Satz nach dem anderen einträgt, löste sonst zwei Abgleiche gleichzeitig
-  // aus — beide auf demselben alten Stand. Die Reihe sorgt dafür, dass der zweite
-  // erst anfängt, wenn der erste samt Neuladen durch ist.
-  const saveKette = useRef(Promise.resolve());
-  const save = useCallback((next) => {
-    const lauf = saveKette.current.catch(() => {}).then(() => saveImpl(next));
-    saveKette.current = lauf;
-    return lauf;
-  }, [saveImpl]);
+  // Was der Server nicht annimmt, verschwindet nur auf ausdrücklichen Wunsch.
+  const [zeigeAbgelehnte, setZeigeAbgelehnte] = useState(false);
+  const verwirf = useCallback((op) => {
+    writeOutbox(readOutbox().filter(o => schluessel(o) !== schluessel(op)));
+    if (op.action === 'upsert') zeigeVorab([{ ...op, action: 'delete' }]);
+    ({ session: refreshSessions, competition: refreshCompetitions, program: refreshPrograms, exercise: refreshExercises })[op.entity]?.();
+  }, [readOutbox, writeOutbox, zeigeVorab, refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises]);
+  // „Wird nachgetragen“ erst nach ein paar Sekunden: sonst blitzte es bei jedem Sichern.
+  const [traegtNach, setTraegtNach] = useState(false);
+  useEffect(() => {
+    if (!outboxCount) { setTraegtNach(false); return undefined; }
+    const id = setTimeout(() => setTraegtNach(true), 4000);
+    return () => clearTimeout(id);
+  }, [outboxCount > 0]);
 
   const resetAll = useCallback(() => {
     if (confirm('Wirklich ALLES lokale Daten zurücksetzen? (Account bleibt bestehen)')) {
@@ -6921,7 +6845,7 @@ export default function App() {
 
   const logout = useCallback(async () => {
     await supabase.auth.signOut();
-    setData(null);
+    setzeData(null);
     setView('dashboard');
   }, []);
 
@@ -6941,36 +6865,7 @@ export default function App() {
     if (!data.migrated_to_tables && !coachView) {
       return { ...data, _viewingAthleteId: selectedAthleteId || myAthleteId || null, _hasCoachingFeedback: hasCoachingFeedback };
     }
-    // ⚠️ ZUERST nach dem Konto filtern — an DIESER Stelle, damit jede Liste
-    // weiter unten sauber ist. Die Datenbank gibt einem Trainer auch die
-    // Übungen anderer Konten heraus (Lesen über betreute Sportler).
-    //
-    // Ruben sah am 14.12.2026 fünf Maute-Sprünge mit derselben Nummer 1186a:
-    // fünf verschiedene Konten, jedes mit seinem eigenen, korrekten Eintrag.
-    // Von 118 aktiven Übungen gehörten ihm 12 — 103 waren fremde.
-    //
-    // owner_id == null heißt „gehört allen" (Seed-Übungen), die bleiben.
-    //
-    // ⚠️ UND: Übungen, auf die eigene Trainings zeigen, bleiben ebenfalls —
-    // auch wenn sie einem fremden Konto gehören. Beim Prüfen kam heraus, dass
-    // Ruben und Theresa sich zwei Übungen teilen: „Sattellenkerstand rw. 8"
-    // trägt 104 Trainings, davon 44 von ihm und 60 von ihr. Ein reiner
-    // Besitzer-Filter hätte seine 44 von ihrer Übung getrennt — die Einträge
-    // blieben, aber die Statistik je Übung wäre auseinandergefallen. Lieber
-    // zwei fremde Zeilen in der Liste als eine zerrissene Auswertung.
-    const meinKonto = session?.user?.id || null;
-    const selbstTrainiert = new Set((dbSessions || []).map(s => s.exercise_id).filter(Boolean));
-    const eigene = dbExercises.filter(e =>
-      !meinKonto || e.owner_id == null || e.owner_id === meinKonto
-      || selbstTrainiert.has(e.id));
-    // Maute-Sprung: has_rope_variant auto-aktivieren falls in DB nicht gesetzt
-    const exercises = eigene.map(e => {
-      const blob = dbExerciseToBlob(e);
-      if (!blob.has_rope_variant && (blob.name || '').toLowerCase().includes('maute')) {
-        return { ...blob, has_rope_variant: true };
-      }
-      return blob;
-    });
+    const exercises = uebungenInSicht;
     // Sessions/Competitions auf den ausgewählten Athleten filtern.
     // Bei „eigener Sportler" filtern wir trotzdem (auch eigene Daten haben
     // athlete_id gesetzt, also konsistente Filterung).
@@ -7016,7 +6911,7 @@ export default function App() {
       _isReadOnly: isReadOnlyView,
       _hasCoachingFeedback: hasCoachingFeedback,
     };
-  }, [data, dbSessions, dbBlockRuns, dbCompetitions, dbPrograms, dbExercises, dbSessionToBlob, dbBlockRunToBlob, dbCompetitionToBlob, dbProgramToBlob, dbExerciseToBlob, selectedAthleteId, myAthleteId, isReadOnlyView, isOwnAthlete, dbAthletes, session?.user?.id, hasCoachingFeedback, programInView]);
+  }, [data, dbSessions, dbBlockRuns, dbCompetitions, dbPrograms, uebungenInSicht, dbSessionToBlob, dbBlockRunToBlob, dbCompetitionToBlob, dbProgramToBlob, selectedAthleteId, myAthleteId, isReadOnlyView, isOwnAthlete, dbAthletes, hasCoachingFeedback, programInView]);
 
   // Hinweis auf die Neuerung — erst nachsehen, wenn die Daten da sind: ein
   // frisches Konto sieht leer aus, und wer die App gerade erst oeffnet,
@@ -7205,14 +7100,17 @@ export default function App() {
   else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onErfassen={erfassenOeffnen} onOpenFeedback={openFeedback}
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
-  else if (view === 'training') viewEl = <TrainingView data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
+  else if (view === 'training') viewEl = <TrainingView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
   // Die gemeinsame Auswahl vor dem Erfassen. Sie merkt sich nichts — was
   // gewählt wurde, reicht sie als `preselect` an die passende Ansicht weiter.
   else if (view === 'trainingwahl') viewEl = <TrainingWahl data={effectiveData} selectedAthleteId={selectedAthleteId}
     onUebung={(ex) => { setWahlUebung(ex.id); setWahlBlock(null); setView('erfassen'); }}
     onBlock={(paar) => { setWahlBlock(paar); setWahlUebung(null); setView('blockfahren'); }}
     onDone={() => setView('training')} />;
-  else if ((view === 'erfassen' || view === 'blockfahren') && !erfassenBereit) viewEl = (
+  // Der Trainingsplan braucht dazu die Trainings: ohne sie legte er zum Training
+  // von heute Morgen ein zweites an.
+  else if (((view === 'erfassen' || view === 'blockfahren') && !erfassenBereit)
+    || (view === 'trainingsplan' && !(erfassenBereit && (geladen.session || wartenVorbei)))) viewEl = (
     <div className="min-h-screen bg-[#F2F2F7] flex items-center justify-center" role="status">
       <Loader2 size={28} className="animate-spin text-[#FF9500]" />
     </div>
@@ -7223,12 +7121,16 @@ export default function App() {
   else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} onAnderes={() => setView('trainingwahl')} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={() => setView('blockdurchlaeufe')} onDone={() => setView('training')} />;
-  else if (view === 'trainingsplan') viewEl = <TrainingsplanView data={effectiveData} setData={save} onBack={() => setView('training')}
+  else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
-  else if (view === 'wettkampf') viewEl = <WettkampfView data={effectiveData} setData={save} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
-  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} onResetAll={resetAll} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
-  else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView} />;
+  else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} planAendern={planAendern} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
+  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} onResetAll={resetAll} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
+  else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
+    onZusammengefuehrt={(von, nach) => {
+      const neu = schreibeUm(readOutbox(), von, nach);
+      writeOutbox(neu); zeigeVorab(neu); flushOutbox(true);
+    }} />;
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
   else if (view === 'rueckmeldungen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
@@ -7276,11 +7178,22 @@ export default function App() {
           {outboxCount > 0 ? t('offline.waiting', { n: outboxCount }) : t('offline.banner')}
         </div>
       )}
-      {isOnlineWeb && outboxCount > 0 && (
+      {isOnlineWeb && traegtNach && (
         <div className="fixed top-0 inset-x-0 z-50 bg-[#34C759] text-white text-[13px] font-semibold px-4 py-1.5 text-center"
              style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
           {t('offline.sending', { n: outboxCount })}
         </div>
+      )}
+      {abgelehnte.length > 0 && (
+        <button type="button" onClick={() => setZeigeAbgelehnte(true)}
+          className="fixed top-0 inset-x-0 z-50 bg-[#FF3B30] text-white text-[13px] font-semibold px-4 py-1.5 text-center active:opacity-80"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
+          {t('offline.rejected', { n: abgelehnte.length })}
+        </button>
+      )}
+      {zeigeAbgelehnte && abgelehnte.length > 0 && (
+        <Abgelehnte liste={abgelehnte} exercises={dbExercises} athletes={dbAthletes}
+          onClose={() => setZeigeAbgelehnte(false)} onNochmal={() => flushOutbox(true)} onVerwerfen={verwirf} />
       )}
       <AppHinweis />
       {/* Ergebnis eines Sportler-Links. Steht ganz oben und bleibt, bis man
@@ -11569,7 +11482,7 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
 // die verknüpfte Übung geschrieben (Datum heute) → fließt in alle Statistiken.
 // Nicht alle Einträge sind protokollierbar (z. B. „letzter Block").
 // =============================================================
-function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
+function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise }) {
   const { t } = useI18n();
   useEdgeSwipeBack(onBack);
   const plans = data.trainingPlans || [];
@@ -11602,13 +11515,9 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
     const sessions = (data.sessions || []).filter(s => !ids.has(s.id));
     // Plan-Markierungen dieses Tages aus ALLEN Plänen entfernen.
     const prefix = d.date + '|';
-    const trainingPlans = (data.trainingPlans || []).map(p => {
-      if (!p.logged) return p;
-      const logged = {};
-      for (const k of Object.keys(p.logged)) if (!k.startsWith(prefix)) logged[k] = p.logged[k];
-      return { ...p, logged };
-    });
-    setData({ ...data, sessions, trainingPlans });
+    setData({ ...data, sessions });
+    planAendern(alle => alle.map(p => (p.logged
+      ? { ...p, logged: Object.fromEntries(Object.entries(p.logged).filter(([k]) => !k.startsWith(prefix))) } : p)));
     setDeleteProtocol(null);
   };
 
@@ -11686,8 +11595,8 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
     </div>
   );
 
-  const writePlans = (next) => setData({ ...data, trainingPlans: next });
-  const upsertPlan = (p) => writePlans(plans.some(x => x.id === p.id) ? plans.map(x => x.id === p.id ? p : x) : [...plans, p]);
+  // Immer auf den neuesten Stand rechnen, nie auf den vom letzten Zeichnen.
+  const aenderePlan = (id, fn) => planAendern(alle => alle.map(p => (p.id === id ? fn(p) : p)));
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
   const createPlan = () => {
@@ -11726,13 +11635,22 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
       }
       return { ...it, logMode: mode, loggable: true, exerciseId: exId };
     });
-    const nextPlan = { ...draft, items };
-    const plist = data.trainingPlans || [];
-    const nextPlans = plist.some(x => x.id === nextPlan.id) ? plist.map(x => x.id === nextPlan.id ? nextPlan : x) : [...plist, nextPlan];
-    setData({ ...data, exercises: exs, trainingPlans: nextPlans });
+    setData({ ...data, exercises: exs });
+    // Der Entwurf kennt nur Name und Einträge. Durchgänge, Protokoll und Zähler
+    // können während des Bearbeitens dazugekommen sein.
+    planAendern(alle => {
+      const jetzt = alle.find(p => p.id === draft.id);
+      if (!jetzt) return [...alle, { ...draft, items }];
+      const zaehler = new Map((jetzt.items || []).map(it => [it.id, it]));
+      const neu = { ...jetzt, name: draft.name, items: items.map(it => {
+        const z = zaehler.get(it.id);
+        return z ? { ...z, ...it, doneCounts: z.doneCounts, doneDates: z.doneDates } : it;
+      }) };
+      return alle.map(p => (p === jetzt ? neu : p));
+    });
     setEditing(false); setDraft(null);
   };
-  const deletePlan = (id) => { writePlans(plans.filter(p => p.id !== id)); setSelectedId(null); setEditing(false); setDraft(null); };
+  const deletePlan = (id) => { planAendern(alle => alle.filter(p => p.id !== id)); setSelectedId(null); setEditing(false); setDraft(null); };
 
   // Entwurf rein lokal bearbeiten (sofort, korrekt)
   const patchDraft = (patch) => setDraft(d => ({ ...d, ...patch }));
@@ -11770,6 +11688,13 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   const persistBuf = () => {
     try { localStorage.setItem(bufKey, JSON.stringify(optimisticRef.current)); } catch { /* egal */ }
   };
+  // Welches Training zu welcher Zeile gehört. „Das erste des Tages“ wechselt, sobald
+  // ein zweites dazukommt — der Zähler schriebe dann über das falsche.
+  const idKey = 'artcyc:planid:' + (athleteId || 'me') + ':' + today;
+  const idRef = useRef(null);
+  if (idRef.current === null) idRef.current = liesSpeicher(idKey, {});
+  const frisch = useRef(new Set());   // eben angelegt, steht noch nicht in data.sessions
+  const planVon = useRef({});   // Zeile -> Plan, über den getippt wurde
   const flushTimer = useRef(null);
   const [, setTick] = useState(0);
   const rerender = () => setTick(t => t + 1);
@@ -11786,7 +11711,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
-        if (k && (k.startsWith('artcyc:plantap:') || k.startsWith('artcyc:plandone:')) && !k.endsWith(':' + today)) localStorage.removeItem(k);
+        if (k && /^artcyc:(plantap|plandone|planid):/.test(k) && !k.endsWith(':' + today)) localStorage.removeItem(k);
       }
     } catch { /* egal */ }
     // Falls die letzte DB-Schreibung beim Schließen abgebrochen wurde: aus dem
@@ -11800,19 +11725,23 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   // das war Theresas Bug: Zahl schaukelte sich auf / war bei jedem Öffnen anders).
   // Was aus einem Block-Durchlauf stammt, gehört nicht dem Plan.
   const passt = (s, exId, rope) => s.exerciseId === exId && s.date === today && !s.blockRunId && !!s.withRope === !!rope;
-  const todayEntries = (exId, rope) =>
-    (dataRef.current.sessions || []).find(x => passt(x, exId, rope))?.entries || [];
+  const meinTraining = (sessions, exId, rope) => {
+    const id = idRef.current[logKey(exId, rope)];
+    const passende = sessions.filter(s => passt(s, exId, rope));
+    return passende.find(s => s.id === id) || (frisch.current.has(id) ? undefined : passende[0]);
+  };
+  const todayEntries = (exId, rope) => meinTraining(dataRef.current.sessions || [], exId, rope)?.entries || [];
   const getEntries = (exId, rope) => optimisticRef.current[logKey(exId, rope)] || todayEntries(exId, rope);
   // Lenkerdrehung & Co.: zusätzlich zur Geklappt/Nicht-Wertung die erreichte Anzahl.
   const isRotation = (it, ex) => /drehung|fach/.test(((it?.label || '') + ' ' + (ex?.name || '')).toLowerCase());
   // Die Seil-Wahl steht am PLAN-Eintrag (im Editor festgelegt) und gilt je Zeile.
   const repKeyFor = (ex, rope) => today + '|' + logKey(ex.id, rope);
   const planRepCount = (ex, rope) => (plan && ex) ? Number(plan.logged?.[repKeyFor(ex, rope)]?.repCount || 0) : 0;
-  const setPlanRepCount = (ex, rope, n) => {
+  const zaehlePlanRep = (ex, rope, delta) => {
     if (!plan || !ex) return;
-    const logged = { ...(plan.logged || {}) };
-    logged[repKeyFor(ex, rope)] = { ...(logged[repKeyFor(ex, rope)] || {}), repCount: Math.max(0, n) };
-    setData({ ...data, trainingPlans: (data.trainingPlans || []).map(p => p.id === plan.id ? { ...p, logged } : p) });
+    const key = repKeyFor(ex, rope);
+    aenderePlan(plan.id, p => ({ ...p, logged: { ...p.logged,
+      [key]: { ...p.logged?.[key], repCount: Math.max(0, Number(p.logged?.[key]?.repCount || 0) + delta) } } }));
   };
 
   // --- Durchgänge -------------------------------------------------------------
@@ -11822,8 +11751,10 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   // beide lesen denselben Snapshot.
   const runKeyEx = (exId, rope) => 'ex|' + exId + '|' + (rope ? 1 : 0);
   const runKeyCheck = (itemId) => 'check|' + itemId;
+  // Ein Plan gehört dem Konto, ein Durchgang dem Sportler, der ihn gefahren ist.
+  // Ohne Angabe (iPhone, ältere Fassungen) gilt er wie bisher für jeden.
   const runsToday = ((plan?.runs) || [])
-    .filter(r => r.date === today)
+    .filter(r => r.date === today && (!r.athleteId || r.athleteId === athleteId))
     .sort((a, b) => String(a.finishedAt).localeCompare(String(b.finishedAt)));
   const runBase = (key) => Number(runsToday[runsToday.length - 1]?.baseline?.[key] || 0);
   const runRate = (r) => (r.total > 0 ? Math.round((r.succ / r.total) * 100) : 0);
@@ -11833,6 +11764,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   // Wie oft wurde der Eintrag HEUTE gemacht (kann über/unter der Plan-Anzahl
   // liegen). Synchroner localStorage-Puffer wie beim Session-Zähler, damit der
   // Stand das App-Schließen übersteht; gebündelt in den Plan (doneCounts).
+  const eigen = data._isOwnAthlete !== false;
   const doneBufKey = 'artcyc:plandone:' + (athleteId || 'me') + ':' + today;
   const doneRef = useRef(null);
   if (doneRef.current === null) {
@@ -11841,44 +11773,34 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
     doneRef.current = init;
   }
   const persistDoneBuf = () => { try { localStorage.setItem(doneBufKey, JSON.stringify(doneRef.current)); } catch { /* egal */ } };
-  const getDone = (it) => {
-    if (it.id in doneRef.current) return doneRef.current[it.id];
+  const doneImPlan = (it) => {
     const dc = it.doneCounts && it.doneCounts[today];
     if (typeof dc === 'number') return dc;
     return (it.doneDates || []).includes(today) ? 1 : 0;   // Abwärtskompatibel
   };
+  const getDone = (it) => {
+    if (it.id in doneRef.current) return doneRef.current[it.id];
+    return eigen ? doneImPlan(it) : 0;   // im Plan stehen nur die eigenen Zähler
+  };
   const doneFlushTimer = useRef(null);
-  const doneFlushing = useRef(false);
-  const doneDirty = useRef(false);
-  const flushDone = async () => {
-    if (doneFlushing.current) { doneDirty.current = true; return; }
-    doneFlushing.current = true;
-    try {
-      const buf = doneRef.current;
-      if (!Object.keys(buf).length) return;
-      const p = (dataRef.current.trainingPlans || []).find(x => x.id === selectedId);
-      if (!p) return;
-      let changed = false;
-      const items = (p.items || []).map(it => {
+  const flushDone = () => {
+    const buf = doneRef.current;
+    if (!eigen || !Object.keys(buf).length) return;
+    // Über alle Pläne: wer gleich nach dem Tipp zur Übersicht geht, hat keinen offenen.
+    planAendern(alle => alle.map(p => (!(p.items || []).some(it => it.id in buf) ? p : {
+      ...p,
+      items: p.items.map(it => {
         if (!(it.id in buf)) return it;
         const n = buf[it.id];
         const dc = { ...(it.doneCounts || {}) };
         if (n > 0) dc[today] = n; else delete dc[today];
         const dd = new Set(it.doneDates || []);
         if (n > 0) dd.add(today); else dd.delete(today);
-        changed = true;
         return { ...it, doneCounts: dc, doneDates: [...dd] };
-      });
-      if (changed) {
-        const plans = (dataRef.current.trainingPlans || []).map(x => x.id === p.id ? { ...p, items } : x);
-        await setData({ ...dataRef.current, trainingPlans: plans });
-      }
-    } finally {
-      doneFlushing.current = false;
-      if (doneDirty.current) { doneDirty.current = false; flushDone(); }
-    }
+      }),
+    })));
   };
-  const scheduleDoneFlush = () => { clearTimeout(doneFlushTimer.current); doneFlushTimer.current = setTimeout(flushDone, 200); };
+  const scheduleDoneFlush = () => { clearTimeout(doneFlushTimer.current); doneFlushTimer.current = setTimeout(() => doneFlushRef.current(), 200); };
   const bumpDone = (it, delta) => {
     // Nicht unter den schon abgeschlossenen Durchgang zurückzählen.
     const next = Math.max(runBase(runKeyCheck(it.id)), getDone(it) + delta);
@@ -11891,57 +11813,68 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
     }
   };
 
-  // In-Flight-Schutz: bei schnellem Tippen würden sich mehrere (asynchrone)
-  // DB-Schreibungen überholen und Duplikat-Sessions anlegen. Daher serialisieren
-  // — läuft schon ein Flush, wird nur „dirty" markiert und danach erneut gefeuert.
-  const flushing = useRef(false);
-  const flushDirty = useRef(false);
-  const flushAll = async () => {
-    if (flushing.current) { flushDirty.current = true; return; }
-    flushing.current = true;
-    try {
-      let sessions = (dataRef.current.sessions || []).slice();
-      let changed = false;
-      // Plan-Markierungen für den aktuell offenen Plan mitführen (über diesen Plan erfasst).
-      const curPlan = (dataRef.current.trainingPlans || []).find(p => p.id === selectedId);
-      let logged = curPlan ? { ...(curPlan.logged || {}) } : null;
-      let logChanged = false;
-      for (const [topf, entries] of Object.entries(optimisticRef.current)) {
-        const [exId, seil] = topf.split('|');
-        const rope = seil === '1';
-        const ex = activeExercises.find(e => e.id === exId);
-        // Nur das ERSTE passende Training des Tages gehört dem Plan. Alles andere
-        // (anderes Seil, zweites Training, Block) bleibt unangetastet.
-        const mein = sessions.find(s => passt(s, exId, rope));
-        if (entries.length === 0) {
-          if (mein) { sessions = sessions.filter(s => s !== mein); changed = true; }
-        } else if (mein) {
-          if (JSON.stringify(mein.entries || []) !== JSON.stringify(entries)) {
-            sessions = sessions.map(s => (s === mein ? { ...s, entries } : s));
-            changed = true;
-          }
-        } else {
-          sessions = [...sessions, { id: uid(), date: today, athleteId, exerciseId: exId, exerciseName: ex?.name || '', entries, notes: null, withRope: rope || (ex?.has_rope_variant ? false : null), created: new Date().toISOString() }];
-          changed = true;
-        }
-        // Markieren/entmarkieren (gleiches Schlüssel-Format wie native).
-        if (logged) {
-          const key = today + '|' + topf;
-          if (entries.length === 0) { if (key in logged) { delete logged[key]; logChanged = true; } }
-          else if (!(key in logged)) { logged[key] = {}; logChanged = true; }
+  // Schreibt die Tipps weg. setData und planAendern merken sofort vor, gesendet
+  // wird im Hintergrund — deshalb braucht es hier keine Reihe mehr.
+  const flushAll = () => {
+    let sessions = dataRef.current.sessions || [];
+    const vorher = sessions;
+    const marken = [];   // [Plan, Schlüssel, gesetzt?]
+    for (const [topf, entries] of Object.entries(optimisticRef.current)) {
+      const [exId, seil] = topf.split('|');
+      const rope = seil === '1';
+      const ex = activeExercises.find(e => e.id === exId);
+      // Nur EIN Training des Tages gehört dem Plan. Alles andere (anderes Seil,
+      // zweites Training, Block) bleibt unangetastet.
+      const mein = meinTraining(sessions, exId, rope);
+      if (entries.length === 0) {
+        if (mein) sessions = sessions.filter(s => s !== mein);
+        delete idRef.current[topf];
+      } else {
+        // Eine gemerkte Kennung ohne Training heißt: inzwischen gelöscht. Unter ihr
+        // gesichert bliebe es im Papierkorb — also eine neue.
+        const id = mein?.id || (frisch.current.has(idRef.current[topf]) ? idRef.current[topf] : uid());
+        idRef.current[topf] = id;
+        if (!mein) {
+          frisch.current.add(id);
+          sessions = [...sessions, { id, date: today, athleteId, exerciseId: exId, exerciseName: ex?.name || '', entries, notes: null, withRope: rope || (ex?.has_rope_variant ? false : null), created: new Date().toISOString() }];
+        } else if (JSON.stringify(mein.entries || []) !== JSON.stringify(entries)) {
+          sessions = sessions.map(s => (s === mein ? { ...s, entries } : s));
         }
       }
-      let next = dataRef.current;
-      if (changed) next = { ...next, sessions };
-      if (logChanged && curPlan) {
-        next = { ...next, trainingPlans: (next.trainingPlans || []).map(p => p.id === curPlan.id ? { ...p, logged } : p) };
-      }
-      if (changed || logChanged) await setData(next);
-    } finally {
-      flushing.current = false;
-      if (flushDirty.current) { flushDirty.current = false; flushAll(); }
+      // Markieren/entmarkieren (gleiches Schlüssel-Format wie native).
+      marken.push([planVon.current[topf] || selectedId, today + '|' + topf, entries.length > 0]);
     }
+    schreibSpeicher(idKey, idRef.current);
+    if (sessions !== vorher) setData({ ...dataRef.current, sessions });
+    if (marken.length) planAendern(alle => alle.map(p => {
+      const meine = marken.filter(m => m[0] === p.id && m[2] !== (m[1] in (p.logged || {})));
+      if (!meine.length) return p;
+      const logged = { ...p.logged };
+      for (const [, key, da] of meine) { if (da) logged[key] = {}; else delete logged[key]; }
+      return { ...p, logged };
+    }));
   };
+  // Sobald ein Tipp in den Trainings bzw. im Plan steht, hat der Puffer ausgedient.
+  // Bliebe er bis zum Abend, schriebe das nächste Öffnen den Stand von mittags
+  // über das, was das iPhone inzwischen gezählt hat.
+  useEffect(() => {
+    let weg = false;
+    for (const s of data.sessions || []) frisch.current.delete(s.id);
+    for (const [topf, entries] of Object.entries(optimisticRef.current)) {
+      const [exId, seil] = topf.split('|');
+      if (JSON.stringify(todayEntries(exId, seil === '1')) === JSON.stringify(entries)) { delete optimisticRef.current[topf]; weg = true; }
+    }
+    if (weg) persistBuf();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.sessions]);
+  useEffect(() => {
+    let weg = false;
+    for (const it of eigen ? plans.flatMap(p => p.items || []) : []) {
+      if (it.id in doneRef.current && doneImPlan(it) === doneRef.current[it.id]) { delete doneRef.current[it.id]; weg = true; }
+    }
+    if (weg) persistDoneBuf();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.trainingPlans]);
   // Stand des LAUFENDEN Durchgangs — Grundlage für Zusammenfassung und Abschluss.
   const currentRun = () => {
     const baseline = {}; let succ = 0, total = 0, checks = 0;
@@ -11975,32 +11908,27 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
            `${sign}${p2(Math.floor(abs / 60))}${p2(abs % 60)}`;
   };
 
-  const finishRun = async () => {
+  const finishRun = () => {
     if (!plan) return;
     const r = currentRun();
     if (!r.any) return;
     // Erst die Puffer wegschreiben, sonst überholt der Durchgang die Versuche.
     clearTimeout(flushTimer.current); clearTimeout(doneFlushTimer.current);
-    await flushRef.current(); await doneFlushRef.current();
-    const run = { id: uid(), date: today, finishedAt: localStamp(),
+    flushRef.current(); doneFlushRef.current();
+    const run = { id: uid(), date: today, finishedAt: localStamp(), ...(athleteId ? { athleteId } : {}),
                   succ: r.succ, total: r.total, baseline: r.baseline };
-    const cur = dataRef.current;
-    await setData({ ...cur, trainingPlans: (cur.trainingPlans || [])
-      .map(x => x.id === plan.id ? { ...x, runs: [...(x.runs || []), run] } : x) });
+    aenderePlan(plan.id, p => ({ ...p, runs: [...(p.runs || []), run] }));
   };
 
   // Vertipper: Durchgang wieder aufheben — die Versuche bleiben erhalten und
   // zählen danach wieder zum laufenden Durchgang.
-  const undoRun = async (id) => {
-    if (!plan) return;
-    const cur = dataRef.current;
-    await setData({ ...cur, trainingPlans: (cur.trainingPlans || [])
-      .map(x => x.id === plan.id ? { ...x, runs: (x.runs || []).filter(r => r.id !== id) } : x) });
+  const undoRun = (id) => {
+    if (plan) aenderePlan(plan.id, p => ({ ...p, runs: (p.runs || []).filter(r => r.id !== id) }));
   };
 
   // Kurzer Debounce (200 ms) bündelt nur eine Tap-Salve, schreibt sonst quasi
   // sofort in die DB — so steht jede Aktion fast unmittelbar in der Datenbank.
-  const scheduleFlush = () => { clearTimeout(flushTimer.current); flushTimer.current = setTimeout(flushAll, 200); };
+  const scheduleFlush = () => { clearTimeout(flushTimer.current); flushTimer.current = setTimeout(() => flushRef.current(), 200); };
   // Immer die aktuellste Flush-Funktionen referenzieren (für Listener-Closures).
   const flushRef = useRef(flushAll); flushRef.current = flushAll;
   const doneFlushRef = useRef(flushDone); doneFlushRef.current = flushDone;
@@ -12018,10 +11946,14 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
     };
   }, []);
 
+  const tippe = (topf, versuche) => {
+    optimisticRef.current[topf] = versuche;
+    planVon.current[topf] = selectedId;
+    persistBuf(); rerender(); scheduleFlush();
+  };
   const logEntry = (it, exId, kind) => {
     const topf = logKey(exId, it.hasRope);
-    optimisticRef.current[topf] = [...getEntries(exId, it.hasRope), kind];
-    persistBuf(); rerender(); scheduleFlush();
+    tippe(topf, [...getEntries(exId, it.hasRope), kind]);
     const reps = Number(it.reps || 0);
     const usedUp = runBase(runKeyEx(exId, !!it.hasRope));
     if (reps > 0 && optimisticRef.current[topf].length - usedUp === reps) {
@@ -12034,8 +11966,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   const undoEntry = (exId, rope) => {
     const cur = getEntries(exId, rope);
     if (cur.length <= runBase(runKeyEx(exId, rope))) return;
-    optimisticRef.current[logKey(exId, rope)] = cur.slice(0, -1);
-    persistBuf(); rerender(); scheduleFlush();
+    tippe(logKey(exId, rope), cur.slice(0, -1));
   };
   // Einzelnen Versuch umschalten — wie die nummerierten Chips im SessionEditor.
   // Bei 3-Kategorien-Übungen rotiert geklappt → nicht → dritte → geklappt.
@@ -12047,8 +11978,7 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
     // Dieselbe Reihenfolge wie die Knöpfe daneben.
     const order = catFor(activeExercises.find(e => e.id === exId), use3 ? 3 : 2);
     cur[idx] = order[(order.indexOf(cur[idx]) + 1) % order.length];
-    optimisticRef.current[logKey(exId, rope)] = cur;
-    persistBuf(); rerender(); scheduleFlush();
+    tippe(logKey(exId, rope), cur);
   };
 
   // Protokoll-Modus eines Eintrags setzen (Editor). 'check' = nur abhaken,
@@ -12057,23 +11987,6 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
   const setItemMode = (it, mode) => {
     if (mode === 'check') patchItem(it.id, { logMode: 'check', loggable: false });
     else patchItem(it.id, { logMode: mode, loggable: true });
-  };
-
-  // Abhaken (nicht-verknüpfte Einträge): „erledigt heute" pro Eintrag, ohne in
-  // die Übungs-Statistik zu schreiben. Persistiert als Datumsliste im Eintrag.
-  const isDoneToday = (it) => (it.doneDates || []).includes(today);
-  const toggleDone = (itemId) => {
-    const p = plans.find(x => x.id === selectedId);
-    if (!p) return;
-    upsertPlan({
-      ...p,
-      items: p.items.map(it => it.id !== itemId ? it : {
-        ...it,
-        doneDates: (it.doneDates || []).includes(today)
-          ? (it.doneDates || []).filter(d => d !== today)
-          : [...(it.doneDates || []), today]
-      })
-    });
   };
 
   return (
@@ -12309,10 +12222,10 @@ function TrainingsplanView({ data, setData, onBack, onOpenExercise }) {
                             <div className="mt-3 flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-100 rounded-xl px-3 py-2">
                               <span className="text-[13px] text-slate-600">{t('plan.turnsAchieved')}</span>
                               <div className="flex items-center gap-2">
-                                <button onClick={() => setPlanRepCount(ex, it.hasRope, planRepCount(ex, it.hasRope) - 1)}
+                                <button onClick={() => zaehlePlanRep(ex, it.hasRope, -1)}
                                   className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 text-lg leading-none active:scale-90">−</button>
                                 <span className="text-[15px] font-bold tabular-nums w-7 text-center text-slate-900 dark:text-white">{planRepCount(ex, it.hasRope)}</span>
-                                <button onClick={() => setPlanRepCount(ex, it.hasRope, planRepCount(ex, it.hasRope) + 1)}
+                                <button onClick={() => zaehlePlanRep(ex, it.hasRope, 1)}
                                   className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 text-lg leading-none active:scale-90">+</button>
                               </div>
                             </div>
@@ -12715,7 +12628,7 @@ function TrashSettings({ bare = false }) {
   );
 }
 
-function SettingsView({ data, setData, onResetAll, profile, setProfile, session, onLogout, cloudStatus, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
+function SettingsView({ data, setData, planAendern, onResetAll, profile, setProfile, session, onLogout, cloudStatus, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
   const { t } = useI18n();
   const roleLabel = profile?.role === 'admin' ? t('role.admin') : profile?.role === 'coach' ? t('role.coach') : t('role.athlete');
   const syncLabel = cloudStatus === 'syncing' ? t('settings.cloudSyncing') : cloudStatus === 'error' ? t('settings.cloudSyncError') : t('settings.cloudSynced');
@@ -12983,7 +12896,7 @@ function SettingsView({ data, setData, onResetAll, profile, setProfile, session,
             <span className="text-[15px]">{t('settings.importStats')}</span>
           </span>
         </IOSListRow>
-        <BackupSettings data={data} setData={setData} />
+        <BackupSettings data={data} setData={setData} planAendern={planAendern} />
         <TrashSettings bare />
       </IOSList>
 
@@ -13487,7 +13400,7 @@ function FeedbackModal({ onClose }) {
 // =============================================================
 // BACKUP-EINSTELLUNGEN (komplettes App-Backup)
 // =============================================================
-function BackupSettings({ data, setData }) {
+function BackupSettings({ data, setData, planAendern }) {
   const { t } = useI18n();
   const exportAll = () => {
     const json = JSON.stringify(data, null, 2);
@@ -13511,7 +13424,8 @@ function BackupSettings({ data, setData }) {
       if (!parsed || !parsed.exercises || !parsed.sessions) {
         throw new Error('Ungültiges Backup-Format');
       }
-      setData(parsed);
+      if (await setData(parsed) === false) return;   // Sicherung eines anderen Sportlers
+      if (Array.isArray(parsed.trainingPlans)) planAendern(() => parsed.trainingPlans);
       alert('Backup erfolgreich importiert.');
     } catch (err) {
       alert('Fehler: ' + (err.message || 'Backup konnte nicht geladen werden'));
@@ -22171,7 +22085,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
 // =============================================================
 // PROGRAMME
 // =============================================================
-function ProgrammeView({ data, setData, myUserId = null, dbAthletes = [] }) {
+function ProgrammeView({ data, setData, planAendern, myUserId = null, dbAthletes = [] }) {
   const { t } = useI18n();
   const [editId, setEditId] = useState(null);
   const [showNew, setShowNew] = useState(false);
@@ -22598,7 +22512,11 @@ function ProgrammeView({ data, setData, myUserId = null, dbAthletes = [] }) {
           title={t('exercises.mergeDuplicates')}
           message={`${dupInfo.programsBefore} → ${dupInfo.programsAfter} Programme und ${dupInfo.exercisesBefore} → ${dupInfo.exercisesAfter} Übungen. Programme mit identischer Übungsfolge und Übungen mit gleicher Übungsnummer werden zu jeweils einer zusammengeführt. Wettkämpfe, Ergebnisse und Trainings-Sessions bleiben erhalten und werden korrekt verknüpft.`}
           confirmLabel={t('athletes.merge')}
-          onConfirm={() => { setConfirmCleanup(false); setTimeout(() => setData(mergeDuplicates(data, myUserId)), 0); }}
+          onConfirm={() => { setConfirmCleanup(false); setTimeout(() => {
+            const neu = mergeDuplicates(data, myUserId);
+            setData(neu);
+            planAendern(() => neu.trainingPlans);
+          }, 0); }}
           onCancel={() => setConfirmCleanup(false)}
         />
       )}
@@ -23458,7 +23376,7 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
   );
 }
 
-function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = null,
+function WettkampfView({ data, setData, planAendern, wettkaempfeDa = true, dbAthletes, myUserId = null, profile = null,
                         offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [tab, setTab] = useState('wettkaempfe'); // 'wettkaempfe' | 'programme'
@@ -23513,7 +23431,7 @@ function WettkampfView({ data, setData, dbAthletes, myUserId = null, profile = n
             {t('competition.programs')}
           </button>
         </div>
-        <ProgrammeView data={data} setData={setData} myUserId={myUserId} dbAthletes={dbAthletes} />
+        <ProgrammeView data={data} setData={setData} planAendern={planAendern} myUserId={myUserId} dbAthletes={dbAthletes} />
       </div>
     );
   }
@@ -26153,7 +26071,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
           ]);
           // Wenn relational nichts kam → Legacy-Snapshot probieren
           if ((sessions || []).length === 0 && (competitions || []).length === 0) {
-            const snap = await fetchCloudSnapshot(athlete.auth_user_id);
+            const { data: snap } = await leseSnapshot(athlete.auth_user_id);
             if (!cancelled) setRemoteData(snap?.data || { sessions: [], competitions: [], programs: [], exercises: [] });
           } else {
             if (!cancelled) setRemoteData({ sessions: sessions || [], competitions: competitions || [], programs: programs || [], exercises: exercises || [] });
@@ -26791,7 +26709,7 @@ function AdminAccountsView({ open, onClose, initialFilter = '', autoOpenUserId =
   );
 }
 
-function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView }) {
+function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt }) {
   const { t } = useI18n();
   // ALLE Hooks MÜSSEN vor dem ersten conditional return aufgerufen werden
   // (Rules-of-Hooks). Nach dem viewingAthlete-Early-Return waren ehemals
@@ -27132,6 +27050,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     if (error) setErr(error.message);
     else {
       verschiebeEntwuerfe(await currentUserId(), mergeSource.id, targetId);
+      onZusammengefuehrt?.(mergeSource.id, targetId);
       setInfo('✓ Zusammengeführt. Die Daten liegen jetzt am echten Konto.');
     }
     setMergeSource(null);
@@ -29942,6 +29861,55 @@ function DoppelHinweis({ onWeg }) {
 // =============================================================
 // LÖSCH-BESTÄTIGUNG (zuverlässiger als window.confirm)
 // =============================================================
+/** Einträge, die der Server ablehnt: zeigen, noch einmal senden, verwerfen. */
+function Abgelehnte({ liste, exercises, athletes, onClose, onNochmal, onVerwerfen }) {
+  const { t } = useI18n();
+  const [weg, setWeg] = useState(null);
+  useZurueckSchliesst(true, onClose);
+  const zeile = (o) => {
+    const von = { ...o.info, ...o.row };
+    const a = (athletes || []).find(x => x.id === von.athlete_id);
+    const name = von.name || von.exercise_name || o.info?.name
+      || (exercises || []).find(e => e.id === von.exercise_id)?.name || '—';
+    return { name, unten: [von.date && formatDateShort(von.date), a && [a.name, a.last_name].filter(Boolean).join(' '),
+      o.action === 'delete' && t('offline.rejectedDelete'), o.abgelehnt.code].filter(Boolean).join(' · ') };
+  };
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/40" onClick={onClose}>
+      <div role="dialog" aria-label={t('offline.rejectedTitle')} onClick={e => e.stopPropagation()}
+        className="w-full sm:max-w-md max-h-[85vh] overflow-y-auto card-surface rounded-[22px] p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-[20px] font-bold">{t('offline.rejectedTitle')}</h2>
+          <button onClick={onClose} className="text-[17px] text-[#007AFF] active:opacity-60">{t('common.close')}</button>
+        </div>
+        <p className="text-[14px] text-[#8E8E93] leading-snug">{t('offline.rejectedInfo')}</p>
+        <ul className="space-y-2">
+          {liste.map(o => {
+            const z = zeile(o);
+            return (
+              <li key={schluessel(o)} className="flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-medium truncate">{z.name}</span>
+                  <span className="block text-[12px] text-[#8E8E93]">{z.unten}</span>
+                </span>
+                <button onClick={() => setWeg(o)} className="text-[14px] font-semibold text-[#FF3B30] shrink-0 active:opacity-60">{t('editor.draftDiscard')}</button>
+              </li>
+            );
+          })}
+        </ul>
+        <button onClick={onNochmal}
+          className="w-full bg-[#FF9500] text-white py-3 rounded-full font-semibold active:scale-95 transition">{t('offline.resend')}</button>
+      </div>
+      {weg && (
+        <div onClick={e => e.stopPropagation()}>
+          <DeleteConfirmModal title={zeile(weg).name} message={t('offline.discardAsk')} confirmLabel={t('editor.draftDiscard')}
+            onConfirm={() => { onVerwerfen(weg); setWeg(null); }} onCancel={() => setWeg(null)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DeleteConfirmModal({ title, message, onConfirm, onCancel, confirmLabel = null }) {
   // iOS-Style Action Sheet — Bottom-Sheet auf Mobile, zentriert auf Desktop
   const { t } = useI18n();
