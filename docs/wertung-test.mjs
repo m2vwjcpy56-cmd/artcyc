@@ -1,0 +1,71 @@
+// node docs/wertung-test.mjs — Punkte und Abzüge eines Bogens, ohne Browser.
+import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, istUebung, schwStufen, nurEndergebnis } from '../src/lib/wertung.js';
+import { layoutMaute, fillMauteTemplateBytes } from '../src/lib/mauteExport.js';
+import { strFromU8, unzipSync } from 'fflate';
+import fs from 'node:fs';
+let ok = 0, n = 0; const t = (name, ist, soll) => { n++; const a = JSON.stringify(ist), b = JSON.stringify(soll); if (a === b) ok++; else console.log('FALSCH', name, '→', a, 'statt', b); };
+
+const p = { id: 'p1', name: 'Kür', exercises: [{ name: 'Übung A', code: '1001a', points: 5 }, { name: 'Übung B', code: '1002a', points: 3 }] };   // 8 Punkte
+const k = (a, b = 0, rand = 0) => [{ cross: a }, { cross: b }, ...(rand ? [{ edge: 'post', wave: rand }] : [])];
+const leer = k(0);
+const bogen = (kg, tab, mehr = {}) => ({ id: 'w', kampfgerichte: kg, ...Object.fromEntries(tab.map((x, i) => ['table' + (i + 1), x])), ...mehr });
+const ende = (c) => compFinalScore(p, c);
+const plaetze = (c) => zaehlendeBoegen(c).map(b => [b.kg, b.platz, b.pauschal]);
+
+// 1. Welche Bögen zählen (Punkt 12) — dieselben Fälle wie in der Selbstprüfung am iPhone
+t('zwei KG, beide mit Eingaben: jedes für sich', plaetze(bogen(2, [k(1), k(2)], { t1_schwierigkeit: 1, t2_schwierigkeit: 2 })), [[1, 0, 1], [2, 1, 2]]);
+t('nur KG 3 hat etwas eingetragen: sein Bogen zählt', [plaetze(bogen(3, [leer, leer, k(5)])), ende(bogen(3, [leer, leer, k(5)]))], [[[null, 2, 0]], 7.67]);
+t('… auch wenn die ersten beiden ganz fehlen', ende(bogen(3, [[], null, k(5)])), 7.67);
+t('ein KG, Eingaben nur auf dem zweiten Bogen: der zählt', ende(bogen(1, [[], k(5)])), 7);
+t('ein KG, dritter Bogen von früher: der nicht', ende(bogen(1, [[], [], k(5)])), 8);
+t('Pauschale von KG 2, nur KG 1 hat Zeichen', ende(bogen(2, [k(1), leer], { t2_schwierigkeit: 2 })), 6.9);
+t('Pauschalen 1,0 und 2,0, keine Zeichen', ende(bogen(2, [leer, leer], { t1_schwierigkeit: 1, t2_schwierigkeit: 2 })), 6.5);
+t('„Gesamt" kennt nur die erste Pauschale', ende(bogen(2, [k(1), leer], { t2_schwierigkeit: 2, abzug_gesamt: true })), 7.9);
+t('„Gesamt" liegt nie auf dem dritten Bogen', ende(bogen(3, [leer, leer, k(5)], { abzug_gesamt: true })), 8);
+t('„Gesamt" durch die Zahl der KG', ende(bogen(4, [k(10)], { abzug_gesamt: true })), 7.5);
+t('drei KG einzeln', ende(bogen(3, [k(3), k(3), k(6)])), 7.2);
+t('ohne Angabe zwei KG', ende({ table1: k(1), table2: k(3) }), 7.6);
+t('sauberer Bogen', [ende(bogen(2, [leer, leer])), compTotalDeduction(p, bogen(2, [leer, leer]))], [8, 0]);
+
+// 2. Nur das Endergebnis ist bekannt (Punkt 2)
+const nur = (tab, mehr) => bogen(2, tab, { pdf_ref: { endergebnis: '7.35' }, ...mehr });
+t('leere Zeilen: das eingetragene Ergebnis gilt', [ende(nur([leer, leer])), compTotalDeduction(p, nur([leer, leer])), compExerciseDeductions(p, nur([leer, leer])), compAvgDeductionPerExercise(p, nur([leer, leer]))], [7.35, null, [], null]);
+t('ohne Programm ebenso', [compFinalScore(null, nur([[], []])), compTotalDeduction(null, nur([[], []]))], [7.35, null]);
+t('mit Zeichen rechnet der Bogen', ende(nur([k(5), k(5)])), 7);
+t('mit Pauschale auch', ende(nur([leer, leer], { t2_schwierigkeit: 1 })), 7.5);
+t('weder Ergebnis noch Programm', [compFinalScore(null, bogen(2, [[], []])), nurEndergebnis(bogen(2, [[], []], { pdf_ref: { endergebnis: null } }))], [null, false]);
+t('Zeichen auf einem Bogen, der nicht zählt: trotzdem gerechnet', ende(nur([[], [], k(5)], { kampfgerichte: 3 })), 7.67);
+
+// 3. Abzug je Übung (Punkt 13)
+t('je Übung gemittelt, Randabzug nur in der Summe', [compExerciseDeductions(p, bogen(2, [k(1, 0, 2), k(1, 0, 2)])), compTotalDeduction(p, bogen(2, [k(1, 0, 2), k(1, 0, 2)]))], [[0.2, 0], 1.2]);
+t('abgewählte Zeile zählt nicht', compExerciseDeductions(p, bogen(1, [[{ cross: 5, included: false }, { cross: 1 }]])), [0, 0.2]);
+t('Programm länger als der Bogen: kein Randabzug an Übung 2', compExerciseDeductions(p, bogen(1, [[{ cross: 1 }, { edge: 'post', wave: 2 }]])), [0.2, 0]);
+t('Schwierigkeit vom taktischen Wert', compExerciseDeductions(p, bogen(1, [[{ schwPct: 50, taktischePunkte: 6 }, {}]])), [3, 0]);
+
+// 4. Statistik je Übung (Punkt 14, 18)
+const u = { name: 'Egal', uci_code: ' 1001A' };
+const stat = (c, ue = u) => calcExerciseCompetitionStats(ue, [], [{ pdf_ref: { program_snapshot: p.exercises }, ...c }]);
+t('ein KG, leerer zweiter Bogen: nicht halbiert', stat(bogen(1, [k(4), leer])).cross, 4);
+t('drei KG einzeln: alle drei', stat(bogen(3, [k(3), k(3), k(6)])).cross, 4);
+t('drei KG gesamt: Summe durch drei', stat(bogen(3, [k(6)], { abzug_gesamt: true })).cross, 2);
+const g = stat(bogen(3, [[{ schwPct: 60, schwHits: [10, 50] }, {}]], { abzug_gesamt: true }));
+t('Schwierigkeit gesamt: 10 und 50 einzeln', [g.schwPctHist, g.schwPctNonZero, +g.schwPts.toFixed(2)], [{ 10: 1, 50: 1 }, 2, 1]);
+t('Stufen: Einzelwerte, Summe, veraltete Einzelwerte, krumm', [schwStufen({ schwPct: 100, schwHits: [50, 50] }), schwStufen({ schwPct: 20 }), schwStufen({ schwPct: 50, schwHits: [10, 10] }), schwStufen({ schwPct: 25 }), schwStufen(null)], [[50, 50], [10, 10], [50], [25], []]);
+t('nur Endergebnis: die Übung wurde nicht gewertet', [stat({ ...nur([leer, leer]), pdf_ref: { endergebnis: 7, program_snapshot: p.exercises } }).wettkaempfe, exerciseCompRows(u, [p], [{ ...nur([leer, leer]), program_id: 'p1' }]).length], [0, 0]);
+t('Zeile „Pro Wettkampf": Zeichen, je KG, höchste Stufe', exerciseCompRows(u, [p], [bogen(2, [[{ cross: 1, schwPct: 10 }], [{ cross: 3 }]], { program_id: 'p1' })]).map(z => [z.sumCross, z.avg.cross, z.maxSchwPct, z.avg.schwPts]), [[4, 2, 10, 0.25]]);
+t('Nummer nur, wenn beide eine haben', [istUebung({ name: 'x', uci_code: '1a' }, { name: 'x', code: '2a' }), istUebung({ name: 'Steiger  rw. frh' }, { name: 'steiger rw. frh.', code: '1a', points: 9 }), istUebung({ name: 'Kopfstand.', uci_code: '1a' }, { name: 'kopfstand' }), istUebung({ name: '' }, { name: '' })], [false, true, true, false]);
+
+// 5. Höchste Abzüge
+const rang = calcDeductionRanking([p], [bogen(3, [leer, leer, k(3, 6)], { program_id: 'p1', date: '2026-01-02' }), { ...nur([leer, leer]), program_id: 'p1' }], [{ id: 'x', uci_code: '1002A' }], [{ exerciseId: 'x', entries: ['success', 'fail'] }]);
+t('nur KG 3, geteilt durch drei; „nur Endergebnis" zählt nicht mit', rang.map(s => [s.key, +s.avgDeduction.toFixed(3), s.competitions, s.trainingRate]), [['1002a', 0.4, 1, 50], ['1001a', 0.2, 1, null]]);
+
+// 6. Export in die Vorlage: derselbe Bogen, Stufen einzeln
+const vorlage = fs.readFileSync(new URL('../public/wettkampfstatistik-vorlage.xlsm', import.meta.url));
+const zellen = (c) => { const x = strFromU8(unzipSync(fillMauteTemplateBytes(new Uint8Array(vorlage), { competitions: [{ name: 'W', date: '2026-01-02', ...c, exercises: p.exercises }] }))['xl/worksheets/sheet1.xml']); return (z) => Number((x.match(new RegExp('<c r="' + z + '"[^>]*>(?:<f[^>]*/>|<f[^>]*>[^<]*</f>)?<v>([^<]*)')) || [])[1]); };
+const z3 = zellen(bogen(3, [leer, leer, k(5)]));
+t('Vorlage: nur KG 3 erfasst', [z3('E4'), z3('J64')], [5, 7.667]);
+const zg = zellen(bogen(2, [[{ schwPct: 60, schwHits: [10, 50] }, {}]], { abzug_gesamt: true }));
+t('Vorlage: 10 und 50 einzeln', [zg('I4'), zg('J4')], [1, 1]);
+
+console.log(ok + '/' + n + (ok === n ? ' gut' : ' — FEHLER'));
+process.exit(ok === n ? 0 : 1);

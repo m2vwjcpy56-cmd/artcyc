@@ -19,6 +19,7 @@
 // =============================================================
 
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
+import { kgZahl, schwStufen, zaehlendeBoegen, zeileZu } from './wertung.js';
 
 const VORLAGE_URL = ((typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/') + 'wettkampfstatistik-vorlage.xlsm';
 const MAX_EXERCISES = 30;
@@ -146,8 +147,7 @@ function buildCellMap(comps) {
     const iPcol = colLetter(base);          // Spalte „i.P." (C, L, …) — wird jetzt gesetzt
     const nameCol = colLetter(base + 2);    // E, N, …
     const anzCol = colLetter(base + 1);     // D, M, …
-    const n = Math.max(1, Math.min(4, Number(c.kampfgerichte || 2)));
-    const gesamt = isGesamt(c);
+    const n = kgZahl(c);
     // Name in Zeile 1, Datum als Excel-Seriennummer in die Datumszelle darunter (Zeile 2,
     // Datumsformat der Vorlage) — so führen es die echten Maute-Dateien. Parität zu iOS.
     map.set(nameCol + '1', { kind: 's', val: c.name || 'Wettkampf' });
@@ -155,8 +155,7 @@ function buildCellMap(comps) {
     if (serial != null) map.set(nameCol + '2', { kind: 'n', val: serial });
     map.set(anzCol + '2', { kind: 'n', val: n });
 
-    const allTables = [c.table1, c.table2, c.table3, c.table4];
-    const usedTables = gesamt ? [c.table1 || []] : allTables.slice(0, n).map(t => t || []);
+    const boegen = zaehlendeBoegen(c);
 
     const D = colLetter(base + 1), E = colLetter(base + 2), F = colLetter(base + 3),
       G = colLetter(base + 4), H = colLetter(base + 5), I = colLetter(base + 6),
@@ -180,8 +179,8 @@ function buildCellMap(comps) {
       const kk = ex ? exKey(ex) : '';
       if (!kk) return;
       const acc = extra.get(kk) || { cross: 0, wave: 0, bar: 0, circle: 0 };
-      usedTables.forEach((t) => {
-        const e = edgeRow(t, kind);
+      boegen.forEach((b) => {
+        const e = edgeRow(b.zeilen, kind);
         if (!e) return;
         acc.cross += Number(e.cross || 0); acc.wave += Number(e.wave || 0);
         acc.bar += Number(e.bar || 0); acc.circle += Number(e.circle || 0);
@@ -201,22 +200,17 @@ function buildCellMap(comps) {
       // Nur über die ID zuordnen, wenn die Übung eine HAT — sonst ist
       // `undefined === undefined` wahr und jede Zeile bekäme die Abzüge der
       // ersten Zeile (so bei gescannten Wettkämpfen ohne Übungs-IDs).
-      const pick = (t) => ((ex.id && t.find(e => e && e.exerciseId === ex.id)) || t[idx] || {});
-      const entries = usedTables.map(pick);
+      const entries = boegen.map(b => {
+        const platz = ex.id ? b.zeilen.findIndex(e => e && e.exerciseId === ex.id) : -1;
+        return zeileZu(b, platz >= 0 ? platz : idx) || {};
+      });
       const sum = (kp) => entries.reduce((acc, e) => acc + Number(kp(e) || 0), 0);
       const bonus = (e) => {
         const tp = Number(e.taktischePunkte || 0);
         return (tp > 0 && tp !== Number(ex.points || 0)) ? (tp - Number(ex.points || 0)) : 0;
       };
-      const pctCount = (p) => {
-        if (gesamt) {
-          const e = pick(c.table1 || []);
-          const hits = Array.isArray(e.schwHits) ? e.schwHits : null;
-          if (hits && hits.length) return hits.filter(v => Number(v) === p).length;
-          return Number(e.schwPct || 0) === p ? 1 : 0;
-        }
-        return entries.filter(e => Number(e.schwPct || 0) === p).length;
-      };
+      const stufen = entries.flatMap(schwStufen);
+      const pctCount = (p) => stufen.filter(v => v === p).length;
       const setN = (col, v) => { if (v) map.set(col + r, { kind: 'n', val: Math.round(v * 1000) / 1000 }); };
       setN(D, Math.max(0, ...entries.map(bonus)));
       const add = extra.get(u.key) || { cross: 0, wave: 0, bar: 0, circle: 0 };
@@ -279,22 +273,6 @@ function addCachedResults(map, blocks) {
     if (nm && nm.kind === 's') map.set('A' + (75 + k), { kind: 'ct', val: nm.val });
     cached('B' + (75 + k), aufgestellt); cached('C' + (75 + k), ergebnis); cached('E' + (75 + k), aufgestellt - ergebnis);
   }
-}
-
-// „Gesamt"-Modus: Marker gesetzt ODER höchstens EIN Kampfgericht mit Eingaben
-// (analog isEffectiveGesamt in ArtCycCoach). Robust gegen verlorenen Marker.
-function isGesamt(c) {
-  if (c.abzug_gesamt || c.abzugGesamt) return true;
-  const n = Math.max(1, Math.min(4, Number(c.kampfgerichte || 2)));
-  const tables = [c.table1, c.table2, c.table3, c.table4];
-  let cnt = 0;
-  for (let i = 0; i < n; i++) {
-    const has = (tables[i] || []).some(e => e && (
-      Number(e.cross || 0) + Number(e.wave || 0) + Number(e.bar || 0) + Number(e.circle || 0) > 0
-      || Number(e.schwPct || 0) > 0 || Number(e.taktischePunkte || 0) > 0));
-    if (has) cnt++;
-  }
-  return cnt <= 1;
 }
 
 // Ersetzt in einem Durchlauf alle vorhandenen Zellen, deren Ref in der Map

@@ -17,6 +17,7 @@ import {
   CheckCircle2, Circle, Layers, Play, Square, Timer
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
+import { calcExerciseDeduction, calcExerciseSchwierigkeit, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, nurEndergebnis, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -2684,35 +2685,6 @@ function parseFooterPositional(items) {
 }
 
 // =============================================================
-// Berechnung
-// =============================================================
-// Reglement-konforme Fehlergruppen-Abwertung (UCI 8.4.027 ff.)
-//   x (Kreuz) = 0,2 Pkt — Fehlergruppe 1a/1b optisch schwach/kurz
-//   ~ (Welle) = 0,5 Pkt — Fehlergruppe 1a-1h stark/lang sichtbar
-//   | (Strich)= 1,0 Pkt — Fehlergruppe 2 (kurze Bodenberührung etc.)
-//   ○ (Kreis) = 2,0 Pkt — Fehlergruppe 3 (Sturz, Bodenstand >1s)
-function calcExerciseDeduction(w) {
-  if (!w) return 0;
-  return Number(w.cross||0)*0.2 + Number(w.wave||0)*0.5 + Number(w.bar||0)*1.0 + Number(w.circle||0)*2.0;
-}
-
-// Schwierigkeitsabwertung pro Übung in % (Reglement: 10%, 50%, 100%)
-// Wird vom anerkannten Punktwert (taktische Aufwertung) berechnet, falls vorhanden
-function calcExerciseSchwierigkeit(w, exercise) {
-  if (!w || !exercise) return 0;
-  const pct = Number(w.schwPct || 0);
-  const pkt = Number(w.taktischePunkte || exercise.points || 0);
-  return (pct / 100) * pkt;
-}
-
-// Anerkannter Punktwert einer Übung (taktische Aufwertung > Standardpunkte)
-function getAnerkanntePunkte(w, exercise) {
-  if (!exercise) return 0;
-  const t = Number((w && w.taktischePunkte) || 0);
-  return t > 0 ? t : Number(exercise.points || 0);
-}
-
-// =============================================================
 // RANDABZÜGE — vor der ersten und nach der letzten Übung (Anfahren, Abfahren)
 // ---------------------------------------------------------------
 // Solche Fehler kommen vor, hängen aber an keiner Übung. Sie stehen darum als zwei
@@ -2772,131 +2744,6 @@ function parseTacticalScale(text) {
   const vals = s.slice(open + 1, close).split(/[-–—]/)
     .map(p => parseFloat(p.trim().replace(',', '.'))).filter(v => v > 0);
   return vals.length >= 2 ? vals : [];
-}
-
-function calcTableResult(program, entries, schwierigkeit = 0) {
-  // Aufgestellt = STRENG die Summe der Programm-Standardpunkte.
-  // Taktische Aufwertung (T = "Retusche") ist KEINE aufgestellte Schwierigkeit,
-  // sondern eine separate Aufwertung. Sie fließt ins Endergebnis (= anerkannt)
-  // ein, aber NICHT in die ausgewiesene Schwierigkeit.
-  const aufgestellt = program.exercises.reduce((sum, ex) => sum + Number(ex.points || 0), 0);
-  // Anerkannt = Summe der jeweils GELTENDEN Punkte (T wenn gesetzt, sonst Standard).
-  // Diese Logik ist identisch zum vorigen Verhalten — Endergebnisse bleiben gleich.
-  const anerkannt = program.exercises.reduce((sum, ex, idx) => {
-    const e = (entries || [])[idx];
-    return sum + getAnerkanntePunkte(e, ex);
-  }, 0);
-  const taktBonus = anerkannt - aufgestellt;
-  let exec = 0;
-  let schw = Number(schwierigkeit || 0); // optionaler Pauschal-Schwierigkeitsabzug für Altdaten
-  (entries || []).forEach((e, idx) => {
-    if (!e || e.included === false) return;
-    exec += calcExerciseDeduction(e);
-    const ex = program.exercises[idx];
-    schw += calcExerciseSchwierigkeit(e, ex);
-  });
-  const total = exec + schw;
-  return {
-    aufgestellt: Math.round(aufgestellt * 100) / 100,
-    taktBonus: Math.round(taktBonus * 100) / 100,
-    anerkannt: Math.round(anerkannt * 100) / 100,
-    abzugAusfuehrung: Math.round(exec * 100) / 100,
-    abzugSchwierigkeit: Math.round(schw * 100) / 100,
-    abzugGesamt: Math.round(total * 100) / 100,
-    ergebnis: Math.round((anerkannt - total) * 100) / 100
-  };
-}
-
-// Hat ein Kampfgericht überhaupt Eingaben (Fehlerzeichen, Schwierigkeit, taktische
-// Aufwertung)? Leere Tabellen sollen den Schnitt nicht verwässern (analog nativ kgHasContent).
-function tableHasContent(tbl) {
-  return (tbl || []).some(e => e && (calcExerciseDeduction(e) > 0.0001 || Number(e.schwPct || 0) > 0 || Number(e.taktischePunkte || 0) > 0));
-}
-
-// Wird der Wettkampf als „Gesamt" (kombiniert, ein Ergebnis ÷ Anzahl KG) behandelt?
-// True, wenn der Marker gesetzt ist ODER höchstens EIN Kampfgericht Eingaben hat —
-// so bleibt Darstellung/Rechnung stabil, selbst wenn der Marker verloren geht (analog nativ).
-function isEffectiveGesamt(c) {
-  if (c.abzug_gesamt) return true;
-  const n = Math.max(1, Math.min(4, Number(c.kampfgerichte || 2)));
-  const tables = [c.table1, c.table2, c.table3, c.table4];
-  let cnt = 0;
-  for (let i = 0; i < n; i++) if (tableHasContent(tables[i])) cnt++;
-  return cnt <= 1;
-}
-
-// Endergebnis. „Gesamt" (kombiniert): anerkannt − Gesamt-Abzug ÷ Anzahl KG. Sonst
-// Durchschnitt aller gewählten Kampfgerichte. `isEffectiveGesamt` fängt auch den Fall ab,
-// dass der Gesamt-Marker verloren ging (nur ein KG erfasst).
-function compFinalScore(program, c) {
-  program = program || programForCompetition(c, null);
-  if (!program) return null;
-  if (isEffectiveGesamt(c)) {
-    const tbl = tableHasContent(c.table1) ? c.table1 : (tableHasContent(c.table2) ? c.table2 : c.table1);
-    const r = calcTableResult(program, tbl, c.t1_schwierigkeit);
-    const n = Math.max(1, Math.min(4, Number(c.kampfgerichte || 2)));
-    return Math.round((r.anerkannt - r.abzugGesamt / n) * 100) / 100;
-  }
-  const n = Math.max(1, Math.min(4, Number(c.kampfgerichte || 2)));
-  const tables = [c.table1, c.table2, c.table3, c.table4];
-  const schw = [c.t1_schwierigkeit, c.t2_schwierigkeit, 0, 0];
-  let sum = 0;
-  for (let i = 0; i < n; i++) sum += calcTableResult(program, tables[i], schw[i]).ergebnis;
-  return Math.round((sum / n) * 100) / 100;
-}
-
-// Abzug eines Wettkampfs, wie er ins Endergebnis eingeht (Spiegel von compFinalScore):
-// „Gesamt" = kombinierter Abzug ÷ Anzahl KG, sonst Schnitt über die gewerteten KG.
-// Vorher stand an mehreren Stellen fest (KG1 + KG2) ÷ 2 — falsch bei 1, 3 oder 4 KG
-// und im Gesamt-Modus.
-function compTotalDeduction(program, c) {
-  program = program || programForCompetition(c, null);
-  if (!program) return null;
-  const n = Math.max(1, Math.min(4, Number(c.kampfgerichte || 2)));
-  if (isEffectiveGesamt(c)) {
-    const tbl = tableHasContent(c.table1) ? c.table1 : (tableHasContent(c.table2) ? c.table2 : c.table1);
-    return Math.round((calcTableResult(program, tbl, c.t1_schwierigkeit).abzugGesamt / n) * 100) / 100;
-  }
-  const tables = [c.table1, c.table2, c.table3, c.table4];
-  const schw = [c.t1_schwierigkeit, c.t2_schwierigkeit, 0, 0];
-  let sum = 0;
-  for (let i = 0; i < n; i++) sum += calcTableResult(program, tables[i], schw[i]).abzugGesamt;
-  return Math.round((sum / n) * 100) / 100;
-}
-
-// Effektiver Punktabzug JE ÜBUNG in EINEM Wettkampf — über die Kampfgerichte gemittelt
-// (bei „Gesamt" ist es die kombinierte Erfassung ÷ Anzahl KG). Spiegelt exakt die Logik
-// von compFinalScore wider, nur pro Übung aufgeschlüsselt. Rückgabe: Array [ded je Übung].
-function compExerciseDeductions(program, c) {
-  if (!program) return [];
-  const exs = program.exercises || [];
-  const n = Math.max(1, Math.min(4, Number(c.kampfgerichte || 2)));
-  if (isEffectiveGesamt(c)) {
-    const tbl = tableHasContent(c.table1) ? c.table1 : (tableHasContent(c.table2) ? c.table2 : c.table1);
-    return exs.map((ex, idx) => {
-      const e = (tbl || [])[idx];
-      const d = calcExerciseDeduction(e) + calcExerciseSchwierigkeit(e, ex);
-      return Math.round((d / n) * 100) / 100;
-    });
-  }
-  const tables = [c.table1, c.table2, c.table3, c.table4];
-  return exs.map((ex, idx) => {
-    let s = 0;
-    for (let i = 0; i < n; i++) {
-      const e = (tables[i] || [])[idx];
-      s += calcExerciseDeduction(e) + calcExerciseSchwierigkeit(e, ex);
-    }
-    return Math.round((s / n) * 100) / 100;
-  });
-}
-
-// Ø-Punktabzug PRO ÜBUNG in EINEM Wettkampf (Summe der übungsweisen Abzüge ÷ Anzahl Übungen).
-// Für die Kennzeichnung „Ø −x/Übung" an Wettkampf-Karte und -Detail. Null, wenn nicht berechenbar.
-function compAvgDeductionPerExercise(program, c) {
-  const arr = compExerciseDeductions(program, c);
-  if (!arr.length) return null;
-  const sum = arr.reduce((a, b) => a + b, 0);
-  return Math.round((sum / arr.length) * 100) / 100;
 }
 
 // Abzugs-Verlauf-Balken: keine Datums-Labels unter jedem Balken (unlesbar) —
@@ -3000,245 +2847,6 @@ function CompMetricChart({ compList }) {
       )}
     </div>
   );
-}
-
-// „Höchste Abzüge" (nach Dieter Mautes Wettkampfstatistik): Ø-Punktabzug pro Übung
-// über alle Wettkämpfe (x 0,2 · ~ 0,5 · | 1,0 · ○ 2,0), absteigend — plus
-// Trainings-Erfolgsquote zum Vergleich, Abzugs-Serie und Schwierigkeits-Histogramm.
-// Platzhalter-Namen („Übung 12") werden über die Punktfolge hergeleitet; Einträge
-// ohne Nummer werden mit gleichnamigen MIT Nummer zusammengeführt (sonst taucht
-// dieselbe Übung doppelt auf).
-function calcDeductionRanking(programs, competitions, exercises, sessions) {
-  const isPlaceholder = (n) => /^übung\s*\d+$/i.test((n || '').trim());
-  const norm = (n) => (n || '').toLowerCase().replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim();
-  const programMap = new Map((programs || []).map(p => [p.id, p]));
-  const sigOf = (p) => (p.exercises || []).map(e => Number(e.points || 0).toFixed(2)).join(',');
-
-  // Herleitung: Programme mit identischer Punktfolge = dasselbe Programm →
-  // Platzhalter übernehmen den Namen derselben Position eines benannten Programms.
-  const derived = new Map();
-  (programs || []).forEach(p => {
-    const sig = sigOf(p);
-    (p.exercises || []).forEach((ex, idx) => {
-      const n = (ex.name || '').trim();
-      if (n && !isPlaceholder(n) && !derived.has(sig + '|' + idx)) derived.set(sig + '|' + idx, n);
-    });
-  });
-  const resolvedName = (ex, idx, sig) => {
-    const n = (ex.name || '').trim();
-    if (!n || isPlaceholder(n)) return derived.get(sig + '|' + idx) || (n || 'Übung');
-    return n;
-  };
-
-  // Pass 1: Name→Nummer, damit nummernlose Einträge zur Nummern-Gruppe finden.
-  const codeByName = new Map();
-  for (const comp of (competitions || [])) {
-    const program = programForCompetition(comp, programMap);
-    if (!program || !program.exercises) continue;
-    const sig = sigOf(program);
-    program.exercises.forEach((ex, idx) => {
-      const code = ex.code && String(ex.code).trim();
-      if (code) codeByName.set(norm(resolvedName(ex, idx, sig)), code.toLowerCase());
-    });
-  }
-
-  // Pass 2: Aggregation (Fehlerbild, Histogramm, Serie).
-  const acc = new Map();
-  for (const comp of (competitions || [])) {
-    const program = programForCompetition(comp, programMap);
-    if (!program || !program.exercises) continue;
-    const sig = sigOf(program);
-    const seen = new Set();
-    const dedThis = new Map();
-    // Bögen wie gewertet (siehe calcExerciseCompetitionStats): Gesamt = ein Bogen ÷ KG.
-    const kgN = Math.max(1, Math.min(4, Number(comp.kampfgerichte || 2)));
-    const gesamt = isEffectiveGesamt(comp);
-    const sheets = gesamt
-      ? [tableHasContent(comp.table1) ? comp.table1 : (tableHasContent(comp.table2) ? comp.table2 : comp.table1)]
-      : [comp.table1, comp.table2, comp.table3, comp.table4].slice(0, kgN);
-    program.exercises.forEach((ex, idx) => {
-      const name = resolvedName(ex, idx, sig);
-      const nk = norm(name);
-      if (!nk) return;
-      const code = ex.code && String(ex.code).trim().toLowerCase();
-      const key = code || codeByName.get(nk) || nk;
-      let s = acc.get(key);
-      if (!s) { s = { key, name, competitions: 0, cross: 0, wave: 0, bar: 0, circle: 0, schwPctHist: {}, series: [] }; acc.set(key, s); }
-      if (isPlaceholder(s.name) && !isPlaceholder(name)) s.name = name;
-      let ded = 0;
-      // Über die Kampfgerichte MITTELN, nicht summieren: alle KG bewerten dieselbe
-      // Kür, die Wellen-/Fehlerzahl ist der Mittelwert (sonst zählt alles pro KG doppelt).
-      const cells = sheets.map(t => (t || [])[idx]).filter(Boolean);
-      if (cells.length) {
-        let cx = 0, cw = 0, cb = 0, cc = 0;
-        cells.forEach(e => {
-          cx += Number(e.cross || 0); cw += Number(e.wave || 0);
-          cb += Number(e.bar || 0); cc += Number(e.circle || 0);
-          const pct = String(Number(e.schwPct || 0));
-          if (pct !== '0') s.schwPctHist[pct] = (s.schwPctHist[pct] || 0) + 1;
-        });
-        const d = gesamt ? kgN : cells.length;
-        cx /= d; cw /= d; cb /= d; cc /= d;
-        s.cross += cx; s.wave += cw; s.bar += cb; s.circle += cc;
-        ded += cx * 0.2 + cw * 0.5 + cb * 1.0 + cc * 2.0;
-      }
-      dedThis.set(key, (dedThis.get(key) || 0) + ded);
-      if (!seen.has(key)) { s.competitions += 1; seen.add(key); }
-    });
-    for (const [key, ded] of dedThis) acc.get(key).series.push({ name: comp.name || 'Wettkampf', date: comp.date || '', ded });
-  }
-
-  const exByKey = new Map();
-  (exercises || []).forEach(e => {
-    const code = e.uci_code && String(e.uci_code).trim().toLowerCase();
-    const key = code || norm(e.name);
-    if (key && !exByKey.has(key)) exByKey.set(key, e);
-  });
-  const bySessions = new Map();
-  (sessions || []).forEach(s => {
-    if (!s.exerciseId) return;
-    let r = bySessions.get(s.exerciseId);
-    if (!r) { r = { total: 0, success: 0 }; bySessions.set(s.exerciseId, r); }
-    (s.entries || []).forEach(x => { r.total += 1; if (x === 'success') r.success += 1; });
-  });
-  return [...acc.values()]
-    .filter(s => s.competitions > 0)
-    .map(s => {
-      s.series.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-      const ded = s.cross * 0.2 + s.wave * 0.5 + s.bar * 1.0 + s.circle * 2.0;
-      const ex = exByKey.get(s.key);
-      const tr = ex ? bySessions.get(ex.id) : null;
-      return { ...s, avgDeduction: ded / s.competitions,
-               trainingRate: tr && tr.total > 0 ? Math.round(tr.success / tr.total * 100) : null };
-    })
-    .filter(s => s.avgDeduction > 0)
-    .sort((a, b) => b.avgDeduction - a.avgDeduction);
-}
-
-// Wettkampf-Statistik pro Übung — summiert x/~/|/○ über alle Wettkämpfe in beiden KGs
-function calcExerciseCompetitionStats(exercise, programs, competitions) {
-  const stats = {
-    cross: 0, wave: 0, bar: 0, circle: 0,
-    schwPctSum: 0,                     // Summe Schwierigkeits-Abwertung in % über alle Stellungen
-    schwPts: 0,                        // Abwertung in PUNKTEN — vom anerkannten Wert (taktische
-                                       // Aufwertung), je Wettkampf über die KG gemittelt.
-                                       // Prozente allein reichen nicht: 50 % sind je nach
-                                       // Aufwertung ein anderer Punktbetrag.
-    schwPctNonZero: 0,                 // Anzahl Stellungen mit %-Abwertung > 0
-    schwPctHist: {},                   // { '10': 2, '50': 1, '100': 3, ... } — Häufigkeit pro %-Stufe
-    taktSum: 0,                        // Summe anerkannte taktische Punktzahl
-    taktCount: 0,                      // Anzahl Stellungen mit taktischer Aufwertung
-    taktHist: {},                      // { '3.7': 2, '3.5': 1, ... } — Häufigkeit pro Punkt-Wert
-    count: 0, wettkaempfe: 0
-  };
-  if (!exercise || !competitions || competitions.length === 0) return stats;
-  const programMap = new Map((programs || []).map(p => [p.id, p]));
-  const matches = (ex) => {
-    if (exercise.uci_code && ex.code) return exercise.uci_code === ex.code;
-    return (ex.name || '').trim().toLowerCase() === (exercise.name || '').trim().toLowerCase()
-      && Number(ex.points || 0) === Number(exercise.points || 0);
-  };
-  for (const comp of competitions) {
-    // Auch importierte/gescannte Wettkämpfe (Übungen am Wettkampf selbst).
-    const program = programForCompetition(comp, programMap);
-    if (!program || !program.exercises) continue;
-    // Bögen wie gewertet: im Gesamt-Modus EIN Bogen für alle KG (Zeichen ÷ Anzahl KG),
-    // sonst je gewertetem KG einer — vorher fest KG 1 + 2, wodurch 1-KG-Wertungen
-    // (leerer zweiter Bogen) nur halb zählten.
-    const kgN = Math.max(1, Math.min(4, Number(comp.kampfgerichte || 2)));
-    const gesamt = isEffectiveGesamt(comp);
-    const sheets = gesamt
-      ? [tableHasContent(comp.table1) ? comp.table1 : (tableHasContent(comp.table2) ? comp.table2 : comp.table1)]
-      : [comp.table1, comp.table2, comp.table3, comp.table4].slice(0, kgN);
-    let foundInThisComp = false;
-    program.exercises.forEach((ex, idx) => {
-      if (!matches(ex)) return;
-      foundInThisComp = true;
-      // Fehlerzeichen über die Kampfgerichte MITTELN (nicht summieren) — alle KG
-      // bewerten dieselbe Kür; Histogramme/Zähler bleiben pro KG-Eintrag.
-      const cells = sheets.map(t => (t || [])[idx]).filter(Boolean);
-      if (cells.length) {
-        let cx = 0, cw = 0, cb = 0, cc = 0, cs = 0;
-        cells.forEach(e => {
-          cx += Number(e.cross || 0);
-          cw += Number(e.wave || 0);
-          cb += Number(e.bar || 0);
-          cc += Number(e.circle || 0);
-          const pct = Number(e.schwPct || 0);
-          stats.schwPctSum += pct;
-          cs += calcExerciseSchwierigkeit(e, ex);
-          if (pct > 0) {
-            stats.schwPctNonZero += 1;
-            const key = String(pct);
-            stats.schwPctHist[key] = (stats.schwPctHist[key] || 0) + 1;
-          }
-          const takt = Number(e.taktischePunkte || 0);
-          if (takt > 0) {
-            stats.taktSum += takt;
-            stats.taktCount += 1;
-            const tk = takt.toFixed(1);
-            stats.taktHist[tk] = (stats.taktHist[tk] || 0) + 1;
-          }
-          stats.count += 1;
-        });
-        const d = gesamt ? kgN : cells.length;
-        stats.cross += cx / d;
-        stats.wave += cw / d;
-        stats.bar += cb / d;
-        stats.circle += cc / d;
-        stats.schwPts += cs / d;
-      }
-    });
-    if (foundInThisComp) stats.wettkaempfe += 1;
-  }
-  return stats;
-}
-
-// Je Wettkampf, in dem die Übung vorkommt, eine Zeile mit den Zeichen — für die
-// Liste „Pro Wettkampf" und das Kennzahl-Diagramm im Übungs-Detail. Bögen wie
-// gewertet (1–4 KG bzw. Gesamt-Modus): `sum*` = alle Zeichen der Bögen, `avg` = je
-// KG gemittelt wie im Endergebnis. k1*/k2* bleiben für Altstellen erhalten.
-function exerciseCompRows(exercise, programs, comps) {
-  const programMap = new Map((programs || []).map(p => [p.id, p]));
-  const matches = (ex) => {
-    if (exercise.uci_code && ex.code) return exercise.uci_code === ex.code;
-    return (ex.name || '').trim().toLowerCase() === (exercise.name || '').trim().toLowerCase()
-      && Number(ex.points || 0) === Number(exercise.points || 0);
-  };
-  const result = [];
-  for (const comp of (comps || [])) {
-    const program = programForCompetition(comp, programMap);
-    if (!program || !program.exercises) continue;
-    const kgN = Math.max(1, Math.min(4, Number(comp.kampfgerichte || 2)));
-    const gesamt = isEffectiveGesamt(comp);
-    const sheets = gesamt
-      ? [tableHasContent(comp.table1) ? comp.table1 : (tableHasContent(comp.table2) ? comp.table2 : comp.table1)]
-      : [comp.table1, comp.table2, comp.table3, comp.table4].slice(0, kgN);
-    program.exercises.forEach((ex, idx) => {
-      if (!matches(ex)) return;
-      const cells = sheets.map(t => (t || [])[idx]).filter(Boolean);
-      const d = gesamt ? kgN : Math.max(1, cells.length);
-      const sum = (f) => cells.reduce((s, e) => s + Number(e[f] || 0), 0);
-      const e1 = (comp.table1 || [])[idx] || {};
-      const e2 = (comp.table2 || [])[idx] || {};
-      result.push({
-        competition: comp,
-        k1cross: Number(e1.cross || 0), k1wave: Number(e1.wave || 0), k1bar: Number(e1.bar || 0), k1circle: Number(e1.circle || 0),
-        k2cross: Number(e2.cross || 0), k2wave: Number(e2.wave || 0), k2bar: Number(e2.bar || 0), k2circle: Number(e2.circle || 0),
-        k1schwPct: Number(e1.schwPct || 0), k2schwPct: Number(e2.schwPct || 0),
-        k1takt: Number(e1.taktischePunkte || 0), k2takt: Number(e2.taktischePunkte || 0),
-        sumCross: sum('cross'), sumWave: sum('wave'), sumBar: sum('bar'), sumCircle: sum('circle'),
-        maxSchwPct: Math.max(0, ...cells.map(e => Number(e.schwPct || 0))),
-        maxTakt: Math.max(0, ...cells.map(e => Number(e.taktischePunkte || 0))),
-        avg: {
-          cross: sum('cross') / d, wave: sum('wave') / d, bar: sum('bar') / d, circle: sum('circle') / d,
-          schwPct: sum('schwPct') / d,
-        },
-      });
-    });
-  }
-  result.sort((a, b) => (b.competition.date || '').localeCompare(a.competition.date || ''));
-  return result;
 }
 
 // =============================================================
@@ -4196,13 +3804,7 @@ function coachExerciseStats(exercises, sessions) {
     total_sessions: sessions.length,
     competitions: (appData?.competitions || []).map(c => {
       const program = programForCompetition(c, programMap);
-      let erreicht = null, abzug = null;
-      if (program) {
-        erreicht = compFinalScore(program, c);
-        abzug = compTotalDeduction(program, c);
-      } else if (c.pdf_ref && c.pdf_ref.endergebnis != null) {
-        erreicht = Number(c.pdf_ref.endergebnis);
-      }
+      const erreicht = compFinalScore(program, c), abzug = compTotalDeduction(program, c);
       return {
         id: c.id, name: c.name, date: c.date, athlete_id: c.athlete_id,
         program_id: c.program_id, location: c.location, host: c.host,
@@ -8700,21 +8302,12 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
     const programMap = new Map((data.programs || []).map(p => [p.id, p]));
     const withResult = comps.map(c => {
       const program = programForCompetition(c, programMap);
-      if (!program) {
-        // „Nur Endergebnis"-Wettkampf (kein Programm) → Endergebnis aus pdf_ref; kein Abzug.
-        const ref = c.pdf_ref || null;
-        const ef = (ref && ref.endergebnis != null) ? Number(ref.endergebnis) : null;
-        return ef != null ? { competition: c, final: ef, ded: null } : null;
-      }
-      const final = compFinalScore(program, c);
-      // Abzug wie er ins Endergebnis eingeht — identische Berechnung wie in WettkampfView
-      const ded = compTotalDeduction(program, c);
-      return { competition: c, final, ded };
-    }).filter(Boolean);
-    const sorted = withResult.slice().filter(x => x.final != null).sort((a, b) => b.final - a.final);
+      return { competition: c, final: compFinalScore(program, c), ded: compTotalDeduction(program, c) };
+    }).filter(x => x.final != null);
+    const sorted = withResult.slice().sort((a, b) => b.final - a.final);
     const byDate = withResult.slice().sort((a, b) => (b.competition.date || '').localeCompare(a.competition.date || ''));
-    // Geringster Abzug = niedrigster Wert → bestes Performance-Indiz (nur Comps mit Abzug)
-    const withDed = withResult.filter(x => x.ded != null);
+    // Geringster Abzug = niedrigster Wert → bestes Performance-Indiz. 0 heißt „nicht erfasst", wie am iPhone.
+    const withDed = withResult.filter(x => x.ded > 0);
     const minDed = withDed.length > 0
       ? withDed.reduce((a, b) => b.ded < a.ded ? b : a)
       : null;
@@ -9336,15 +8929,8 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
   const points = useMemo(() => {
     const programMap = new Map(programs.map(p => [p.id, p]));
     return competitions
-      .map(c => {
-        const program = programForCompetition(c, programMap);
-        if (!program) return null;
-        const t1 = calcTableResult(program, c.table1, c.t1_schwierigkeit);
-        const t2 = calcTableResult(program, c.table2, c.t2_schwierigkeit);
-        const final = compFinalScore(program, c);
-        return { date: c.date, name: c.name, final, id: c.id };
-      })
-      .filter(Boolean)
+      .map(c => ({ date: c.date, name: c.name, id: c.id, final: compFinalScore(programForCompetition(c, programMap), c) }))
+      .filter(p => p.final != null)
       .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   }, [competitions, programs]);
 
@@ -10581,10 +10167,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     // Programme, die in den Wertungen vorkommen (für den Programm-Filter)
     const runPrograms = [];
     { const seen = new Set(); for (const c of baseRuns) { const pid = c.program_id; if (pid && !seen.has(pid)) { seen.add(pid); runPrograms.push({ id: pid, name: (programMap.get(pid) && programMap.get(pid).name) || 'Training' }); } } }
-    const dedOf = (c) => {
-      const p = programForCompetition(c, programMap); if (!p) return 0;
-      return compTotalDeduction(p, c) || 0;
-    };
+    const dedOf = (c) => compTotalDeduction(programForCompetition(c, programMap), c);
     const aufOf = (c) => { const p = programForCompetition(c, programMap); return p ? (p.exercises || []).reduce((s, e) => s + Number(e.points || 0), 0) : 0; };
     // Jahre, die in den Wertungen vorkommen (für den Zeitraum-Filter)
     const runYears = Array.from(new Set(baseRuns.map(c => (c.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
@@ -10599,7 +10182,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     const rangeSet = (p) => p[0] != null || p[1] != null;
     if (rangeSet(runErg)) runs = runs.filter(c => { const v = compFinalScore(programForCompetition(c, programMap), c); return v != null && inRange(v, runErg); });
     if (rangeSet(runAuf)) runs = runs.filter(c => inRange(aufOf(c), runAuf));
-    if (rangeSet(runAbz)) runs = runs.filter(c => inRange(dedOf(c), runAbz));
+    if (rangeSet(runAbz)) runs = runs.filter(c => { const v = dedOf(c); return v != null && inRange(v, runAbz); });
     const filtersActive = !!(runProgramFilter || runRange) || rangeSet(runErg) || rangeSet(runAuf) || rangeSet(runAbz);
     const selCls = 'text-[13px] font-medium rounded-full bg-slate-100 text-slate-900 pl-3 pr-2 py-1.5 border-0';
     const resetRunFilters = () => { setRunProgramFilter(''); setRunRange(''); setRunErg([null, null]); setRunAuf([null, null]); setRunAbz([null, null]); };
@@ -19031,21 +18614,19 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   const statDeds = (data.competitions || [])
     .filter(c => (c.kind || 'wettkampf') !== 'training' && inStatRange(c.date))
     .map(c => compTotalDeduction(programForCompetition(c, statPrograms), c))
-    .filter(v => v != null);
+    .filter(v => v > 0);   // 0 heißt „nicht erfasst", wie am iPhone
   const statSessions = (data.sessions || []).filter(s => inStatRange(s.date));
   const statStreak = trainingWeekStreak(data.sessions || []);
   const statFmt = (v) => v != null ? v.toFixed(2) : '—';
   const statHasData = statWk.length || statTr.length || statSessions.length;
 
-  // Wettkämpfe im Zeitraum (mit Programm) — Grundlage für beide Verlaufs-Kurven.
+  // Wettkämpfe im Zeitraum — Grundlage für beide Verlaufs-Kurven.
   const statCompsWk = (data.competitions || [])
-    .filter(c => (c.kind || 'wettkampf') !== 'training' && inStatRange(c.date) && programForCompetition(c, statPrograms));
+    .filter(c => (c.kind || 'wettkampf') !== 'training' && inStatRange(c.date));
   // Abzug je Wettkampf über die Zeit (Mittel der Kampfgerichte) — wie nativ „Verlauf · Abzug".
   const statDedSeries = statCompsWk
-    .map(c => {
-      const p = programForCompetition(c, statPrograms);
-      return { date: c.date || '', name: c.name || '', ded: compTotalDeduction(p, c) || 0 };
-    })
+    .map(c => ({ date: c.date || '', name: c.name || '', ded: compTotalDeduction(programForCompetition(c, statPrograms), c) }))
+    .filter(x => x.ded > 0)
     .sort((a, b) => a.date.localeCompare(b.date));
   // Ø Abzug je Übung (Wettkampf, im Zeitraum) — sortiert die Übungsliste.
   const statDedByKey = (() => {
@@ -19136,7 +18717,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
         ) : null}
 
         {/* VERLAUF — Ergebnis oder Abzug über die Zeit (Parität zu iOS „Verlauf") */}
-        {(statCompsWk.length >= 2) && (
+        {(statWk.length >= 2) && (
           <section className="space-y-2 pt-1">
             <div className="text-[12px] uppercase tracking-wide text-slate-400 font-medium px-1">{t('common.history')}</div>
             <SegmentedControl value={statVerlauf} onChange={setStatVerlauf}
@@ -23729,10 +23310,9 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
   const enriched = competitions.map(c => {
     const ref = c.pdf_ref || null;
     const program = programForCompetition(c, programMap);
-    const final = program ? compFinalScore(program, c)
-      : (ref && ref.endergebnis != null ? Number(ref.endergebnis) : null);
-    const ded = program ? compTotalDeduction(program, c)
-      : (ref && ref.kg1_gesamt != null && ref.kg2_gesamt != null
+    const final = compFinalScore(program, c);
+    const ded = compTotalDeduction(program, c)
+      ?? (ref && ref.kg1_gesamt != null && ref.kg2_gesamt != null
         ? Math.round(((Number(ref.kg1_gesamt) + Number(ref.kg2_gesamt)) / 2) * 100) / 100 : null);
     // Ø-Abzug pro Übung (KG-gemittelt) für die Kennzeichnung an der Karte.
     const avgDedEx = program ? compAvgDeductionPerExercise(program, c) : null;
@@ -23746,7 +23326,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
     if (withFinal.length === 0) return { best: null, avg: null, minDed: null, last: sorted[0] || null };
     const best = withFinal.reduce((a, b) => b.final > a.final ? b : a);
     const avg = withFinal.reduce((s, x) => s + x.final, 0) / withFinal.length;
-    const withDed = withFinal.filter(x => x.ded !== null);
+    const withDed = withFinal.filter(x => x.ded > 0);   // 0 heißt „nicht erfasst"
     const minDed = withDed.length > 0
       ? withDed.reduce((a, b) => b.ded < a.ded ? b : a)
       : null;
@@ -24309,7 +23889,7 @@ async function parsePdfFully(file) {
 // =============================================================
 // VALIDIERUNG gegen PDF-Soll
 // =============================================================
-function ValidationCheck({ pdfRef, t1, t2 }) {
+function ValidationCheck({ pdfRef, t1, t2, ende }) {
   const { t } = useI18n();
   const TOL = 0.01; // Toleranz wegen Rundungen
   const has = (v) => typeof v === 'number' && !isNaN(v);
@@ -24317,11 +23897,10 @@ function ValidationCheck({ pdfRef, t1, t2 }) {
 
   // 1) ERGEBNIS-VERGLEICH je Kampfgericht: laut Bogen (ausgefahrene Punkte)
   //    vs. aktuell berechnet (aus den übernommenen/eingetippten Abzügen).
-  const endIst = Math.round(((t1.ergebnis + t2.ergebnis) / 2) * 100) / 100;
   const resultRows = [
     { label: 'Kampfgericht 1', ist: t1.ergebnis, soll: pdfRef.kg1_ausgefahren },
     { label: 'Kampfgericht 2', ist: t2.ergebnis, soll: pdfRef.kg2_ausgefahren },
-    { label: 'Endergebnis (Ø)', ist: endIst, soll: pdfRef.endergebnis, strong: true },
+    { label: 'Endergebnis (Ø)', ist: ende, soll: pdfRef.endergebnis, strong: true },
   ].filter(r => has(r.soll));
 
   // 2) KLARTEXT-HINWEISE: woher die Abweichung kommt (Ausführung vs.
@@ -24344,7 +23923,7 @@ function ValidationCheck({ pdfRef, t1, t2 }) {
   addHints(1, t1, pdfRef.kg1_ausfuehrung, pdfRef.kg1_schwierigkeit);
   addHints(2, t2, pdfRef.kg2_ausfuehrung, pdfRef.kg2_schwierigkeit);
 
-  const endMismatch = has(pdfRef.endergebnis) && Math.abs(endIst - pdfRef.endergebnis) > TOL;
+  const endMismatch = has(pdfRef.endergebnis) && Math.abs(ende - pdfRef.endergebnis) > TOL;
   const allOk = hints.length === 0 && !endMismatch && resultRows.length > 0;
 
   if (resultRows.length === 0 && hints.length === 0) return null;
@@ -24820,7 +24399,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
             {edgeLabel(sl.kind, (program.exercises || []).length)}
           </div>
           <MarkLine groups={(abzugGesamt ? [table1] : [table1, table2, table3, table4].slice(0, N2))
-            .map(t => entryMarks((t || [])[row], null, N2))} />
+            .map(t => entryMarks((t || [])[row], null))} />
         </div>
         <span className={'text-xs font-semibold tabular-nums shrink-0 pt-0.5 ' + (any ? 'text-[#FF9500]' : 'text-slate-300 dark:text-slate-600')}>
           {any ? parts.map(v => '−' + v.toFixed(1)).join(' / ') : '—'}
@@ -25725,7 +25304,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
 
           {/* Validierungs-Check gegen PDF-Soll (nur pro-KG) */}
           {pdfRef && t1 && t2 && !abzugGesamt && (
-            <ValidationCheck pdfRef={pdfRef} t1={t1} t2={t2} />
+            <ValidationCheck pdfRef={pdfRef} t1={t1} t2={t2} ende={finalScore} />
           )}
 
           {/* Abzüge erfassen — Vollbild-Dart-Scorer (wie native iOS) */}
@@ -25756,7 +25335,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                     </div>
                     {/* Welche Zeichen dahinterstecken — ohne die Übung öffnen zu müssen. */}
                     <MarkLine groups={(abzugGesamt ? [table1] : allTables.slice(0, N))
-                      .map(t => entryMarks((t || [])[idx], ex, N))} />
+                      .map(t => entryMarks((t || [])[idx], ex))} />
                   </div>
                   <span className={'text-xs font-semibold tabular-nums shrink-0 pt-0.5 ' + (any ? 'text-[#FF9500]' : 'text-slate-300 dark:text-slate-600')}>
                     {/* Zwei Stellen, sobald Schwierigkeits-% dabei ist (0.97 nicht als 1.0). */}
@@ -25771,7 +25350,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
 
           {/* Zeichen-Übersicht über alle aktiven Kampfgerichte. */}
           <MarkSummary tables={abzugGesamt ? [table1] : allTables.slice(0, N)}
-                       program={program} kampfgerichte={N} gesamt={abzugGesamt} />
+                       program={program} gesamt={abzugGesamt} />
 
           {/* Vollbild-Dart-Scorer (wie native iOS) */}
           {scoring && (
@@ -25814,19 +25393,12 @@ function MarkMini({ kind, active, size = 18, stroke = 2.4, color }) {
 
 // Fehlerzeichen EINER Position (Übung oder Randabzug) — Basis für die Zeile unter
 // dem Übungsnamen und, aufsummiert, für die Übersicht darunter.
-function entryMarks(e, ex, kampfgerichte = 2) {
+function entryMarks(e, ex) {
   const t = { cross: 0, wave: 0, bar: 0, circle: 0, schw10: 0, schw50: 0, schw100: 0, takt: 0 };
   if (!e) return t;
   t.cross = Number(e.cross || 0); t.wave = Number(e.wave || 0);
   t.bar = Number(e.bar || 0); t.circle = Number(e.circle || 0);
-  // Schwierigkeits-Abwertungen: gespeicherte Einzelwerte bevorzugen, sonst schwPct zerlegen.
-  let hits = (e.schwHits || []).map(Number).filter(h => h > 0);
-  if (!hits.length) {
-    let rem = Math.round(Number(e.schwPct || 0));
-    const limit = Math.max(1, Math.min(4, Number(kampfgerichte || 2)));
-    for (const v of [100, 50, 10]) while (rem >= v && hits.length < limit) { hits.push(v); rem -= v; }
-  }
-  hits.forEach(h => { if (h === 10) t.schw10++; else if (h === 50) t.schw50++; else if (h === 100) t.schw100++; });
+  schwStufen(e).forEach(h => { if (h === 10) t.schw10++; else if (h === 50) t.schw50++; else if (h === 100) t.schw100++; });
   const th = (e.taktHits || []).map(Number).filter(v => v > 0);
   if (th.length) t.takt = th.length;
   else if (Number(e.taktischePunkte || 0) > Number(ex?.points || 0) + 0.001) t.takt = 1;
@@ -25878,12 +25450,12 @@ function MarkLine({ groups }) {
 
 // Zeichen-Übersicht: Gesamtzahl der getippten Fehlerzeichen je Kampfgericht —
 // zum schnellen Abgleich mit dem Papier-Bogen, damit Vertipper sofort auffallen.
-function MarkSummary({ tables, program, kampfgerichte, gesamt }) {
+function MarkSummary({ tables, program, gesamt }) {
   const { t } = useI18n();
   const totals = (tables || []).map(t => {
     const s = { cross: 0, wave: 0, bar: 0, circle: 0, schw10: 0, schw50: 0, schw100: 0, takt: 0 };
     (t || []).forEach((e, i) => {
-      const m = entryMarks(e, (program?.exercises || [])[i], kampfgerichte);
+      const m = entryMarks(e, (program?.exercises || [])[i]);
       Object.keys(s).forEach(k => { s[k] += m[k]; });
     });
     return s;
@@ -26369,15 +25941,8 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
   const compRows = useMemo(() => {
     const programMap = new Map(programs.map(p => [p.id, p]));
     return competitions
-      .map(c => {
-        const program = programForCompetition(c, programMap);
-        if (!program) return null;
-        const t1 = calcTableResult(program, c.table1, c.t1_schwierigkeit);
-        const t2 = calcTableResult(program, c.table2, c.t2_schwierigkeit);
-        const final = compFinalScore(program, c);
-        return { c, final };
-      })
-      .filter(Boolean)
+      .map(c => ({ c, final: compFinalScore(programForCompetition(c, programMap), c) }))
+      .filter(x => x.final != null)
       .sort((a, b) => (b.c.date || '').localeCompare(a.c.date || ''));
   }, [competitions, programs]);
 
@@ -28900,9 +28465,14 @@ function ExportWettkampf({ data, defaultName = '' }) {
     const r0 = ['Name', '', 'Kampfg.'];
     const r1 = ['', '', 'Anz.'];
     const r2 = ['ArtCyc Coach' + (ath ? ' · ' + ath.name : ''), t('common.ptsShort'), 'i.P.'];
-    selected.forEach(c => {
-      [1, 2].forEach(tn => {
-        r0.push('', c.name + ' (KG' + tn + ')', '', '', '', '', '', '', '');
+    // Je zählendem Bogen ein Block, mindestens zwei je Wettkampf. „Gesamt" füllt nur den ersten.
+    const bloecke = selected.map(c => {
+      const b = zaehlendeBoegen(c);
+      return b[0].kg === null ? [b[0], null] : b;
+    });
+    selected.forEach((c, ci) => {
+      bloecke[ci].forEach((b, i) => {
+        r0.push('', c.name + (b && b.kg === null && kgZahl(c) > 1 ? ' (alle KG)' : ' (KG' + (i + 1) + ')'), '', '', '', '', '', '', '');
         r1.push('', c.date || '', '', '', '', '', '', '', '');
         r2.push('x', '~', '|', '○', '', '', '', '', '');
       });
@@ -28918,10 +28488,9 @@ function ExportWettkampf({ data, defaultName = '' }) {
       const row = [(u.nr ? u.nr + '. ' : '') + (u.name || ''), Number(u.points || 0).toFixed(1), ''];
       selected.forEach((c, ci) => {
         const inProg = compMeta[ci].get(uk);
-        [1, 2].forEach(tNum => {
+        bloecke[ci].forEach(b => {
           if (!inProg) { row.push(0, '', '', '', '', '', '', '', ''); return; }
-          const tableEntries = (tNum === 1 ? c.table1 : c.table2) || [];
-          const e = tableEntries[inProg._idx] || { cross: 0, wave: 0, bar: 0, circle: 0 };
+          const e = (b && zeileZu(b, inProg._idx)) || {};
           row.push(1, e.cross || '', e.wave || '', e.bar || '', e.circle || '', '', '', '', '');
         });
       });
@@ -28933,29 +28502,28 @@ function ExportWettkampf({ data, defaultName = '' }) {
     const fAusf = ['Abzug Ausführung', '', ''];
     const fGes = ['Gesamtabzug', '', ''];
     const fEnd = ['Ergebnis je KG', '', ''];
-    selected.forEach(c => {
+    selected.forEach((c, ci) => {
       const pr = progFor(c);
       const tp = exercisesFor(c).reduce((s, e) => s + Number(e.points || 0), 0);
-      [1, 2].forEach(tNum => {
-        // Nur 1 Kampfgericht gewertet: zweite Spalte leer statt „voller Punktzahl".
-        if (tNum > Math.max(1, Number(c.kampfgerichte || 2))) {
+      bloecke[ci].forEach(b => {
+        // Kein eigener Bogen: Spalte leer statt „voller Punktzahl".
+        if (!b || nurEndergebnis(c)) {
           [fAuf, fSchw, fAusf, fGes, fEnd].forEach(row => row.push('', '', '', '', '', '', '', '', ''));
           return;
         }
-        const r = calcTableResult(pr, tNum === 1 ? c.table1 : c.table2, tNum === 1 ? c.t1_schwierigkeit : c.t2_schwierigkeit);
+        const r = calcTableResult(pr, b.zeilen, b.pauschal);
         fAuf.push(tp.toFixed(2), '', '', '', '', '', '', '', '');
         fSchw.push(r.abzugSchwierigkeit.toFixed(2), '', '', '', '', '', '', '', '');
         fAusf.push(r.abzugAusfuehrung.toFixed(2), '', '', '', '', '', '', '', '');
         fGes.push(r.abzugGesamt.toFixed(2), '', '', '', '', '', '', '', '');
-        fEnd.push(r.ergebnis.toFixed(2), '', '', '', '', '', '', '', '');
+        fEnd.push((b.kg === null ? compFinalScore(pr, c) : r.ergebnis).toFixed(2), '', '', '', '', '', '', '', '');
       });
     });
     // Wie überall: Endergebnis nach KG-Anzahl und Modus (nicht fest Ø KG1+KG2).
     const fFinal = ['Endergebnis', '', ''];
-    selected.forEach(c => {
-      const pr = progFor(c);
-      fFinal.push((compFinalScore(pr, c) || 0).toFixed(2), '', '', '', '', '', '', '', '');
-      fFinal.push('', '', '', '', '', '', '', '', '');
+    selected.forEach((c, ci) => {
+      fFinal.push((compFinalScore(progFor(c), c) || 0).toFixed(2), '', '', '', '', '', '', '', '');
+      bloecke[ci].slice(1).forEach(() => fFinal.push('', '', '', '', '', '', '', '', ''));
     });
     rows.push([], fAuf, fSchw, fAusf, fGes, fEnd, fFinal);
     return rows;
@@ -29274,16 +28842,14 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
   const dec = lang === 'en' ? '.' : ',';
   const num = (v, d = 2) => (v == null || Number.isNaN(Number(v)) ? '' : Number(v).toFixed(d).replace('.', dec));
   const exercises = program.exercises || [];
-  const gesamt = isEffectiveGesamt(c);
-  const kgCount = Math.max(1, Math.min(4, Number(c.kampfgerichte || 2)));
-  const pages = gesamt ? 1 : kgCount;
-  const tables = [c.table1 || [], c.table2 || [], c.table3 || [], c.table4 || []];
-  const schw = [c.t1_schwierigkeit, c.t2_schwierigkeit, 0, 0];
-  // Gesamt-Modus: die Eingaben liegen in table1 (oder dem einen befüllten KG).
-  const gesamtTbl = tableHasContent(c.table1) ? tables[0] : (tableHasContent(c.table2) ? tables[1] : tables[0]);
-  const entriesOf = (i) => (gesamt ? gesamtTbl : tables[i]);
-  const results = Array.from({ length: pages }, (_, i) => calcTableResult(program, entriesOf(i), schw[i]));
+  const boegen = zaehlendeBoegen(c);
+  const gesamt = boegen[0].kg === null;
+  const kgCount = kgZahl(c);
+  const pages = boegen.length;
+  const results = boegen.map(b => calcTableResult(program, b.zeilen, b.pauschal));
   const final = compFinalScore(program, c);
+  // Nur das Endergebnis ist bekannt: die Abzugsfelder bleiben leer statt „0,00".
+  const abzug = (v) => (nurEndergebnis(c) ? '' : num(v));
   const rowCount = Math.max(30, exercises.length);
   const fullDate = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : (iso || ''); };
   const today = fullDate(heuteISO());
@@ -29296,7 +28862,7 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
     if (!x || x.id === c.id || x.athlete_id !== c.athlete_id) continue;
     if ((x.kind || 'wettkampf') === 'training' || !x.date || !c.date || x.date >= c.date) continue;
     const prog = programForCompetition(x, progMap);
-    const s = prog ? compFinalScore(prog, x) : (x.pdf_ref && x.pdf_ref.endergebnis != null ? Number(x.pdf_ref.endergebnis) : null);
+    const s = compFinalScore(prog, x);
     if (s != null && (!best || s > best.score)) best = { score: s, date: x.date };
   }
 
@@ -29334,7 +28900,7 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
   }, []);
 
   const renderPage = (pi) => {
-    const entries = entriesOf(pi);
+    const entries = boegen[pi].zeilen;
     const r = results[pi];
     const pre = edgeRowOf(entries, 'pre');
     const post = edgeRowOf(entries, 'post');
@@ -29350,7 +28916,7 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
       [t('pdf.form.diffPoints'), num(r.aufgestellt), true],
       [t('pdf.form.tacticalPoints'), num(r.taktBonus), false],
       [t('pdf.form.totalPoints'), num(r.anerkannt), true],
-      [t('pdf.form.minusTotalDed'), num(gesamt ? r.abzugGesamt / kgCount : r.abzugGesamt), false],
+      [t('pdf.form.minusTotalDed'), abzug(gesamt ? r.abzugGesamt / kgCount : r.abzugGesamt), false],
       [t('pdf.form.result'), num(gesamt ? final : r.ergebnis), true],
     ];
     if (!gesamt) for (let k = 0; k < kgCount; k++) if (k !== pi) mid.push([t('pdf.form.resultJury', { n: k + 1 }), num(results[k].ergebnis), false]);
@@ -29361,10 +28927,10 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
     mid.push([t('pdf.form.jurySum', { list: juryList }), gesamt ? '' : num(sumAll), true]);
     // Rechts: Abzüge mit Strichliste
     const tally = [['X', counts.x, 0.2], ['~', counts.w, 0.5], ['|', counts.b, 1.0], ['O', counts.o, 2.0]];
-    const right = [['', t('pdf.form.dedDifficulty'), num(r.abzugSchwierigkeit), false]];
+    const right = [['', t('pdf.form.dedDifficulty'), abzug(r.abzugSchwierigkeit), false]];
     for (const [sym, cnt, f] of tally) right.push([cnt > 0 ? num(cnt, 0) : '', `${sym} x ${num(f, 1)} =`, cnt > 0 ? num(cnt * f) : '', false]);
-    right.push(['', t('pdf.form.dedExecution'), num(r.abzugAusfuehrung), false]);
-    right.push(['', t('pdf.form.dedTotal'), num(r.abzugGesamt), true]);
+    right.push(['', t('pdf.form.dedExecution'), abzug(r.abzugAusfuehrung), false]);
+    right.push(['', t('pdf.form.dedTotal'), abzug(r.abzugGesamt), true]);
     while (right.length < footRows - 1) right.push(['', '', '', false]);
     right.push(['', t('pdf.form.juryDiv', { n: kgCount }), final != null ? num(final) : '', true]);
     const mark = [scopeLabel, gesamt ? '' : t('pdf.form.jury', { n: pi + 1 })].filter(Boolean).join(' · ');
@@ -29510,21 +29076,18 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
   const ref = competition.pdf_ref || null;
   const effProgram = programForCompetition(competition, new Map(programs.map(p => [p.id, p])));
 
-  // Kampfgerichte wie gewertet: Anzahl 1–4 und Modus. Im Gesamt-Modus gibt es nur
-  // EINEN Bogen (den befüllten), sonst je KG einen — vorher fest KG 1 + KG 2.
-  const kgN = Math.max(1, Math.min(4, Number(competition.kampfgerichte || 2)));
-  const gesamt = isEffectiveGesamt(competition);
-  const kgTables = [competition.table1, competition.table2, competition.table3, competition.table4];
-  const kgSchw = [competition.t1_schwierigkeit, competition.t2_schwierigkeit, 0, 0];
-  const gesamtIdx = tableHasContent(competition.table1) ? 0 : (tableHasContent(competition.table2) ? 1 : 0);
-  const kgRes = effProgram ? kgTables.map((tb, i) => calcTableResult(effProgram, tb, kgSchw[i])) : [];
+  // Die Bögen, wie sie gewertet werden: bei „Gesamt" einer, sonst je Kampfgericht einer.
+  const kgN = kgZahl(competition);
+  const boegen = zaehlendeBoegen(competition);
+  const gesamt = boegen[0].kg === null;
+  const kgRes = effProgram ? boegen.map(b => calcTableResult(effProgram, b.zeilen, b.pauschal)) : [];
   const t1 = kgRes[0] || null;
-  const finalScore = effProgram
-    ? compFinalScore(effProgram, competition)
-    : (ref && ref.endergebnis != null ? Number(ref.endergebnis) : null);
-  const sheetIdx = gesamt ? gesamtIdx : Math.min(activeTable, kgN) - 1;
-  const entries = kgTables[sheetIdx] || [];
-  const result = kgRes[sheetIdx] || null;
+  const finalScore = compFinalScore(effProgram, competition);
+  // Nur das Endergebnis ist bekannt: dann gibt es keine Abzüge zu zeigen, auch keine Nullen.
+  const nurEnde = nurEndergebnis(competition);
+  const sheetIdx = gesamt ? 0 : Math.min(activeTable, kgN) - 1;
+  const entries = boegen[sheetIdx].zeilen;
+  const result = (!nurEnde && kgRes[sheetIdx]) || null;
   const KG_COLORS = ['sky', 'emerald', 'violet', 'amber'];
 
   return (
@@ -29617,16 +29180,16 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
             color="violet"
             size="large"
           />
-          {gesamt ? (
+          {nurEnde ? null : gesamt ? (
             // Ein Bogen für alle Kampfgerichte: Abzug gesamt, im Ergebnis ÷ Anzahl KG.
             <StatCard
               icon={BarChart3}
               label={kgN > 1 ? 'Gesamt-Abzug' : 'Abzug'}
-              value={kgRes[gesamtIdx].abzugGesamt.toFixed(2)}
-              sub={kgN > 1 ? '÷ ' + kgN + ' KG = ' + (kgRes[gesamtIdx].abzugGesamt / kgN).toFixed(2) : 'Ausführung ' + kgRes[gesamtIdx].abzugAusfuehrung.toFixed(2) + ' · Schw. ' + kgRes[gesamtIdx].abzugSchwierigkeit.toFixed(2)}
+              value={t1.abzugGesamt.toFixed(2)}
+              sub={kgN > 1 ? '÷ ' + kgN + ' KG = ' + (t1.abzugGesamt / kgN).toFixed(2) : 'Ausführung ' + t1.abzugAusfuehrung.toFixed(2) + ' · Schw. ' + t1.abzugSchwierigkeit.toFixed(2)}
               color="sky"
             />
-          ) : kgRes.slice(0, kgN).map((r, i) => (
+          ) : kgRes.map((r, i) => (
             <StatCard
               key={i}
               icon={BarChart3}
@@ -29696,10 +29259,8 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                 // App (WettkampfView.swift:659). Vorher zeigte diese Liste nur das
                 // oben umgeschaltete — man musste hin und her springen, um zu
                 // sehen, wo die Abzüge herkamen.
-                const zeigTabellen = gesamt ? [kgTables[gesamtIdx]] : kgTables.slice(0, kgN);
-                const proKg = zeigTabellen.map(tb => (tb || [])[idx] || {});
-                const abzugProKg = proKg.map((w, i) =>
-                  calcExerciseDeduction(w) + calcExerciseSchwierigkeit(w, ex));
+                const proKg = nurEnde ? [] : boegen.map(b => zeileZu(b, idx) || {});
+                const abzugProKg = proKg.map(w => calcExerciseDeduction(w) + calcExerciseSchwierigkeit(w, ex));
                 const takt = proKg.find(w => Number(w.taktischePunkte || 0) > 0
                   && Number(w.taktischePunkte) !== Number(ex.points));
                 return (
@@ -29792,7 +29353,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                 </div>
                 <div className="bg-amber-50 rounded-lg p-2">
                   <div className="text-amber-700">{t('common.result')}</div>
-                  <div className="font-bold text-slate-900 dark:text-white">{result.ergebnis.toFixed(2)}</div>
+                  <div className="font-bold text-slate-900 dark:text-white">{(gesamt ? finalScore : result.ergebnis).toFixed(2)}</div>
                 </div>
               </div>
             )}
