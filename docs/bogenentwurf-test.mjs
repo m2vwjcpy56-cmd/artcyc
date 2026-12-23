@@ -19,6 +19,12 @@ const korrigiert = { ...bogen, table1: [{ cross: 1 }, {}] };
 t('am iPhone korrigiert: erst fragen', ruf({ bogen: korrigiert }).fragen && ruf({ bogen: korrigiert }).entwurf);
 leg(key, { name: 'DM', date: '2026-10-01', _ausgang: 'alt', table1: [zeile({ cross: 1 }), zeile()] });
 t('Entwurf sagt dasselbe wie der gesicherte Bogen: weg damit', !ruf({ bogen: korrigiert }).entwurf && !fach.has(key));
+const A1 = [{ code: '1a', points: 1 }, { code: '2a', points: 2 }], A2 = [...A1].reverse();
+const mitUebungen = { ...korrigiert, pdf_ref: { program_snapshot: A1 } };
+leg(key, { name: 'DM', date: '2026-10-01', _ausgang: 'alt', uebungen: A2, table1: [zeile({ cross: 1 }), zeile()] });
+t('gleiche Abzüge an anderen Übungen: nicht dasselbe, fragen', ruf({ bogen: mitUebungen }).fragen);
+leg(key, { name: 'DM', date: '2026-10-01', _ausgang: 'alt', uebungen: A1, table1: [zeile({ cross: 1 }), zeile()] });
+t('gleiche Abzüge an denselben Übungen: weg damit', !ruf({ bogen: mitUebungen }).entwurf && !fach.has(key));
 
 leg('artcyc:wk-draft:v2:w1', { name: 'DM', date: '2026-10-01', table1: [zeile({ cross: 2 }), zeile()], table2: [] });
 t('alte Fassung, nur geöffnet: keine Frage', !ruf({ bogen }).fragen && !fach.has('artcyc:wk-draft:v2:w1'));

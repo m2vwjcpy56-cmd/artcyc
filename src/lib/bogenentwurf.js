@@ -6,6 +6,8 @@
 // von letzter Woche ersetzte still die Korrektur vom iPhone, und ein halber
 // Wettkampf tauchte im Trainings-Durchlauf wieder auf.
 
+import { kopieVon, gleicheUebungen } from './bogenkopie.js';
+
 const VOR = 'artcyc:wk-draft:v3:';
 export const bogenSchluessel = (uid, ath, art, id) => VOR + [uid || 'demo', ath || 'ohne', art, id || 'new'].join(':');
 
@@ -36,6 +38,8 @@ export function bogenEntwurf({ uid, ath, art, bogen }) {
   const key = bogenSchluessel(uid, ath, art, bogen?.id);
   const ausgang = bogen ? kanon(bogen) : null;
   const wieGesichert = (e) => !!bogen && (e.date || '') === (bogen.date || '')
+    // Gleiche Abzüge an anderen Übungen sind nicht dasselbe.
+    && (!e.uebungen || !kopieVon(bogen) || gleicheUebungen(e.uebungen, kopieVon(bogen)))
     && inhalt(e) === inhalt({ ...bogen, startNr: bogen.start_nr });
   let e = lies(key);
   if (e) {

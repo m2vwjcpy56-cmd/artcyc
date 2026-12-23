@@ -16,6 +16,7 @@ import {
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
   CheckCircle2, Circle, Layers, Play, Square, Timer
 } from 'lucide-react';
+import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, alterPlatz } from './lib/bogenkopie';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -23,7 +24,7 @@ import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, schluessel, schreibeUm, schreibSpeicher, unterschied } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
-import { bogenEntwurf, loescheBogen, verschiebeBoegen } from './lib/bogenentwurf.js';
+import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, planAbgleich, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
@@ -2826,24 +2827,6 @@ function isEffectiveGesamt(c) {
 // Endergebnis. „Gesamt" (kombiniert): anerkannt − Gesamt-Abzug ÷ Anzahl KG. Sonst
 // Durchschnitt aller gewählten Kampfgerichte. `isEffectiveGesamt` fängt auch den Fall ab,
 // dass der Gesamt-Marker verloren ging (nur ein KG erfasst).
-// Programm, mit dem ein Wettkampf gewertet wird: das verknüpfte Programm, sonst der
-// gespeicherte Schnappschuss (Maute-Import, PDF/Scan), sonst aus der Wertungstabelle
-// abgeleitet (jede Zeile trägt Name/Nummer/Punkte). Vorher rechneten viele Stellen NUR
-// mit dem verknüpften Programm — importierte Wettkämpfe fehlten dann im Dashboard, in
-// den Statistiken und in den Trainings-Wertungen (Fehler, 02.10.2026).
-function programForCompetition(c, programMap) {
-  if (!c) return null;
-  const linked = c.program_id && programMap ? programMap.get(c.program_id) : null;
-  if (linked) return linked;
-  const ref = c.pdf_ref || null;
-  const snap = c.program_snapshot || (ref && ref.program_snapshot) || null;
-  if (Array.isArray(snap) && snap.length) return { id: null, name: (ref && ref.program_name) || null, exercises: snap };
-  const pick = (t) => (Array.isArray(t) && t.some(e => e && Number(e.points) > 0)) ? t : null;
-  const src = pick(c.table1) || pick(c.table2);
-  if (src) return { id: null, name: null, exercises: src.map(e => ({ name: e && e.name, code: (e && (e.code || e.nr)) || undefined, points: Number(e && e.points) || 0 })) };
-  return null;
-}
-
 function compFinalScore(program, c) {
   program = program || programForCompetition(c, null);
   if (!program) return null;
@@ -3489,9 +3472,13 @@ function mergeDuplicates(data, myUserId) {
   const { idMap: progIdMap, removeIds: removedProg } = planProgramDedup(data.programs || [], competitionsIn, myUserId);
   const programs = (data.programs || []).filter(p => !removedProg.has(p.id));
 
+  // Der Bogen behält seine Übungen. Die Kopie geht frisch gestempelt mit, sonst schriebe
+  // die Datenbank sie aus dem anderen Programm neu.
+  const programMap = new Map((data.programs || []).map(p => [p.id, p]));
   const competitions = competitionsIn.map(c => ({
     ...c,
-    program_id: progIdMap.has(c.program_id) ? progIdMap.get(c.program_id) : c.program_id,
+    ...(progIdMap.has(c.program_id) ? { program_id: progIdMap.get(c.program_id),
+      pdf_ref: mitKopie(c.pdf_ref, programForCompetition(c, programMap)) } : {}),
     table1: remapTable(c.table1),
     table2: remapTable(c.table2),
   }));
@@ -10537,7 +10524,6 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     if (c) {
       return <WettkampfDetail
         competition={c}
-        program={(data.programs || []).find(p => p.id === c.program_id)}
         athlete={(data.athletes || []).find(a => a.id === c.athlete_id) || null}
         competitions={data.competitions || []}
         programs={data.programs || []}
@@ -23399,16 +23385,13 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
         table2: buildTable('kg2'),
         t1_schwierigkeit: 0,
         t2_schwierigkeit: 0,
-        pdf_ref: {
+        pdf_ref: mitKopie({
           kg1_ausfuehrung: p.kg1_ausfuehrung, kg2_ausfuehrung: p.kg2_ausfuehrung,
           kg1_schwierigkeit: p.kg1_schwierigkeit, kg2_schwierigkeit: p.kg2_schwierigkeit,
           kg1_gesamt: p.kg1_gesamtabzug, kg2_gesamt: p.kg2_gesamtabzug,
           kg1_ausgefahren: p.kg1_ausgefahren, kg2_ausgefahren: p.kg2_ausgefahren,
-          endergebnis: p.endergebnis,
-          // Daten-Sicherheit: Programm-Schnappschuss mitsichern (überlebt DB-Sync + Löschen)
-          program_snapshot: progExercises,
-          program_name: (newProgs[newProgs.length - 1] || {}).name || null
-        },
+          endergebnis: p.endergebnis
+        }, newProgs[newProgs.length - 1]),
         created: new Date().toISOString()
       });
     }
@@ -23601,7 +23584,6 @@ function WettkampfView({ data, setData, planAendern, wettkaempfeDa = true, dbAth
       <>
         <WettkampfDetail
           competition={c}
-          program={programs.find(p => p.id === c.program_id)}
           athlete={athletes.find(a => a.id === c.athlete_id)}
           competitions={competitions}
           programs={programs}
@@ -23660,12 +23642,10 @@ function WettkampfView({ data, setData, planAendern, wettkaempfeDa = true, dbAth
   }
 
   // Wettkämpfe mit berechnetem Endergebnis + Gesamtabzug pro KG-Mittel annotieren
+  const programMap = new Map(programs.map(p => [p.id, p]));
   const enriched = competitions.map(c => {
     const ref = c.pdf_ref || null;
-    // Daten-Sicherheit: Programm fehlt? Snapshot aus pdf_ref nutzen, sonst Endergebnis aus pdf_ref.
-    const snapEx = c.program_snapshot || (ref && ref.program_snapshot) || null;
-    const program = programs.find(p => p.id === c.program_id)
-      || (snapEx && snapEx.length ? { name: 'Gespeichertes Programm', exercises: snapEx } : null);
+    const program = programForCompetition(c, programMap);
     const final = program ? compFinalScore(program, c)
       : (ref && ref.endergebnis != null ? Number(ref.endergebnis) : null);
     const ded = program ? compTotalDeduction(program, c)
@@ -24604,22 +24584,30 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   const [pendingNewProgram, setPendingNewProgram] = useState(() => initVal('pendingNewProgram', null));
   const [pendingNewExercises, setPendingNewExercises] = useState(() => initVal('pendingNewExercises', []));
 
-  // Übungen, die am Wettkampf selbst hängen (Maute-Import, Scan, Programm gelöscht) —
-  // ohne diesen Rückfall ließ sich so ein Wettkampf weder anzeigen noch speichern.
-  const snapshotProgram = competition ? programForCompetition({ ...competition, program_id: null }, null) : null;
+  // Der Bogen, wie er gesichert ist: mit SEINEN Übungen, nicht mit denen, die das
+  // Programm inzwischen hat. Jedes andere Programm kommt mit dem heutigen Stand.
+  const eigenes = competition ? programForCompetition(competition, new Map(programs.map(p => [p.id, p]))) : null;
+  const programmZu = (id) => (eigenes && id === (competition.program_id || '') ? eigenes : programs.find(p => p.id === id) || null);
   const linkedProgram = programs.find(p => p.id === programId) || null;
+  // Die Übungen, zu denen die Abzüge unten gehören. Sie stehen ab dem Öffnen fest und
+  // auch im Entwurf: ändert sich das Programm derweil, rutscht hier kein Abzug weiter.
+  const [uebungen, setUebungen] = useState(() => initVal('uebungen', programmZu(programId)?.exercises || null));
   // pendingNewProgram hat Vorrang — neu erstelltes Programm aus PDF wird angezeigt, bevor es gespeichert ist
-  const program = pendingNewProgram || linkedProgram
-    || ((snapshotProgram && (!programId || programId === (competition && competition.program_id))) ? snapshotProgram : null);
+  const basis = pendingNewProgram || programmZu(programId);
+  const program = basis && uebungen ? { ...basis, exercises: uebungen } : basis;
+  const programmGeaendert = !!program && !pendingNewProgram && !!linkedProgram?.exercises?.length
+    && !gleicheUebungen(program.exercises, linkedProgram.exercises);
 
   // Zuordnung Eintrag ↔ Übung wie überall sonst (calcTableResult, nativ): über die
   // Position. Über die ID nur, wenn BEIDE Seiten durchgehend IDs tragen — die meisten
   // Programme haben keine Übungs-IDs, dann wäre undefined === undefined überall wahr
-  // und jede Zeile bekäme die Abzüge der ersten.
+  // und jede Zeile bekäme die Abzüge der ersten. Kennt das neue Programm keine der IDs
+  // (zwei PDF-Importe), gilt auch die Position, sonst wären alle Abzüge weg.
   const initEntriesFor = (prog, existing) => {
     if (!prog) return [];
     const base = (existing || []).filter(e => e && !e.edge);
-    const byId = base.length > 0 && prog.exercises.every(ex => ex && ex.id) && base.every(e => e.exerciseId);
+    const byId = base.length > 0 && prog.exercises.every(ex => ex && ex.id) && base.every(e => e.exerciseId)
+      && base.some(e => prog.exercises.some(ex => ex.id === e.exerciseId));
     const rows = prog.exercises.map((ex, idx) => {
       const found = byId ? base.find(e => e.exerciseId === ex.id) : base[idx];
       if (found) return ex.id ? { ...found, exerciseId: ex.id } : { ...found };
@@ -24686,7 +24674,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   // in localStorage (5MB-Limit pro Origin).
   const formular = JSON.stringify({
     name, date, location, host, startNr, athleteId, programId,
-    pendingNewProgram, pendingNewExercises, table1, table2, table3, table4, t1S, t2S,
+    uebungen, pendingNewProgram, pendingNewExercises, table1, table2, table3, table4, t1S, t2S,
     kampfgerichte, abzugGesamt, pdfRef,
     importStatus, importMsg, importPreview
   });
@@ -24756,6 +24744,22 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   };
 
   const tableSetters = [setTable1, setTable2, setTable3, setTable4];
+  // Abzüge bleiben beim Wechsel nach Position erhalten (wie nativ resizeTables).
+  const waehleProgramm = (id) => {
+    const neu = programmZu(id);
+    setProgramId(id);
+    setUebungen(neu ? neu.exercises : null);
+    tableSetters.forEach(setze => setze(prev => initEntriesFor(neu, prev)));
+  };
+  // Dasselbe Programm, inzwischen geändert: hier gehen die Abzüge mit ihrer Übung mit.
+  const neuerStand = () => {
+    const platz = alterPlatz(program.exercises, linkedProgram.exercises);
+    setUebungen(linkedProgram.exercises);
+    tableSetters.forEach(setze => setze(prev => withEdgeRows(linkedProgram.exercises.map((ex, i) => ({
+      included: true, cross: 0, wave: 0, bar: 0, circle: 0, schwPct: 0, taktischePunkte: 0,
+      ...prev[platz[i]], exerciseId: ex.id,
+    })), prev)));
+  };
   const updateEntry = (tableNum, idx, key, val) => {
     const setter = tableSetters[tableNum - 1] || setTable1;
     setter(prev => prev.map((e, i) => i === idx ? { ...e, [key]: val } : e));
@@ -24788,7 +24792,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     // Lizenznummer best effort ins eigene Profil übernehmen (nur wenn noch leer).
     if (parsed.lizenz) { saveLicenseIfEmpty(parsed.lizenz).catch(() => {}); }
 
-    let activeProgram = pendingNewProgram || programs.find(p => p.id === programId);
+    let activeProgram = program;
     let createdNewProgram = null;
 
     // Namen/Code einer PDF-Zeile auflösen: Zeilen-Name → UCI per Code → UCI per
@@ -24919,6 +24923,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
         createdNewProgram = newProg;
       }
     }
+    if (parsed.exerciseRows?.length) setUebungen(activeProgram.exercises);
     // Bewusst KEIN Disziplin-basiertes Matching auf vorhandene Programme mehr:
     // Der Wertungsbogen ist die alleinige Quelle. Konnten keine Übungs-Zeilen
     // gelesen werden, bleibt es bei Stammdaten + Pauschal-Schwierigkeit — wir
@@ -25152,6 +25157,16 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     // Wenn ein neues Programm aus PDF erzeugt wurde, dessen ID nehmen
     // (Ohne verknüpftes Programm — Übungen am Wettkampf selbst — bleibt program_id wie es war.)
     const finalProgramId = pendingNewProgram ? pendingNewProgram.id : programId;
+    // Die Kopie der Übungen wird nur beim Anlegen, bei einem anderen Programm und auf
+    // Wunsch neu geschrieben — sonst bleibt sie, wie sie ist. Fehlt sie einem alten Bogen,
+    // kommt sie ohne Zeitpunkt dazu: hat die Datenbank doch schon eine, gewinnt deren.
+    const kopie = !replaceTargetId && kopieVon(competition);
+    const vorher = (replaceTargetId ? (existingCompetitions || []).find(c => c.id === replaceTargetId) : competition)?.pdf_ref;
+    const kopieNeu = isNew || replaceTargetId || (finalProgramId || null) !== (competition.program_id || null)
+      || (kopie && kanon(program.exercises) !== kanon(kopie));
+    const pdf_ref = kopieNeu ? mitKopie(pdfRef, program, vorher?.program_snapshot_at)
+      : { ...pdfRef, program_snapshot: kopie || program.exercises,
+        program_name: kopie ? vorher?.program_name : program.name || null, program_snapshot_at: vorher?.program_snapshot_at };
     const gesichert = await onSave({
       competition: {
         // replaceTargetId gesetzt → vorhandenen Eintrag überschreiben (Parent upsertet nach ID).
@@ -25173,15 +25188,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
         abzug_gesamt: !!abzugGesamt,
         t1_schwierigkeit: Number(t1S) || 0,
         t2_schwierigkeit: Number(t2S) || 0,
-        // Daten-Sicherheit: Programm-Schnappschuss in pdf_ref (jsonb-Spalte, wird
-        // mitsynct) ablegen, damit die Auswertung erhalten bleibt, falls das
-        // Programm später gelöscht wird.
-        pdf_ref: {
-          ...(pdfRef || {}),
-          program_snapshot: (program && program.exercises) ? program.exercises
-            : ((pdfRef && pdfRef.program_snapshot) || null),
-          program_name: (program && program.name) || (pdfRef && pdfRef.program_name) || null,
-        },
+        pdf_ref,
         created: (competition && competition.created) || new Date().toISOString()
       },
       newProgram: pendingNewProgram,
@@ -25551,29 +25558,19 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
               <div className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 text-sm text-slate-700">
                 <span><strong>{pendingNewProgram.name}</strong> · {(pendingNewProgram.exercises || []).length} Übungen</span>
               </div>
-            ) : (programs.length > 0 || snapshotProgram) ? (
+            ) : (programs.length > 0 || eigenes) ? (
               // Auswahl wie nativ; Punktsumme dazu, weil Namen oft nicht eindeutig sind.
-              // Abzüge bleiben beim Wechsel nach Position erhalten (wie nativ resizeTables).
               <select value={linkedProgram ? linkedProgram.id : (program ? '__snapshot__' : '')}
-                onChange={e => {
-                  const v = e.target.value;
-                  const nextId = v === '__snapshot__' ? ((competition && competition.program_id) || '') : v;
-                  const nextProg = programs.find(p => p.id === nextId) || (v === '__snapshot__' ? snapshotProgram : null);
-                  setProgramId(nextId);
-                  setTable1(prev => initEntriesFor(nextProg, prev));
-                  setTable2(prev => initEntriesFor(nextProg, prev));
-                  setTable3(prev => initEntriesFor(nextProg, prev));
-                  setTable4(prev => initEntriesFor(nextProg, prev));
-                }}
+                onChange={e => waehleProgramm(e.target.value === '__snapshot__' ? (competition.program_id || '') : e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500">
                 {!program && <option value="">{t('editor.chooseProgram')}</option>}
-                {snapshotProgram && (
+                {eigenes && !programs.some(p => p.id === competition.program_id) && (
                   <option value="__snapshot__">
-                    {(snapshotProgram.name || 'Übungen vom Wertungsbogen') + ' · ' + (snapshotProgram.exercises || []).length + ' Übungen'}
+                    {(eigenes.name || 'Übungen vom Wertungsbogen') + ' · ' + (eigenes.exercises || []).length + ' Übungen'}
                   </option>
                 )}
                 {programs.map(p => {
-                  const pts = (p.exercises || []).reduce((s, ex) => s + Number((ex && ex.points) || 0), 0);
+                  const pts = (programmZu(p.id).exercises || []).reduce((s, ex) => s + Number((ex && ex.points) || 0), 0);
                   return <option key={p.id} value={p.id}>{(p.name || 'Programm') + ' · ' + (Math.round(pts * 100) / 100) + ' Pkt'}</option>;
                 })}
               </select>
@@ -25581,6 +25578,12 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
               <div className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 text-sm text-slate-400">
                 {t('editor.noProgramHint')}
               </div>
+            )}
+            {programmGeaendert && (
+              <p className="text-xs text-slate-500 mt-1.5">
+                {t('editor.programChanged')}{' '}
+                <button type="button" onClick={neuerStand} className="py-1 text-[#FF9500] font-semibold active:opacity-60">{t('editor.programUpdate')}</button>
+              </p>
             )}
           </div>
         </div>
@@ -28513,8 +28516,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
       // Das Blatt kennt nur Summen über alle Kampfgerichte — genau das ist „Gesamt".
       abzug_gesamt: true,
       kind: isTraining(c) ? 'training' : 'wettkampf',
-      // Ohne verknüpftes Programm rechnet die Wertung über den Schnappschuss.
-      pdf_ref: { program_snapshot: programSnapshot(c) },
+      pdf_ref: mitKopie(null, { exercises: programSnapshot(c) }),
       created: new Date().toISOString(),
     }));
     setData({ ...data, competitions: [...(data.competitions || []), ...newComps] });
@@ -28765,25 +28767,9 @@ function ExportWettkampf({ data, defaultName = '' }) {
   const athletes = data.athletes || [];
   const [athleteFilter, setAthleteFilter] = useState(() => (athletes[0] && athletes[0].id) || '');
 
-  // Übungen eines Wettkampfs = Übungen SEINES Programms (Programmwechsel-fest;
-  // die Export-Zeilen sind die Vereinigung über alle gewählten Wettkämpfe).
-  // Fallback-Kette wie nativ `effectiveProgram` + Wettkampf-Detail, damit auch
-  // gescannte Wettkämpfe bzw. solche mit gelöschtem/fremdem Programm gefüllt
-  // werden (sonst blieb deren ganze i.P.-Spalte leer):
-  //   1) verknüpftes Programm über program_id
-  //   2) gespeicherter Programm-Snapshot (competition / pdf_ref)
-  //   3) aus der Wertungstabelle abgeleitet, sofern Einträge Name/Nummer tragen
-  const exercisesFor = (c) => {
-    const p = programs.find(pp => pp.id === c.program_id);
-    if (p && Array.isArray(p.exercises) && p.exercises.length) return p.exercises;
-    const ref = c.pdf_ref || null;
-    const snap = c.program_snapshot || (ref && ref.program_snapshot) || null;
-    if (Array.isArray(snap) && snap.length) return snap;
-    const pick = (t) => (Array.isArray(t) && t.some(e => Number(e && e.points) > 0)) ? t : null;
-    const src = pick(c.table1) || pick(c.table2) || [];
-    const derived = src.map(e => ({ name: e && e.name, code: (e && (e.code || e.nr)) || undefined, points: Number(e && e.points) || 0 }));
-    return derived.some(e => mauteExKey(e)) ? derived : [];
-  };
+  // Die Export-Zeilen sind die Vereinigung der Übungen aller gewählten Wettkämpfe.
+  const programMap = new Map(programs.map(p => [p.id, p]));
+  const exercisesFor = (c) => programForCompetition(c, programMap)?.exercises || [];
   const unionOf = (comps) => {
     const seen = new Set(); const out = [];
     comps.forEach(c => exercisesFor(c).forEach(ex => { const k = mauteExKey(ex); if (k && !seen.has(k)) { seen.add(k); out.push(ex); } }));
@@ -28847,7 +28833,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
       });
       rows.push(row);
     });
-    const progFor = (c) => programs.find(p => p.id === c.program_id) || { exercises: exercisesFor(c) };
+    const progFor = (c) => ({ exercises: exercisesFor(c) });
     const fAuf = ['Aufgestellte Punkte', '', ''];
     const fSchw = ['Abzug Schwierigkeit', '', ''];
     const fAusf = ['Abzug Ausführung', '', ''];
@@ -29418,7 +29404,7 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
   );
 }
 
-function WettkampfDetail({ competition, program, athlete, competitions = [], programs = [], profile = null, myUserId = null, onBack, onEdit, onDelete }) {
+function WettkampfDetail({ competition, athlete, competitions = [], programs = [], profile = null, myUserId = null, onBack, onEdit, onDelete }) {
   const { t } = useI18n();
   useEdgeSwipeBack(onBack);
   const [activeTable, setActiveTable] = useState(1);
@@ -29428,25 +29414,7 @@ function WettkampfDetail({ competition, program, athlete, competitions = [], pro
   if (!competition) return null;
 
   const ref = competition.pdf_ref || null;
-  // Daten-Sicherheit: fehlt das (evtl. gelöschte) Programm, auf den im Wettkampf
-  // gespeicherten Programm-Snapshot zurückfallen — so bleibt die Auswertung erhalten.
-  // Snapshot liegt in pdf_ref (jsonb), älterer Stand evtl. top-level.
-  const snapEx = competition.program_snapshot || (ref && ref.program_snapshot) || null;
-  const snapName = competition.program_name || (ref && ref.program_name) || null;
-  // ⚠️ Hier stand bis 16.12.2026 nur der Rückfall auf den Snapshot. Fehlte der,
-  // zeigte diese Seite „Programm-Details fehlen" — obwohl jede Wertungszeile
-  // Nummer, Name und Punkte selbst trägt und die Aufschlüsselung also möglich
-  // gewesen wäre. Ruben sah deshalb bei „DM Elite 2026" nur das Endergebnis,
-  // während dieselben Daten in der nativen App vollständig dastanden (die hat
-  // den Rückfall auf die Zeilen seit jeher).
-  //
-  // `programForCompetition` kennt alle drei Ebenen: verknüpftes Programm →
-  // Snapshot → Wertungstabelle. Nur noch diese eine Quelle benutzen, damit die
-  // beiden Wege nicht wieder auseinanderlaufen.
-  const effProgram = program
-    || (snapEx && snapEx.length
-      ? { name: snapName || 'Gespeichertes Programm', exercises: snapEx }
-      : programForCompetition(competition, null));
+  const effProgram = programForCompetition(competition, new Map(programs.map(p => [p.id, p])));
 
   // Kampfgerichte wie gewertet: Anzahl 1–4 und Modus. Im Gesamt-Modus gibt es nur
   // EINEN Bogen (den befüllten), sonst je KG einen — vorher fest KG 1 + KG 2.
@@ -29530,7 +29498,7 @@ function WettkampfDetail({ competition, program, athlete, competitions = [], pro
           {effProgram && (
             <div>
               <div className="text-xs text-slate-500">{t('detail.program')}</div>
-              <div className="font-medium truncate">{effProgram.name}</div>
+              <div className="font-medium truncate">{effProgram.name || 'Gespeichertes Programm'}</div>
             </div>
           )}
         </div>
