@@ -13,7 +13,8 @@
 //
 // action: 'upsert' = ganze Zeile (neu angelegt; ältere Fassungen auch beim Ändern),
 //         'update' = nur die geänderten Felder, 'delete' = löschen.
-// basis: nur bei geänderten Blöcken eines Programms — die Blöcke, wie sie vorher waren.
+// basis: nur bei den Blöcken eines Programms — wie sie vorher waren, bei einem neuen: wie
+//        angelegt. Kam es an und nur die Antwort nicht, bleibt so, was das iPhone anhängt.
 // abgelehnt: { code, message } — der Server nimmt die Zeile nicht an.
 // info: { date, name, athlete_id } — nur für die Anzeige.
 
@@ -93,8 +94,8 @@ export function unterschied(alt, neu, entity, zeile, { ohne = [], info = () => u
 export const istAblehnung = (f) => !!(f && f.code) && !/^(08|40|53|57|58|XX|PGRST0|PGRST3)/.test(String(f.code));
 
 // Was zusammen in eine Anfrage darf: gleiche Art und gleiche Felder. Blöcke einzeln.
-const art = (o) => o.entity + ':' + o.action + ':' + (o.action === 'upsert' ? Object.keys(o.row).sort().join()
-  : o.action === 'update' ? JSON.stringify(o.basis ? o.row : { ...o.row, id: 0 }) : '');
+const art = (o) => o.entity + ':' + o.action + ':' + (o.basis ? JSON.stringify(o.row)
+  : o.action === 'upsert' ? Object.keys(o.row).sort().join() : o.action === 'update' ? JSON.stringify({ ...o.row, id: 0 }) : '');
 const PAKET = 100;
 const PAKET_ZEICHEN = 60000;   // mehr geht bei einem Balken Empfang nicht durch
 

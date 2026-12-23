@@ -98,6 +98,17 @@ t('Blöcke: Name dazu, Grundlage bleibt', ganz.row.name === 'Kür 2' && namen([b
 t('Blöcke: neues Programm bleibt ein ganzer Vorgang', JSON.stringify(einreihen([{ entity: 'program', action: 'upsert', row: { id: 'p', name: 'K', blocks: [bl('a')] } }], [neuer])[0])
   === JSON.stringify({ entity: 'program', action: 'upsert', row: { id: 'p', name: 'K', blocks: [bl('a'), bl('web')] } }));
 t('Blöcke: die Liste zeigt beide', einblenden([{ id: 'p', blocks: [bl('a'), bl('iphone')] }], [neuer], 'program')[0].blocks.length === 3);
+// Neues Programm: es kam an, nur die Antwort nicht, und am iPhone kam ein Block dazu.
+const frisch = { entity: 'program', action: 'upsert', row: { id: 'p', name: 'K', blocks: [bl('a')] }, basis: [bl('a')] };
+t('Neues Programm: noch einmal schicken nimmt nichts weg', namen([bl('a'), bl('iphone')], frisch) === 'a,iphone');
+t('Neues Programm: nie angekommen, dann ganz', JSON.stringify(aufsetzen(null, frisch)) === JSON.stringify(frisch.row));
+const danach = einreihen([frisch], [neuer])[0];
+t('Neues Programm: hier noch ein Block dazu', danach.action === 'upsert' && danach.row.name === 'K' && namen([bl('a'), bl('iphone')], danach) === 'a,iphone,web' && namen(undefined, danach) === 'a,web');
+const zurueck = einreihen([danach], [block([bl('a'), bl('web')], [bl('web')])])[0];
+t('Neues Programm: hier gelöscht, bleibt gelöscht', namen([bl('a'), bl('iphone')], zurueck) === 'iphone,web' || namen([bl('a'), bl('iphone')], zurueck) === 'web,iphone');
+liste = [frisch, { ...frisch, row: { ...frisch.row, id: 'p2' } }]; pakete = [];
+await abarbeiten({ lies, schreib, sende: async p => { pakete.push(p.length); } });
+t('Neues Programm: jedes einzeln', pakete.join() === '1,1' && !liste.length);
 liste = [neuer, { ...neuer, row: { ...neuer.row, id: 'p2' } }]; pakete = [];
 await abarbeiten({ lies, schreib, sende: async p => { pakete.push(p.length); } });
 t('Blöcke: jedes Programm einzeln', pakete.join() === '1,1' && !liste.length);

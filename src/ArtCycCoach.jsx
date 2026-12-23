@@ -6802,8 +6802,10 @@ export default function App() {
           // Fremde Übungen löschen wir nie.
           .filter(o => o.action !== 'delete' || !uebungenInSicht.some(e => e.id === o.row.id && e.owner_id && e.owner_id !== meinKonto)),
         ...(next.programs ? unterschied(programme, next.programs, 'program', normalizeProgram, { info: wer }) : [])
-          .map(o => (o.action === 'update' && o.row.blocks
-            ? { ...o, basis: programme.find(p => p.id === o.row.id).blocks } : o)),
+          .map(o => (o.action === 'upsert'
+            // Ohne Besitzer fehlte es in der Liste, solange es wartet.
+            ? { ...o, row: { ...o.row, owner_id: meinKonto }, basis: o.row.blocks }
+            : o.row.blocks ? { ...o, basis: programme.find(p => p.id === o.row.id).blocks } : o)),
         ...jeSportler(dbSessions, dbSessionToBlob, next.sessions, 'session', sessionBlobToRow, ['athlete_id', 'exercise_name', 'block_run_id']),
         ...jeSportler(dbCompetitions, dbCompetitionToBlob, next.competitions, 'competition', normalizeCompetition),
       ];

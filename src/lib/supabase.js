@@ -1324,15 +1324,14 @@ export async function schreibeZeilen(entity, action, rows, meineId, basis) {
     return ohneProgramm(error, entity, rows, () => supabase.from(tabelle).upsert({ ...zeilen[0], program_id: null }, { onConflict: 'id' }));
   }
   if (tabelle && action === 'update') {
-    let dort = null;
-    if (basis) {
-      const { data, error } = await supabase.from(tabelle).select('blocks').eq('id', ids[0]).maybeSingle();
-      if (error) return { error };   // nicht gelesen → nicht schreiben
-      dort = data;
-    }
-    const { id, ...geaendert } = aufsetzen(dort, { row: rows[0], basis });
+    const { id, ...geaendert } = rows[0];
     // Wer weiterzählt, was am iPhone inzwischen gelöscht wurde, will es behalten. Im
     // Papierkorb geändert gälten die Tipps als gesichert und wären trotzdem weg.
+  if (tabelle && basis) {
+    const { data, error } = await supabase.from(tabelle).select('blocks').eq('id', ids[0]).maybeSingle();
+    if (error) return { error };   // nicht gelesen → nicht schreiben
+    rows = [aufsetzen(data, { row: rows[0], basis })];
+  }
     const felder = { ...geaendert, deleted_at: null };
     const { data, error } = await supabase.from(tabelle).update(felder).in('id', ids).select('id');
     // Null Zeilen getroffen heißt: nichts gespeichert, und das ohne Fehler.
