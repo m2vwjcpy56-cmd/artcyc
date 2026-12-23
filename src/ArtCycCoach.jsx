@@ -15154,8 +15154,10 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
             <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('fb.title')}
           </button>
-          <div className="flex items-end justify-between gap-3">
-            <h1 className="text-[28px] font-bold tracking-tight leading-tight">{b.titel}</h1>
+          {/* So breit wie das längste Wort: Nur wenn das nicht neben den Knopf passt, rutscht
+              der Knopf darunter. Vorher schoben lange Namen ihn aus dem Bild. */}
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h1 className="w-min grow min-w-0 break-words text-[28px] font-bold tracking-tight leading-tight">{b.titel}</h1>
             {athleteId && (
               <button onClick={() => { setEditEntry(null); setEditorExercise(exZeile); setEditorOpen(true); }}
                 className="px-3.5 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold flex items-center gap-1 active:scale-95 transition shrink-0 mb-0.5">
@@ -15225,7 +15227,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
           </button>
         )}
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           {/* Der Sportler-Wechsel sitzt in der Überschrift, nicht in einer
               Leiste darüber: So bleibt der Platz für Inhalt. Bei fünfzehn
               Leuten im Kader hiess das vorher fünfzehnmal Zurück. */}
@@ -15237,14 +15239,14 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
               überall sonst — mit Suche, sobald es viele Namen sind. */}
           {mitglieder.length > 1 && onWechsel ? (
             <button onClick={() => setWechselOffen(true)}
-              className="flex items-center gap-1.5 -ml-0.5 max-w-full artcyc-tipp text-left">
-              <span className="text-[34px] font-bold tracking-tight leading-none truncate">
+              className="w-min grow min-w-0 flex items-center gap-1.5 -ml-0.5 artcyc-tipp text-left">
+              <span className="min-w-0 break-words text-[34px] font-bold tracking-tight leading-none">
                 {mitglieder.find(m => m.athleteId === athleteId)?.name || titel || t('fb.title')}
               </span>
               <ChevronDown size={22} strokeWidth={2.6} className="text-[#8E8E93] shrink-0 mt-1" />
             </button>
           ) : (
-            <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel || t('fb.title')}</h1>
+            <h1 className="w-min grow min-w-0 break-words text-[34px] font-bold tracking-tight leading-none">{titel || t('fb.title')}</h1>
           )}
           {athleteId && (
             // Dieselbe orange Pille wie „Erfassen" im Training und im
