@@ -2,7 +2,7 @@
 // Aufruf:  node docs/bloecke-test.mjs
 import {
   zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt, blockPunkte,
-  blockUebungGelungen, blockZaehltEinzeln, laufAbzug, findeUebung,
+  blockUebungGelungen, blockZaehltEinzeln, laufAbzug, findeUebung, planUebung,
 } from '../src/lib/bloecke.js';
 
 let ok = 0, fehler = 0;
@@ -91,6 +91,21 @@ pruefe('ohne Nummer über den Namen', f({ code: '', name: 'Steuerrohrsteiger', a
 pruefe('Name ungleich → nichts', f({ code: '', name: 'Gibts nicht', athleteId: 'a1' }), null);
 pruefe('fremde Übung bleibt fremd', f({ code: '9999z', athleteId: 'a1' }), null);
 pruefe('leer → nichts', f({ code: '', name: '', athleteId: 'a1' }), null);
+
+// --- Ein Plan, mehrere Sportler: die Zeile meint die Übung dessen, der gerade gewählt ist ---
+{
+  const ue = (id, athlete_id, uci_code, mehr) => ({ id, owner_id: 't', athlete_id, uci_code, name: 'N ' + id, active: true, ...mehr });
+  const alle = [ue('t1', 'trainer', '1103a'), ue('n1', 'nele', ' 1103A'), ue('p1', 'paul', '1103a', { owner_id: 'paul' }), ue('x1', 'fremd', '1103a', { owner_id: 'fremd' }),
+    ue('t2', 'trainer', '1186a'), ue('n2', 'nele', '1186a', { active: false }), ue('t3', 'trainer', null, { name: 'Dehnen' }), ue('n3', 'nele', null, { name: 'dehnen ' }),
+    ue('k4', null, '1200a'), ue('n4', 'nele', '1200a'), ue('t5', 'trainer', '1300a', { active: false })];
+  const p = (id, wer) => planUebung(alle, id, wer, 't')?.id ?? null;
+  pruefe('Plan: seine eigene mit derselben Nummer', [p('t1', 'nele'), p('t1', 'paul'), p('n1', 'trainer')], ['n1', 'p1', 't1']);
+  pruefe('Plan: für ihn verknüpft bleibt', p('n1', 'nele'), 'n1');
+  pruefe('Plan: ohne Nummer zählt der gleiche Name', p('t3', 'nele'), 'n3');
+  pruefe('Plan: seine schlägt die des Kontos', [p('k4', 'nele'), p('k4', 'paul')], ['n4', 'k4']);
+  pruefe('Plan: hat er keine aktive, bleibt die verknüpfte', [p('t2', 'nele'), p('t2', 'paul')], ['t2', 't2']);
+  pruefe('Plan: archiviert oder unbekannt', [p('t5', 'nele'), p('weg', 'nele')], [null, null]);
+}
 
 console.log(`\n${ok}/${ok + fehler} bestanden`);
 process.exit(fehler ? 1 : 0);

@@ -1,6 +1,6 @@
 // node docs/warteschlange-test.mjs — nachsenden ohne Verlust, ohne Browser.
 import { abarbeiten, allein, aufsetzen, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, schluessel,
-  schreibeUm, schreibSpeicher, unterschied } from '../src/lib/warteschlange.js';
+  grundlage, nurGeaendertes, schreibeUm, schreibSpeicher, unterschied, vermerke, versucheVon, versucheZusammen } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 console.warn = () => {};
 const op = (id, v = 1, action = 'upsert', entity = 'session') => ({ entity, action, row: { id, v } });
@@ -162,4 +162,55 @@ frei(); t('erster läuft zu Ende', await erster === 7);
 t('danach wieder frei', await allein(async () => 9) === 9);
 await allein(async () => { throw new Error('x'); }).catch(() => {});
 t('nach einem Fehler wieder frei', await allein(async () => 9) === 9);
+// Versuche eines Trainings: beide Seiten zählen weiter
+const V = (x) => [...x], zus = (neu, dort, basis) => versucheZusammen(V(neu), V(dort), V(basis)).join('');
+t('Versuche: angehängt auf beiden Seiten', zus('sfs', 'sfff', 'sf') === 'sfffs');
+t('… hier gestrichen, dort angehängt', zus('s', 'sfx', 'sf') === 'sx');
+t('… hier umgestellt, dort angehängt', zus('ff', 'sfx', 'sf') === 'ffx');
+t('… dort umgestellt und gestrichen, hier angehängt', zus('sfsx', 'ff', 'sfs') === 'ffx');
+t('… nur eine Seite geändert', zus('sfx', 'sf', 'sf') === 'sfx' && zus('sf', 'sfx', 'sf') === 'sfx' && zus('', 'sf', 'sf') === '');
+const vers = (e, rep_counts = null) => ({ entries: V(e), rep_counts });
+const tr = (neu, basis, mehr) => ({ entity: 'session', action: 'update', row: { id: 't', ...vers(neu) }, basis: vers(basis), ...mehr });
+const E = (z) => z.entries.join('');
+t('Aufwertung wandert mit ihrem Versuch', JSON.stringify(aufsetzen(vers('sfx', [2, 0, 3]), { row: vers('sfs', [2, 0, 1]), basis: vers('sf', [2, 0]) })) === JSON.stringify({ entries: V('sfxs'), rep_counts: [2, 0, 3, 1] }));
+t('… ohne Aufwertung bleibt es leer', aufsetzen(vers('sf'), tr('sfs', 'sf')).rep_counts === null);
+t('eine alte Fassung ohne Grundlage schreibt wie bisher', E(aufsetzen(vers('sfff'), feld('t', { entries: V('sfs') }))) === 'sfs');
+// Ein nachgebauter Server: `weg` = geschrieben, aber die Antwort kommt nicht an.
+let dort = null, weg = false;
+const sendeT = async ([o]) => {
+  const von = grundlage(dort, o), neu = aufsetzen(dort, { row: o.row, basis: von });
+  schreib(vermerke(lies(), o, { basis: von, gesendet: { von: versucheVon(o.row), als: versucheVon(neu), davor: versucheVon(dort) } }));
+  dort = JSON.parse(JSON.stringify(neu)); return weg ? NETZ : null;
+};
+const nach = () => abarbeiten({ lies, schreib, sende: sendeT });
+const tippe = (neu, basis) => { liste = einreihen(lies(), [tr(neu, basis)]); };
+dort = vers('sf'); liste = []; weg = true; tippe('sfs', 'sf'); await nach(); weg = false;
+t('Antwort verloren: wartet noch, steht aber dort', liste.length === 1 && E(dort) === 'sfs');
+t('… in der Liste nicht doppelt', E(einblenden([{ id: 't', ...dort }], liste, 'session')[0]) === 'sfs');
+dort.entries.push('x'); await nach();
+t('… noch einmal gesendet: nichts doppelt, der vom iPhone bleibt', !liste.length && E(dort) === 'sfsx');
+dort = vers('sf'); weg = true; tippe('sfs', 'sf'); await nach(); await nach(); await nach(); dort.entries.push('x'); weg = false; tippe('sfsf', 'sfs'); await nach();
+t('… mehrmals verloren, dann weitergetippt', !liste.length && E(dort) === 'sfsxf');
+dort = null; weg = true; liste = [{ ...tr('s', 's'), action: 'upsert' }]; await nach(); dort.entries.push('x'); weg = false; tippe('sf', 's'); await nach();
+t('neu angelegt, Antwort verloren, beide zählen weiter', !liste.length && E(dort) === 'sxf');
+// Der Plan schickt ein eben angelegtes Training noch einmal ganz, solange die Liste es nicht zeigt.
+const neues = (e) => ({ ...tr(e, e), action: 'upsert' });
+dort = null; liste = einreihen([neues('s')], [neues('sf')]);
+t('neu, zweimal ganz: die Grundlage bleibt die erste', E(liste[0].basis) === 's' && E(liste[0].row) === 'sf');
+dort = vers('s'); liste = [neues('sf')]; await nach();
+t('… dort steht noch der frühere Stand: nichts fällt weg', E(dort) === 'sf');
+t('Blöcke sind keine Versuche', E(aufsetzen({ entries: V('s'), blocks: [] }, { row: { entries: V('sf'), blocks: [] }, basis: [] })) === 'sf');
+dort = vers('sf'); liste = []; tippe('sfs', 'sf'); let einmal = true;
+await abarbeiten({ lies, schreib, sende: async (p) => { const a = await sendeT(p); if (einmal) { einmal = false; tippe('sfsf', 'sfs'); dort.entries.push('x'); } return a; } });
+t('während des Sendens weitergetippt: jeder zählt einmal', !liste.length && E(dort) === 'sfsxf');
+dort = vers('sf'); liste = []; tippe('sfs', 'sf'); tippe('sfsf', 'sfs'); tippe('sfs', 'sfsf'); dort.entries.push('x'); await nach();
+t('ohne Netz getippt und zurückgenommen', E(dort) === 'sfxs');
+liste = [feld('t', { entries: V('sfs') })]; dort = vers('sf'); tippe('sfsf', 'sfs');
+t('wartet noch etwas aus der Fassung davor: der ganze Stand gilt', !liste[0].basis && E(liste[0].row) === 'sfsf');
+liste = [feld('t', { notes: 'n' })]; tippe('sfs', 'sf');
+t('nur eine Notiz wartete: die Grundlage kommt dazu', liste[0].row.notes === 'n' && E(liste[0].basis) === 'sf');
+const offenes = { id: 't', entries: V('sf'), notes: '', date: 'd1' };
+t('Fenster offen, Liste neuer: nur das Geänderte gilt', JSON.stringify(nurGeaendertes({ ...offenes, entries: V('sfx'), notes: 'iPhone' }, offenes, { ...offenes, entries: V('sfs'), notes: null, date: 'd2' }))
+  === JSON.stringify({ id: 't', entries: V('sfxs'), notes: 'iPhone', date: 'd2' }));
+
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

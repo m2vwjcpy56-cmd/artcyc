@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { normClub } from './clubs.js';
-import { aufsetzen } from './warteschlange.js';
+import { aufsetzen, gleicherWert, grundlage, istVersuche, versucheVon } from './warteschlange.js';
 import { alsPaar } from './bogenkopie.js';
 import { createDemoClient, demoRequested } from './demoBackend.js';
 
@@ -1066,7 +1066,9 @@ export async function fetchGoals(athleteId) {
   return data || [];
 }
 
-export async function saveGoal(goal) {
+/// `vorher` = das Ziel, wie es beim Öffnen war: dann geht nur hinaus, was hier geändert
+/// wurde. Das andere Gerät kann inzwischen etwas anderes daran geändert haben.
+export async function saveGoal(goal, vorher) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: { message: 'Nicht angemeldet' } };
   const felder = {
@@ -1078,7 +1080,12 @@ export async function saveGoal(goal) {
   if (goal.created_at) felder.created_at = goal.created_at;
   if ('achieved_at' in goal) felder.achieved_at = goal.achieved_at;
   if (goal.id) {
-    const { data, error } = await supabase.from('goals').update(felder).eq('id', goal.id).select().single();
+    // `created_at` ist neu = ein neues Ziel. Dann gilt „erreicht“ nicht mehr, auch wenn es erst
+    // inzwischen dort eingetragen wurde.
+    const neu = felder.created_at !== vorher?.created_at;
+    const anders = Object.entries(felder).filter(([k, v]) => !vorher || !gleicherWert(v, vorher[k]) || (neu && k === 'achieved_at'));
+    // Woanders gelöscht und hier geändert: wer es ändert, will es behalten (wie beim Training).
+    const { data, error } = await supabase.from('goals').update({ ...Object.fromEntries(anders), deleted_at: null }).eq('id', goal.id).select().single();
     return { data, error };
   }
   const { data, error } = await supabase
@@ -1089,6 +1096,19 @@ export async function saveGoal(goal) {
 export async function deleteGoal(id) {
   const { error } = await supabase.from('goals').update({ deleted_at: new Date().toISOString() }).eq('id', id);
   return { error };
+}
+
+/** Ziele und Trainings einer doppelten Übung an die verbliebene hängen, auch was im Papierkorb
+ *  liegt. Mit Fehler muss die alte stehen bleiben. Parität zu iOS `haengeUm`. */
+export async function haengeUebungUm(alt, neu) {
+  for (const tabelle of ['goals', 'sessions']) {
+    const { error } = await supabase.from(tabelle).update({ exercise_id: neu }).eq('exercise_id', alt);
+    if (error) return { error };
+    // Zeilen, die wir nicht ändern dürfen, überspringt der Server ohne Fehler.
+    const { data, error: e2 } = await supabase.from(tabelle).select('id').eq('exercise_id', alt).limit(1);
+    if (e2 || data.length) return { error: e2 || NICHT_GEFUNDEN };
+  }
+  return { error: null };
 }
 
 /// Einmalig beim ersten Erreichen — danach bleibt das Ziel stehen, statt zu verschwinden.
@@ -1331,15 +1351,18 @@ const NICHT_GEFUNDEN = { code: 'P0002', message: 'Zeile nicht gefunden oder nich
  * Ein Paket gleichartiger Vorgänge aus der Warteschlange (lib/warteschlange.js).
  * upsert: ganze Zeilen mit eigener id, erneutes Senden legt nichts doppelt an.
  * update: in allen Zeilen dieselben Felder; holt Gelöschtes zurück. delete: Papierkorb.
- * basis, bogen: siehe warteschlange.js — dann genau eine Zeile, frisch gelesen.
+ * basis, bogen, gesendet: siehe warteschlange.js — dann genau eine Zeile, frisch gelesen.
+ * vermerke: bekommt bei Versuchen kurz vor dem Schreiben, was gleich dort steht.
  */
-export async function schreibeZeilen(entity, action, rows, meineId, basis, bogen) {
+export async function schreibeZeilen(entity, action, rows, meineId, { basis, bogen, gesendet, vermerke } = {}) {
   const tabelle = TABELLE[entity];
   const ids = rows.map(r => r.id);
   if (tabelle && (basis || bogen)) {
-    const { data, error } = await supabase.from(tabelle).select(basis ? 'blocks' : 'pdf_ref').eq('id', ids[0]).maybeSingle();
+    const { data, error } = await supabase.from(tabelle).select(istVersuche(basis) ? 'entries, rep_counts' : basis ? 'blocks' : 'pdf_ref').eq('id', ids[0]).maybeSingle();
     if (error) return { error };   // nicht gelesen → nicht schreiben
-    rows = [basis ? aufsetzen(data, { row: rows[0], basis }) : alsPaar(data, { row: rows[0], bogen })];
+    const von = rows[0], stand = grundlage(data, { action, basis, gesendet });
+    rows = [basis ? aufsetzen(data, { row: von, basis: stand }) : alsPaar(data, { row: von, bogen })];
+    if (istVersuche(basis)) vermerke?.({ basis: stand, gesendet: { von: versucheVon(von), als: versucheVon(rows[0]), davor: versucheVon(data) } }, rows[0]);
   }
   if (tabelle && action === 'upsert') {
     // owner_id IMMER setzen — die Regeln für Programme und Übungen verlangen es,
@@ -1389,7 +1412,7 @@ export async function fetchCompetitions() {
 export async function fetchPrograms() {
   const { data, error } = await supabase
     .from('programs')
-    .select('id, owner_id, athlete_id, name, discipline, exercises, blocks, created_at')
+    .select('id, owner_id, athlete_id, name, discipline, age_class, exercises, blocks, created_at')
     .is('deleted_at', null)
     .order('created_at', { ascending: true });
   if (error) { console.warn('Programs fetch:', error.message); return null; }
@@ -1465,14 +1488,17 @@ export async function fetchTrash() {
     .not('deleted_at', 'is', null)
     .gte('deleted_at', cutoff)
     .order('deleted_at', { ascending: false });
-  const [se, co, ex, pr, fb, ath] = await Promise.all([
+  const [se, co, ex, pr, fb, zi, ath, alleEx] = await Promise.all([
     q('sessions', 'id, athlete_id, exercise_name, date, deleted_at'),
     q('competitions', 'id, athlete_id, name, date, deleted_at'),
     q('exercises', 'id, owner_id, name, uci_code, deleted_at'),
     q('programs', 'id, owner_id, athlete_id, name, deleted_at'),
     q('feedback_entries', 'id, athlete_id, deleted_at'),
+    q('goals', 'id, athlete_id, exercise_id, target_rate, due_date, deleted_at'),
     supabase.from('athletes').select('id, name, last_name'),
+    supabase.from('exercises').select('id, name'),
   ]);
+  const exName = new Map((alleEx.data || []).map(e => [e.id, e.name]));
   // Wessen Eintrag ist das? Die Regeln lassen einen Trainer auch Gelöschtes seiner
   // Sportler sehen — ohne Namen war nicht erkennbar, zu wem ein Eintrag gehört.
   const athName = new Map((ath.data || []).map(a => [a.id, [a.name, a.last_name].filter(Boolean).join(' ')]));
@@ -1483,6 +1509,7 @@ export async function fetchTrash() {
   (ex.data || []).forEach(r => items.push({ kind: 'exercise', kindLabel: 'Übung', table: 'exercises', id: r.id, label: r.name || (r.uci_code || 'Übung'), deleted_at: r.deleted_at }));
   (pr.data || []).forEach(r => items.push({ kind: 'program', kindLabel: 'Programm', table: 'programs', id: r.id, label: r.name || 'Programm', athlete: who(r.athlete_id), deleted_at: r.deleted_at }));
   (fb.data || []).forEach(r => items.push({ kind: 'feedback', kindLabel: 'Feedback', table: 'feedback_entries', id: r.id, label: 'Feedback-Eintrag', athlete: who(r.athlete_id), deleted_at: r.deleted_at }));
+  (zi.data || []).forEach(r => items.push({ kind: 'goal', table: 'goals', id: r.id, label: [exName.get(r.exercise_id), r.target_rate + ' %', r.due_date].filter(Boolean).join(' · '), athlete: who(r.athlete_id), deleted_at: r.deleted_at }));
   items.sort((a, b) => (b.deleted_at || '').localeCompare(a.deleted_at || ''));
   return items;
 }

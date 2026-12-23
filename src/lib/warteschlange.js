@@ -15,6 +15,10 @@
 //         'update' = nur die geänderten Felder, 'delete' = löschen.
 // basis: nur bei den Blöcken eines Programms — wie sie vorher waren, bei einem neuen: wie
 //        angelegt. Kam es an und nur die Antwort nicht, bleibt so, was das iPhone anhängt.
+//        Ebenso bei den Versuchen eines Trainings: { entries, rep_counts }.
+// gesendet: nur bei Versuchen, während sie unterwegs sind — { von, als, davor }: was von hier
+//        kam, was daraus geschrieben wurde und was vorher dort stand. Versuche haben keine
+//        Kennung; ging nur die Antwort verloren, zählten sie sonst beim nächsten Mal doppelt.
 // bogen: nur bei geänderten Abzügen — die ganze Wertung, siehe alsPaar.
 // abgelehnt: { code, message } — der Server nimmt die Zeile nicht an.
 // info: { date, name, athlete_id } — nur für die Anzeige.
@@ -28,15 +32,52 @@ export const schluessel = (op) => op.entity + ':' + (op.row && op.row.id);
 const RANG = { exercise: 0, program: 1, session: 2, competition: 3 };
 const rang = (op) => RANG[op.entity] ?? 9;
 
-/** Eine Änderung auf eine Zeile legen. Blöcke je Kennung: als ganze Liste nähmen sie
- *  weg, was das iPhone inzwischen angelegt hat. */
-export const aufsetzen = (da, { row, basis, bogen }) => ({ ...da, ...alsPaar(da, { row, bogen }),
-  ...(basis && da?.blocks ? { blocks: planAbgleich(row.blocks, da.blocks, basis) } : {}) });
+/** Versuche von hier (`neu`) auf die von dort: Umgestelltes und Gestrichenes gilt, Angehängtes
+ *  beider Seiten bleibt. `basis` = Stand, von dem aus hier geändert wurde. */
+export const versucheZusammen = (neu, dort, basis) => [
+  ...neu.slice(0, Math.min(dort.length, basis.length)).map((v, i) => (v === basis[i] ? dort[i] : v)),
+  ...dort.slice(basis.length), ...neu.slice(basis.length)];
+
+/** Grundlage der Versuche eines Trainings, nicht die der Blöcke (eine Liste). */
+export const istVersuche = (basis) => Array.isArray(basis?.entries);
+export const versucheVon = (z) => ({ entries: z?.entries || [], rep_counts: z?.rep_counts || null });
+// Versuch und seine taktische Aufwertung gehören zusammen.
+const paare = (z) => (z.entries || []).map((e, i) => e + '|' + Number(z.rep_counts?.[i] || 0));
+const beginntMit = (lang, kurz) => kurz.every((v, i) => lang[i] === v);
+/** Der Stand, von dem aus hier geändert wurde. Steht das zuletzt Gesendete schon dort, ist es
+ *  das; ein neues Training kann dort noch auf einem früheren Stand sein. */
+export const grundlage = (da, { action, basis, gesendet }) => {
+  if (!istVersuche(basis) || !da?.entries) return basis;
+  const dort = paare(da);
+  if (gesendet && beginntMit(dort, paare(gesendet.als)) && dort.join() !== paare(gesendet.davor).join()) return gesendet.von;
+  return action === 'upsert' && beginntMit(paare(basis), dort) ? versucheVon(da) : basis;
+};
+const versuche = (da, op) => {
+  const basis = grundlage(da, op), mit = { rep_counts: op.basis.rep_counts };
+  const alle = versucheZusammen(paare({ ...mit, ...op.row }), paare({ ...mit, ...da }), paare(basis)).map(v => v.split('|'));
+  return { entries: alle.map(v => v[0]), rep_counts: alle.some(v => Number(v[1])) ? alle.map(v => Number(v[1])) : null };
+};
+
+/** Eine Änderung auf eine Zeile legen. Blöcke je Kennung, Versuche je Platz: als ganze Liste
+ *  nähmen sie weg, was das iPhone inzwischen angelegt hat. */
+export const aufsetzen = (da, { action, row, basis, bogen, gesendet }) => ({ ...da, ...alsPaar(da, { row, bogen }),
+  ...(basis && da?.blocks ? { blocks: planAbgleich(row.blocks, da.blocks, basis) } : {}),
+  ...(istVersuche(basis) && da?.entries && row.entries ? versuche(da, { action, row, basis, gesendet }) : {}) });
+
+export const gleicherWert = (a, b) => JSON.stringify(a === '' ? null : a ?? null) === JSON.stringify(b === '' ? null : b ?? null);
+/** Ein Training war im Fenster offen, die Liste kann inzwischen neuer sein: nur was dort
+ *  geändert wurde, gilt. `vorher` = das Training beim Öffnen. */
+export const nurGeaendertes = (jetzt, vorher, neu) => ({ ...jetzt,
+  ...Object.fromEntries(Object.entries(neu).filter(([k, v]) => !gleicherWert(v, vorher[k]))),
+  entries: versucheZusammen(neu.entries || [], jetzt.entries || [], vorher.entries || []) });
 
 // Zwei Block-Änderungen nacheinander: es gilt die erste Grundlage. Was die zweite
 // zurücknimmt, kommt aber dazu — es könnte schon am Server stehen und nur die Antwort
 // verloren sein.
-const ersteBasis = (wartet, op) => (!wartet.row.blocks ? op.basis
+const ersteBasis = (wartet, op) => (op.entity === 'session'
+  // Neu angelegt oder noch ohne Versuche: der Stand vor der ersten Änderung daran.
+  ? wartet.basis || (wartet.action === 'upsert' || !wartet.row.entries ? op.basis : undefined)
+  : !wartet.row.blocks ? op.basis
   : wartet.basis && op.basis ? planAbgleich(op.basis, wartet.basis, op.row.blocks) : wartet.basis);
 
 /** Neue Vorgänge anhängen. Je Zeile zählt nur der letzte Stand. */
@@ -44,8 +85,10 @@ export function einreihen(liste, neue) {
   const m = new Map(liste.map(o => [schluessel(o), o]));
   for (const op of neue) {
     const wartet = m.get(schluessel(op));
-    m.set(schluessel(op), op.action === 'update' && wartet && wartet.action !== 'delete'
-      ? { ...op, action: wartet.action, row: aufsetzen(wartet.row, op), basis: ersteBasis(wartet, op), bogen: op.bogen || wartet.bogen } : op);
+    // Dasselbe neue Training noch einmal ganz: die Grundlage bleibt die erste.
+    if (op.action === 'upsert' && istVersuche(wartet?.basis)) m.set(schluessel(op), { ...op, basis: wartet.basis, gesendet: wartet.gesendet });
+    else m.set(schluessel(op), op.action === 'update' && wartet && wartet.action !== 'delete'
+      ? { ...op, action: wartet.action, row: aufsetzen(wartet.row, op), basis: ersteBasis(wartet, op), bogen: op.bogen || wartet.bogen, gesendet: wartet.gesendet } : op);
   }
   return [...m.values()].sort((a, b) => rang(a) - rang(b));
 }
@@ -99,6 +142,10 @@ export const istAblehnung = (f) => !!(f && f.code) && !/^(08|40|53|57|58|XX|PGRS
 const art = (o) => o.entity + ':' + o.action + ':' + (o.basis || o.bogen ? JSON.stringify(o.row)
   : o.action === 'upsert' ? Object.keys(o.row).sort().join() : o.action === 'update' ? JSON.stringify({ ...o.row, id: 0 }) : '');
 const PAKET = 100;
+// Der Vorgang ohne das, was erst beim Senden der Versuche dazukommt (vermerke).
+const stand = ({ gesendet, ...o }) => JSON.stringify(istVersuche(o.basis) ? { ...o, basis: 0 } : o);
+/** Kurz vor dem Schreiben: festhalten, was gleich dort steht. */
+export const vermerke = (liste, op, vermerk) => liste.map(o => (schluessel(o) === schluessel(op) ? { ...o, ...vermerk } : o));
 const PAKET_ZEICHEN = 60000;   // mehr geht bei einem Balken Empfang nicht durch
 
 /**
@@ -116,20 +163,26 @@ export async function abarbeiten({ lies, schreib, sende, darf = () => true, auch
   let angekommen = 0;
   let groesse = PAKET;
   for (;;) {
-    const offen = darf() ? lies().filter(o => (auchAbgelehnte || !o.abgelehnt) && !versucht.has(JSON.stringify(o))) : [];
+    const offen = darf() ? lies().filter(o => (auchAbgelehnte || !o.abgelehnt) && !versucht.has(stand(o))) : [];
     if (!offen.length) return angekommen;
     const gleich = art(offen[0]);
     let zeichen = 0;
     const paket = offen.filter(o => art(o) === gleich).slice(0, groesse)
       .filter((o, i) => (zeichen += JSON.stringify(o).length) < PAKET_ZEICHEN || !i);
-    const staende = new Set(paket.map(o => JSON.stringify(o)));
+    const staende = new Set(paket.map(stand));
     let fehler = null;
     try { fehler = await sende(paket); } catch (e) { fehler = e; }
     if (!fehler) {
       staende.forEach(s => versucht.add(s));
       // Nur genau das Gesendete streichen. Wurde die Zeile inzwischen geändert,
       // steht der neue Stand in der Liste und geht als Nächstes raus.
-      schreib(lies().filter(o => !staende.has(JSON.stringify(o))));
+      // Bei Versuchen gilt für ihn das Gesendete als Grundlage: es steht jetzt dort.
+      schreib(lies().filter(o => !staende.has(stand(o))).map(o => {
+        const war = o.row?.entries && paket.find(p => istVersuche(p.basis) && schluessel(p) === schluessel(o));
+        if (!war) return o;
+        const { gesendet, ...rest } = o;
+        return { ...rest, basis: versucheVon(war.row) };
+      }));
       angekommen += paket.length;
       groesse = Math.min(PAKET, groesse * 2);
       continue;
@@ -139,10 +192,10 @@ export async function abarbeiten({ lies, schreib, sende, darf = () => true, auch
     // Eine Zeile passt dem Server nicht: das Paket halbieren, bis sie allein
     // steht. Sie bleibt als abgelehnt stehen, der Rest geht weiter.
     if (paket.length > 1) { groesse = Math.ceil(paket.length / 2); continue; }
-    const [stand] = staende;
+    const [gemeint] = staende;
     const zurueck = { ...paket[0], abgelehnt: { code: String(fehler.code), message: String(fehler.message || '') } };
-    versucht.add(stand).add(JSON.stringify(zurueck));
-    schreib(lies().map(o => (JSON.stringify(o) === stand ? zurueck : o)));
+    versucht.add(gemeint).add(stand(zurueck));
+    schreib(lies().map(o => (stand(o) === gemeint ? zurueck : o)));
   }
 }
 

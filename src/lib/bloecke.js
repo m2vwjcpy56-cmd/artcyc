@@ -202,6 +202,22 @@ export function findeUebung(exercises, { code, name, athleteId, ownerId }) {
     || null;
 }
 
+/**
+ * Welche Übung meint eine Planzeile bei DIESEM Sportler? Ein Trainer fährt denselben Plan mit
+ * mehreren, die Zeile zeigt aber auf die Übung dessen, für den er sie angelegt hat. Hat der
+ * Sportler keine eigene, bleibt es wie am iPhone die verknüpfte.
+ */
+export function planUebung(exercises, id, athleteId, ownerId) {
+  const gemeint = (exercises || []).find(e => e.id === id);
+  if (!gemeint) return null;
+  const aktiv = gemeint.active !== false;
+  if (aktiv && athleteId && gemeint.athlete_id === athleteId) return gemeint;
+  const erlaubt = exercises.filter(e => (athleteId && e.athlete_id === athleteId)
+    || ownerId == null || e.owner_id == null || e.owner_id === ownerId);
+  const seine = findeUebung(erlaubt, { code: gemeint.uci_code, name: gemeint.uci_code ? '' : gemeint.name, athleteId });
+  return seine && (seine.athlete_id || !aktiv) ? seine : aktiv ? gemeint : null;
+}
+
 // ── Zeit oder Geklappt? ───────────────────────────────────────────────
 // Die Wahl haengt am Block: manche Bloecke faehrt man auf Zeit, andere nur
 // auf „geklappt / nicht geklappt".
