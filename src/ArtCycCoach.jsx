@@ -3039,6 +3039,16 @@ function exercisesForAthlete(exercises, athleteId) {
   return [...seine, ...konto];
 }
 
+const vollerName = (a) => [a?.name, a?.last_name].filter(Boolean).join(' ');
+
+/** Sportler zur Wahl in einem Editor: die eigenen und betreuten. Dazu, wer schon eingetragen
+ *  ist (`dabei`), sonst stünde das Feld leer. Die Datenbank gibt mehr heraus, die gehören
+ *  nicht in eine Auswahl. */
+function sportlerZurWahl(betreut, alle, ...dabei) {
+  const fehlt = [...new Set(dabei)].filter(id => id && !(betreut || []).some(a => a.id === id));
+  return [...(betreut || []), ...fehlt.map(id => (alle || []).find(a => a.id === id) || { id, name: '—' })];
+}
+
 // Zur Wahl für ein Feedback: dieselben, dazu die aus dem eigenen Konto des Sportlers.
 // Die Datenbank liefert auch die Übungen anderer Sportler, die gehören hier nicht hin.
 function uebungenFuerFeedback(exercises, athleteId) {
@@ -6469,7 +6479,11 @@ export default function App() {
   // zwei fremde Zeilen in der Liste als eine zerrissene Auswertung.
   const meinKonto = session?.user?.id || null;
   const uebungenInSicht = useMemo(() => {
-    const selbstTrainiert = new Set((dbSessions || []).map(s => s.exercise_id).filter(Boolean));
+    // Nur Trainings der eigenen und betreuten Sportler: als Trainerin einer Gruppe oder als
+    // Verwaltung kommen auch fremde an, und mit ihnen kämen deren Übungen in die Listen.
+    const meine = new Set([...availableAthletes.map(a => a.id), selectedAthleteId, myAthleteId]);
+    const selbstTrainiert = new Set((dbSessions || [])
+      .filter(s => !s.athlete_id || meine.has(s.athlete_id)).map(s => s.exercise_id).filter(Boolean));
     return dbExercises
       .filter(e => !meinKonto || e.owner_id == null || e.owner_id === meinKonto || selbstTrainiert.has(e.id)
         || (selectedAthleteId && e.athlete_id === selectedAthleteId))   // sonst hinge ein Plan-Training an der Übung des Trainers
@@ -6479,7 +6493,7 @@ export default function App() {
         return !blob.has_rope_variant && (blob.name || '').toLowerCase().includes('maute')
           ? { ...blob, has_rope_variant: true } : blob;
       });
-  }, [dbExercises, dbSessions, dbExerciseToBlob, meinKonto, selectedAthleteId]);
+  }, [dbExercises, dbSessions, dbExerciseToBlob, meinKonto, selectedAthleteId, myAthleteId, availableAthletes]);
 
   // Speichern: vergleicht `next` mit dem Stand, aus dem die Ansicht es gebaut hat,
   // und merkt NUR den Unterschied vor — sofort und bevor irgendetwas gesendet wird.
@@ -6861,7 +6875,7 @@ export default function App() {
   else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onErfassen={erfassenOeffnen} onOpenFeedback={openFeedback}
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
-  else if (view === 'training') viewEl = <TrainingView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
+  else if (view === 'training') viewEl = <TrainingView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
   // Die gemeinsame Auswahl vor dem Erfassen. Sie merkt sich nichts — was
   // gewählt wurde, reicht sie als `preselect` an die passende Ansicht weiter.
   else if (view === 'trainingwahl') viewEl = <TrainingWahl data={effectiveData} selectedAthleteId={selectedAthleteId}
@@ -6887,8 +6901,8 @@ export default function App() {
   // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} uebungenDa={!!(geladen.exercise && geladen.session) || (!data.migrated_to_tables && isOwnAthlete)} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
-  else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
-  else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
+  else if (view === 'uebungen') viewEl = <UebungenView betreut={availableAthletes} data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
+  else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} onResetAll={resetAll} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
     onZusammengefuehrt={(von, nach) => {
@@ -9586,7 +9600,7 @@ function groupSessionsByExercise(sessions) {
   return Array.from(byEx.values()).sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 }
 
-function TrainingView({ data, setData, setView, onErfassen, profile = null, myUserId = null, dbAthletes = [], selectedAthleteId = null }) {
+function TrainingView({ data, setData, setView, onErfassen, profile = null, myUserId = null, dbAthletes = [], betreut = [], selectedAthleteId = null }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(null); // { session, origIdx }
@@ -10038,7 +10052,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
   if (newExercise || editingExercise) {
     return <ExerciseEditor
       exercise={editingExercise}
-      athletes={dbAthletes}
+      athletes={sportlerZurWahl(betreut, dbAthletes, editingExercise?.athlete_id, data._viewingAthleteId)}
       vorhandene={data.exercises}
       defaultAthleteId={data._viewingAthleteId || null}
       sessions={data.sessions || []}
@@ -10658,7 +10672,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         <ExercisePickerSheet
           open={fbPickerOpen}
           title={t('feedback.forWhichExercise')}
-          exercises={data.exercises || []}
+          exercises={uebungenVon(data)}
           programs={data.programs || []}
           athleteId={selectedAthleteId}
           onClose={() => setFbPickerOpen(false)}
@@ -11439,6 +11453,13 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   // anzeigen (optimistic) und gebündelt (debounced) in echte Sessions schreiben.
   const dataRef = useRef(data); dataRef.current = data;
   const uebungVon = (it) => (it.loggable && it.exerciseId ? planUebung(data.exercises, it.exerciseId, athleteId, currentUserId()) : null);
+  // Zur Wahl beim Verknüpfen: seine Übungen, nicht die gleichnamigen anderer Sportler.
+  // Was schon verknüpft ist, bleibt sichtbar.
+  const zumVerknuepfen = (() => {
+    const seine = exercisesForAthlete(data.exercises || [], athleteId);
+    const steht = uebungVon(((editing ? draft : plan)?.items || []).find(i => i.id === pickerItemId) || {});
+    return steht && !seine.some(e => e.id === steht.id) ? [steht, ...seine] : seine;
+  })();
   // Verknüpfte Übungen anderer Sportler, die bei diesem `exId` meinen (siehe planUebung). Das
   // iPhone hängte Trainings und Durchgänge bis 23.12.2026 an sie.
   const auchUnter = (exId) => plans.flatMap(p => p.items || [])
@@ -12208,7 +12229,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
       <ExercisePickerSheet
         open={pickerItemId !== null}
         title={t('feedback.linkExercise')}
-        exercises={data.exercises || []}
+        exercises={zumVerknuepfen}
         programs={data.programs || []}
         athleteId={athleteId}
         onClose={() => setPickerItemId(null)}
@@ -14486,13 +14507,16 @@ function fbUebung(f, exercises = []) {
     const ex = exercises.find(e => e.id === f.exercise_ref);
     if (ex) return { name: localizedExerciseName(ex), code: (ex.uci_code || '').trim() };
   }
-  if (code) {
-    const ex = exercises.find(e => (e.uci_code || '').trim() === code);
-    if (ex) return { name: localizedExerciseName(ex), code };
-  }
   const text = (f.exercise_name || '').trim();
-  if (text) return { name: text, code };
-  return code ? { name: '', code } : null;
+  if (code) {
+    // Erst die Übung des Sportlers, dann die eigene. Nie die eines anderen Kontos: die
+    // Datenbank gibt sie heraus, und sie kann anders heißen. Sonst der Name aus dem Reglement.
+    const ex = exercises.find(e => f.athlete_id && e.athlete_id === f.athlete_id && (e.uci_code || '').trim() === code)
+      || findOwnExerciseByCode(exercises, code, null, f.athlete_id)
+      || { name: text, uci_code: code };
+    return { name: localizedExerciseName(ex), code };
+  }
+  return text ? { name: text, code } : null;
 }
 
 function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeUebung = true, zeigeDatum = true, sportler = null, zeigeGruppe = true, onEdit, onDelete }) {
@@ -18432,7 +18456,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
 // =============================================================
 // ÜBUNGEN VERWALTEN
 // =============================================================
-function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFocusConsumed, dbAthletes = [],
+function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFocusConsumed, dbAthletes = [], betreut = [],
                        offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(null);
@@ -18617,7 +18641,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   if (showNew || editing) {
     return <ExerciseEditor
       exercise={editing}
-      athletes={dbAthletes}
+      athletes={sportlerZurWahl(betreut, dbAthletes, editing?.athlete_id, data._viewingAthleteId)}
       vorhandene={data.exercises}
       defaultAthleteId={data._viewingAthleteId || null}
       sessions={data.sessions || []}
@@ -19122,7 +19146,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
               // Label in iOS ExerciseEditorView.
               <span className="flex items-start gap-1.5 text-[#FF9500]">
                 <AlertTriangle size={13} className="shrink-0 mt-[1px]" />
-                <span>{t('exercise.forAthleteWarn').replace('{names}', betroffeneAndere.map(a => a.name).join(', '))}</span>
+                <span>{t('exercise.forAthleteWarn').replace('{names}', betroffeneAndere.map(vollerName).join(', '))}</span>
               </span>
             ) : t(athleteId ? 'exercise.forAthleteFooter' : 'exercise.forAllFooter')}>
             <div className="px-4 py-3 flex items-center gap-3">
@@ -19130,7 +19154,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
               <select value={athleteId} onChange={e => setAthleteId(e.target.value)}
                 className="flex-1 bg-transparent text-[15px] outline-none appearance-none text-right">
                 <option value="">{t('exercise.forAll')}</option>
-                {athletes.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {athletes.map(a => <option key={a.id} value={a.id}>{vollerName(a)}</option>)}
               </select>
               <ChevronRight size={16} className="text-[#C7C7CC] rotate-90 shrink-0" />
             </div>
@@ -21943,7 +21967,7 @@ const programmLoeschText = (t, p, competitions) => {
   return [t('programs.deleteInfo', { name: p.name || '—' }), n > 0 && t('programs.deleteLinked', { n })].filter(Boolean).join(' ');
 };
 
-function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAthletes = [] }) {
+function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAthletes = [], betreut = [] }) {
   const { t } = useI18n();
   const [editId, setEditId] = useState(null);
   const [showNew, setShowNew] = useState(false);
@@ -22035,7 +22059,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
     return <ProgrammEditor
       program={editing}
       competitions={data.competitions}
-      athletes={dbAthletes}
+      athletes={sportlerZurWahl(betreut, dbAthletes, editing?.athlete_id, data._viewingAthleteId)}
       defaultAthleteId={data._viewingAthleteId || null}
       onSave={(p) => { if (upsert(p) === false) return; setShowNew(false); setEditId(null); setDupProgram(null); }}
       onCancel={() => { setShowNew(false); setEditId(null); setDupProgram(null); }}
@@ -22046,7 +22070,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
   if (editingExercise) {
     return <ExerciseEditor
       exercise={editingExercise}
-      athletes={dbAthletes}
+      athletes={sportlerZurWahl(betreut, dbAthletes, editingExercise?.athlete_id, data._viewingAthleteId)}
       vorhandene={data.exercises}
       defaultAthleteId={data._viewingAthleteId || null}
       sessions={data.sessions || []}
@@ -22570,7 +22594,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
               className={'flex-1 bg-transparent text-[15px] outline-none appearance-none text-right ' + (athleteId ? '' : 'text-[#FF3B30]')}>
               <option value="">{t('common.pleaseChoose')}</option>
               {(athletes || []).map(a => (
-                <option key={a.id} value={a.id}>{[a.name, a.last_name].filter(Boolean).join(' ')}</option>
+                <option key={a.id} value={a.id}>{vollerName(a)}</option>
               ))}
             </select>
             <ChevronRight size={16} className="text-[#C7C7CC] rotate-90 shrink-0" />
@@ -23240,7 +23264,7 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
   );
 }
 
-function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true, dbAthletes, myUserId = null, profile = null,
+function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true, dbAthletes, betreut = [], myUserId = null, profile = null,
                         offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [tab, setTab] = useState('wettkaempfe'); // 'wettkaempfe' | 'programme'
@@ -23299,7 +23323,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
             {t('competition.programs')}
           </button>
         </div>
-        <ProgrammeView data={data} setData={setData} uebungenUmhaengen={uebungenUmhaengen} myUserId={myUserId} dbAthletes={dbAthletes} />
+        <ProgrammeView data={data} setData={setData} uebungenUmhaengen={uebungenUmhaengen} myUserId={myUserId} dbAthletes={dbAthletes} betreut={betreut} />
       </div>
     );
   }
