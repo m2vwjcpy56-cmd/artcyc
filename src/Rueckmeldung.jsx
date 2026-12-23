@@ -18,6 +18,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Trophy, Check, ChevronDown, Search, X, Loader2 } from 'lucide-react';
 import { useI18n } from './lib/i18n.jsx';
+import { RechtsLinks } from './ui/RechtsLinks.jsx';
 import {
   feedbackLinkOpen, feedbackLinkExercises, feedbackLinkSubmit, searchUciExercises,
 } from './lib/supabase';
@@ -374,6 +375,7 @@ function Rahmen({ children, titel = null, untertitel = null }) {
           )}
         </div>
         {children}
+        <RechtsLinks />
       </div>
     </div>
   );
