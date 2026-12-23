@@ -10,7 +10,8 @@
 //   npm run screenshots web
 //
 // macht die Bilder für die Webseite (public/zaehlbrett/img/, WebP): die echten
-// Simulator-Screenshots aus fastlane/screenshots/de-DE in einem iPhone-Rahmen
+// Simulator-Screenshots aus fastlane/screenshots/de-DE und, nur für die Webseite,
+// aus docs/zaehlbrett-screenshots (Repo-Wurzel) in einem iPhone-Rahmen
 // mit den Maßen des iPhone 17 Pro Max. An den Screenshots selbst wird nichts geändert.
 
 import { createServer } from "vite";
@@ -170,11 +171,12 @@ function compose(d, shot, img) {
 // ---- Webseite: echter Screenshot im iPhone-Rahmen, freigestellt ----
 // Alle Maße in Punkten (iPhone 17 Pro Max: Display 440 × 956 pt, Gerät 78,0 × 163,4 mm).
 const PHONE = { w: 440, h: 956, radius: 62, bezel: 9.5, rim: 5.5, button: 2.6, island: { w: 126, h: 37, y: 14 } };
+const WEB_DIR = path.resolve(root, "../docs/zaehlbrett-screenshots");
 const WEB_SHOTS = [
   { file: "iphone-zaehlen", from: "01-zaehlen" },
   { file: "iphone-angaben", from: "03-angaben" },
-  { file: "iphone-gespeichert", from: "04-gespeichert" },
-  { file: "iphone-entnahme", from: "02-entnahme" },
+  { file: "iphone-liste", from: "liste", dir: WEB_DIR },
+  { file: "iphone-einstellungen", from: "einstellungen", dir: WEB_DIR },
   { file: "iphone-dunkel", from: "05-dunkel" },
 ];
 // Rechteck mit Apples weich auslaufenden Ecken (kein einfacher Viertelkreis).
@@ -214,7 +216,7 @@ async function webImages() {
   mkdirSync(webDir, { recursive: true });
   try {
     for (const shot of WEB_SHOTS) {
-      const img = "data:image/png;base64," + readFileSync(path.join(outDir, shot.from + ".png")).toString("base64");
+      const img = "data:image/png;base64," + readFileSync(path.join(shot.dir || outDir, shot.from + ".png")).toString("base64");
       const page = await browser.newPage(), file = path.join(webDir, shot.file + ".webp");
       await page.setViewport({ width: Math.ceil(width), height: Math.ceil(height), deviceScaleFactor: 2 });
       await page.setContent(composeWeb(img), { waitUntil: "load" });
