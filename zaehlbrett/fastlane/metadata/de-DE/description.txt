@@ -10,7 +10,7 @@ ZÄHLEN
 KASSE ABSCHLIESSEN
 • Wechselgeld eintragen – Zählbrett zeigt die Einnahmen extra an
 • Entnahme-Vorschlag: welche Scheine und Münzen du herausnimmst, damit das Wechselgeld in der Kasse bleibt
-• Soll laut Kassenbon eintragen und sofort sehen, ob die Kasse stimmt
+• Soll laut Tagesabschluss eintragen und sofort sehen, ob die Kasse stimmt
 
 SPEICHERN UND WEITERGEBEN
 • Zählungen mit Datum, Name und Notiz speichern, später öffnen und ändern

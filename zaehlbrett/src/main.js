@@ -11,7 +11,7 @@ import {
 import { buildCsv, buildText, buildPdf, dateText, csvFileName, shareFile, shareText, cleanExports } from "./export.js";
 import {
   CURRENCIES, CURRENCY_CODES, getCurrency, entryCurrency, entryDenoms, formatMoney, denomName as curDenomName, denomLabel,
-  parseMoney, moneyText, plainMoney, rollWord,
+  parseMoney, moneyText, plainMoney, rollWord, symbolFirst,
 } from "./currencies.js";
 import { takings, difference, withdrawal, byMonth, monthKey, pieces } from "./calc.js";
 import { t, lang, locale, setLang, pickLang, translatePage } from "./i18n.js";
@@ -73,8 +73,10 @@ let settings = { ...DEFAULT_SETTINGS };
 /// `rolls` volle Münzrollen. `expected` ist das Soll laut Kasse, null = keins.
 const emptyBoard = () => ({ counts: {}, rolls: {}, name: "", note: "", expected: null });
 let board = emptyBoard();
-/// Gespeicherte Zählung, die gerade bearbeitet wird: { id, at, float, old, parked }.
-/// `parked` ist die laufende Zählung, die danach wiederkommt.
+/// Gespeicherte Zählung, die gerade bearbeitet wird: { id, at, float, old, from, parked }.
+/// `from` ist sie im Zustand davor, `parked` die laufende Zählung, die danach
+/// wiederkommt. `hint`: Sie wurde inzwischen woanders geändert ("changed") oder
+/// gelöscht ("gone").
 let editing = null;
 // Erst nach dem Laden speichern, sonst überschreibt der leere Startzustand den Entwurf.
 let loaded = false;
@@ -177,7 +179,7 @@ function buildRow(d, kind) {
   const set = (n) => {
     bag()[d.c] = Math.max(0, Math.min(max, n | 0));
     tap(); update();
-    say(t("{name}: {n} Stück, zusammen {sum}", { name, n: bag()[d.c], sum: fmt(totals().total) }), 700);
+    say(t("{name}: {n} Stück, Gesamtsumme {sum}", { name, n: bag()[d.c], sum: fmt(totals().total) }), 700);
   };
   minus.addEventListener("click", () => set((bag()[d.c] || 0) - 1));
   plus.addEventListener("click", () => set((bag()[d.c] || 0) + 1));
@@ -218,8 +220,16 @@ function buildRows() {
   document.querySelector(".sec-notes").hidden = !$("list-notes").children.length;
   $("list-coins").parentElement.hidden = !$("list-coins").children.length;
   $("sec-rolls").hidden = !rolls.length;
+  const noCoins = !rolls.length && !$("list-coins").children.length;
+  document.querySelector(".sec-coins").hidden = noCoins;
+  document.querySelector(".sec-notes").classList.toggle("alone", noCoins);
   $("rolls-title").textContent = rollsTitle(cur);
-  document.querySelectorAll(".cur-sym").forEach((el) => { el.textContent = cur.sym; });
+  document.querySelectorAll(".cur-sym").forEach((el) => showSymbol(el, cur));
+}
+/// „€“ neben einem Betragsfeld, auf der Seite, auf der es auch im Betrag steht.
+function showSymbol(el, c) {
+  el.textContent = symbolFirst(c) || c.sym;
+  el.style.order = symbolFirst(c) ? -1 : "";
 }
 const rollsTitle = (c) => t(c.bags ? "Münzbeutel" : "Münzrollen");
 
@@ -249,7 +259,8 @@ function keepFieldVisible(behavior) {
   const box = (el) => el.closest(".row, .set-row").getBoundingClientRect();
   const row = box(inp);
   const { top, bottom } = visibleArea();
-  if (box(fields[i - 1] || inp).top >= top && box(fields[i + 1] || inp).bottom <= bottom) return;
+  // Die Zeile selbst mitprüfen: Auf dem iPad steht das nächste Feld oben in der anderen Spalte.
+  if (row.top >= top && row.bottom <= bottom && box(fields[i - 1] || inp).top >= top && box(fields[i + 1] || inp).bottom <= bottom) return;
   // In die Mitte: so sieht man auch, was davor und danach kommt.
   window.scrollBy({ top: (row.top + row.bottom - top - bottom) / 2, behavior });
 }
@@ -318,7 +329,7 @@ function update(fromTyping) {
   }
   $("expected-hint").textContent = showSoll
     ? diffText(sum.total - float - board.expected)
-    : t(float ? "Einnahmen laut Kassenbon, ohne Wechselgeld" : "Was laut Kassenbon drin sein müsste");
+    : t(float ? "Bareinnahmen laut Tagesabschluss, ohne Wechselgeld" : "Was laut Tagesabschluss bar drin sein müsste");
   renderWithdraw();
   saveDraft();
   renderToday();
@@ -331,12 +342,21 @@ function withdrawTable(h) {
   const c = entryCurrency(h), w = withdrawal(h);
   const box = document.createElement("div");
   box.className = "wd";
+  const table = document.createElement("div");
+  table.setAttribute("role", "table");
+  table.setAttribute("aria-label", t("Entnahme"));
+  box.append(table);
   const line = (cls, ...cells) => {
     const tr = document.createElement("div");
     tr.className = "wd-row" + cls;
-    cells.forEach((x) => { const e = document.createElement("span"); e.textContent = x; tr.append(e); });
-    box.append(tr);
-    return tr;
+    tr.setAttribute("role", "row");
+    cells.forEach((x) => {
+      const e = document.createElement("span");
+      e.setAttribute("role", cls === " wd-head" ? "columnheader" : "cell");
+      e.textContent = x;
+      tr.append(e);
+    });
+    table.append(tr);
   };
   line(" wd-head", "", t("Heraus"), t("Bleibt"));
   w.rows.forEach((r) => {
@@ -347,7 +367,9 @@ function withdrawTable(h) {
   if (w.over) {
     const hint = document.createElement("div");
     hint.className = "foot-note";
-    hint.textContent = t("Genau {float} bleiben mit diesen Scheinen und Münzen nicht übrig. Du müsstest wechseln.", { float: fmt(h.float, c) });
+    hint.textContent = t(w.sure
+      ? "Genau {float} bleiben mit diesen Scheinen und Münzen nicht übrig. Du müsstest wechseln."
+      : "Näher an {float} kommt dieser Vorschlag nicht.", { float: fmt(h.float, c) });
     box.append(hint);
   }
   return box;
@@ -401,11 +423,20 @@ function showBoard() {
   $("set-note").value = board.note;
   ["set-expected", "edit-float"].forEach((id) => { $(id).placeholder = plainMoney(cur, 0); });
   $("row-edit-float").hidden = !editing;
-  $("edit-note").hidden = !editing;
-  if (editing) $("edit-text").textContent = t("Du bearbeitest die Zählung vom {when}.", { when: whenText(editing) });
+  renderEditNote();
   $("btn-reset-top").hidden = !!editing;
-  $("bar-label").textContent = t(editing ? "Bearbeiten" : "Gesamt");
+  $("bar-label").textContent = t(editing ? "in Bearbeitung" : "Gesamt");
   update();
+}
+
+function renderEditNote() {
+  $("edit-note").hidden = !editing;
+  if (!editing) return;
+  const gone = editing.hint === "gone";
+  $("edit-text").textContent = t("Du bearbeitest die Zählung vom {when}.", { when: whenText(editing) }) +
+    (editing.hint ? " " + t(gone
+      ? "Sie wurde inzwischen gelöscht. Wenn du speicherst, ist sie wieder da."
+      : "Sie wurde inzwischen auf einem anderen Gerät geändert. Wenn du speicherst, gilt deine Fassung.") : "");
 }
 
 /// Schon benutzte Namen erscheinen als Vorschlag über der Tastatur.
@@ -617,7 +648,7 @@ function renderHistory() {
     g.sums.forEach(({ cur: c, sum }) => sums.append(el("span", "", fmt(sum, c))));
     head.append(
       el("span", "", formatDate("month", g.at)), sums,
-      el("small", "", countText(g.items.length) + (g.float ? ", " + t("ohne Wechselgeld") : ""))
+      el("small", "", countText(g.items.length) + (g.float ? ", " + t("Wechselgeld abgezogen") : ""))
     );
     // Eine kleine Fläche je Monat statt eines langen Verlaufs: zugeklappte
     // Monate werden gar nicht erst gebaut.
@@ -625,7 +656,7 @@ function renderHistory() {
     head.addEventListener("click", () => {
       monthOpen.set(g.key, !open());
       head.setAttribute("aria-expanded", String(open()));
-      month.replaceChildren(head);
+      while (head.nextSibling) head.nextSibling.remove();
       if (!open() && g.items.some((h) => h.id === openId)) openId = null;
       fill();
     });
@@ -702,16 +733,19 @@ function toggleEntry(h, item, head) {
 // Eine Änderung ersetzt die Zählung durch eine neue mit demselben Datum, die alte
 // gilt als gelöscht. So kommt sie auch auf Geräten mit älterer Version richtig an:
 // Die gleichen nur ab, welche Zählungen es gibt, nicht, ob sich eine geändert hat.
+const editOf = (h) => ({ id: h.id, at: h.at, float: h.float || 0, old: h.old || [], from: h, hint: "" });
 function startEdit(h) {
   if (editing) { toast(t("Beende erst die laufende Bearbeitung")); return; }
   // „Rückgängig“ von „Neu zählen“ gehört zum Brett von vorher.
   if (resetUndo) closeToast();
-  editing = { id: h.id, at: h.at, float: h.float || 0, old: h.old || [], parked: board };
+  editing = { ...editOf(h), parked: board };
   board = boardFrom(h);
   cur = entryCurrency(h);
   openId = null;
   showBoard();
   renderHistory();
+  // Der angetippte Knopf ist weg. Ohne neues Ziel finge VoiceOver ganz oben an.
+  $("edit-text").focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: smooth() });
   say($("edit-text").textContent);
 }
@@ -723,9 +757,28 @@ function endEdit() {
   showBoard();
   renderHistory();
 }
+/// Der Verlauf hat sich geändert: Gibt es die Zählung noch, die gerade bearbeitet
+/// wird? Hat ein anderes Gerät sie geändert, geht es mit der neuen Fassung weiter.
+/// Was man selbst schon eingetippt hat, bleibt in jedem Fall stehen.
+function followEdit() {
+  if (!editing) return;
+  const untouched = !isChanged(editing.from);
+  if (history.some((h) => h.id === editing.id)) {
+    if (editing.hint !== "gone") return;
+    editing.hint = "";
+  } else {
+    const next = history.find((h) => (h.old || []).includes(editing.id));
+    if (untouched && !next) { endEdit(); return; }
+    if (next) {
+      editing = { ...editOf(next), parked: editing.parked, float: untouched ? next.float || 0 : editing.float, hint: untouched ? "" : "changed" };
+      if (untouched) { board = boardFrom(next); showBoard(); }
+    } else editing.hint = "gone";
+  }
+  renderEditNote();
+  saveDraft();
+}
 /// Ob auf dem Brett etwas anderes liegt als in der gespeicherten Zählung.
-function isChanged() {
-  const h = history.find((x) => x.id === editing.id);
+function isChanged(h = history.find((x) => x.id === editing.id) || editing.from) {
   if (!h) return true;
   const { id, at, edited, old, ...before } = h;
   const now = boardEntry();
@@ -738,13 +791,19 @@ $("btn-edit-cancel").addEventListener("click", async () => {
   if (isChanged() && !(await confirmSheet(
     $("btn-edit-cancel"),
     t("Änderungen verwerfen?"),
-    t("Die gespeicherte Zählung bleibt, wie sie war."),
+    t(history.some((h) => h.id === editing.id)
+      ? "Die gespeicherte Zählung bleibt, wie sie war."
+      : "Die gespeicherte Zählung wurde inzwischen gelöscht. Verwirfst du auch das hier, ist sie ganz weg."),
     t("Verwerfen")
   ))) return;
-  if (editing) endEdit();
+  if (!editing) return;
+  endEdit();
+  $("btn-reset-top").focus({ preventScroll: true });
 });
 
 $("btn-save").addEventListener("click", () => {
+  // Vor dem Laden wäre der Verlauf leer und ginge beim Speichern verloren.
+  if (!loaded) return;
   const sum = totals();
   if (sum.total === 0) { nothingCounted(); return; }
   closeToast();
@@ -817,12 +876,14 @@ function deleteEntries(ids, msg) {
   history = history.filter((h) => !ids.has(h.id));
   pendingDel = { removed, everywhere };
   openId = null;
+  followEdit();
   renderHistory();
   renderSettings();
   tap(ImpactStyle.Medium);
   toast(msg, t("Rückgängig"), () => {
     pendingDel = null;
     history = history.concat(removed).sort((a, b) => b.at - a.at);
+    followEdit();
     renderHistory();
     renderSettings();
     toast(t(removed.length === 1 ? "Zählung wiederhergestellt" : "Zählungen wiederhergestellt"));
@@ -923,14 +984,21 @@ async function syncOnce(announce) {
   const merged = mergeStates(mine, cloud);
   if (!sameState(merged, mine)) {
     const before = new Set(history.map((h) => h.id));
-    const added = merged.items.filter((h) => !before.has(h.id)).length;
+    const fresh = merged.items.filter((h) => !before.has(h.id));
+    const added = fresh.length;
     const gone = before.size + added - merged.items.length;
+    // Eine Änderung kommt als neue Zählung an, die eine alte ersetzt.
+    const changed = fresh.filter((h) => (h.old || []).some((id) => before.has(id))).length;
     history = merged.items;
     tombstones = merged.tombstones;
     save(HIST_KEY, history);
     save(TOMB_KEY, tombstones);
+    followEdit();
     renderHistory();
-    if (announce && added) {
+    if (!$("settings").hidden) renderSettings();
+    if (announce && added && changed === added) {
+      toast(added === 1 ? t("Eine Zählung auf einem anderen Gerät geändert") : t("{n} Zählungen auf einem anderen Gerät geändert", { n: added }));
+    } else if (announce && added) {
       toast(added === 1 ? t("Eine Zählung aus iCloud übernommen") : t("{n} Zählungen aus iCloud übernommen", { n: added }));
     } else if (announce && gone) {
       toast(gone === 1 ? t("Eine Zählung auf einem anderen Gerät gelöscht") : t("{n} Zählungen auf einem anderen Gerät gelöscht", { n: gone }));
@@ -967,7 +1035,7 @@ function storageNote() {
 }
 
 // ---- Einstellungen ----
-function saveSettings() { save(SETTINGS_KEY, settings); }
+function saveSettings() { if (loaded) save(SETTINGS_KEY, settings); }
 
 function applyTheme() {
   const t = settings.theme;
@@ -990,6 +1058,8 @@ function applyLang(next = pickLang(settings.lang, deviceLang)) {
     o.textContent = t(CURRENCIES[code].name) + " (" + CURRENCIES[code].sym + ")";
     return o;
   }));
+  // Hilfe und Datenschutz haben unten einen englischen Abschnitt.
+  document.querySelectorAll("a.set-row").forEach((a) => { a.hash = lang === "en" ? "en" : ""; });
   $("storage-note").textContent = storageNote();
   showBoard();
   renderHistory();
@@ -1002,7 +1072,7 @@ function renderSettings() {
   // Beim Bearbeiten liegt eine gespeicherte Zählung auf dem Brett, die behält ihre Währung.
   $("set-currency").disabled = !!editing;
   $("currency-hint").hidden = !editing;
-  $("float-sym").textContent = c.sym;
+  showSymbol($("float-sym"), c);
   $("set-float").placeholder = plainMoney(c, 0);
   $("set-float").value = moneyText(c, settings.float);
   renderChips();
@@ -1197,7 +1267,8 @@ async function loadDraft() {
   let stored, region;
   [history, tombstones, stored, region] = await Promise.all([
     load(HIST_KEY, []), load(TOMB_KEY, {}), load(SETTINGS_KEY, {}),
-    isNative ? Region.get().catch(() => ({})) : {},
+    // Nur für die Sprache, deshalb darf der Verlauf nicht darauf warten.
+    isNative ? Promise.race([Region.get().catch(() => ({})), new Promise((done) => setTimeout(() => done({}), 1000))]) : {},
   ]);
   settings = { ...DEFAULT_SETTINGS, ...stored };
   if (!settings.hidden || typeof settings.hidden !== "object") settings.hidden = {};
@@ -1209,6 +1280,7 @@ async function loadDraft() {
   applyTheme();
   loaded = true;
   applyLang();
+  followEdit();
   document.documentElement.classList.add("ready");
 
   onCloudChange((full) => {

@@ -202,6 +202,9 @@ const number = (decimals) => (formatters[lang + decimals] ||= new Intl.NumberFor
   minimumFractionDigits: decimals, maximumFractionDigits: decimals,
 }));
 
+/// Das Zeichen, wenn es in der gewählten Sprache vor dem Betrag steht, sonst "".
+export const symbolFirst = (cur) => pre(cur).trim();
+
 /// Für Tabellen: ohne Tausenderpunkt und ohne Zeichen.
 export function plainMoney(cur, minor, sign = decimalSign()) {
   return (minor / unit(cur)).toFixed(cur.decimals).replace(".", sign);
@@ -217,7 +220,11 @@ export function denomName(cur, d) {
 }
 
 /// „Rolle“ oder „Beutel“, je nach Land.
-export const rollWord = (cur, n = 1) => (cur.bags ? t(n === 1 ? "Beutel" : "Beutel (Mehrzahl)") : t(n === 1 ? "Rolle" : "Rollen"));
+export const rollWord = (cur, n = 1) => {
+  if (!cur.bags) return t(n === 1 ? "Rolle" : "Rollen");
+  // Auf Deutsch heißen einer und mehrere gleich.
+  return lang === "de" || n === 1 ? t("Beutel") : t("Beutel (Mehrzahl)");
+};
 
 /// Aufschrift auf dem Schein/der Münze in der Liste.
 export function denomLabel(cur, d, isNote) {
@@ -232,15 +239,19 @@ export function denomLabel(cur, d, isNote) {
   return String(d.c);
 }
 
+// Zehn Milliarden: mehr als jede Kasse, aber noch genau zu rechnen.
+const MAX_MONEY = 999999999999;
+
 /// Text aus dem Nutzer → Betrag in der kleinsten Einheit.
 ///
 /// Die Zahlentastatur zeigt je nach Region des iPhones Komma oder Punkt (Schweiz,
 /// Großbritannien, USA). „150.50“ muss deshalb dasselbe sein wie „150,50“, aber
 /// „1.500“ bleibt eintausendfünfhundert. Allein stehende oder mehrfache Zeichen
 /// zählen deshalb nur mit ein oder zwei Ziffern dahinter als Komma. Auf Englisch
-/// ist es umgekehrt: dort ist „1,500“ eintausendfünfhundert.
+/// ist es umgekehrt: dort ist „1,500“ eintausendfünfhundert. Der Punkt von „kr.“
+/// und „Fr.“ gehört zum Wort: eingefügt wären aus „200,50 kr.“ sonst 20.050.
 export function parseMoney(cur, text) {
-  const s = String(text).replace(/[^\d,.]/g, "");
+  const s = String(text).replace(/\p{L}+\.?/gu, "").replace(/[^\d,.]/g, "");
   const at = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
   const after = s.length - at - 1;
   const mixed = s.includes(",") && s.includes(".");
@@ -248,7 +259,7 @@ export function parseMoney(cur, text) {
   const isDecimal = at >= 0 && (mixed || (once && (s[at] === decimalSign() || after < 3)) || after === 1 || after === 2);
   const digits = (t) => t.replace(/\D/g, "");
   const n = parseFloat(isDecimal ? digits(s.slice(0, at)) + "." + digits(s.slice(at)) : digits(s));
-  return Number.isFinite(n) ? Math.min(99999999, Math.max(0, Math.round(n * unit(cur)))) : 0;
+  return Number.isFinite(n) ? Math.min(MAX_MONEY, Math.max(0, Math.round(n * unit(cur)))) : 0;
 }
 
 /// Betrag für das Eingabefeld (ohne Zeichen), leer bei 0.

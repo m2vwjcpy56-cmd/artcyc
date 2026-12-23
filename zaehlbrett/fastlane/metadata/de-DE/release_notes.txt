@@ -1,7 +1,7 @@
 Viel Neues für den Kassenabschluss:
 
 • Entnahme-Vorschlag: Zählbrett sagt dir, welche Scheine und Münzen du herausnimmst, damit genau dein Wechselgeld in der Kasse bleibt
-• Soll laut Kasse: Betrag vom Kassenbon eintragen und sofort sehen, ob zu viel oder zu wenig da ist
+• Soll laut Kasse: Bareinnahmen vom Tagesabschluss eintragen und sofort sehen, ob zu viel oder zu wenig da ist
 • Name und Notiz für jede Zählung, auch im PDF
 • Gespeicherte Zählungen öffnen und ändern
 • Verlauf nach Monaten, mit der Summe deiner Einnahmen

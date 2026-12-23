@@ -116,6 +116,18 @@ export function mergeStates(a, b) {
     if (!byId.has(item.id)) byId.set(item.id, item);
   }
 
+  // Dieselbe Zählung auf zwei Geräten bearbeitet: Beide Fassungen haben denselben
+  // Vorgänger (`old`). Die spätere gilt, sonst zählte die Kasse doppelt.
+  const claimed = new Set();
+  const edited = [...byId.values()].filter((x) => Array.isArray(x.old))
+    .sort((x, y) => (y.edited || 0) - (x.edited || 0) || (x.id < y.id ? 1 : -1));
+  for (const item of edited) {
+    if (item.old.some((id) => claimed.has(id))) {
+      byId.delete(item.id);
+      tombstones[item.id] = Math.max(item.edited || 0, item.at);
+    } else item.old.forEach((id) => claimed.add(id));
+  }
+
   return {
     items: Array.from(byId.values()).sort((x, y) => y.at - x.at),
     tombstones,
@@ -146,9 +158,16 @@ export function needsWrite(state, cloud) {
 }
 
 /// Was davon in iCloud passt: im Zweifel fallen die ältesten Zählungen weg. Auf
-/// dem Gerät bleiben sie natürlich.
+/// dem Gerät bleiben sie natürlich. Passt eine bearbeitete Zählung nicht hinein,
+/// bleibt auch die Löschung ihrer alten Fassung weg: Die anderen Geräte behielten
+/// sonst gar keine.
 export function fitCloud(state) {
   let room = MAX_CHARS - JSON.stringify(state.tombstones).length;
-  const items = state.items.filter((x) => (room -= JSON.stringify(x).length + 1) > 0);
-  return { items, tombstones: state.tombstones };
+  const tombstones = { ...state.tombstones };
+  const items = state.items.filter((x) => {
+    const fits = (room -= JSON.stringify(x).length + 1) > 0;
+    if (!fits) (x.old || []).forEach((id) => { delete tombstones[id]; });
+    return fits;
+  });
+  return { items, tombstones };
 }

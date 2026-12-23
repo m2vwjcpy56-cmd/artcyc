@@ -117,6 +117,8 @@ const rollNote = (h, x) => {
 };
 
 // ---- PDF ----
+// Buchstaben, die sich nicht in Grundbuchstabe und Häkchen zerlegen lassen.
+const LATIN = { ł: "l", Ł: "L", ı: "i", đ: "d", Đ: "D", œ: "oe", Œ: "Oe" };
 export async function buildPdf(h, version) {
   const cur = entryCurrency(h);
   const denoms = entryDenoms(h);
@@ -128,9 +130,9 @@ export async function buildPdf(h, version) {
   const L = 20, R = 190, W = R - L;
   const green = [14, 106, 85], ink = [22, 32, 27], grey = [110, 120, 115], line = [215, 222, 218];
   // Die Standardschrift kennt nur westeuropäische Zeichen: „−“ wird zum
-  // normalen Minus, ł und č verlieren ihr Häkchen (zł → zl, Kč → Kc). Was dann
+  // normalen Minus, ł, ı und č verlieren ihr Häkchen (zł → zl, Kč → Kc). Was dann
   // noch fremd ist (Emojis im Namen), fällt weg.
-  const safe = (text) => text.replace(/−/g, "-").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/[\u00a0\u202f]/g, " ")
+  const safe = (text) => text.replace(/−/g, "-").replace(/[łŁıđĐœŒ]/g, (ch) => LATIN[ch]).replace(/[\u00a0\u202f]/g, " ")
     .replace(/[^\x00-\xff]/g, (ch) => ch.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))
     .replace(/[^\n\x20-\x7e\xa0-\xff€„“”‚‘’–—…•]/g, "").replace(/ {2,}/g, " ").trim();
   const money = (v) => safe(formatMoney(cur, v));
@@ -240,7 +242,12 @@ export async function buildPdf(h, version) {
     doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(...grey).text(t("NOTIZ"), L, y);
     y += 5;
     doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(...ink);
-    noteLines.forEach((text, i) => { if (i) y += 4.6; put(text, L, y); });
+    noteLines.forEach((text, i) => {
+      if (i) y += 4.6;
+      if (y > 275) { doc.addPage(); y = 20; }
+      put(text, L, y);
+    });
+    if (y + 14 > 277) { doc.addPage(); y = 20; }
   }
   y = Math.max(y + 14, 250);
   doc.setDrawColor(...grey).setLineWidth(0.3);

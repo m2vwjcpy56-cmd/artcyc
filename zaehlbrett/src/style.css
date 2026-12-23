@@ -71,13 +71,14 @@ h1 { font-family: var(--font-display); font-size: 30px; font-weight: 700; letter
 .title-row { display: flex; align-items: center; gap: 8px; }
 .total-card { background: var(--surface); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .total-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
-.total-value { font-family: var(--font-display); font-size: clamp(28px, 10.5vw, 44px); overflow-wrap: anywhere; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.total-value { font-family: var(--font-display); font-size: clamp(28px, 10.5vw, 44px); word-break: break-word; overflow-wrap: anywhere; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .split div { background: var(--sunken); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
 .split span:first-child { font-size: 12px; color: var(--muted); }
 .split span:last-child { font-weight: 600; font-size: 17px; }
 .notice { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 10px 12px; font-size: 13px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .notice button { flex-shrink: 0; }
+#edit-text:focus { outline: none; }
 section { display: flex; flex-direction: column; gap: 8px; }
 .sec-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; gap: 8px; }
 h2 { font-family: var(--font-display); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; font-weight: 600; }
@@ -171,6 +172,8 @@ h2 { font-family: var(--font-display); font-size: 13px; text-transform: uppercas
   .amount { font-size: 13px; }
   .split div { padding-inline: 10px; } .split span:last-child { font-size: 14px; letter-spacing: -0.02em; }
   .set-select { font-size: 14px; }
+  .row .roll { width: 48px; font-size: 11px; gap: 2px; } .row .roll small { font-size: 9px; }
+  .wd .wd-sum { grid-template-columns: auto 1fr 1fr; gap: 6px; font-size: 12px; letter-spacing: -0.02em; }
 }
 
 /* --- Native App (Capacitor) --- */
@@ -186,9 +189,11 @@ button { -webkit-user-select: none; user-select: none; touch-action: manipulatio
   .wrap > * { grid-column: 1 / -1; min-width: 0; }
   .wrap > .sec-notes { grid-column: 1; }
   .wrap > .sec-coins { grid-column: 2; }
+  /* Alle Scheine (oder Münzen) ausgeblendet: der Rest über die volle Breite. */
+  .wrap > .sec-notes[hidden] + .sec-coins, .wrap > .sec-notes.alone { grid-column: 1 / -1; }
   .sec-info .set-list { display: grid; grid-template-columns: 1fr 1fr; }
   .sec-info .note-row { grid-column: 1 / -1; }
-  .sec-info .set-row:nth-of-type(2) { border-top: 0; }
+  .sec-info .set-row:nth-of-type(2), .sec-info .set-row[hidden] + .set-row + .set-row { border-top: 0; }
   .bar-in { max-width: 1040px; }
   .bd { grid-template-columns: 1fr 1fr; }
   .bd-foot { grid-column: 1 / -1; }
@@ -334,8 +339,9 @@ div.set-row:active { background: none; }
 .month-head::before { content: ""; position: absolute; left: 14px; top: 50%; width: 7px; height: 7px; margin-top: -5px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .month-head[aria-expanded="true"]::before { transform: rotate(45deg); }
 .month-head:focus-visible, .hist-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.hist-name { font-weight: 600; overflow-wrap: anywhere; }
-.hist-note { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sunken); border-radius: 10px; padding: 8px 12px; }
+/* word-break für iOS 15.0 bis 15.3, „anywhere“ kennt erst 15.4. */
+.hist-name { font-weight: 600; word-break: break-word; overflow-wrap: anywhere; }
+.hist-note { font-size: 14px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; background: var(--sunken); border-radius: 10px; padding: 8px 12px; }
 
 /* Einstellungen: Knöpfe für die Stückelungen, an = steht in der Liste */
 .chips-box { padding: 12px; }

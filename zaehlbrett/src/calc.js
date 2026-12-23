@@ -4,8 +4,8 @@ import { entryCurrency, entryDenoms } from "./currencies.js";
 /// Einnahmen einer Zählung: Gesamtsumme ohne das Wechselgeld.
 export const takings = (h) => h.total - (h.float || 0);
 
-/// Ist minus Soll. Verglichen werden die Einnahmen, denn der Kassenbon kennt das
-/// Wechselgeld nicht. Ohne Wechselgeld ist das die Gesamtsumme. `null`: kein Soll.
+/// Ist minus Soll. Verglichen werden die Einnahmen, denn der Tagesabschluss der
+/// Kasse kennt das Wechselgeld nicht. Ohne Wechselgeld ist das die Gesamtsumme. `null`: kein Soll.
 export const difference = (h) => (Number.isFinite(h.expected) ? takings(h) - h.expected : null);
 
 /// Woraus eine Zählung besteht: Scheine, lose Münzen, volle Rollen. In `counts`
@@ -30,17 +30,19 @@ export function withdrawal(h) {
   const out = takings(h);
   if (!h.float || out <= 0) return null;
   const list = pieces(h);
-  const { take, rest } = pick(list, out);
+  const { take, rest, sure } = pick(list, out);
   return {
     rows: list.map((p, i) => ({ ...p, take: take[i] || 0, stay: p.n - (take[i] || 0) })),
-    out: out - rest, stay: h.float + rest, over: rest,
+    // `sure`: Es ist wirklich nicht genauer möglich, nicht nur nichts gefunden.
+    out: out - rest, stay: h.float + rest, over: rest, sure,
   };
 }
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
-// Mehr Versuche braucht keine echte Kasse. Die Grenze schützt vor Zahlen, bei
-// denen das Suchen ewig dauern würde.
-const MAX_STEPS = 40000;
+// Die Grenze schützt vor Zahlen, bei denen das Suchen ewig dauern würde. 40000
+// waren zu wenig: Mit vielen losen Münzen und Rollen hieß es dann manchmal, das
+// Wechselgeld gehe nicht genau auf, obwohl es ging.
+const MAX_STEPS = 300000;
 
 /// Sucht der Reihe nach möglichst viele Stücke, die zusammen `target` ergeben.
 function pick(list, target) {
@@ -68,7 +70,7 @@ function pick(list, target) {
     return false;
   };
   go(0, target);
-  return best;
+  return { ...best, sure: steps <= MAX_STEPS };
 }
 
 export const monthKey = (at) => {

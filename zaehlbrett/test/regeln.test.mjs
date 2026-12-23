@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CURRENCIES, parseMoney, formatMoney, denomName, entryCurrency, entryDenoms } from "../src/currencies.js";
+import { CURRENCIES, parseMoney, formatMoney, denomName, entryCurrency, entryDenoms, rollWord } from "../src/currencies.js";
 import { mergeStates, needsWrite, fitCloud } from "../src/cloud.js";
 import { buildCsv, buildText } from "../src/export.js";
 import { withdrawal, difference, byMonth } from "../src/calc.js";
@@ -22,8 +22,9 @@ test("Beträge: Punkt und Komma, je nach Tastatur", () => {
   });
   // Aus einem Tausenderpunkt und einer Ziffer mehr oder weniger wird kein Komma.
   assert.deepEqual(read("EUR", ["1.5000", "1.500.50", "1.500,5", "1,500,50", "12.", "1.234.567"]), {
-    "1.5000": 1500000, "1.500.50": 150050, "1.500,5": 150050, "1,500,50": 150050, "12.": 1200, "1.234.567": 99999999,
+    "1.5000": 1500000, "1.500.50": 150050, "1.500,5": 150050, "1,500,50": 150050, "12.": 1200, "1.234.567": 123456700,
   });
+  assert.equal(parseMoney(CURRENCIES.CZK, "1.250.000,50"), 125000050, "große Kassen in Kronen");
   assert.deepEqual(read("HUF", ["10.000", "150.00", "1500,50"]), { "10.000": 10000, "150.00": 150, "1500,50": 1501 });
 });
 
@@ -33,6 +34,17 @@ test("Zusammenführen: nichts geht verloren, Gelöschtes bleibt gelöscht", () =
   const merged = mergeStates(a, b);
   assert.deepEqual(merged.items.map((x) => x.at), [now - 1, now - 2]);
   assert.deepEqual(mergeStates(b, a), merged);
+});
+
+test("Zusammenführen: auf zwei Geräten bearbeitet, die spätere Fassung gilt", () => {
+  const edit = (id, edited, old) => ({ ...entry(now - 5), id, edited, old });
+  const a = { items: [edit("a", now - 2, ["x"]), entry(now)], tombstones: { x: now - 2 } };
+  const b = { items: [edit("b", now - 1, ["x", "y"])], tombstones: { x: now - 1, y: now - 1 } };
+  const merged = mergeStates(a, b);
+  assert.deepEqual(merged.items.map((x) => x.id), [String(now), "b"]);
+  assert.ok(merged.tombstones.a, "auch Geräte mit Version 1.2 löschen die andere");
+  assert.deepEqual(mergeStates(b, a), merged);
+  assert.deepEqual(mergeStates(merged, a).items, merged.items);
 });
 
 test("iCloud: nur schreiben, wenn dort etwas fehlt", () => {
@@ -51,6 +63,9 @@ test("iCloud: zu viel lässt die ältesten Zählungen weg", () => {
   const out = fitCloud({ items, tombstones: {} });
   assert.ok(out.items.length < items.length && JSON.stringify(out).length < 1000000);
   assert.equal(out.items[0].at, now);
+  // Die alte Fassung einer Zählung nur dort löschen, wo auch die neue ankommt.
+  items[0].old = ["neu"]; items[11999].old = ["alt"];
+  assert.deepEqual(Object.keys(fitCloud({ items, tombstones: { neu: now, alt: now, weg: now } }).tombstones), ["neu", "weg"]);
 });
 
 test("Tabelle: Zahlen so, wie die Region sie liest", () => {
@@ -136,11 +151,40 @@ test("Entnahme: immer so nah wie möglich und schnell genug", () => {
   assert.ok(Date.now() - start < 1000);
 });
 
+test("Entnahme: mit vielen losen Münzen und Rollen nicht vorschnell aufgeben", () => {
+  // Beide Kassen gehen genau auf, mit weniger Versuchen fand die App es nicht.
+  const chf = { cur: "CHF", float: 10000, rolls: { 500: 1, 20: 1, 10: 2 },
+    counts: { 10000: 4, 5000: 5, 2000: 2, 1000: 1, 500: 4 + 25, 200: 12, 100: 3, 50: 12, 20: 24 + 50, 10: 24 + 100, 5: 19 } };
+  const eu = eur({ 500: 11, 200: 1 + 50, 100: 2, 5: 32, 2: 16, 1: 27 }, { float: 2000, rolls: { 200: 2 } });
+  for (const h of [chf, eu]) {
+    h.total = Object.entries(h.counts).reduce((s, [c, n]) => s + c * n, 0);
+    const w = withdrawal(h);
+    assert.deepEqual([w.over, w.stay, w.sure], [0, h.float, true]);
+  }
+});
+
 test("Verlauf nach Monaten: Summe ohne Wechselgeld, je Währung", () => {
   const day = (y, m, d) => new Date(y, m, d, 12).getTime();
   const g = byMonth([entry(day(2026, 11, 3), 25000, { float: 15000 }), entry(day(2026, 11, 1), 5000, { cur: "CHF" }), entry(day(2025, 11, 9), 700)]);
   assert.deepEqual(g.map((x) => [x.key, x.items.length, x.float, [...x.sums].map(([c, s]) => [c, s.sum])]),
     [[202611, 2, true, [["EUR", 10000], ["CHF", 5000]]], [202511, 1, false, [["EUR", 700]]]]);
+});
+
+test("Eingefügte Beträge mit „kr.“ und „Fr.“, Beutel in beiden Sprachen", () => {
+  const { DKK, CHF, GBP } = CURRENCIES;
+  for (const l of ["de", "en"]) {
+    setLang(l);
+    assert.equal(parseMoney(CHF, "Fr. 150"), 15000);
+    assert.equal(parseMoney(CHF, "150.–"), 15000);
+    // Was die App selbst schreibt, liest sie auch wieder.
+    for (const cur of Object.values(CURRENCIES)) {
+      for (const v of [5000, 20000, 123400]) assert.equal(parseMoney(cur, formatMoney(cur, v)), v, l + " " + cur.code);
+    }
+  }
+  assert.deepEqual([rollWord(GBP, 1), rollWord(GBP, 2)], ["bag", "bags"]);
+  setLang("de");
+  assert.equal(parseMoney(DKK, "1.234,50 kr."), 123450);
+  assert.deepEqual([rollWord(GBP, 0), rollWord(GBP, 2)], ["Beutel", "Beutel"]);
 });
 
 test("Englisch: Beträge und Eingabe", () => {

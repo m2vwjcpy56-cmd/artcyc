@@ -10,11 +10,11 @@ COUNT
 CASH UP
 • Enter your float – Zählbrett shows your takings separately
 • Suggests which notes and coins to take out so that your float stays in the till
-• Enter the expected amount from the till receipt and see at once whether it matches
+• Enter the cash takings from your end-of-day report and see at once whether they match
 
 SAVE AND SHARE
 • Save counts with date, name and note, open and change them later
-• History by month with the sum of your takings
+• History by month with your total takings
 • Share as a PDF cash report, as text or as a spreadsheet for Numbers and Excel
 • Synced across your Apple devices with iCloud – no account with us
 

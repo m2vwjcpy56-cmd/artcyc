@@ -202,9 +202,11 @@ public class ReviewPlugin: CAPPlugin, CAPBridgedPlugin {
 /// Sprache, Region und Dezimalzeichen des Geräts.
 ///
 /// Region und Zeichen braucht der Export als Tabelle: Numbers und Excel lesen
-/// Zahlen nach der Region, in der Schweiz ist „12,50“ keine Zahl. Die Sprache ist
-/// die erste aus der Liste des Nutzers, auch wenn sie in iOS nur für diese App
-/// umgestellt wurde. Die App selbst kann Deutsch und Englisch (i18n.js).
+/// Zahlen nach der Region, in der Schweiz ist „12,50“ keine Zahl. Die Sprache wählt
+/// iOS aus denen der App (CFBundleLocalizations): die erste passende aus der Liste
+/// des Nutzers oder die, die in iOS nur für diese App eingestellt ist. Wer erst
+/// Türkisch und dann Deutsch stehen hat, bekommt so Deutsch, wer keins von beidem
+/// kann, Englisch (CFBundleDevelopmentRegion).
 @objc(RegionPlugin)
 public class RegionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "RegionPlugin"
@@ -217,7 +219,7 @@ public class RegionPlugin: CAPPlugin, CAPBridgedPlugin {
         let locale = Locale.current
         call.resolve([
             "code": locale.regionCode ?? "", "decimal": locale.decimalSeparator ?? ",",
-            "language": Locale.preferredLanguages.first ?? "de",
+            "language": Bundle.main.preferredLocalizations.first ?? "de",
         ])
     }
 }
