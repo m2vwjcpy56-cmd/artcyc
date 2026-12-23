@@ -1,7 +1,9 @@
 Zählbrett makes closing out the till easy. Count your notes and coins as usual and just type in how many of each you have. Zählbrett instantly works out how much money is in each denomination and shows the total, split into notes and coins.
 
+Please note: the app’s interface is in German.
+
 • All euro notes from €5 to €500 and all coins from 1 cent to €2
-• Also for Swiss franc, British pound, US dollar, złoty, krone and forint – just switch in Settings
+• Also for Swiss franc, British pound, US dollar, złoty, koruna, krone, krona and forint – tap the gear icon, then “Währung” (currency)
 • Type in the count or use + and −
 • The total is always in view
 • Enter your float – Zählbrett shows your takings separately

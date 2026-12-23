@@ -8,6 +8,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
+        // Vor dem ersten Bild: sonst startet die App kurz hell, obwohl „Dunkel“
+        // eingestellt ist (oder umgekehrt). Die Farbe sieht man auch hinter den
+        // runden Ecken der Tastatur.
+        window?.overrideUserInterfaceStyle = AppearancePlugin.saved
+        window?.backgroundColor = .page
         // MainViewController statt CAPBridgeViewController: nur dort wird das
         // eigene CloudStore-Plugin angemeldet.
         window?.rootViewController = MainViewController()

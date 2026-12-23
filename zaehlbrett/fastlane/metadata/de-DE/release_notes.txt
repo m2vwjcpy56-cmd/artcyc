@@ -1,3 +1,12 @@
-Neu: Zählbrett kann jetzt auch andere Währungen. In den Einstellungen unter „Währung“ stellst du Schweizer Franken, Britisches Pfund, US-Dollar, Polnischen Złoty, Tschechische, Dänische, Schwedische oder Norwegische Krone oder Ungarischen Forint ein – mit den passenden Scheinen und Münzen. Gespeicherte Zählungen behalten ihre Währung, auch im PDF und in der Tabelle.
+Neu: Zählbrett kann jetzt auch andere Währungen. In den Einstellungen unter „Währung“ wählst du Schweizer Franken, Britisches Pfund, US-Dollar, Polnischen Złoty, Tschechische, Dänische, Schwedische oder Norwegische Krone oder Ungarischen Forint, mit den passenden Scheinen und Münzen. Gespeicherte Zählungen behalten ihre Währung, auch im PDF und in der Tabelle.
 
-Außerdem: Gespeicherte Zählungen sind aufgeklappt übersichtlicher – Scheine und Münzen getrennt, mit Stückzahl und Zwischensumme, auf dem iPad nebeneinander.
+Übersichtlicher: Gespeicherte Zählungen zeigen Scheine und Münzen getrennt, mit Stückzahl und Zwischensumme.
+
+Behoben:
+• Beim Eintippen bleibt das Feld über der Tastatur sichtbar
+• „Rückgängig“ holt auch dann alles zurück, wenn du mehrere Zählungen kurz nacheinander löschst
+• Beim Wechselgeld gilt auch der Punkt als Komma, zum Beispiel 150.50
+• Große Beträge passen auf kleine iPhones
+• Zuverlässigerer iCloud-Abgleich
+
+Wenn du mehrere Geräte nutzt, aktualisiere bitte alle: Ältere Versionen zeigen andere Währungen als Euro an.

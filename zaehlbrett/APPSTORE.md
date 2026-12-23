@@ -7,9 +7,11 @@ ArtCyc Coach** (eigener Ordner, eigene Bundle-ID, eigenes Xcode-Projekt).
 |---|---|
 | App-Name | **Zählbrett** |
 | Bundle-ID | `zaehlbrett.app` |
-| Version | **0.1.0** (Beta) |
-| Geräte | nur iPhone, nur Hochformat, ab iOS 15 |
-| Daten | nur lokal auf dem Gerät, kein Login, kein Internet nötig |
+| Im App Store | https://apps.apple.com/de/app/id6843005451 |
+| Version | steht in `package.json` |
+| Geräte | iPhone und iPad, ab iOS 15 |
+| Sprache | Deutsch (die englische Store-Seite sagt das dazu) |
+| Daten | auf dem Gerät und in der eigenen iCloud, kein Login, kein Internet nötig |
 | Datenschutz-URL | https://artcyc.app/zaehlbrett/datenschutz |
 | Support-URL | https://artcyc.app/zaehlbrett |
 
@@ -18,7 +20,8 @@ ArtCyc Coach** (eigener Ordner, eigene Bundle-ID, eigenes Xcode-Projekt).
 Du brauchst **keinen Mac**. Der Workflow `.github/workflows/zaehlbrett-ios.yml` baut die
 App auf einem Mac in der Cloud, signiert sie und lädt sie zu App Store Connect hoch:
 - den **Build** für TestFlight,
-- die **Texte** aus `fastlane/metadata/de-DE/` (Name, Untertitel, Beschreibung, Keywords, URLs),
+- die **Texte** aus `fastlane/metadata/de-DE/` und `en-GB/` (Name, Untertitel, Beschreibung, Keywords, „Neue Funktionen“, URLs),
+- die **Notizen fürs Apple-Prüfteam** aus `fastlane/review-notes.txt` (Englisch, bei jeder Version oben „What is new“ anpassen, keine Kontaktdaten),
 - die **Screenshots** aus `fastlane/screenshots/de-DE/` (iPhone 1320 × 2868 px, 6,9″; iPad `ipad-*` 2048 × 2732 px, 13″). Das sind echte Screenshots aus dem iOS-Simulator (iPhone 17 Pro Max, iPad Pro 13″, Statusleiste 9:41) ohne Rahmen und Überschrift. `npm run screenshots` würde sie durch die alten gestalteten Bilder ersetzen, deshalb nur noch `npm run screenshots web` für die Webseite nutzen,
 - die **Altersfreigabe** aus `fastlane/rating.json` (4+, keine kritischen Inhalte).
 
@@ -51,7 +54,7 @@ den alten Eintrag vorher umbenennen (App-Informationen → Name, z. B. „Zählb
 Die **Team-ID** steht auf <https://developer.apple.com/account> → Mitgliedschaft.
 
 **3. In GitHub eintragen.** Repo → **Settings** → **Secrets and variables** → **Actions** →
-**New repository secret**, viermal:
+**New repository secret**, siebenmal:
 
 | Name | Inhalt |
 |---|---|
@@ -59,16 +62,13 @@ Die **Team-ID** steht auf <https://developer.apple.com/account> → Mitgliedscha
 | `APPSTORE_API_ISSUER_ID` | Issuer-ID |
 | `APPSTORE_API_KEY_P8` | kompletter Text der .p8-Datei, inklusive `-----BEGIN PRIVATE KEY-----` |
 | `APPLE_TEAM_ID` | Team-ID (10 Zeichen) |
+| `IOS_DIST_P12_BASE64` | Verteilzertifikat mit privatem Schlüssel als `.p12`, base64 |
+| `IOS_DIST_P12_PASSWORD` | Passwort dieser `.p12` |
+| `IOS_PROFILE_BASE64` | Bereitstellungsprofil „Zaehlbrett App Store CI“, base64 |
 
-Für Texte und Screenshots zusätzlich der Kontakt fürs Apple-Prüfteam (Apple zeigt ihn nicht öffentlich;
-als Secret, weil dieses Repo öffentlich ist):
-
-| Name | Inhalt |
-|---|---|
-| `APPSTORE_REVIEW_FIRST_NAME` | Vorname |
-| `APPSTORE_REVIEW_LAST_NAME` | Nachname |
-| `APPSTORE_REVIEW_PHONE` | Telefon mit Ländervorwahl, z. B. `+49 170 1234567` |
-| `APPSTORE_REVIEW_EMAIL` | E-Mail-Adresse |
+Den Kontakt fürs Apple-Prüfteam (Name, Telefon, E-Mail) trägst du nur bei der allerersten Version in
+App Store Connect ein (Version → App-Prüfung). Danach übernimmt ihn der Ablauf aus der vorigen Version
+(`scripts/review-info.mjs`). In GitHub steht davon nichts.
 
 **4. Starten.** GitHub → Actions → „Zählbrett iOS → TestFlight / App Store“ → **Run workflow**.
 Nach ca. 15 Minuten ist der Build hochgeladen, nach weiteren 10–30 Minuten in **TestFlight**.
@@ -78,7 +78,7 @@ Nach ca. 15 Minuten ist der Build hochgeladen, nach weiteren 10–30 Minuten in 
 - **TestFlight:** dich als internen Tester eintragen, dann über die TestFlight-App installieren.
 - **App-Datenschutz:** „Keine Daten erfasst“ wählen. Das geht nur per Hand.
 - **Preise:** kostenlos.
-- **Zur Prüfung einreichen:** bei Version 0.1.0 den Build auswählen → „Zur Prüfung hinzufügen“.
+- **Zur Prüfung einreichen:** bei der neuen Version den Build auswählen → „Zur Prüfung hinzufügen“.
 
 ## Lokal am Mac (optional)
 
@@ -108,6 +108,5 @@ npm run ios:open
 
 ## Hinweis zur Prüfung durch Apple
 
-Apple lehnt manchmal sehr einfache Apps ab (Richtlinie 4.2 „Minimum Functionality“).
-Kommt eine Ablehnung, sind gute nächste Schritte: Teilen der Aufstellung als Text oder PDF,
-Widget mit der letzten Summe oder mehrere Kassen.
+Bei 1.1.2 hat Apple nach Zweck, Zielgruppe, Bedienung und fremden Diensten gefragt. Die Antworten
+stehen seitdem in `fastlane/review-notes.txt` und gehen mit jeder Version mit.

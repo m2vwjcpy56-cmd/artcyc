@@ -6,6 +6,14 @@
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
 <title>Zählbrett</title>
+<style>
+/* Erst zeigen, wenn Schrift, Zeilen und Zählung da sind: sonst steht beim Start
+   kurz eine halbe Seite ohne Listen unter der Uhrzeit. Klemmt das Laden, erscheint
+   die Seite nach 2 Sekunden trotzdem. */
+body { visibility: hidden; animation: show 0s 2s forwards; }
+.ready body { visibility: visible; animation: none; }
+@keyframes show { to { visibility: visible; } }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -59,8 +67,9 @@
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div class="sr-only" id="live" role="status"></div>
 
-<div class="sheet" id="settings" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+<div class="sheet" id="settings" tabindex="-1" role="dialog" aria-labelledby="settings-title" hidden>
   <div class="sheet-head">
     <h1 id="settings-title">Einstellungen</h1>
     <button class="btn small primary" type="button" id="settings-done">Fertig</button>
@@ -70,7 +79,7 @@
       <div class="sec-head"><h2>Kasse</h2></div>
       <div class="list set-list">
         <label class="set-row" for="set-currency">
-          <span>Währung<small>Scheine und Münzen zum Zählen</small></span>
+          <span>Währung</span>
           <select id="set-currency" class="set-select"></select>
         </label>
         <label class="set-row" for="set-float">
@@ -97,10 +106,10 @@
 
     <section>
       <div class="sec-head"><h2>Darstellung</h2></div>
-      <div class="segmented" id="set-theme" role="radiogroup" aria-label="Darstellung">
-        <button type="button" role="radio" data-v="auto">Automatisch</button>
-        <button type="button" role="radio" data-v="light">Hell</button>
-        <button type="button" role="radio" data-v="dark">Dunkel</button>
+      <div class="segmented" id="set-theme" role="group" aria-label="Darstellung">
+        <button type="button" data-v="auto">Automatisch</button>
+        <button type="button" data-v="light">Hell</button>
+        <button type="button" data-v="dark">Dunkel</button>
       </div>
       <div class="foot-note">„Automatisch“ folgt der Einstellung deines Geräts.</div>
     </section>

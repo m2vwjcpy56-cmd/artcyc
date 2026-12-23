@@ -9,8 +9,7 @@ import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 
 const isNative = Capacitor.isNativePlatform();
 
-import { CURRENCY_CODES, getCurrency, formatMoney, plainMoney, denomName } from "./currencies.js";
-// Jede Zählung trägt ihre Währung mit (`cur`), ältere ohne Feld sind Euro.
+import { CURRENCY_CODES, entryCurrency, entryDenoms, formatMoney, plainMoney, denomName } from "./currencies.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const dateDE = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
@@ -21,38 +20,52 @@ const longDate = (d) =>
 
 // ---- CSV ----
 // Eine Spalte je Stückelung aller Währungen, die in den Zählungen vorkommen
-// (bei nur Euro also wie bisher). Die Beträge stehen ohne Zeichen da, die
-// Spalte „Währung“ sagt, worin.
-export function buildCsv(history) {
-  const used = CURRENCY_CODES.filter((code) => history.some((h) => getCurrency(h.cur).code === code));
+// (bei nur Euro also wie in 1.1). Die Beträge stehen ohne Zeichen da, die
+// letzte Spalte „Währung“ sagt, worin. Sie steht hinten, damit eigene
+// Auswertungen aus älteren Versionen ihre Spalten behalten.
+//
+// Tabellenprogramme lesen Zahlen nach der Region des Geräts: „12,50“ ist in der
+// Schweiz Text. `region` kommt aus MainViewController.swift, z. B.
+// { code: "CH", decimal: "." }.
+export function buildCsv(history, region = {}) {
+  const point = region.decimal === ".";
+  // Mit Dezimalpunkt trennt ein Komma die Spalten, nur in der Schweiz nicht.
+  const sep = point && !["CH", "LI"].includes(region.code) ? "," : ";";
+  const codes = [...new Set(history.map((h) => entryCurrency(h).code))];
+  const used = CURRENCY_CODES.filter((c) => codes.includes(c)).concat(codes.filter((c) => !CURRENCY_CODES.includes(c)));
   const cols = [];
   used.forEach((code) => {
-    const cur = getCurrency(code);
+    const own = history.filter((h) => entryCurrency(h).code === code);
+    const cur = entryCurrency(own[0]);
+    const all = new Map();
+    own.forEach((h) => { const s = entryDenoms(h); s.notes.concat(s.coins).forEach((d) => all.set(d.c, d)); });
+    const denoms = [...all.values()].sort((a, b) => b.c - a.c);
     // Bei mehreren Währungen den Code dazu, sonst gäbe es z. B. „10 kr“ doppelt (SEK, NOK).
     const tag = used.length > 1 ? " (" + code + ")" : "";
-    cur.notes.concat(cur.coins).forEach((d) => cols.push({ code, d, label: "Anzahl " + denomName(cur, d) + tag }));
+    denoms.forEach((d) => cols.push({ code, d, label: "Anzahl " + denomName(cur, d) + tag }));
   });
-  const head = ["Datum", "Uhrzeit", "Währung", ...cols.map((x) => x.label),
-    "Scheine", "Münzen", "Gesamt", "Wechselgeld", "Einnahmen"];
+  const head = ["Datum", "Uhrzeit", ...cols.map((x) => x.label),
+    "Scheine", "Münzen", "Gesamt", "Wechselgeld", "Einnahmen", "Währung"];
   const rows = history.map((h) => {
-    const cur = getCurrency(h.cur);
+    const cur = entryCurrency(h);
     const d = new Date(h.at);
     const c = h.counts || {};
     const float = h.float || 0;
-    const plain = (v) => plainMoney(cur, v);
-    return [dateDE(d), timeDE(d), cur.code, ...cols.map((x) => (x.code === cur.code ? String(c[x.d.c] || 0) : "")),
-      plain(h.notes), plain(h.coins), plain(h.total), plain(float), plain(h.total - float)];
+    const plain = (v) => plainMoney(cur, v, point ? "." : ",");
+    // „25.11.2026“ verstehen nur Programme mit deutscher Schreibweise.
+    return [sep === "," ? stamp(d).slice(0, 10) : dateDE(d), timeDE(d), ...cols.map((x) => (x.code === cur.code ? String(c[x.d.c] || 0) : "")),
+      plain(h.notes), plain(h.coins), plain(h.total), plain(float), plain(h.total - float), cur.code];
   });
-  // Semikolon und Dezimalkomma: so öffnet deutsches Excel die Datei richtig.
   // Das BOM am Anfang sorgt dafür, dass Umlaute und € nicht verstümmelt werden.
-  return "﻿" + [head, ...rows].map((r) => r.join(";")).join("\r\n") + "\r\n";
+  return "﻿" + [head, ...rows].map((r) => r.join(sep)).join("\r\n") + "\r\n";
 }
 
 export const SITE_URL = "https://artcyc.app/zaehlbrett";
 
 // ---- Text ----
 export function buildText(h) {
-  const cur = getCurrency(h.cur);
+  const cur = entryCurrency(h);
+  const denoms = entryDenoms(h);
   const fmt = (v) => formatMoney(cur, v);
   const d = new Date(h.at);
   const c = h.counts || {};
@@ -64,8 +77,8 @@ export function buildText(h) {
     used.forEach((x) => lines.push(`${c[x.c]} × ${denomName(cur, x)} = ${fmt(c[x.c] * x.c)}`));
     lines.push(`${title} gesamt: ${fmt(sum)}`, "");
   };
-  part("Scheine", cur.notes, h.notes);
-  part("Münzen", cur.coins, h.coins);
+  part("Scheine", denoms.notes, h.notes);
+  part("Münzen", denoms.coins, h.coins);
   lines.push(`Gesamtsumme: ${fmt(h.total)}`);
   if (h.float) {
     lines.push(`Abzgl. Wechselgeld: ${fmt(h.float)}`, `Einnahmen: ${fmt(h.total - h.float)}`);
@@ -76,7 +89,8 @@ export function buildText(h) {
 
 // ---- PDF ----
 export async function buildPdf(h, version) {
-  const cur = getCurrency(h.cur);
+  const cur = entryCurrency(h);
+  const denoms = entryDenoms(h);
   // jsPDF erst bei Bedarf laden: hält den Start der App schnell.
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -127,8 +141,8 @@ export async function buildPdf(h, version) {
     doc.text(money(sum), colAmt, y, { align: "right" });
     y += 9;
   };
-  section("Scheine", cur.notes, h.notes);
-  section("Münzen", cur.coins, h.coins);
+  section("Scheine", denoms.notes, h.notes);
+  section("Münzen", denoms.coins, h.coins);
 
   // Summen
   rule(y - 4, ink, 0.4);
@@ -182,6 +196,18 @@ function download(fileName, blob) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
+/// Räumt PDF- und CSV-Dateien früherer Exporte weg. Sonst blieben Kopien liegen,
+/// auch wenn die Zählung längst gelöscht ist. Läuft beim Start und nicht gleich
+/// nach dem Teilen, weil andere Apps die Datei dann noch lesen.
+export async function cleanExports() {
+  if (!isNative) return;
+  const { files } = await Filesystem.readdir({ path: "", directory: Directory.Cache });
+  for (const f of files) {
+    if (!/^(Kassenbericht|Zaehlbrett-Zaehlungen)-.*\.(pdf|csv)$/.test(f.name)) continue;
+    await Filesystem.deleteFile({ path: f.name, directory: Directory.Cache });
+  }
+}
+
 /// Legt die Datei im Zwischenspeicher der App ab und öffnet das Teilen-Menü.
 /// Gibt false zurück, wenn der Nutzer das Menü einfach schließt.
 export async function shareFile({ fileName, text, base64, mime, title }) {
@@ -209,7 +235,11 @@ export async function shareText(title, text) {
   return "copied";
 }
 
+// iOS kann nur ein Teilen-Menü zeigen: ein zweiter Tipp währenddessen zählt nicht.
+let sharing = false;
 async function shareNative(opts) {
+  if (sharing) return false;
+  sharing = true;
   try {
     await Share.share({ dialogTitle: opts.title, ...opts });
     return true;
@@ -217,5 +247,7 @@ async function shareNative(opts) {
     // Schließen ohne Auswahl meldet iOS als Fehler „Share canceled“ – kein echter Fehler.
     if (/cancel/i.test(String(e && e.message))) return false;
     throw e;
+  } finally {
+    sharing = false;
   }
 }

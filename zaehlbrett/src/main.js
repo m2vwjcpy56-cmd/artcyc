@@ -5,13 +5,13 @@ import { Preferences } from "@capacitor/preferences";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import {
-  initCloud, cloudEnabled, cloudAvailable, setCloudWanted,
-  cloudRead, cloudWrite, onCloudChange, mergeStates, sameItems,
+  initCloud, cloudEnabled, cloudAvailable, cloudSignedIn, setCloudWanted,
+  cloudRead, cloudWrite, onCloudChange, mergeStates, sameState, needsWrite, fitCloud,
 } from "./cloud.js";
-import { buildCsv, buildText, buildPdf, csvFileName, shareFile, shareText } from "./export.js";
+import { buildCsv, buildText, buildPdf, csvFileName, shareFile, shareText, cleanExports } from "./export.js";
 import {
-  CURRENCIES, CURRENCY_CODES, getCurrency, formatMoney, denomName as curDenomName, denomLabel,
-  parseMoney as curParseMoney, moneyText as curMoneyText, rescale,
+  CURRENCIES, CURRENCY_CODES, getCurrency, entryCurrency, entryDenoms, formatMoney, denomName as curDenomName, denomLabel,
+  parseMoney as curParseMoney, moneyText as curMoneyText,
 } from "./currencies.js";
 
 // Eigenes kleines Plugin (MainViewController.swift): stellt das ganze Fenster
@@ -19,6 +19,7 @@ import {
 const Appearance = registerPlugin("Appearance");
 const Confirm = registerPlugin("Confirm");
 const Review = registerPlugin("Review");
+const Region = registerPlugin("Region");
 
 const DRAFT_KEY = "zaehlbrett.draft.v1";
 const HIST_KEY = "zaehlbrett.history.v1";
@@ -37,18 +38,21 @@ const DEFAULT_SETTINGS = { float: 0, cloud: true, haptics: true, theme: "auto", 
 let cur = CURRENCIES.EUR;
 const fmt = (minor, c = cur) => formatMoney(c, minor);
 const denomName = (d, c = cur) => curDenomName(c, d);
-const entryCur = (h) => getCurrency(h.cur);
 const $ = (id) => document.getElementById(id);
 const isNative = Capacitor.isNativePlatform();
 
 // ---- Speicher: auf dem iPhone über Preferences (UserDefaults), im Browser localStorage ----
 async function load(key, fallback) {
+  const { value } = await Preferences.get({ key }).catch(() => ({}));
+  if (!value) return fallback;
   try {
-    const { value } = await Preferences.get({ key });
-    return value ? JSON.parse(value) : fallback;
-  } catch (e) {
-    return fallback;
-  }
+    const data = JSON.parse(value);
+    // „null“ oder eine Liste statt eines Objekts würde die App lahmlegen.
+    if (typeof data === typeof fallback && data !== null && Array.isArray(data) === Array.isArray(fallback)) return data;
+  } catch (e) { /* unten sichern */ }
+  // Nicht lesbar: das Original aufheben, bevor das nächste Speichern es ersetzt.
+  Preferences.set({ key: key + ".defekt", value }).catch(() => {});
+  return fallback;
 }
 function save(key, data) {
   Preferences.set({ key, value: JSON.stringify(data) }).catch(() => {});
@@ -95,7 +99,7 @@ function buildRow(d, isNote) {
   minus.setAttribute("aria-label", denomName(d) + " eins weniger");
   const inp = document.createElement("input");
   inp.id = "cnt-" + d.c; inp.inputMode = "numeric"; inp.pattern = "[0-9]*"; inp.autocomplete = "off";
-  inp.setAttribute("enterkeyhint", "next"); inp.placeholder = "0";
+  inp.setAttribute("enterkeyhint", "next"); inp.placeholder = "0"; inp.maxLength = 6;
   inp.setAttribute("aria-label", "Anzahl " + denomName(d));
   const plus = document.createElement("button");
   plus.type = "button"; plus.textContent = "+";
@@ -104,16 +108,22 @@ function buildRow(d, isNote) {
   const amt = document.createElement("div");
   amt.className = "amount num";
 
-  const set = (n) => { counts[d.c] = Math.max(0, Math.min(999999, n | 0)); tap(); update(); };
+  const set = (n) => {
+    counts[d.c] = Math.max(0, Math.min(999999, n | 0));
+    tap(); update();
+    say(denomName(d) + ": " + counts[d.c] + " Stück, zusammen " + fmt(totals(counts).total), 700);
+  };
   minus.addEventListener("click", () => set((counts[d.c] || 0) - 1));
   plus.addEventListener("click", () => set((counts[d.c] || 0) + 1));
   inp.addEventListener("focus", () => inp.select());
   inp.addEventListener("input", () => {
-    const v = inp.value.replace(/\D/g, "");
+    const v = inp.value.replace(/\D/g, "").slice(0, 6);
     if (v !== inp.value) inp.value = v;
-    counts[d.c] = v === "" ? 0 : Math.min(999999, parseInt(v, 10));
+    counts[d.c] = v === "" ? 0 : parseInt(v, 10);
     update(true);
   });
+  // Aus „007“ wird beim Verlassen 7.
+  inp.addEventListener("blur", () => update());
   inp.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
@@ -134,6 +144,30 @@ function buildRows() {
   cur.coins.forEach((d) => $("list-coins").append(buildRow(d, false)));
 }
 buildRows();
+
+// ---- Tastatur ----
+// Solange sie offen ist, ist die Seite kleiner (MainViewController.swift). iOS
+// scrollt aber nicht mit, wenn man mit dem Pfeil über der Tastatur ins nächste
+// Feld springt, und die Speichern-Leiste zählt es nicht als Hindernis.
+function visibleArea() {
+  const bar = document.querySelector(".bar").getBoundingClientRect();
+  return {
+    top: parseFloat(getComputedStyle(document.body, "::before").height) || 0,
+    bottom: bar.height ? bar.top : window.innerHeight,
+  };
+}
+function keepFieldVisible() {
+  const inp = document.activeElement;
+  if (inp === $("set-float")) { inp.scrollIntoView({ block: "center" }); return; }
+  if (!inp || !inputs.includes(inp)) return;
+  const row = inp.closest(".row").getBoundingClientRect();
+  const { top, bottom } = visibleArea();
+  if (row.top >= top && row.bottom <= bottom) return;
+  // In die Mitte: so sieht man auch, was davor und danach kommt.
+  window.scrollBy({ top: (row.top + row.bottom - top - bottom) / 2, behavior: smooth() });
+}
+document.addEventListener("focusin", () => requestAnimationFrame(keepFieldVisible));
+window.addEventListener("resize", keepFieldVisible);
 
 function sumLine(el, count, cents) {
   el.textContent = count + " Stk · ";
@@ -164,6 +198,7 @@ function update(fromTyping) {
     $("takings").textContent = fmt(t.total - settings.float);
   }
   if (loaded) save(DRAFT_KEY, counts);
+  renderToday();
 }
 
 // ---- Neu zählen ----
@@ -183,8 +218,9 @@ async function confirmSheet(anchor, title, message, confirmLabel) {
 }
 
 // Rückfrage über das Aktionsblatt; danach noch ein paar Sekunden „Rückgängig“.
+let resetUndo = false;
 $("btn-reset-top").addEventListener("click", async () => {
-  if (totals(counts).total === 0) { toast("Es ist noch nichts gezählt"); return; }
+  if (totals(counts).total === 0) { nothingCounted(); return; }
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   const ok = await confirmSheet(
     $("btn-reset-top"),
@@ -198,22 +234,26 @@ $("btn-reset-top").addEventListener("click", async () => {
   update();
   tap(ImpactStyle.Medium);
   toast("Alles auf 0 gesetzt", "Rückgängig", () => {
+    resetUndo = false;
     counts = before;
     update();
     toast("Zählung wiederhergestellt");
-  });
+  }, () => { resetUndo = false; });
+  resetUndo = true;
 });
 
 let toastTimer;
+let toastEnd = null;
 /// Kurzer Hinweis unten. Mit `actionLabel` bekommt er einen Knopf (z. B.
 /// „Rückgängig“) und bleibt etwas länger stehen, damit man ihn erwischt.
-let toastClose = null;
-/// `onClose` läuft, wenn der Hinweis verschwindet, ohne dass der Knopf
-/// getippt wurde: nach Ablauf der Zeit oder weil ein neuer Hinweis kommt.
-function toast(msg, actionLabel, onAction, onClose) {
-  const prevClose = toastClose;
-  toastClose = onClose || null;
-  if (prevClose) prevClose();
+/// `onEnd` läuft, wenn der Hinweis verschwindet, ohne dass der Knopf getippt
+/// wurde: nach Ablauf der Zeit oder weil ein neuer Hinweis kommt.
+///
+/// Ein einfacher Hinweis verdrängt keinen mit Knopf. Sonst nähme z. B. „Es ist
+/// nichts gespeichert“ das „Rückgängig“ weg und machte die Löschung endgültig.
+function toast(msg, actionLabel, onAction, onEnd) {
+  if (!actionLabel && !$("toast").hidden && $("toast").classList.contains("has-action")) { say(msg); return; }
+  closeToast();
   const el = $("toast");
   el.textContent = "";
   const text = document.createElement("span");
@@ -224,27 +264,45 @@ function toast(msg, actionLabel, onAction, onClose) {
     b.type = "button";
     b.textContent = actionLabel;
     b.addEventListener("click", () => {
-      el.hidden = true;
-      clearTimeout(toastTimer);
-      toastClose = null;
+      toastEnd = null;
+      closeToast();
       onAction();
     });
     el.append(b);
   }
   el.classList.toggle("has-action", !!actionLabel);
   el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    el.hidden = true;
-    const close = toastClose;
-    toastClose = null;
-    if (close) close();
-  }, actionLabel ? 7000 : 2200);
+  toastEnd = onEnd || null;
+  toastTimer = setTimeout(closeToast, actionLabel ? 7000 : 2200);
+  say(actionLabel ? msg + ". " + actionLabel + " ist möglich." : msg);
 }
+function closeToast() {
+  $("toast").hidden = true;
+  clearTimeout(toastTimer);
+  const end = toastEnd;
+  toastEnd = null;
+  if (end) end();
+}
+/// Beim zweiten Tipp auf „Speichern“ steht oben schon 0. Der Hinweis „gespeichert“
+/// (oder „Rückgängig“) soll dann stehen bleiben.
+function nothingCounted() {
+  if ($("toast").hidden) toast("Es ist noch nichts gezählt");
+}
+
+let sayTimer;
+/// Sagt VoiceOver etwas an (unsichtbares Feld #live).
+function say(text, delay = 100) {
+  clearTimeout(sayTimer);
+  $("live").textContent = "";
+  sayTimer = setTimeout(() => { $("live").textContent = text; }, delay);
+}
+
+const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
 // ---- Gespeicherte Zählungen ----
 function breakdown(h) {
-  const c = entryCur(h);
+  const c = entryCurrency(h);
+  const denoms = entryDenoms(h);
   const counts = h.counts || {};
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -255,7 +313,7 @@ function breakdown(h) {
   const wrap = el("div", "bd");
   // Scheine und Münzen als eigene Blöcke wie oben beim Zählen: Stückelung,
   // Stückzahl, Betrag. Auf dem iPad stehen die Blöcke nebeneinander.
-  [["Scheine", c.notes, h.notes], ["Münzen", c.coins, h.coins]].forEach(([name, list, subtotal]) => {
+  [["Scheine", denoms.notes, h.notes], ["Münzen", denoms.coins, h.coins]].forEach(([name, list, subtotal]) => {
     const used = list.filter((d) => counts[d.c]);
     if (!used.length) return;
     const g = el("div", "bd-group");
@@ -286,6 +344,14 @@ function smallBtn(text, cls, onClick) {
   return b;
 }
 
+const dayFormat = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+const dateFormat = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+const timeFormat = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
+const longFormat = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const whenText = (h, day = dateFormat) => day.format(h.at) + ", " + timeFormat.format(h.at) + " Uhr";
+
+function renderToday() { $("today").textContent = longFormat.format(new Date()); }
+
 function renderHistory() {
   const box = $("history");
   box.textContent = "";
@@ -303,43 +369,76 @@ function renderHistory() {
     const head = document.createElement("button");
     head.type = "button"; head.className = "hist-head";
     head.setAttribute("aria-expanded", String(openId === h.id));
-    const d = new Date(h.at);
     const title = document.createElement("span");
-    title.textContent =
-      d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) +
-      ", " + d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+    title.textContent = whenText(h, dayFormat);
     const sub = document.createElement("small");
-    const hc = entryCur(h);
+    const hc = entryCurrency(h);
     sub.textContent = "Scheine " + fmt(h.notes, hc) + " · Münzen " + fmt(h.coins, hc);
     const right = document.createElement("span");
     right.className = "ht num"; right.textContent = fmt(h.total, hc);
     head.append(title, right, sub);
-    head.addEventListener("click", () => { openId = openId === h.id ? null : h.id; renderHistory(); });
+    head.addEventListener("click", () => toggleEntry(h, item, head));
     item.append(head);
-
-    if (openId === h.id) {
-      const body = document.createElement("div");
-      body.className = "hist-body";
-      const act = document.createElement("div");
-      act.className = "actions";
-      act.append(
-        smallBtn("Teilen", "", () => shareEntryText(h)),
-        smallBtn("PDF", "", (e) => shareEntryPdf(h, e.currentTarget)),
-        smallBtn("Löschen", "danger push-right", (e) => askDeleteOne(h, e.currentTarget))
-      );
-      body.append(breakdown(h), act);
-      item.append(body);
-    }
+    if (openId === h.id) item.append(entryBody(h));
     box.append(item);
   });
 }
 
+function entryBody(h) {
+  const body = document.createElement("div");
+  body.className = "hist-body";
+  const act = document.createElement("div");
+  act.className = "actions";
+  if (entryCurrency(h).unknown) {
+    const hint = document.createElement("div");
+    hint.className = "foot-note";
+    hint.textContent = "Diese Währung kennt deine Version von Zählbrett noch nicht. Bitte aktualisiere die App.";
+    body.append(hint);
+  } else {
+    body.append(breakdown(h));
+    act.append(
+      smallBtn("Teilen", "", () => shareEntryText(h)),
+      smallBtn("PDF", "", (e) => shareEntryPdf(h, e.currentTarget))
+    );
+  }
+  act.append(smallBtn("Löschen", "danger push-right", (e) => askDeleteOne(h, e.currentTarget)));
+  body.append(act);
+  return body;
+}
+
+/// Klappt eine Zählung auf und die vorher offene zu. Nur diese zwei werden
+/// angefasst: so behält VoiceOver seine Stelle, und die angetippte Zeile bleibt
+/// unter dem Finger, statt mit der zuklappenden nach oben wegzurutschen.
+function toggleEntry(h, item, head) {
+  const before = head.getBoundingClientRect().top;
+  const open = $("history").querySelector(".hist-body");
+  if (open) {
+    open.previousElementSibling.setAttribute("aria-expanded", "false");
+    open.remove();
+  }
+  openId = openId === h.id ? null : h.id;
+  if (openId) {
+    item.append(entryBody(h));
+    head.setAttribute("aria-expanded", "true");
+  }
+  window.scrollBy(0, head.getBoundingClientRect().top - before);
+  if (!openId) return;
+  // Ragt sie unten hinter die Leiste, so weit hochschieben, wie die Kopfzeile Platz hat.
+  const { top, bottom } = visibleArea();
+  const hiddenPart = item.getBoundingClientRect().bottom + 8 - bottom;
+  const room = head.getBoundingClientRect().top - top;
+  if (hiddenPart > 0 && room > 0) window.scrollBy({ top: Math.min(hiddenPart, room), behavior: smooth() });
+}
+
 $("btn-save").addEventListener("click", () => {
-  commitDelete();
   const t = totals(counts);
-  if (t.total === 0) { toast("Es ist noch nichts gezählt"); return; }
+  if (t.total === 0) { nothingCounted(); return; }
+  closeToast();
   const at = Date.now();
-  const entry = { id: String(at), at, cur: cur.code, counts: { ...counts }, total: t.total, notes: t.notes, coins: t.coins };
+  const used = Object.fromEntries(Object.entries(counts).filter(([, n]) => n));
+  const entry = { id: String(at), at, cur: cur.code, counts: used, total: t.total, notes: t.notes, coins: t.coins };
+  // Damit auch eine ältere Version den Betrag richtig zeigt, die die Währung nicht kennt.
+  if (cur.decimals !== 2) entry.dec = cur.decimals;
   if (settings.float) entry.float = settings.float;
   history.unshift(entry);
   save(HIST_KEY, history);
@@ -349,7 +448,7 @@ $("btn-save").addEventListener("click", () => {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   counts = {};
   update();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: smooth() });
   toast(fmt(t.total) + " gespeichert");
   syncNow();
   askForReview();
@@ -370,17 +469,20 @@ async function askForReview() {
 // verschwindet oder die App in den Hintergrund geht. Eine an iCloud gemeldete
 // Löschung lässt sich nicht mehr zurückholen, deshalb diese Gnadenfrist.
 let pendingDel = null;
-const whenText = (h) => {
-  const d = new Date(h.at);
-  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) +
-    ", " + d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
-};
-const cloudNote = () => (cloudEnabled() ? " Das gilt auch für deine anderen Geräte mit iCloud." : "");
+const cloudNote = () => (cloudEnabled()
+  ? " Das gilt auch für deine anderen Geräte mit iCloud."
+  : cloudAvailable() ? " Der iCloud-Abgleich ist aus, deshalb gilt das nur für dieses Gerät." : "");
 
 function deleteEntries(ids, msg) {
-  commitDelete();
-  const removed = history.filter((h) => ids.has(h.id));
-  if (!removed.length) return;
+  const now = history.filter((h) => ids.has(h.id));
+  if (!now.length) return;
+  // Ist die vorige Löschung noch offen, gehört sie mit dazu: ein „Rückgängig“ für
+  // alle. pendingDel vorher leeren, damit das Ende des alten Hinweises nichts
+  // endgültig macht.
+  const removed = (pendingDel ? pendingDel.removed : []).concat(now);
+  pendingDel = null;
+  closeToast();
+  if (removed.length > now.length) msg = removed.length + " Zählungen gelöscht";
   history = history.filter((h) => !ids.has(h.id));
   pendingDel = { removed };
   openId = null;
@@ -388,34 +490,41 @@ function deleteEntries(ids, msg) {
   renderSettings();
   tap(ImpactStyle.Medium);
   toast(msg, "Rückgängig", () => {
-    const back = pendingDel ? pendingDel.removed : [];
     pendingDel = null;
-    history = history.concat(back).sort((a, b) => b.at - a.at);
+    history = history.concat(removed).sort((a, b) => b.at - a.at);
     renderHistory();
     renderSettings();
-    toast(back.length === 1 ? "Zählung wiederhergestellt" : "Zählungen wiederhergestellt");
+    toast(removed.length === 1 ? "Zählung wiederhergestellt" : "Zählungen wiederhergestellt");
     syncNow();
   }, commitDelete);
 }
 
 function commitDelete() {
   if (!pendingDel) return;
-  const now = Date.now();
-  pendingDel.removed.forEach((h) => { tombstones[h.id] = now; });
+  // Ist der Abgleich ausgeschaltet, gilt das Löschen nur hier. Ein Grabstein würde
+  // die Zählungen sonst beim Wiedereinschalten auch auf den anderen Geräten löschen.
+  if (settings.cloud) pendingDel.removed.forEach((h) => { tombstones[h.id] = Math.max(Date.now(), h.at); });
   pendingDel = null;
   save(HIST_KEY, history);
   save(TOMB_KEY, tombstones);
   syncNow();
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") commitDelete();
+  if (document.visibilityState === "hidden") {
+    // Endgültig, also darf auch kein „Rückgängig“ mehr dastehen.
+    if (pendingDel) closeToast();
+    return;
+  }
+  renderToday();
+  // Vielleicht wurde iCloud inzwischen in den Einstellungen des Geräts angeschaltet.
+  if (loaded) refreshCloud();
 });
 
 async function askDeleteOne(h, btn) {
   const ok = await confirmSheet(
     btn,
     "Zählung löschen?",
-    "Die Zählung vom " + whenText(h) + " über " + fmt(h.total, entryCur(h)) + " wird gelöscht." + cloudNote(),
+    "Die Zählung vom " + whenText(h) + " über " + fmt(h.total, entryCurrency(h)) + " wird gelöscht." + cloudNote(),
     "Zählung löschen"
   );
   if (ok) deleteEntries(new Set([h.id]), "Zählung gelöscht");
@@ -446,8 +555,9 @@ async function shareEntryPdf(h, btn) {
 $("btn-export").addEventListener("click", async () => {
   if (!history.length) { toast("Es ist nichts gespeichert"); return; }
   try {
+    const region = isNative ? await Region.get().catch(() => ({})) : {};
     await shareFile({
-      fileName: csvFileName(), text: buildCsv(history),
+      fileName: csvFileName(), text: buildCsv(history, region),
       mime: "text/csv", title: "Zählbrett – alle Zählungen",
     });
   } catch (e) {
@@ -461,31 +571,65 @@ $("btn-export").addEventListener("click", async () => {
 // man beim Zählen nichts davon.
 const localState = () => ({ items: history, tombstones });
 
-async function syncNow(announce) {
+let syncJob = Promise.resolve();
+let cloudFull = false;
+/// Einer nach dem anderen: zwei gleichzeitige Abgleiche überschrieben sich sonst.
+function syncNow(announce) {
+  syncJob = syncJob.then(() => syncOnce(announce)).catch(() => {});
+  return syncJob;
+}
+
+async function syncOnce(announce) {
   if (!cloudEnabled()) return;
+  const cloud = await cloudRead();
   // Während „Rückgängig“ noch geht, nicht abgleichen: iCloud würde die
-  // ausgeblendeten Zählungen sonst sofort wieder hereinholen.
-  if (pendingDel) return;
+  // ausgeblendeten Zählungen sonst sofort wieder hereinholen. Danach kommt er
+  // von allein. Erst hier prüfen, denn beim Lesen kann etwas passiert sein.
+  if (!cloud || pendingDel) return;
   const mine = localState();
-  const merged = mergeStates(mine, await cloudRead());
-  if (!sameItems(merged, mine)) {
-    const added = merged.items.length - history.length;
+  const merged = mergeStates(mine, cloud);
+  if (!sameState(merged, mine)) {
+    const before = new Set(history.map((h) => h.id));
+    const added = merged.items.filter((h) => !before.has(h.id)).length;
+    const gone = before.size + added - merged.items.length;
     history = merged.items;
     tombstones = merged.tombstones;
     save(HIST_KEY, history);
     save(TOMB_KEY, tombstones);
     renderHistory();
-    if (announce && added > 0) {
+    if (announce && added) {
       toast(added === 1 ? "Eine Zählung aus iCloud übernommen" : added + " Zählungen aus iCloud übernommen");
+    } else if (announce && gone) {
+      toast((gone === 1 ? "Eine Zählung" : gone + " Zählungen") + " auf einem anderen Gerät gelöscht");
     }
   }
-  await cloudWrite(merged);
+  const out = fitCloud(merged);
+  setCloudFull(out.items.length < merged.items.length);
+  // Ein frisch installiertes Gerät schreibt so auch keinen leeren Verlauf, bevor
+  // iCloud seinen Stand geliefert hat.
+  if (needsWrite(out, cloud)) await cloudWrite(out);
+}
+
+function setCloudFull(full) {
+  if (full === cloudFull) return;
+  cloudFull = full;
+  $("storage-note").textContent = storageNote();
+}
+
+/// Nach dem Start und bei jeder Rückkehr in die App.
+async function refreshCloud() {
+  await initCloud();
+  $("storage-note").textContent = storageNote();
+  renderCloud();
+  await syncNow(true);
 }
 
 function storageNote() {
-  if (cloudEnabled()) return "Auf diesem Gerät gespeichert und über iCloud abgeglichen.";
+  if (cloudEnabled() && cloudFull) return "Auf diesem Gerät gespeichert. In iCloud ist kein Platz mehr für alle, dort liegen nur die neuesten.";
+  if (cloudEnabled() && cloudSignedIn()) return "Auf diesem Gerät gespeichert und über iCloud abgeglichen.";
+  if (cloudEnabled()) return "Auf diesem Gerät gespeichert. Bist du bei iCloud angemeldet, auch auf deinen anderen Geräten.";
   if (isNative && cloudAvailable()) return "Gespeichert nur auf diesem Gerät. Der iCloud-Abgleich ist ausgeschaltet.";
-  if (isNative) return "Gespeichert nur auf diesem Gerät. Für den Abgleich in den iPhone-Einstellungen bei iCloud anmelden.";
+  if (isNative) return "Gespeichert nur auf diesem Gerät.";
   return "Gespeichert nur in diesem Browser.";
 }
 
@@ -516,27 +660,34 @@ function renderSettings() {
   $("float-sym").textContent = cur.sym;
   $("set-float").placeholder = moneyText(0) || (cur.decimals ? "0,00" : "0");
   $("set-float").value = moneyText(settings.float);
+  renderCloud();
+  const hap = $("set-haptics");
+  hap.disabled = !isNative;
+  hap.checked = isNative && settings.haptics;
+  $("set-theme").querySelectorAll("button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.v === settings.theme));
+  });
+}
+
+function renderCloud() {
   const cloud = $("set-cloud");
   cloud.disabled = !cloudAvailable();
   cloud.checked = cloudAvailable() && settings.cloud;
   $("cloud-hint").textContent = !isNative
     ? "Nur in der App auf iPhone und iPad"
     : cloudAvailable()
-      ? "Gespeicherte Zählungen auf allen deinen Geräten"
-      : "Auf diesem Gerät ist keine iCloud angemeldet";
-  const hap = $("set-haptics");
-  hap.disabled = !isNative;
-  hap.checked = isNative && settings.haptics;
-  $("set-theme").querySelectorAll("button").forEach((b) => {
-    b.setAttribute("aria-checked", String(b.dataset.v === settings.theme));
-  });
+      ? "Gespeicherte Zählungen auf allen deinen Geräten" + (cloudSignedIn() ? "" : ", wenn du bei iCloud angemeldet bist")
+      : "Auf diesem Gerät nicht verfügbar";
 }
 
+// Was unter den Einstellungen liegt, darf weder die Tab-Taste noch VoiceOver erreichen.
+const behindSheet = document.querySelectorAll(".wrap, .bar");
 function openSettings() {
   renderSettings();
   $("settings").hidden = false;
   $("settings").scrollTop = 0;
   document.body.classList.add("sheet-open");
+  behindSheet.forEach((el) => { el.inert = true; });
   // Fokus aufs Blatt selbst (für VoiceOver), ohne sichtbaren Ring am Fertig-Knopf.
   $("settings").focus({ preventScroll: true });
 }
@@ -544,6 +695,8 @@ function closeSettings() {
   if (document.activeElement === $("set-float")) $("set-float").blur();
   $("settings").hidden = true;
   document.body.classList.remove("sheet-open");
+  behindSheet.forEach((el) => { el.inert = false; });
+  $("btn-settings").focus({ preventScroll: true });
 }
 $("btn-settings").addEventListener("click", openSettings);
 $("settings-done").addEventListener("click", closeSettings);
@@ -556,6 +709,7 @@ $("set-float").addEventListener("input", () => {
   saveSettings();
   update();
 });
+$("set-float").addEventListener("focus", () => $("set-float").select());
 const tidyFloat = () => { $("set-float").value = moneyText(settings.float); };
 $("set-float").addEventListener("blur", tidyFloat);
 $("set-float").addEventListener("change", tidyFloat);
@@ -577,7 +731,11 @@ $("set-currency").addEventListener("change", async () => {
     );
     if (!ok) { sel.value = cur.code; return; }
   }
-  settings.float = rescale(settings.float, cur, next);
+  // „Rückgängig“ von „Neu zählen“ gehört zur alten Währung.
+  if (resetUndo) closeToast();
+  // Jede Währung hat ihr eigenes Wechselgeld: aus 150 € werden nicht 150 Kč.
+  settings.floats = { ...settings.floats, [cur.code]: settings.float };
+  settings.float = settings.floats[next.code] || 0;
   cur = next;
   settings.currency = cur.code;
   saveSettings();
@@ -612,24 +770,23 @@ $("set-theme").addEventListener("click", (e) => {
 $("btn-wipe").addEventListener("click", async () => {
   if (!history.length) { toast("Es ist nichts gespeichert"); return; }
   const n = history.length;
+  // Kommt während der Rückfrage eine Zählung vom anderen Gerät dazu, bleibt sie.
+  const ids = new Set(history.map((h) => h.id));
   const sum = history.reduce((acc, h) => acc + h.total, 0);
   const ok = await confirmSheet(
     $("btn-wipe"),
     n === 1 ? "Die gespeicherte Zählung löschen?" : "Alle " + n + " gespeicherten Zählungen löschen?",
     (n === 1
-      ? "Die Zählung vom " + whenText(history[0]) + " über " + fmt(sum, entryCur(history[0])) + " wird gelöscht."
+      ? "Die Zählung vom " + whenText(history[0]) + " über " + fmt(sum, entryCurrency(history[0])) + " wird gelöscht."
       : "Alle " + n + " Zählungen werden gelöscht.") +
       cloudNote() + " Wenn du sie noch brauchst, sichere sie vorher mit „Alle Zählungen exportieren“.",
     n === 1 ? "Zählung löschen" : "Alle " + n + " löschen"
   );
   if (!ok) return;
-  deleteEntries(new Set(history.map((h) => h.id)), n === 1 ? "Zählung gelöscht" : "Alle Zählungen gelöscht");
+  deleteEntries(ids, n === 1 ? "Zählung gelöscht" : "Alle Zählungen gelöscht");
 });
 
 // ---- Start ----
-$("today").textContent = new Date().toLocaleDateString("de-DE", {
-  weekday: "long", day: "numeric", month: "long", year: "numeric",
-});
 $("app-version").textContent = __APP_VERSION__;
 $("storage-note").textContent = "Gespeichert nur auf diesem Gerät.";
 try {
@@ -643,18 +800,25 @@ try {
     load(DRAFT_KEY, {}), load(HIST_KEY, []), load(TOMB_KEY, {}), load(SETTINGS_KEY, {}),
   ]);
   settings = { ...DEFAULT_SETTINGS, ...stored };
+  history = history.filter((h) => h && h.id && h.at);
   cur = getCurrency(settings.currency);
   if (cur.code !== "EUR") buildRows();
+  // Stückelungen, die es in dieser Version nicht mehr gibt, zählten sonst unsichtbar mit.
+  const listed = new Set(cur.notes.concat(cur.coins).map((d) => String(d.c)));
+  counts = Object.fromEntries(Object.entries(counts).filter(([c]) => listed.has(c)));
   setCloudWanted(settings.cloud);
   applyTheme();
   loaded = true;
   update();
   renderHistory();
+  document.documentElement.classList.add("ready");
 
-  await initCloud();
-  $("storage-note").textContent = storageNote();
-  onCloudChange(() => syncNow(true));
-  await syncNow(true);
+  onCloudChange((full) => {
+    if (full) setCloudFull(true);
+    else syncNow(true);
+  });
+  await refreshCloud();
+  cleanExports().catch(() => {});
 })();
 update();
 renderHistory();

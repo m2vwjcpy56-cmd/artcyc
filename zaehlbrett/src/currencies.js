@@ -8,7 +8,8 @@
 // Mittelgrund und dunklerer Rand für den Verlauf, `ink` setzt die Ziffer
 // dunkel, wo Weiß auf hellem Grund zu schwach stünde.
 // Münzen: `cls` ist die Metallfarbe (gold, copper, silver, bi1 = innen Silber
-// und Ring Gold, bi2 = umgekehrt), „s“ macht sie kleiner.
+// und Ring Gold, bi2 = umgekehrt, bi3 = innen Gold und Ring Kupfer), „s“ macht
+// sie kleiner.
 
 // Hilfsfunktion: Schein mit aus einem Grundton abgeleitetem Verlauf.
 function note(c, color, ink) {
@@ -80,7 +81,7 @@ export const CURRENCIES = {
   PLN: {
     code: "PLN", name: "Polnischer Złoty", sym: "zł", minor: "gr", decimals: 2,
     notes: [
-      note(50000, "#8A7F86"), note(20000, "#D8B65A", "#3A2D0B"), note(10000, "#7A9A54", "#16260C"),
+      note(50000, "#8A7F86", "#1F191C"), note(20000, "#D8B65A", "#3A2D0B"), note(10000, "#7A9A54", "#16260C"),
       note(5000, "#4A73B8"), note(2000, "#8B5A9E"), note(1000, "#A0553F"),
     ],
     coins: [
@@ -92,18 +93,19 @@ export const CURRENCIES = {
   CZK: {
     code: "CZK", name: "Tschechische Krone", sym: "Kč", minor: "h", decimals: 2,
     notes: [
-      note(500000, "#8E7F95"), note(200000, "#B0743E"), note(100000, "#9C5A8C"),
+      note(500000, "#8E7F95", "#221A27"), note(200000, "#7F8A4E", "#1E240C"), note(100000, "#9C5A8C"),
       note(50000, "#B0584A"), note(20000, "#D7893A", "#4A2808"), note(10000, "#4D9A8A", "#0E2E28"),
     ],
     coins: [
-      { c: 5000, cls: "bi2" }, { c: 2000, cls: "gold" }, { c: 1000, cls: "copper" },
+      { c: 5000, cls: "bi3" }, { c: 2000, cls: "gold" }, { c: 1000, cls: "copper" },
       { c: 500, cls: "silver" }, { c: 200, cls: "silver s" }, { c: 100, cls: "silver s" },
     ],
   },
   DKK: {
     code: "DKK", name: "Dänische Krone", sym: "kr.", coinSym: "kr", minor: "øre", decimals: 2,
+    // Der 1000er ist seit dem 31.05.2025 kein Zahlungsmittel mehr.
     notes: [
-      note(100000, "#C0504A"), note(50000, "#3C6FB0"), note(20000, "#5E9E55", "#10300C"),
+      note(50000, "#3C6FB0"), note(20000, "#5E9E55", "#10300C"),
       note(10000, "#D9853A", "#4A2808"), note(5000, "#7B5A9E"),
     ],
     coins: [
@@ -114,11 +116,11 @@ export const CURRENCIES = {
   SEK: {
     code: "SEK", name: "Schwedische Krone", sym: "kr", minor: "öre", decimals: 2,
     notes: [
-      note(100000, "#8A7A6A"), note(50000, "#C0453F"), note(20000, "#5E9E55", "#10300C"),
+      note(100000, "#8A7A6A", "#241C14"), note(50000, "#C0453F"), note(20000, "#5E9E55", "#10300C"),
       note(10000, "#3C7BC0"), note(5000, "#E0A23A", "#3A2D0B"), note(2000, "#8B5A9E"),
     ],
     coins: [
-      { c: 1000, cls: "gold" }, { c: 500, cls: "gold" }, { c: 200, cls: "silver" }, { c: 100, cls: "silver s" },
+      { c: 1000, cls: "gold" }, { c: 500, cls: "gold" }, { c: 200, cls: "copper" }, { c: 100, cls: "copper s" },
     ],
   },
   NOK: {
@@ -134,11 +136,11 @@ export const CURRENCIES = {
   HUF: {
     code: "HUF", name: "Ungarischer Forint", sym: "Ft", minor: null, decimals: 0,
     notes: [
-      note(20000, "#7A8A78"), note(10000, "#9C4A7A"), note(5000, "#7E5A9E"),
+      note(20000, "#7A8A78", "#161E15"), note(10000, "#9C4A7A"), note(5000, "#7E5A9E"),
       note(2000, "#9A6A44"), note(1000, "#3C6FB0"), note(500, "#C0453F"),
     ],
     coins: [
-      { c: 200, cls: "bi2" }, { c: 100, cls: "bi1" }, { c: 50, cls: "silver" },
+      { c: 200, cls: "bi1" }, { c: 100, cls: "bi2" }, { c: 50, cls: "silver" },
       { c: 20, cls: "gold" }, { c: 10, cls: "silver s" }, { c: 5, cls: "gold s" },
     ],
   },
@@ -146,9 +148,36 @@ export const CURRENCIES = {
 
 export const CURRENCY_CODES = Object.keys(CURRENCIES);
 
-/// Ältere Zählungen haben kein Währungsfeld: die waren alle in Euro.
+/// Für die Einstellungen: im Zweifel Euro.
 export function getCurrency(code) {
   return CURRENCIES[code] || CURRENCIES.EUR;
+}
+
+/// Währung einer gespeicherten Zählung. Ältere haben kein Feld, die waren alle
+/// in Euro. Eine Währung, die diese Version noch nicht kennt (über iCloud von
+/// einem neueren Gerät), steht mit ihrem Kürzel da und nicht als Euro.
+export function entryCurrency(h) {
+  if (!h.cur) return CURRENCIES.EUR;
+  return CURRENCIES[h.cur] || {
+    code: h.cur, name: h.cur, sym: h.cur, minor: null,
+    decimals: Number.isInteger(h.dec) ? h.dec : 2, notes: [], coins: [], unknown: true,
+  };
+}
+
+/// Scheine und Münzen einer Zählung. Stückelungen, die die Liste nicht (mehr)
+/// kennt, kommen dazu, damit Zeilen und Summe immer zusammenpassen.
+export function entryDenoms(h) {
+  const cur = entryCurrency(h);
+  const known = new Set(cur.notes.concat(cur.coins).map((d) => d.c));
+  const extra = Object.keys(h.counts || {}).map(Number)
+    .filter((c) => c > 0 && h.counts[c] && !known.has(c)).map((c) => ({ c }));
+  if (!extra.length) return { notes: cur.notes, coins: cur.coins };
+  const from = cur.notes.length ? cur.notes[cur.notes.length - 1].c : Infinity;
+  const add = (list, more) => list.concat(more).sort((a, b) => b.c - a.c);
+  return {
+    notes: add(cur.notes, extra.filter((d) => d.c >= from)),
+    coins: add(cur.coins, extra.filter((d) => d.c < from)),
+  };
 }
 
 const unit = (cur) => 10 ** cur.decimals;
@@ -156,15 +185,17 @@ const unit = (cur) => 10 ** cur.decimals;
 /// Betrag in der kleinsten Einheit → „1.234,50 €“ (immer deutsche Schreibweise,
 /// Währungszeichen hinten).
 export function formatMoney(cur, minor) {
-  const n = new Intl.NumberFormat("de-DE", {
-    minimumFractionDigits: cur.decimals, maximumFractionDigits: cur.decimals,
-  }).format(minor / unit(cur));
-  return n + " " + cur.sym;
+  return number(cur.decimals).format(minor / unit(cur)) + " " + cur.sym;
 }
+// Einen Formatierer anzulegen ist teuer, bei langem Verlauf sind es Hunderte.
+const formatters = {};
+const number = (decimals) => (formatters[decimals] ||= new Intl.NumberFormat("de-DE", {
+  minimumFractionDigits: decimals, maximumFractionDigits: decimals,
+}));
 
-/// Für Tabellen: ohne Tausenderpunkt und ohne Zeichen, mit Dezimalkomma.
-export function plainMoney(cur, minor) {
-  return (minor / unit(cur)).toFixed(cur.decimals).replace(".", ",");
+/// Für Tabellen: ohne Tausenderpunkt und ohne Zeichen.
+export function plainMoney(cur, minor, decimalSign = ",") {
+  return (minor / unit(cur)).toFixed(cur.decimals).replace(".", decimalSign);
 }
 
 /// Name einer Stückelung: „20 €“, „50 ct“, „5 Fr.“, „20 Rp.“
@@ -185,21 +216,23 @@ export function denomLabel(cur, d, isNote) {
 }
 
 /// Text aus dem Nutzer → Betrag in der kleinsten Einheit.
+///
+/// Die Zahlentastatur zeigt je nach Region des iPhones Komma oder Punkt (Schweiz,
+/// Großbritannien, USA). „150.50“ muss deshalb dasselbe sein wie „150,50“, aber
+/// „1.500“ bleibt eintausendfünfhundert.
 export function parseMoney(cur, text) {
-  const v = String(text).replace(/[^\d,.]/g, "").replace(/\./g, "").replace(",", ".");
-  const n = parseFloat(v);
+  const s = String(text).replace(/[^\d,.]/g, "");
+  const at = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
+  const after = s.length - at - 1;
+  const mixed = s.includes(",") && s.includes(".");
+  const once = s.indexOf(s[at]) === at;
+  const isDecimal = at >= 0 && (mixed || (once && (s[at] === "," || after !== 3)));
+  const digits = (t) => t.replace(/\D/g, "");
+  const n = parseFloat(isDecimal ? digits(s.slice(0, at)) + "." + digits(s.slice(at)) : digits(s));
   return Number.isFinite(n) ? Math.min(99999999, Math.max(0, Math.round(n * unit(cur)))) : 0;
 }
 
 /// Betrag für das Eingabefeld (ohne Zeichen), leer bei 0.
 export function moneyText(cur, minor) {
-  return minor
-    ? (minor / unit(cur)).toLocaleString("de-DE", { minimumFractionDigits: cur.decimals, maximumFractionDigits: cur.decimals })
-    : "";
-}
-
-/// Rechnet einen Betrag um, wenn sich nur die Zahl der Nachkommastellen ändert
-/// (z. B. Wechselgeld beim Umstellen von Euro auf Forint): 150,00 bleibt 150.
-export function rescale(minor, from, to) {
-  return Math.round(minor * 10 ** (to.decimals - from.decimals));
+  return minor ? number(cur.decimals).format(minor / unit(cur)) : "";
 }

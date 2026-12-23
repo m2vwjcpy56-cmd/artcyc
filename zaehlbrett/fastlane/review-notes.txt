@@ -1,0 +1,29 @@
+1. What is new in this version
+- Other currencies: tap the gear icon, then "Währung" (currency) to switch from euro to Swiss franc, British pound, US dollar, Polish złoty, Czech koruna, Danish, Norwegian or Swedish krone, or Hungarian forint. The counting board then shows the notes and coins of that currency. Amounts are never converted. If a count is in progress, the app asks before switching.
+- Saved counts show notes and coins separately with count and subtotal.
+- Bug fixes for the keyboard, undo and iCloud sync.
+- The app may ask for a rating with Apple's own dialog (AppStore.requestReview) after a count has been saved.
+
+2. Purpose and target audience
+Zählbrett is a cash-counting app. It helps people who run a cash box count it quickly and without mistakes: volunteers and treasurers of sports clubs and associations, cashiers at events, school and church fundraisers, and small shops counting their till at closing time. The user types in how many of each banknote and coin they have, and the app shows the total, subtracts the change float that stays in the box, and shows the actual takings. Counts can be saved and shared as a PDF, text or table so the treasurer gets a clean record. It replaces paper counting sheets and calculator errors.
+
+3. How to use the main features
+No account, login, sample files or setup are needed. The user interface is in German.
+- Open the app. The counting board shows all banknotes and coins of the chosen currency (euro by default).
+- Tap a number field and enter the number of pieces, or use plus/minus. The total updates immediately.
+- In the settings (gear icon) set the change float under "Wechselgeld", e.g. 100 €. The board then shows the takings (total minus float).
+- Tap "Speichern" (save) to store the count in the history at the bottom of the page.
+- Tap a saved count to open it: "Teilen" shares it as text, "PDF" as a cash report, "Löschen" deletes it.
+- In the settings, "Alle Zählungen exportieren" shares all counts as a table (CSV).
+
+4. External services
+None of our own. The app works fully offline and stores all data on the device. If the user is signed in to iCloud, saved counts are also synced between their own Apple devices through Apple's iCloud key-value storage (NSUbiquitousKeyValueStore). This can be turned off in the settings ("iCloud-Abgleich"). We run no server and receive no data. There is no analytics, advertising, login provider, payment processor or AI service. Sharing uses the standard iOS share sheet. The settings contain two plain links to our website (privacy policy and help page), which open in Safari.
+
+5. Regional differences
+The app works identically in all regions where it is offered. The user chooses the currency in the settings.
+
+6. Regulated industry / third-party material
+Not applicable. The app does not process payments or provide financial services. It only adds up numbers the user enters. Banknotes and coins are drawn as plain coloured shapes with a number, no real banknote designs are shown.
+
+7. In-App Purchases
+None. The app is free with no in-app purchases, subscriptions or ads.
