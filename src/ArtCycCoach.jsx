@@ -22,6 +22,7 @@ import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, schluessel, schreibeUm, schreibSpeicher, unterschied } from './lib/warteschlange.js';
+import { bogenEntwurf, loescheBogen, verschiebeBoegen } from './lib/bogenentwurf.js';
 import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, vormerken } from './lib/plaene.js';
 import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
@@ -10413,7 +10414,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
   // Neu (runEditorOpen) oder vorhandene Wertung bearbeiten (editRunId) — derselbe Editor.
   const editingRun = editRunId ? (data.competitions || []).find(x => x.id === editRunId) : null;
   if (runEditorOpen || editingRun) {
-    return <WettkampfEditor
+    return <WettkampfEditor key={editingRun?.id || 'neu'}
       competition={editingRun}
       kind="training"
       initialPdf={editingRun ? null : runPdf}
@@ -10423,12 +10424,11 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
       existingExercises={data.exercises || []}
       existingCompetitions={(data.competitions || []).filter(c => (c.kind || 'wettkampf') === 'training')}
       onSave={(payload) => {
-        const c = { ...payload.competition, kind: 'training' };
-        const full = data.competitions || [];
-        const exists = full.find(x => x.id === c.id);
-        setData({ ...data, competitions: exists ? full.map(x => x.id === c.id ? c : x) : [...full, c] });
+        const gesichert = setData(mitBogen(data, { ...payload, competition: { ...payload.competition, kind: 'training' } }));
+        setRunPdf(null);
         setRunEditorOpen(false);
         setEditRunId(null);
+        return gesichert;
       }}
       onCancel={() => { setRunPdf(null); setRunEditorOpen(false); setEditRunId(null); }}
     />;
@@ -23385,15 +23385,12 @@ function WettkampfView({ data, setData, planAendern, wettkaempfeDa = true, dbAth
   const [expandedDeduction, setExpandedDeduction] = useState(null);  // Detail-Aufklappung (key)
 
   // Persistierter Editor-Öffnungs-Zustand
-  const initView = (() => {
-    try {
-      const raw = localStorage.getItem(WK_VIEW_STATE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch {}
-    return { editId: null, showNew: false };
-  })();
-  const [editId, setEditId] = useState(initView.editId);
-  const [showNew, setShowNew] = useState(initView.showNew);
+  // — je Sportler. `ath` fehlt in älteren Fassungen.
+  const ath = data._viewingAthleteId || null;
+  const gemerkt = () => { try { return JSON.parse(localStorage.getItem(WK_VIEW_STATE_KEY)) || {}; } catch { return {}; } };
+  const [initView] = useState(() => { const g = gemerkt(); return g.ath === undefined || g.ath === ath ? g : {}; });
+  const [editId, setEditId] = useState(initView.editId || null);
+  const [showNew, setShowNew] = useState(!!initView.showNew);
   const [showBulkImport, setShowBulkImport] = useState(false);
   // Der geöffnete Wettkampf steht in der Adresszeile (/web/wettkampf/<id>).
   const [lokalViewId, setLokalViewId] = useState(null);
@@ -23410,10 +23407,17 @@ function WettkampfView({ data, setData, planAendern, wettkaempfeDa = true, dbAth
   useZurueckSchliesst(!!endForm, () => setEndForm(null));
 
   useEffect(() => {
+    // Beim Start steht der Sportler noch nicht fest. Und ist hier nichts offen,
+    // bleibt stehen, was beim anderen offen war.
+    if (!ath || (!editId && !showNew && (gemerkt().ath ?? ath) !== ath)) return;
     try {
-      localStorage.setItem(WK_VIEW_STATE_KEY, JSON.stringify({ editId, showNew }));
+      localStorage.setItem(WK_VIEW_STATE_KEY, JSON.stringify({ editId, showNew, ath }));
     } catch {}
   }, [editId, showNew]);
+  // Den Wettkampf gibt es nicht mehr: zurück zur Liste.
+  useEffect(() => {
+    if (editId && wettkaempfeDa && !(data.competitions || []).some(c => c.id === editId)) setEditId(null);
+  }, [editId, wettkaempfeDa, data.competitions]);
 
   // Wenn Tab Programme, render ProgrammeView eingebettet
   if (tab === 'programme') {
@@ -23463,6 +23467,7 @@ function WettkampfView({ data, setData, planAendern, wettkaempfeDa = true, dbAth
   // Detail-Ansicht
   if (viewId && !editId) {
     const c = competitions.find(x => x.id === viewId);
+    if (!c && !wettkaempfeDa) return <div className="flex justify-center py-12" role="status"><Loader2 size={28} className="animate-spin text-[#FF9500]" /></div>;
     if (!c) { setViewId(null); return null; }
     return (
       <>
@@ -23497,7 +23502,17 @@ function WettkampfView({ data, setData, planAendern, wettkaempfeDa = true, dbAth
 
   if (showNew || editId) {
     const editing = editId ? competitions.find(c => c.id === editId) : null;
-    return <WettkampfEditor
+    // Nach dem Neuladen steht editId schon da, der Wettkampf noch nicht. Der Editor
+    // begänne sonst leer und schriebe die Leere über den Bogen.
+    if (editId && !editing) return (
+      <div className="space-y-6">
+        <button onClick={() => setEditId(null)} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
+          <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
+        </button>
+        <div className="flex justify-center py-12" role="status"><Loader2 size={28} className="animate-spin text-[#FF9500]" /></div>
+      </div>
+    );
+    return <WettkampfEditor key={editId || 'neu'}
       competition={editing}
       programs={programs}
       athletes={athletes}
@@ -23506,34 +23521,11 @@ function WettkampfView({ data, setData, planAendern, wettkaempfeDa = true, dbAth
       existingCompetitions={competitions}
       initialPdf={pendingPdf}
       onSave={(payload) => {
-        // ALLES in EINEM setData-Call → keine Race-Conditions
-        const c = payload.competition;
-        const compsList = data.competitions || [];
-        const exists = compsList.find(x => x.id === c.id);
-        const newCompetitions = exists
-          ? compsList.map(x => x.id === c.id ? c : x)
-          : [...compsList, c];
-
-        // Upsert nach ID: repariertes Programm (gleiche ID) ersetzen, neues anhängen.
-        const newProgramsList = payload.newProgram
-          ? ((data.programs || []).some(p => p.id === payload.newProgram.id)
-              ? (data.programs || []).map(p => p.id === payload.newProgram.id ? payload.newProgram : p)
-              : [...(data.programs || []), payload.newProgram])
-          : (data.programs || []);
-
-        const newExercisesList = payload.newExercises && payload.newExercises.length > 0
-          ? [...(data.exercises || []), ...payload.newExercises]
-          : (data.exercises || []);
-
-        setData({
-          ...data,
-          competitions: newCompetitions,
-          programs: newProgramsList,
-          exercises: newExercisesList
-        });
+        const gesichert = setData(mitBogen(data, payload));
         setShowNew(false);
         setEditId(null);
         setPendingPdf(null);
+        return gesichert;
       }}
       onCancel={() => { setShowNew(false); setEditId(null); }}
     />;
@@ -24388,7 +24380,47 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
   );
 }
 
-function WettkampfEditor({ competition, programs, athletes, existingExercises, existingCompetitions, onSave, onCancel, initialPdf = null, kind = 'wettkampf', defaultAthleteId = null }) {
+// Ein gesicherter Bogen samt dem Programm und den Übungen, die der PDF-Import
+// dafür angelegt hat — in EINEM setData. Ohne das Programm lehnt die Datenbank
+// den Bogen ab. Programm nach Kennung: ein repariertes ersetzt seines.
+const mitBogen = (data, { competition, newProgram, newExercises }) => {
+  const ersetze = (liste, x) => ((liste || []).some(y => y.id === x.id)
+    ? liste.map(y => (y.id === x.id ? x : y)) : [...(liste || []), x]);
+  return { ...data,
+    competitions: ersetze(data.competitions, competition),
+    programs: newProgram ? ersetze(data.programs, newProgram) : data.programs,
+    exercises: newExercises?.length ? [...(data.exercises || []), ...newExercises] : data.exercises };
+};
+
+// Klärt VOR dem Bogen, ob ein Entwurf dazu gehört. Passt er nicht mehr zum
+// gesicherten Stand, entscheidet der Nutzer — nicht der Speicher.
+function WettkampfEditor(props) {
+  const { t } = useI18n();
+  const { competition, kind = 'wettkampf', defaultAthleteId = null, onCancel } = props;
+  const [lage, setLage] = useState(() => bogenEntwurf({
+    uid: currentUserId(), ath: (competition && competition.athlete_id) || defaultAthleteId,
+    art: (competition ? (competition.kind || 'wettkampf') : kind), bogen: competition || null,
+  }));
+  if (!lage.fragen) return <Wertungsbogen {...props} lage={lage} />;
+  const tag = lage.entwurf._zeit ? tagISO(new Date(lage.entwurf._zeit)).split('-').reverse().join('.') : null;
+  return (
+    <div className="max-w-md mx-auto pt-6 space-y-4">
+      <button onClick={onCancel} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
+      <div className="card-surface rounded-[22px] p-5 space-y-4">
+        <div>
+          <h1 className="text-[20px] font-bold">{tag ? t('draft.fromDay', { d: tag }) : t('sheetDraft.title')}</h1>
+          <p className="text-[15px] text-[#8E8E93] mt-1 leading-snug">{competition ? t('sheetDraft.changed') : t('sheetDraft.started')}</p>
+        </div>
+        <button onClick={() => { loescheBogen(lage.alt); setLage({ ...lage, fragen: false }); }}
+          className="w-full bg-[#FF9500] text-white py-3 rounded-full font-semibold active:scale-95 transition">{t('sheetDraft.continue')}</button>
+        <button onClick={() => { loescheBogen(lage.alt, lage.key); setLage({ ...lage, entwurf: null, fragen: false }); }}
+          className="w-full bg-[#E5E5EA] py-3 rounded-full font-semibold active:scale-95 transition">{competition ? t('sheetDraft.useSaved') : t('sheetDraft.startNew')}</button>
+      </div>
+    </div>
+  );
+}
+
+function Wertungsbogen({ competition, programs, athletes, existingExercises, existingCompetitions, onSave, onCancel, initialPdf = null, kind = 'wettkampf', defaultAthleteId = null, lage }) {
   const { t, lang } = useI18n();
   const isNew = !competition;
   // Trainingsdurchlauf statt Wettkampf: dann braucht der Bogen weder Name noch
@@ -24399,21 +24431,8 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
   // Draft-Persistierung: alle Form-Felder werden bei Änderung in localStorage
   // gespiegelt, damit ein Tab-Wechsel oder App-Reload nichts wegwirft.
   // Beim Speichern + bewussten Verwerfen wird der Draft gelöscht.
-  // „v2:" bei bestehenden Wettkämpfen: Entwürfe aus der Zeit, als der Editor die
-  // Zeilen falsch zugeordnet hat, sollen nicht wiederhergestellt werden.
-  const DRAFT_KEY = 'artcyc:wk-draft:' + (competition?.id ? 'v2:' + competition.id : 'new');
-  const draftRef = useRef(null);
-  if (draftRef.current === null) {
-    try {
-      if (competition?.id) localStorage.removeItem('artcyc:wk-draft:' + competition.id);
-      const raw = localStorage.getItem(DRAFT_KEY);
-      draftRef.current = raw ? JSON.parse(raw) : false;
-    } catch {
-      draftRef.current = false;
-    }
-  }
-  const draft = draftRef.current || null;
-  const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch {} };
+  const draft = lage.entwurf || null;
+  const clearDraft = () => loescheBogen(lage.key);
 
   const initVal = (key, fallback) => (draft && key in draft) ? draft[key] : fallback;
 
@@ -24532,22 +24551,26 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
   const [dupModal, setDupModal] = useState(null);
   useZurueckSchliesst(!!dupModal, () => setDupModal(null));
 
-  // Draft schreiben sobald sich etwas ändert (nach allen useStates!).
+  // Draft schreiben, sobald sich etwas ÄNDERT (nach allen useStates!). Bloßes
+  // Öffnen ist kein Entwurf. Der Ausgangsstand geht mit, damit ein späteres
+  // Öffnen merkt, ob der Bogen inzwischen anderswo geändert wurde.
   // importPreview kann groß sein (mit exerciseRows) — passt aber locker
   // in localStorage (5MB-Limit pro Origin).
+  const formular = JSON.stringify({
+    name, date, location, host, startNr, athleteId, programId,
+    pendingNewProgram, pendingNewExercises, table1, table2, table3, table4, t1S, t2S,
+    kampfgerichte, abzugGesamt, pdfRef,
+    importStatus, importMsg, importPreview
+  });
+  const anfang = useRef(formular);
+  const entwurfDa = useRef(!!draft);
   useEffect(() => {
+    if (formular === anfang.current && !entwurfDa.current) return;
+    entwurfDa.current = true;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        name, date, location, host, startNr, athleteId, programId,
-        pendingNewProgram, pendingNewExercises, table1, table2, table3, table4, t1S, t2S,
-        kampfgerichte, abzugGesamt, pdfRef,
-        importStatus, importMsg, importPreview
-      }));
+      localStorage.setItem(lage.key, JSON.stringify({ ...JSON.parse(formular), _ausgang: lage.ausgang, _zeit: Date.now() }));
     } catch {}
-  }, [DRAFT_KEY, name, date, location, host, startNr, athleteId, programId,
-      pendingNewProgram, pendingNewExercises, table1, table2, table3, table4, t1S, t2S,
-      kampfgerichte, abzugGesamt, pdfRef,
-      importStatus, importMsg, importPreview]);
+  }, [formular]);
 
   // (Früher: useEffect der bei programId-Wechsel table1/table2 reset hat — entfernt,
   //  weil das Programm nur noch beim PDF-Import gesetzt wird und applyImport die Tabellen
@@ -24994,16 +25017,14 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
     }
   };
 
-  const save = () => {
-    // Ein Durchlauf hat kein Namensfeld. Bis 23.12.2026 stand hier nur der Name:
-    // Der Knopf war an und tat nichts, der ganze Bogen war verloren.
-    if (!istDurchlauf && !name.trim()) return;
+  const save = async () => {
+    // Dieselbe Bedingung wie am Knopf. Bis 23.12.2026 waren es zwei: bei einem
+    // Durchlauf war er an und tat nichts, der ganze Bogen war verloren.
+    if (!canSave) return;
     // Wenn ein neues Programm aus PDF erzeugt wurde, dessen ID nehmen
     // (Ohne verknüpftes Programm — Übungen am Wettkampf selbst — bleibt program_id wie es war.)
     const finalProgramId = pendingNewProgram ? pendingNewProgram.id : programId;
-    if (!program) return;
-    clearDraft(); // erfolgreich gespeichert → Draft entsorgen
-    onSave({
+    const gesichert = await onSave({
       competition: {
         // replaceTargetId gesetzt → vorhandenen Eintrag überschreiben (Parent upsertet nach ID).
         id: replaceTargetId || (competition && competition.id) || uid(),
@@ -25038,6 +25059,8 @@ function WettkampfEditor({ competition, programs, athletes, existingExercises, e
       newProgram: pendingNewProgram,
       newExercises: pendingNewExercises
     });
+    // Erst jetzt steht er in der Warteschlange — vorher war ein Absturz sein Ende.
+    if (gesichert !== false) clearDraft();
   };
 
   // Beim Durchlauf hängt „Sichern" nur am Programm — einen Namen gibt es da
@@ -27050,6 +27073,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     if (error) setErr(error.message);
     else {
       verschiebeEntwuerfe(await currentUserId(), mergeSource.id, targetId);
+      verschiebeBoegen(mergeSource.id, targetId);
       onZusammengefuehrt?.(mergeSource.id, targetId);
       setInfo('✓ Zusammengeführt. Die Daten liegen jetzt am echten Konto.');
     }
