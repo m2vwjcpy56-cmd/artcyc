@@ -1,8 +1,16 @@
-Neu: Zählbrett kann jetzt auch andere Währungen. In den Einstellungen unter „Währung“ wählst du Schweizer Franken, Britisches Pfund, US-Dollar, Polnischen Złoty, Tschechische, Dänische, Schwedische oder Norwegische Krone oder Ungarischen Forint, mit den passenden Scheinen und Münzen. Gespeicherte Zählungen behalten ihre Währung, auch im PDF und in der Tabelle.
+Viel Neues für den Kassenabschluss:
 
-Übersichtlicher: Gespeicherte Zählungen zeigen Scheine und Münzen getrennt, mit Stückzahl und Zwischensumme.
+• Entnahme-Vorschlag: Zählbrett sagt dir, welche Scheine und Münzen du herausnimmst, damit genau dein Wechselgeld in der Kasse bleibt
+• Soll laut Kasse: Bareinnahmen vom Tagesabschluss eintragen und sofort sehen, ob zu viel oder zu wenig da ist
+• Name und Notiz für jede Zählung, auch im PDF
+• Gespeicherte Zählungen öffnen und ändern
+• Verlauf nach Monaten, mit der Summe deiner Einnahmen
+• Volle Münzrollen extra zählen (Einstellungen → Scheine und Münzen)
+• Scheine und Münzen ausblenden, die du nie hast
+• Andere Währungen: Schweizer Franken, Pfund, US-Dollar, Złoty, Kronen und Forint
+• Jetzt auch auf Englisch
 
-Behoben:
+Außerdem behoben:
 • Beim Eintippen bleibt das Feld über der Tastatur sichtbar
 • „Rückgängig“ holt auch dann alles zurück, wenn du mehrere Zählungen kurz nacheinander löschst
 • Beim Wechselgeld gilt auch der Punkt als Komma, zum Beispiel 150.50

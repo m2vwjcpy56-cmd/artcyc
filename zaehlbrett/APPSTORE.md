@@ -10,7 +10,7 @@ ArtCyc Coach** (eigener Ordner, eigene Bundle-ID, eigenes Xcode-Projekt).
 | Im App Store | https://apps.apple.com/de/app/id6843005451 |
 | Version | steht in `package.json` |
 | Geräte | iPhone und iPad, ab iOS 15 |
-| Sprache | Deutsch (die englische Store-Seite sagt das dazu) |
+| Sprache | Deutsch und Englisch (`src/en.js`), nach der Sprache des Geräts oder in den Einstellungen |
 | Daten | auf dem Gerät und in der eigenen iCloud, kein Login, kein Internet nötig |
 | Datenschutz-URL | https://artcyc.app/zaehlbrett/datenschutz |
 | Support-URL | https://artcyc.app/zaehlbrett |
@@ -22,7 +22,7 @@ App auf einem Mac in der Cloud, signiert sie und lädt sie zu App Store Connect 
 - den **Build** für TestFlight,
 - die **Texte** aus `fastlane/metadata/de-DE/` und `en-GB/` (Name, Untertitel, Beschreibung, Keywords, „Neue Funktionen“, URLs),
 - die **Notizen fürs Apple-Prüfteam** aus `fastlane/review-notes.txt` (Englisch, bei jeder Version oben „What is new“ anpassen, keine Kontaktdaten),
-- die **Screenshots** aus `fastlane/screenshots/de-DE/` (iPhone 1320 × 2868 px, 6,9″; iPad `ipad-*` 2048 × 2732 px, 13″). Das sind echte Screenshots aus dem iOS-Simulator (iPhone 17 Pro Max, iPad Pro 13″, Statusleiste 9:41) ohne Rahmen und Überschrift. `npm run screenshots` würde sie durch die alten gestalteten Bilder ersetzen, deshalb nur noch `npm run screenshots web` für die Webseite nutzen,
+- die **Screenshots** aus `fastlane/screenshots/` (`de-DE` und `en-GB`; iPhone 1320 × 2868 px, 6,9″; iPad `ipad-*` 2048 × 2732 px, 13″). Das sind echte Screenshots aus dem iOS-Simulator (iPhone 17 Pro Max, iPad Air 13″, Statusleiste 9:41) ohne Rahmen und Überschrift. `npm run screenshots` würde sie durch die alten gestalteten Bilder ersetzen, deshalb nur noch `npm run screenshots web` für die Webseite nutzen,
 - die **Altersfreigabe** aus `fastlane/rating.json` (4+, keine kritischen Inhalte).
 
 Er läuft bei jeder Änderung in `zaehlbrett/` auf `main` und manuell über

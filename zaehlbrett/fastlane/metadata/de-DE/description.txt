@@ -1,12 +1,21 @@
 Zählbrett macht den Kassenabschluss einfach. Du zählst wie gewohnt deine Scheine und Münzen und tippst nur die Stückzahl ein. Zählbrett rechnet sofort aus, wie viel Geld in jeder Stückelung steckt, und zeigt die Gesamtsumme, getrennt nach Scheinen und Münzen.
 
+ZÄHLEN
 • Alle Euro-Scheine von 5 bis 500 € und alle Münzen von 1 Cent bis 2 €
-• Auch für Schweizer Franken, Pfund, US-Dollar, Złoty, Kronen und Forint – einfach in den Einstellungen umstellen
+• Auch für Schweizer Franken, Pfund, US-Dollar, Złoty, Kronen und Forint
 • Stückzahl eintippen oder mit + und − zählen
-• Gesamtsumme immer im Blick
+• Volle Münzrollen extra zählen, wenn du willst
+• Scheine und Münzen, die du nie hast, einfach ausblenden
+
+KASSE ABSCHLIESSEN
 • Wechselgeld eintragen – Zählbrett zeigt die Einnahmen extra an
-• Zählungen mit Datum und Uhrzeit speichern und später nachschauen
+• Entnahme-Vorschlag: welche Scheine und Münzen du herausnimmst, damit das Wechselgeld in der Kasse bleibt
+• Soll laut Tagesabschluss eintragen und sofort sehen, ob die Kasse stimmt
+
+SPEICHERN UND WEITERGEBEN
+• Zählungen mit Datum, Name und Notiz speichern, später öffnen und ändern
+• Verlauf nach Monaten, mit der Summe deiner Einnahmen
 • Als PDF-Kassenbericht, als Text oder als Tabelle für Numbers und Excel weitergeben
 • Mit iCloud auf deinen Apple-Geräten abgeglichen – ohne Konto bei uns
-• Funktioniert auch ohne Internet, gespeichert wird immer zuerst auf dem Gerät
-• Hell, Dunkel oder automatisch – wie es dir gefällt
+
+Funktioniert auch ohne Internet, gespeichert wird immer zuerst auf dem Gerät. Hell, Dunkel oder automatisch, auf Deutsch oder Englisch. Kostenlos und ohne Werbung.

@@ -9,7 +9,13 @@
 // dunkel, wo Weiß auf hellem Grund zu schwach stünde.
 // Münzen: `cls` ist die Metallfarbe (gold, copper, silver, bi1 = innen Silber
 // und Ring Gold, bi2 = umgekehrt, bi3 = innen Gold und Ring Kupfer), „s“ macht
-// sie kleiner.
+// sie kleiner. `roll` ist die Stückzahl einer vollen Rolle, wie Banken sie
+// ausgeben. Nur wo sie einheitlich ist: Euro, Franken, Dollar. In Großbritannien
+// sind es Beutel (`bags`). Beim Fünfliber gibt es Rollen zu 25 und zu 50.
+//
+// `en` ist die englische Schreibweise, wo sie abweicht: „€20“, „50p“.
+
+import { t, lang, locale, decimalSign } from "./i18n.js";
 
 // Hilfsfunktion: Schein mit aus einem Grundton abgeleitetem Verlauf.
 function note(c, color, ink) {
@@ -25,7 +31,7 @@ function note(c, color, ink) {
 
 export const CURRENCIES = {
   EUR: {
-    code: "EUR", name: "Euro", sym: "€", minor: "ct", decimals: 2,
+    code: "EUR", name: "Euro", sym: "€", minor: "ct", decimals: 2, en: { pre: "€", minor: "c" },
     // Europa-Serie, beim 500er die erste Serie. Farben von Hand abgestimmt.
     notes: [
       { c: 50000, color: "#8C5AA5", hi: "#B28ACA", lo: "#62407A" },
@@ -37,37 +43,37 @@ export const CURRENCIES = {
       { c: 500,   color: "#8D9A93", hi: "#B6C0B9", lo: "#67736C", ink: "#1C211E" },
     ],
     coins: [
-      { c: 200, cls: "bi2" }, { c: 100, cls: "bi1" },
-      { c: 50, cls: "gold" }, { c: 20, cls: "gold" }, { c: 10, cls: "gold s" },
-      { c: 5, cls: "copper" }, { c: 2, cls: "copper s" }, { c: 1, cls: "copper s" },
+      { c: 200, cls: "bi2", roll: 25 }, { c: 100, cls: "bi1", roll: 25 },
+      { c: 50, cls: "gold", roll: 40 }, { c: 20, cls: "gold", roll: 40 }, { c: 10, cls: "gold s", roll: 40 },
+      { c: 5, cls: "copper", roll: 50 }, { c: 2, cls: "copper s", roll: 50 }, { c: 1, cls: "copper s", roll: 50 },
     ],
   },
   CHF: {
-    code: "CHF", name: "Schweizer Franken", sym: "CHF", coinSym: "Fr.", minor: "Rp.", decimals: 2,
+    code: "CHF", name: "Schweizer Franken", sym: "CHF", coinSym: "Fr.", minor: "Rp.", decimals: 2, en: { pre: "CHF\u00a0" },
     // 9. Banknotenserie
     notes: [
       note(100000, "#7E4E9E"), note(20000, "#A0623A"), note(10000, "#3C7BC0"),
       note(5000, "#5DA54A", "#10300C"), note(2000, "#D2463C"), note(1000, "#E9B92F", "#3A2D0B"),
     ],
     coins: [
-      { c: 500, cls: "silver" }, { c: 200, cls: "silver" }, { c: 100, cls: "silver s" },
-      { c: 50, cls: "silver s" }, { c: 20, cls: "silver s" }, { c: 10, cls: "silver s" },
-      { c: 5, cls: "gold s" },
+      { c: 500, cls: "silver", roll: 25 }, { c: 200, cls: "silver", roll: 50 }, { c: 100, cls: "silver s", roll: 50 },
+      { c: 50, cls: "silver s", roll: 50 }, { c: 20, cls: "silver s", roll: 50 }, { c: 10, cls: "silver s", roll: 50 },
+      { c: 5, cls: "gold s", roll: 50 },
     ],
   },
   GBP: {
-    code: "GBP", name: "Britisches Pfund", sym: "£", minor: "p", decimals: 2,
+    code: "GBP", name: "Britisches Pfund", sym: "£", minor: "p", decimals: 2, bags: true, en: { pre: "£", minor: "p" },
     notes: [
       note(5000, "#C0393B"), note(2000, "#7B4F9E"), note(1000, "#D17A2B", "#4A2808"), note(500, "#3C9C9A", "#0E2E2D"),
     ],
     coins: [
-      { c: 200, cls: "bi1" }, { c: 100, cls: "bi1 s" },
-      { c: 50, cls: "silver" }, { c: 20, cls: "silver s" }, { c: 10, cls: "silver" },
-      { c: 5, cls: "silver s" }, { c: 2, cls: "copper" }, { c: 1, cls: "copper s" },
+      { c: 200, cls: "bi1", roll: 10 }, { c: 100, cls: "bi1 s", roll: 20 },
+      { c: 50, cls: "silver", roll: 20 }, { c: 20, cls: "silver s", roll: 50 }, { c: 10, cls: "silver", roll: 50 },
+      { c: 5, cls: "silver s", roll: 100 }, { c: 2, cls: "copper", roll: 50 }, { c: 1, cls: "copper s", roll: 100 },
     ],
   },
   USD: {
-    code: "USD", name: "US-Dollar", sym: "$", minor: "¢", decimals: 2,
+    code: "USD", name: "US-Dollar", sym: "$", minor: "¢", decimals: 2, en: { pre: "$", minor: "¢" },
     // Alle Scheine grünlich-grau, mit dem leichten Farbton der neueren Serie.
     notes: [
       note(10000, "#8DB0B5", "#16292B"), note(5000, "#B59AA2", "#2E1C21"), note(2000, "#A9B08A", "#24281A"),
@@ -75,7 +81,7 @@ export const CURRENCIES = {
       note(100, "#7E9B78", "#16241A"),
     ],
     coins: [
-      { c: 25, cls: "silver" }, { c: 10, cls: "silver s" }, { c: 5, cls: "silver" }, { c: 1, cls: "copper s" },
+      { c: 25, cls: "silver", roll: 40 }, { c: 10, cls: "silver s", roll: 50 }, { c: 5, cls: "silver", roll: 40 }, { c: 1, cls: "copper s", roll: 50 },
     ],
   },
   PLN: {
@@ -182,27 +188,43 @@ export function entryDenoms(h) {
 
 const unit = (cur) => 10 ** cur.decimals;
 
-/// Betrag in der kleinsten Einheit → „1.234,50 €“ (immer deutsche Schreibweise,
-/// Währungszeichen hinten).
+/// Englisch steht das Zeichen vorn, wo es dort üblich ist: „€20“, „CHF 20“.
+const pre = (cur) => (lang === "en" && cur.en && cur.en.pre) || "";
+
+/// Betrag in der kleinsten Einheit → „1.234,50 €“, englisch „€1,234.50“.
 export function formatMoney(cur, minor) {
-  return number(cur.decimals).format(minor / unit(cur)) + " " + cur.sym;
+  const value = number(cur.decimals).format(Math.abs(minor) / unit(cur));
+  return (minor < 0 ? "-" : "") + (pre(cur) ? pre(cur) + value : value + "\u00a0" + cur.sym);
 }
 // Einen Formatierer anzulegen ist teuer, bei langem Verlauf sind es Hunderte.
 const formatters = {};
-const number = (decimals) => (formatters[decimals] ||= new Intl.NumberFormat("de-DE", {
+const number = (decimals) => (formatters[lang + decimals] ||= new Intl.NumberFormat(locale(), {
   minimumFractionDigits: decimals, maximumFractionDigits: decimals,
 }));
 
+/// Das Zeichen, wenn es in der gewählten Sprache vor dem Betrag steht, sonst "".
+export const symbolFirst = (cur) => pre(cur).trim();
+
 /// Für Tabellen: ohne Tausenderpunkt und ohne Zeichen.
-export function plainMoney(cur, minor, decimalSign = ",") {
-  return (minor / unit(cur)).toFixed(cur.decimals).replace(".", decimalSign);
+export function plainMoney(cur, minor, sign = decimalSign()) {
+  return (minor / unit(cur)).toFixed(cur.decimals).replace(".", sign);
 }
 
-/// Name einer Stückelung: „20 €“, „50 ct“, „5 Fr.“, „20 Rp.“
+/// Name einer Stückelung: „20 €“, „50 ct“, „5 Fr.“, englisch „€20“, „50c“.
 export function denomName(cur, d) {
-  if (d.c >= unit(cur) || !cur.minor) return d.c / unit(cur) + " " + (cur.coinSym || cur.sym);
-  return d.c + " " + cur.minor;
+  if (d.c >= unit(cur) || !cur.minor) {
+    const v = d.c / unit(cur);
+    return pre(cur) ? pre(cur) + v : v + " " + (cur.coinSym || cur.sym);
+  }
+  return lang === "en" && cur.en && cur.en.minor ? d.c + cur.en.minor : d.c + " " + cur.minor;
 }
+
+/// „Rolle“ oder „Beutel“, je nach Land.
+export const rollWord = (cur, n = 1) => {
+  if (!cur.bags) return t(n === 1 ? "Rolle" : "Rollen");
+  // Auf Deutsch heißen einer und mehrere gleich.
+  return lang === "de" || n === 1 ? t("Beutel") : t("Beutel (Mehrzahl)");
+};
 
 /// Aufschrift auf dem Schein/der Münze in der Liste.
 export function denomLabel(cur, d, isNote) {
@@ -210,27 +232,34 @@ export function denomLabel(cur, d, isNote) {
   const hasMinorCoins = cur.coins.some((x) => x.c < unit(cur));
   if (d.c >= unit(cur)) {
     const v = d.c / unit(cur);
-    return hasMinorCoins && cur.decimals ? v + " " + (cur.coinSym || cur.sym) : String(v);
+    if (!hasMinorCoins || !cur.decimals) return String(v);
+    // „CHF 5“ passt auf keine Münze.
+    return pre(cur).length === 1 ? pre(cur) + v : v + " " + (cur.coinSym || cur.sym);
   }
   return String(d.c);
 }
+
+// Zehn Milliarden: mehr als jede Kasse, aber noch genau zu rechnen.
+const MAX_MONEY = 999999999999;
 
 /// Text aus dem Nutzer → Betrag in der kleinsten Einheit.
 ///
 /// Die Zahlentastatur zeigt je nach Region des iPhones Komma oder Punkt (Schweiz,
 /// Großbritannien, USA). „150.50“ muss deshalb dasselbe sein wie „150,50“, aber
 /// „1.500“ bleibt eintausendfünfhundert. Allein stehende oder mehrfache Zeichen
-/// zählen deshalb nur mit ein oder zwei Ziffern dahinter als Komma.
+/// zählen deshalb nur mit ein oder zwei Ziffern dahinter als Komma. Auf Englisch
+/// ist es umgekehrt: dort ist „1,500“ eintausendfünfhundert. Der Punkt von „kr.“
+/// und „Fr.“ gehört zum Wort: eingefügt wären aus „200,50 kr.“ sonst 20.050.
 export function parseMoney(cur, text) {
-  const s = String(text).replace(/[^\d,.]/g, "");
+  const s = String(text).replace(/\p{L}+\.?/gu, "").replace(/[^\d,.]/g, "");
   const at = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
   const after = s.length - at - 1;
   const mixed = s.includes(",") && s.includes(".");
   const once = s.indexOf(s[at]) === at;
-  const isDecimal = at >= 0 && (mixed || (once && (s[at] === "," || after < 3)) || after === 1 || after === 2);
+  const isDecimal = at >= 0 && (mixed || (once && (s[at] === decimalSign() || after < 3)) || after === 1 || after === 2);
   const digits = (t) => t.replace(/\D/g, "");
   const n = parseFloat(isDecimal ? digits(s.slice(0, at)) + "." + digits(s.slice(at)) : digits(s));
-  return Number.isFinite(n) ? Math.min(99999999, Math.max(0, Math.round(n * unit(cur)))) : 0;
+  return Number.isFinite(n) ? Math.min(MAX_MONEY, Math.max(0, Math.round(n * unit(cur)))) : 0;
 }
 
 /// Betrag für das Eingabefeld (ohne Zeichen), leer bei 0.

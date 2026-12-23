@@ -1,14 +1,21 @@
-Zählbrett makes closing out the till easy. Count your notes and coins as usual and just type in how many of each you have. Zählbrett instantly works out how much money is in each denomination and shows the total, split into notes and coins.
+Zählbrett makes cashing up easy. Count your notes and coins as usual and just type in how many of each you have. Zählbrett instantly works out how much money is in each denomination and shows the total, split into notes and coins.
 
-Please note: the app’s interface is in German.
-
+COUNT
 • All euro notes from €5 to €500 and all coins from 1 cent to €2
-• Also for Swiss franc, British pound, US dollar, złoty, koruna, krone, krona and forint – tap the gear icon, then “Währung” (currency)
+• Also for British pound, US dollar, Swiss franc, złoty, koruna, krone, krona and forint
 • Type in the count or use + and −
-• The total is always in view
+• Count full coin bags or rolls separately if you like
+• Hide notes and coins you never have
+
+CASH UP
 • Enter your float – Zählbrett shows your takings separately
-• Save counts with date and time and look them up later
+• Suggests which notes and coins to take out so that your float stays in the till
+• Enter the cash takings from your end-of-day report and see at once whether they match
+
+SAVE AND SHARE
+• Save counts with date, name and note, open and change them later
+• History by month with your total takings
 • Share as a PDF cash report, as text or as a spreadsheet for Numbers and Excel
 • Synced across your Apple devices with iCloud – no account with us
-• Works without internet, everything is saved on the device first
-• Light, dark or automatic – whatever you prefer
+
+Works without internet, everything is saved on the device first. Light, dark or automatic, in English or German. Free and without ads.
