@@ -6151,7 +6151,8 @@ export default function App() {
       }
 
       if (chosen) {
-        setActiveDb(chosen.uci_custom);
+        // Leer hieße: zurück auf den eingebauten Katalog. Der aus der Datenbank ist besser.
+        if (chosen.uci_custom?.length) setActiveDb(chosen.uci_custom);
         setData(chosen);
         // Lokal cachen
         await storage.set(userDataKey, JSON.stringify(chosen));
@@ -6665,7 +6666,7 @@ export default function App() {
   }, [selectedAthleteId, session?.user?.id]);
 
   const saveImpl = useCallback(async (next) => {
-    setActiveDb(next.uci_custom);
+    if (next.uci_custom?.length) setActiveDb(next.uci_custom);   // siehe Start: nie mit leerer Liste
 
     // Athleten-Scope für DB-Sync:
     //  • selectedAthleteId gesetzt → wir bearbeiten genau diesen Athleten.
