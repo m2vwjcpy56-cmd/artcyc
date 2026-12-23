@@ -7216,7 +7216,8 @@ export default function App() {
   else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} onAnderes={() => setView('trainingwahl')} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={() => setView('blockdurchlaeufe')} onDone={() => setView('training')} />;
-  else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} uebungenDa={!!geladen.exercise || (!data.migrated_to_tables && isOwnAthlete)} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
+  // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
+  else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} uebungenDa={!!(geladen.exercise && geladen.session) || (!data.migrated_to_tables && isOwnAthlete)} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} planAendern={planAendern} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
@@ -11828,6 +11829,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     const passende = sessions.filter(s => passt(s, exId, rope));
     return passende.find(s => s.id === id) || (frisch.current.has(id) ? undefined : passende[0]);
   };
+  const idVon = (mein, topf) => mein?.id || (frisch.current.has(idRef.current[topf]) ? idRef.current[topf] : null);
   const todayEntries = (exId, rope) => meinTraining(dataRef.current.sessions || [], exId, rope)?.entries || [];
   const getEntries = (exId, rope) => optimisticRef.current[logKey(exId, rope)] || todayEntries(exId, rope);
   // Lenkerdrehung & Co.: zusätzlich zur Geklappt/Nicht-Wertung die erreichte Anzahl.
@@ -11854,7 +11856,15 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   const runsToday = [...(plan?.runs || []), ...(plan?.runsBetreut || [])]
     .filter(r => r.date === today && (!r.athleteId || r.athleteId === athleteId))
     .sort((a, b) => String(a.finishedAt).localeCompare(String(b.finishedAt)));
-  const runBase = (key) => Number(runsToday[runsToday.length - 1]?.baseline?.[key] || 0);
+  const letzterLauf = runsToday[runsToday.length - 1];
+  const runBase = (key) => Number(letzterLauf?.baseline?.[key] || 0);
+  // Der Abzug gehört zu dem Training, an dem abgeschlossen wurde. Eines, das erst danach
+  // begann (das alte lag nur im Vorrat oder ist gelöscht), zählt ab 0. Gemerkt in idRef:
+  // Kennung des Trainings -> Durchgänge, die es da schon gab.
+  const exBase = (exId, rope) => {
+    const id = idVon(meinTraining(dataRef.current.sessions || [], exId, rope), logKey(exId, rope));
+    return !id || idRef.current[id]?.includes(letzterLauf?.id) ? 0 : runBase(runKeyEx(exId, rope));
+  };
   const runRate = (r) => (r.total > 0 ? Math.round((r.succ / r.total) * 100) : 0);
   const runTime = (r) => String(r.finishedAt || '').split('T')[1]?.slice(0, 5) || '';
 
@@ -11928,9 +11938,10 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
       } else {
         // Eine gemerkte Kennung ohne Training heißt: inzwischen gelöscht. Unter ihr
         // gesichert bliebe es im Papierkorb — also eine neue.
-        const id = mein?.id || (frisch.current.has(idRef.current[topf]) ? idRef.current[topf] : uid());
+        const id = idVon(mein, topf) || uid();
         idRef.current[topf] = id;
         if (!mein) {
+          if (!frisch.current.has(id)) idRef.current[id] = plans.flatMap(p => [...(p.runs || []), ...(p.runsBetreut || [])]).filter(r => r.date === today).map(r => r.id);
           frisch.current.add(id);
           sessions = [...sessions, { id, date: today, athleteId, exerciseId: exId, exerciseName: ex?.name || '', entries, notes: null, withRope: rope || (ex?.has_rope_variant ? false : null), created: new Date().toISOString() }];
         } else if (JSON.stringify(mein.entries || []) !== JSON.stringify(entries)) {
@@ -11980,8 +11991,8 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
       if (ex) {
         const key = runKeyEx(ex.id, !!it.hasRope);
         const all = getEntries(ex.id, it.hasRope);
-        baseline[key] = all.length;
-        const mine = all.slice(Math.min(runBase(key), all.length));
+        baseline[key] = all.length || runBase(key);   // hier nicht gezählt: der alte Abzug gilt weiter
+        const mine = all.slice(Math.min(exBase(ex.id, !!it.hasRope), all.length));
         total += mine.length;
         succ += mine.filter(e => e === 'success').length;
       } else {
@@ -12054,7 +12065,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     const topf = logKey(exId, it.hasRope);
     tippe(topf, [...getEntries(exId, it.hasRope), kind]);
     const reps = Number(it.reps || 0);
-    const usedUp = runBase(runKeyEx(exId, !!it.hasRope));
+    const usedUp = exBase(exId, !!it.hasRope);
     if (reps > 0 && optimisticRef.current[topf].length - usedUp === reps) {
       const ex = activeExercises.find(e => e.id === exId);
       const title = (it.label || '').trim() || (ex ? localizedExerciseName(ex) : 'Übung');
@@ -12064,7 +12075,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   };
   const undoEntry = (exId, rope) => {
     const cur = getEntries(exId, rope);
-    if (cur.length <= runBase(runKeyEx(exId, rope))) return;
+    if (cur.length <= exBase(exId, rope)) return;
     tippe(logKey(exId, rope), cur.slice(0, -1));
   };
   // Einzelnen Versuch umschalten — wie die nummerierten Chips im SessionEditor.
@@ -12072,7 +12083,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   // `idx` zählt ab dem laufenden Durchgang, gespeichert wird ab dem ersten Versuch.
   const toggleEntryAt = (exId, rope, nr, use3) => {
     const cur = getEntries(exId, rope).slice();
-    const idx = nr + Math.min(runBase(runKeyEx(exId, rope)), cur.length);
+    const idx = nr + Math.min(exBase(exId, rope), cur.length);
     if (idx < 0 || idx >= cur.length) return;
     // Dieselbe Reihenfolge wie die Knöpfe daneben.
     const order = catFor(activeExercises.find(e => e.id === exId), use3 ? 3 : 2);
@@ -12225,7 +12236,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                   const ex = it.loggable && it.exerciseId ? activeExercises.find(e => e.id === it.exerciseId) : null;
                   // Nur was seit dem letzten abgeschlossenen Durchgang dazukam.
                   const allEntries = ex ? getEntries(ex.id, it.hasRope) : [];
-                  const entries = allEntries.slice(Math.min(ex ? runBase(runKeyEx(ex.id, !!it.hasRope)) : 0, allEntries.length));
+                  const entries = allEntries.slice(Math.min(ex ? exBase(ex.id, !!it.hasRope) : 0, allEntries.length));
                   const succ = entries.filter(e => e === 'success').length;
                   const fail = entries.filter(e => e === 'fail').length;
                   const third = entries.filter(e => e === 'third').length;

@@ -171,7 +171,9 @@ export function einblenden(liste, ops, entity) {
     if (o.entity !== entity || !o.row) continue;
     const da = m.get(o.row.id);
     if (o.action === 'delete') m.delete(o.row.id);
-    else if (da || o.action !== 'update') m.set(o.row.id, aufsetzen(da, o));
+    // Von hier geht ein Zählerstand für dieses Training hinaus: dann zählt der Plan auch
+    // ein Training aus dem Vorrat weiter.
+    else if (da || o.action !== 'update') m.set(o.row.id, { ...aufsetzen(da, o), ...(da?.ausVorrat && o.row.entries ? { ausVorrat: false } : {}) });
   }
   return [...m.values()];
 }

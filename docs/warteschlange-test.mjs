@@ -134,6 +134,9 @@ const server = [{ id: 'x', v: 0, name: 'S' }, { id: 'y', v: 0 }];
 const e = einblenden(server, [op('neu'), op('x', 5), op('y', 1, 'delete'), op('p', 1, 'upsert', 'program')], 'session');
 t('einblenden: neu, geändert, gelöscht, fremde Art', JSON.stringify(e) === JSON.stringify([{ id: 'x', v: 5, name: 'S' }, { id: 'neu', v: 1 }]));
 t('einblenden: Teiländerung nur auf Bekanntes', JSON.stringify(einblenden(server, [feld('x', { v: 7 }), feld('weg', { v: 1 })], 'session')) === JSON.stringify([{ id: 'x', v: 7, name: 'S' }, { id: 'y', v: 0 }]));
+const ausVorrat = [{ id: 'x', entries: ['success'], ausVorrat: true }];
+t('einblenden: eigener Zählerstand auf ein Training aus dem Vorrat, dann zählt es weiter', einblenden(ausVorrat, [feld('x', { entries: ['success', 'fail'] })], 'session')[0].ausVorrat === false);
+t('… eine Notiz allein nicht', einblenden(ausVorrat, [feld('x', { notes: 'n' })], 'session')[0].ausVorrat === true);
 t('Serverstand bleibt unberührt', server[0].v === 0 && einblenden(null, [], 'session').length === 0);
 
 const z = await mitZeitgrenze(new Promise(() => {}), 20);
