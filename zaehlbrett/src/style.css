@@ -299,7 +299,7 @@ div.set-row:active { background: none; }
 
 /* Angaben: Soll, Name, Notiz */
 .text-in, .note-row textarea { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--sunken); color: var(--fg); font: 500 16px var(--font-body); padding: 0 10px; }
-.text-in { max-width: 260px; height: 38px; }
+.text-in { height: 38px; }
 .text-in::-webkit-calendar-picker-indicator { display: none !important; }
 .note-row textarea { padding: 8px 10px; resize: none; line-height: 1.35; }
 .text-in:focus, .note-row textarea:focus { outline: 2px solid var(--accent); background: var(--surface); }
