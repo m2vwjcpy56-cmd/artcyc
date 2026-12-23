@@ -817,7 +817,6 @@ function leseRand(teil: Teil, n: number, g: Gedruckt) {
 const HEMMT = ["zuordnung-unklar", "kampfgericht-fehlt", "kampfgericht-angenommen", "zeilen-passen-nicht", "rand-unklar", "seite-ungelesen"];
 
 type Pruefung = { summe: string; kampfgericht: number | null; gelesen: number; gedruckt: number; stimmt: boolean; mittel?: true };
-const OHNE_BLATT: Gedruckt = { footer: {}, punkte: null, ergebnis: [null], ende: null, durch: null, zeichen: null, gesamt: false, andere: {} };
 
 /// Welche Zeile des Blattes gehört zu welcher Übung? Zuerst laufende Nummer UND Übungsnummer. Die
 /// Übungsnummer allein reicht nur, wenn die Übung auf beiden Blättern genau einmal vorkommt —
@@ -837,29 +836,30 @@ function paare(basis: Zeile[], blatt: Zeile[]): { paar: (Zeile | null)[]; rest: 
 }
 
 function antworte(b: Bogen) {
-  // Ist die Nummer gedruckt, ist sie der Platz: fehlt das Blatt von Kampfgericht 2, bleibt kg2 leer,
-  // und Kampfgericht 3 rückt nicht nach. Ein einzelnes Blatt steht wie bisher in kg1.
+  // kg1, kg2 … sind die VORHANDENEN Blätter, nach gedruckter Nummer sortiert; wessen Blatt es ist,
+  // steht in kampfgerichtNummern. Eine leere Spalte für ein fehlendes Blatt gibt es nicht:
+  // Apps würden sie als „keine Abzüge" werten, also als volle Punktzahl.
   const nummern = b.teile.map((t) => t.kampfgericht), hoechste = Math.max(...nummern.map((x) => x ?? 0));
   const benannt = b.hochkant && nummern.every((x) => x !== null) && new Set(nummern).size === nummern.length;
-  const plaetze: (Teil | null)[] = benannt && b.teile.length > 1 && hoechste <= 4
-    ? Array.from({ length: hoechste }, (_, i) => b.teile.find((t) => t.kampfgericht === i + 1) ?? null)
-    : b.teile.slice().sort((x, y) => (x.kampfgericht ?? 0) - (y.kampfgericht ?? 0));
-  const teile = plaetze.filter((t): t is Teil => t !== null);
-  const summen = plaetze.map((t) => t ? leseSummen(t, b.hochkant) : OHNE_BLATT);
+  const teile = b.teile.slice().sort((x, y) => (x.kampfgericht ?? 0) - (y.kampfgericht ?? 0));
+  const summen = teile.map((t) => leseSummen(t, b.hochkant));
+  const gesamt = summen.some((s) => s.gesamt);
+  const durch = gesamt ? null : summen.map((s) => s.durch).find((x) => x !== null) ?? null;
+  const fehlend = benannt ? Array.from({ length: Math.max(hoechste, durch ?? 0) }, (_, i) => i + 1).filter((x) => !nummern.includes(x)) : [];
   const hinweise = b.hinweise;
   const belegt = (k: string) => teile[0].zeilen.some((z) => Object.keys(z.row[k]).length > 0);
   // Das Querformat hat drei Spaltengruppen, mehr Kampfgerichte kann es dort nicht geben.
-  const n = b.hochkant ? plaetze.length
+  const n = b.hochkant ? teile.length
     : Math.min(3, Math.max(1, summen[0].footer.ausgefahren?.length ?? 0, summen[0].footer.ausfuehrung?.length ?? 0, belegt("kg3") ? 3 : belegt("kg2") ? 2 : 0));
-  const rand = plaetze.map((t, i) => t ? leseRand(t, b.hochkant ? 1 : n, summen[i]) : { pre: null, post: null, anzahlen: null, unklar: false });
+  const rand = teile.map((t, i) => leseRand(t, b.hochkant ? 1 : n, summen[i]));
   if (rand.some((r) => r.unklar)) hinweise.add("rand-unklar");
   const kgNamen = Array.from({ length: Math.max(3, n) }, (_, i) => `kg${i + 1}`);
 
   // Je Kampfgericht ein eigenes Blatt: die Zeilen gehören über die Nummern zusammen, nicht über
   // ihre Stelle — fehlt auf einem Blatt eine, rutscht sonst alles darunter eine hoch.
   const basis = teile.reduce((x, t) => t.zeilen.length > x.zeilen.length ? t : x, teile[0]).zeilen;
-  const partner = plaetze.map((t) => {
-    if (!t || !b.hochkant) return t ? t.zeilen : basis.map(() => null);
+  const partner: (Zeile | null)[][] = teile.map((t) => {
+    if (!b.hochkant) return t.zeilen;
     const { paar, rest } = paare(basis, t.zeilen);
     if (rest) hinweise.add("zeilen-passen-nicht");
     return paar;
@@ -892,12 +892,13 @@ function antworte(b: Bogen) {
   }
 
   // ---- 1. Die Zeile für sich, und ob die Blätter überhaupt zusammengehören
-  const gesamt = summen.some((s) => s.gesamt);
   if (gesamt) hinweise.add("gesamt-bogen");
   if (teile.length > 1 && !benannt) hinweise.add("kampfgericht-angenommen");
   const mehrereSeiten = teile.reduce((s, t) => s + t.seiten.length, 0) > 1;
   zeilen.forEach(({ row, z, gruende }, i) => {
     if (!z.nummer) gruende.add("nummer-fehlt");
+    // Ein Blatt mitten aus dem Satz fehlt: Das betrifft jede Zeile, nicht nur den Bogen.
+    if (teile.length > 1 && fehlend.some((x) => x < hoechste)) gruende.add("kampfgericht-fehlt");
     if (mehrereSeiten && hinweise.has("zuordnung-unklar")) gruende.add("zuordnung-unklar");
     if (hinweise.has("kampfgericht-angenommen")) gruende.add("kampfgericht-angenommen");
     for (const k of kgNamen) {
@@ -910,7 +911,7 @@ function antworte(b: Bogen) {
     // Hochkant steht neben dem Prozentwert der Abzug, der daraus folgt.
     if (b.hochkant) partner.forEach((p, j) => {
       const x = p[i];
-      if (!x || plaetze[j]!.seiten[0].tab.raster.pkt === null) return;
+      if (!x || teile[j].seiten[0].tab.raster.pkt === null) return;
       const soll = (x.row.kg1.T ?? x.row.points) * (x.row.kg1.p ?? 0) / 100;
       if (x.pkt === null ? soll > 0 : !nahe(soll, x.pkt)) gruende.add("abzug-passt-nicht");
     });
@@ -947,7 +948,6 @@ function antworte(b: Bogen) {
   const ergOk = gleichauf(erg, ergGedruckt.every((x) => x !== null) ? ergGedruckt as number[] : undefined);
 
   kgs.forEach((k, i) => {
-    if (!plaetze[b.hochkant ? i : 0]) return;
     const kg = i + 1, g = `-kg${kg}`;
     // Ist MEHR gelesen als gedruckt, steckt der Fehler am ehesten in einer Zeile, die etwas trägt.
     // Ist es weniger, fehlt ein Zeichen — und das kann in jeder Zeile fehlen.
@@ -980,8 +980,6 @@ function antworte(b: Bogen) {
   // ---- 3. Endergebnis: gedruckt, sonst das Mittel der gedruckten Einzelergebnisse
   const mittel = ergGedruckt.length && ergGedruckt.every((x) => x !== null) ? r2((ergGedruckt as number[]).reduce((s, x) => s + x, 0) / ergGedruckt.length) : null;
   const ende = summen.map((s) => s.ende).find((x) => x !== null) ?? null;
-  const durch = gesamt ? null : summen.map((s) => s.durch).find((x) => x !== null) ?? null;
-  const fehlend = benannt ? Array.from({ length: Math.max(hoechste, durch ?? 0) }, (_, i) => i + 1).filter((x) => !nummern.includes(x)) : [];
   if (b.hochkant && (fehlend.length || (durch ?? 0) > teile.length)) hinweise.add("kampfgericht-fehlt");
   const vollstaendig = !hinweise.has("kampfgericht-fehlt");
   if (vollstaendig && mittel !== null && ende !== null) vergleiche("endergebnis", null, mittel, ende);
@@ -999,7 +997,7 @@ function antworte(b: Bogen) {
     neu: {
       randVor, randNach,
       format: b.hochkant ? "hochkant" : "quer", kampfgerichte: n,
-      kampfgerichtNummern: b.hochkant ? plaetze.map((t, i) => t ? t.kampfgericht : i + 1) : kgs.map((_, i) => i + 1), fehlendeKampfgerichte: fehlend,
+      kampfgerichtNummern: b.hochkant ? teile.map((t) => t.kampfgericht) : kgs.map((_, i) => i + 1), fehlendeKampfgerichte: fehlend,
       kopf: b.kopf,
       ergebnis: { aufgestellt: summen.map((s) => s.punkte).find((x) => x !== null) ?? null, endergebnis, gedruckt: ende !== null || (endergebnis !== null && n === 1), jeKampfgericht: ergGedruckt },
       sicher: zeilen.length > 0 && zeilen.every((z) => z.gruende.size === 0) && pruefung.every((p) => p.stimmt) && !HEMMT.some((h) => hinweise.has(h)),
