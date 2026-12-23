@@ -130,7 +130,7 @@ export async function buildPdf(h, version) {
   // Die Standardschrift kennt nur westeuropäische Zeichen: „−“ wird zum
   // normalen Minus, ł und č verlieren ihr Häkchen (zł → zl, Kč → Kc). Was dann
   // noch fremd ist (Emojis im Namen), fällt weg.
-  const safe = (text) => text.replace(/−/g, "-").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/\u202f/g, " ")
+  const safe = (text) => text.replace(/−/g, "-").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/[\u00a0\u202f]/g, " ")
     .replace(/[^\x00-\xff]/g, (ch) => ch.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))
     .replace(/[^\n\x20-\x7e\xa0-\xff€„“”‚‘’–—…•]/g, "").replace(/ {2,}/g, " ").trim();
   const money = (v) => safe(formatMoney(cur, v));
