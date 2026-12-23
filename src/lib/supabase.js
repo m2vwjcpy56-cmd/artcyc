@@ -569,7 +569,7 @@ export async function markFeedbackSeen(scope, bis = null) {
 // ohne eine zweite Zeile anzulegen (onConflict: id).
 export async function addFeedback(entry) {
   const { data: { user } } = await angemeldet();
-  if (!user) return { error: { message: 'Nicht angemeldet' } };
+  if (!user) return { error: { code: 'abgemeldet', message: 'Nicht angemeldet' } };
   const id = entry.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined);
   const payload = { ...entry, ...(id ? { id } : {}), created_by: user.id };
   const { data, error } = await supabase
@@ -577,16 +577,14 @@ export async function addFeedback(entry) {
   return { data, error };
 }
 
+// Verbietet die Datenbank eine Änderung, kommt kein Fehler, sondern es trifft keine Zeile.
 export async function updateFeedback(id, fields) {
   const { data, error } = await supabase
-    .from('feedback_entries').update(fields).eq('id', id).select().single();
-  return { data, error };
+    .from('feedback_entries').update(fields).eq('id', id).select('id');
+  return { error: error || (data?.length ? null : { code: 'keine-zeile' }) };
 }
 
-export async function deleteFeedback(id) {
-  const { error } = await supabase.from('feedback_entries').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-  return { error };
-}
+export const deleteFeedback = (id) => updateFeedback(id, { deleted_at: new Date().toISOString() });
 
 // =============================================================
 // GRUPPEN — Lehrgang, Kader, Verein: eine LISTE VON MENSCHEN.

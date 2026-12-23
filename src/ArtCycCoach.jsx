@@ -7052,7 +7052,7 @@ export default function App() {
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
   else if (view === 'rueckmeldungen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
-    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
+    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} istAdmin={profile?.role === 'admin'} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
     fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')}
     offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   // 'gruppen' bleibt als Einstieg bestehen: aus den Einstellungen und aus
@@ -7060,7 +7060,7 @@ export default function App() {
   // zusammengelegten Punkt, mit dem Streifen auf der Gruppen-Seite.
   else if (view === 'gruppen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
-    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
+    meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} istAdmin={profile?.role === 'admin'} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
     fremd={false} startWahl="verwalten" onBack={() => setView('einstellungen')} />;
   else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView} defaultName={[profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
   else if (view === 'kuer' || view === 'video') {
@@ -14297,7 +14297,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     const res = entry
       ? await updateFeedback(entry.id, payload)
       : await addFeedback({ ...payload, id: neueId.current });
-    if (res.error) { setErr(res.error.message || t('fb.saveFailed')); setBusy(false); return; }
+    if (res.error) { setErr(feedbackFehler(res.error, t, 'fb.saveFailed')); setBusy(false); return; }
     neueId.current = null;
     setBusy(false); onSaved();
   };
@@ -14685,6 +14685,22 @@ function fbUebung(f, exercises = []) {
   return code ? { name: '', code } : null;
 }
 
+/** Was schiefging, in der Sprache der App statt als Meldung der Datenbank. */
+function feedbackFehler(error, t, sonst) {
+  if (['keine-zeile', '42501'].includes(error.code)) return t('fb.notAllowed');
+  if (error.code === 'abgemeldet' || /jwt/i.test(error.message || '')) return t('fb.signedOut');
+  if (/fetch|network|load failed|timed? ?out/i.test(error.message || '')) return t('fb.offline');
+  return t(sonst);
+}
+
+/** Nach Rückfrage löschen. true, wenn das Feedback weg ist. */
+async function feedbackLoeschen(id, t) {
+  if (!confirm(t('feedback.deleteConfirm'))) return false;
+  const { error } = await deleteFeedback(id);
+  if (error) alert(feedbackFehler(error, t, 'fb.deleteFailed'));
+  return !error;
+}
+
 function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeUebung = true, zeigeDatum = true, sportler = null, zeigeGruppe = true, onEdit, onDelete }) {
   const { t } = useI18n();
   const tag = fbTag(f);
@@ -14745,18 +14761,20 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
           {noten.map(r => `${t(r.label)} ${f[r.key]}/4`).join(' · ')}
         </div>
       )}
-      <div className="flex items-center justify-between mt-2">
+      {(f.dartfish_url || onEdit || onDelete) && <div className="flex items-center justify-between mt-2">
         {f.dartfish_url
           ? <a href={f.dartfish_url} target="_blank" rel="noreferrer"
                className="text-[12px] text-[#007AFF] font-medium active:opacity-60">{t('feedback.video')} ↗</a>
           : <span />}
         <div className="flex gap-1">
           {onEdit && <button onClick={() => onEdit(f)}
+            aria-label={t('common.edit')}
             className="p-1.5 text-[#007AFF] active:bg-[#D1D1D6]/40 rounded-full"><Edit2 size={15} /></button>}
           {onDelete && <button onClick={() => onDelete(f.id)}
+            aria-label={t('common.delete')}
             className="p-1.5 text-[#FF3B30] active:bg-[#D1D1D6]/40 rounded-full"><Trash2 size={15} /></button>}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -14782,7 +14800,7 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
 function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null,
                               mitglieder = [], onWechsel = null, fremd = false, onBack,
                               offeneId = null, setOffeneId = null, nameFallback = null,
-                              nachladen = null }) {
+                              nachladen = null, darfAendern = () => true }) {
   const { t } = useI18n();
   // Wessen Feedback hier steht. Für den leeren Zustand das Wichtigste: wer
   // oben versehentlich ein Team ausgewählt hat, soll das sehen statt eine
@@ -14986,9 +15004,12 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   }, [chronik]);
 
   const del = async (id) => {
-    if (!confirm(t('feedback.deleteConfirm'))) return;
-    await deleteFeedback(id); load();
+    if (await feedbackLoeschen(id, t)) load();
   };
+  // Stift und Papierkorb nur, wo die Datenbank es auch zulässt.
+  const knoepfe = (f) => (darfAendern(f) ? {
+    onEdit: (x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }, onDelete: del,
+  } : {});
   const tagText = (k) => (k === heuteIso() ? t('date.today')
     : k === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(k));
 
@@ -15080,7 +15101,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             {liste.map(f => (
               <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
                 zeigeDatum={false} zeigeUebung={false}
-                onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }} onDelete={del} />
+                {...knoepfe(f)} />
             ))}
           </IOSList>
         ))}
@@ -15095,7 +15116,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             {grundEintraege.map(f => (
               <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
                 zeigeUebung={false}
-                onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }} onDelete={del} />
+                {...knoepfe(f)} />
             ))}
           </IOSList>
         )}
@@ -15221,7 +15242,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           <IOSList key={k} header={tagText(k)}>
             {liste.map(f => (
               <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises} zeigeDatum={false}
-                onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }} onDelete={del} />
+                {...knoepfe(f)} />
             ))}
           </IOSList>
         ))
@@ -15303,9 +15324,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             <IOSList key={k} header={tagText(k)}>
               {liste.map(f => (
                 <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
-                  zeigeDatum={false}
-                  onEdit={(x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }}
-                  onDelete={del} />
+                  zeigeDatum={false} {...knoepfe(f)} />
               ))}
             </IOSList>
           ))}
@@ -15947,6 +15966,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
                         athleteId = null, fremd = false, onBack,
                         meineSportler = [], onWaehleSportler = null, setView = null,
                         istTrainer = false, onAngelegt = null, sportlerStand = 'da',
+                        istAdmin = false,
                         startWahl = 'eigene', offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState(null);   // null = noch nie geladen
@@ -16141,7 +16161,8 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     // nur REIN Anzeige!"
     <GruppenView myUserId={myUserId} myAthleteId={myAthleteId} exercises={exercises}
       startGroupId={wahl === 'verwalten' ? null : wahl} kopf={streifen} onBack={onBack}
-      nurAnzeige={wahl !== 'verwalten'} nachladen={nachladen} />
+      nurAnzeige={wahl !== 'verwalten'} nachladen={nachladen}
+      darfAendern={f => istAdmin || f.created_by === myUserId || (meineSportler || []).some(a => a.id === f.athlete_id)} />
   );
 }
 
@@ -16250,7 +16271,8 @@ function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@
 /// tritt. Ohne die beiden verhält sich die Ansicht wie vorher — der eigene
 /// Einstieg über die Gruppenliste bleibt also erhalten.
 function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
-                       startGroupId = null, kopf = null, nurAnzeige = false, nachladen = null }) {
+                       startGroupId = null, kopf = null, nurAnzeige = false, nachladen = null,
+                       darfAendern = () => false }) {
   const { t } = useI18n();
   // Erst wenn Gruppen und Mitglieder einmal da waren, darf hier „keine Gruppe“ stehen.
   const [geladen, setGeladen] = useState(false);
@@ -16579,8 +16601,18 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
       exercises={exercises} group={g}
       fremd={!myAthleteId || zeigeSportler.athleteId !== myAthleteId}
       mitglieder={wechselbar} onWechsel={(m) => setZeigeSportler({ athleteId: m.athleteId, name: m.name })}
-      onBack={() => setZeigeSportler(null)} />;
+      darfAendern={darfAendern} onBack={() => setZeigeSportler(null)} />;
   }
+
+  // Stift nur, wo die Datenbank es zulässt: Eine Leitung sieht das Feedback der Gruppe,
+  // ändern darf sie, was sie selbst geschrieben hat.
+  const aendern = (f) => (darfAendern(f) ? (x) => { setEditEntry(x); setEditorOpen(true); } : undefined);
+  const aenderBlatt = (
+    <FeedbackEditor open={editorOpen} athleteId={editEntry?.athlete_id || null} exercise={null}
+      entry={editEntry} group={gruppen.find(x => x.id === offen) || null} exercises={exercises}
+      onClose={() => setEditorOpen(false)}
+      onSaved={() => { setEditorOpen(false); ladeRueck(offen, mitglieder); }} />
+  );
 
   // ── Alle Rückmeldungen der Gruppe, chronologisch ─────────────────────────
   // Die Einzelsicht beantwortet „was hat Lena bekommen?". Ein Lehrgangsleiter
@@ -16621,16 +16653,12 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           <IOSList key={k} header={tagText(k)}>
             {liste.map(f => (
               <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={profilNamen} exercises={exercises}
-                zeigeDatum={false} sportler={sportlerName(f.athlete_id)}
-                onEdit={(x) => { setEditEntry(x); setEditorOpen(true); }} />
+                zeigeDatum={false} sportler={sportlerName(f.athlete_id)} onEdit={aendern(f)} />
             ))}
           </IOSList>
         ))}
 
-        <FeedbackEditor open={editorOpen} athleteId={editEntry?.athlete_id || null} exercise={null}
-          entry={editEntry} group={g} exercises={exercises}
-          onClose={() => setEditorOpen(false)}
-          onSaved={() => { setEditorOpen(false); ladeRueck(offen, mitglieder); }} />
+        {aenderBlatt}
       </div>
     );
   }
@@ -16827,8 +16855,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                 {liste.map(f => (
                   <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={profilNamen}
                     exercises={exercises} zeigeDatum={false} sportler={sportlerName(f.athlete_id)}
-                    zeigeGruppe={false}
-                    onEdit={verwaltet(detail) ? ((x) => { setEditEntry(x); setEditorOpen(true); }) : undefined} />
+                    zeigeGruppe={false} onEdit={aendern(f)} />
                 ))}
               </IOSList>
             ))}
@@ -17092,6 +17119,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           group={detail} exercises={exercises}
           onClose={() => setFbNeuOffen(false)}
           onSaved={() => { setFbNeuOffen(false); ladeRueck(offen, mitglieder); }} />
+        {aenderBlatt}
 
         {/* Alles, was man mit der Gruppe tun kann — an einer Stelle, oben.
             Vorher lag jedes Werkzeug in einem eigenen Abschnitt am Seitenende;
@@ -17630,9 +17658,7 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
   }, [entries, athleteId, exercise.name]);
 
   const del = async (id) => {
-    if (!confirm(t('feedback.deleteConfirm'))) return;
-    await deleteFeedback(id);
-    load();
+    if (await feedbackLoeschen(id, t)) load();
   };
 
   return (
