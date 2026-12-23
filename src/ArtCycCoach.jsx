@@ -7205,8 +7205,10 @@ export default function App() {
   );
   // `key`: beim Wechsel des Sportlers wird neu aufgebaut. Vorher blieb das
   // Formular beim alten stehen, und das Gesicherte fiel still unter den Tisch.
-  else if (view === 'erfassen') viewEl = <Erfassen key={selectedAthleteId || 'ohne'} myUserId={session?.user?.id || null} onAnderes={() => setView('trainingwahl')} data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} preselect={wahlUebung} onDone={() => { setWahlUebung(null); setView('training'); }} />;
-  else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} onAnderes={() => setView('trainingwahl')} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
+  else if (view === 'erfassen') viewEl = <Erfassen key={selectedAthleteId || 'ohne'} myUserId={session?.user?.id || null} data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} preselect={wahlUebung} onDone={() => { setWahlUebung(null); setView('training'); }} />;
+  // Aus der Blockliste geht es zur Auswahl: liegt ein Block-Entwurf da, öffnet
+  // „Erfassen“ immer ihn, und an eine Übung käme man sonst nicht mehr.
+  else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} onZurueck={wahlBlock ? () => setView('trainingwahl') : null} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={() => setView('blockdurchlaeufe')} onDone={() => setView('training')} />;
   // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
@@ -20404,7 +20406,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
  *
  * Spiegel von BlockRideView (ErfassenView.swift).
  */
-function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId = null, onBlockRunChanged = null, preselect = null, onAnderes = null }) {
+function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId = null, onBlockRunChanged = null, preselect = null, onZurueck = null }) {
   const { t } = useI18n();
   const athleteId = selectedAthleteId || null;
   // „Block anlegen muss gleich hier gehen." (Ruben, 21.12.2026)
@@ -20674,7 +20676,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
       <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
         <div className="max-w-2xl mx-auto space-y-5">
           <header className="flex items-center gap-1 -ml-1">
-            <button onClick={onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
+            <button onClick={onZurueck || onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
               <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
             </button>
             <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('block.ride')}</h1>
@@ -20770,7 +20772,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
           </h1>
         </header>
 
-        {bannerTag && <EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} onAnderes={onAnderes} />}
+        {bannerTag && <EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} />}
 
         {/* Welche Übungen stecken drin — der Name steht im Titel */}
         <IOSList header={istBlockHuelle(programm) ? t('block.freeform') : (programm?.name || '')}>
@@ -21732,30 +21734,24 @@ function TrainingWahl({ data, selectedAthleteId = null, onUebung, onBlock, onDon
 }
 
 /** Der Hinweis über einem wieder aufgegangenen Entwurf. Spiegel von EntwurfHinweis (Swift). */
-function EntwurfHinweis({ tag, onVerwerfen, onAnderes }) {
+function EntwurfHinweis({ tag, onVerwerfen }) {
   const { t } = useI18n();
   // Ist es nicht der Entwurf von heute, steht das Datum dabei: wer weitertippt,
   // muss sehen, dass er bei gestern landet.
   const text = tag === heuteISO() ? t('editor.draftRestored')
     : t('draft.fromDay', { d: (tag || '').split('-').reverse().join('.') });
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-1.5 text-[14px] text-slate-500 min-w-0">
-          <RotateCcw size={14} className="shrink-0" /> <span className="truncate">{text}</span>
-        </span>
-        <button type="button" onClick={onVerwerfen}
-          className="text-[14px] font-semibold text-[#FF3B30] shrink-0 active:opacity-60">{t('editor.draftDiscard')}</button>
-      </div>
-      {onAnderes && (
-        <button type="button" onClick={onAnderes}
-          className="mt-2 text-[14px] font-medium text-[#FF9500] active:opacity-60">{t('draft.chooseOther')}</button>
-      )}
+    <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+      <span className="flex items-center gap-1.5 text-[14px] text-slate-500 min-w-0">
+        <RotateCcw size={14} className="shrink-0" /> <span className="truncate">{text}</span>
+      </span>
+      <button type="button" onClick={onVerwerfen}
+        className="text-[14px] font-semibold text-[#FF3B30] shrink-0 active:opacity-60">{t('editor.draftDiscard')}</button>
     </div>
   );
 }
 
-function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null, preselect = null, myUserId = null, onAnderes = null }) {
+function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null, preselect = null, myUserId = null }) {
   const { t } = useI18n();
   // Nur die Übungen dieses Sportlers plus die Konto-Übungen — nicht mehr die
   // gesamte Liste des Kontos (Ruben, 14.12.).
@@ -21997,7 +21993,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
           <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('log.title')}</h1>
         </header>
 
-        {bannerTag && <EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} onAnderes={onAnderes} />}
+        {bannerTag && <EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} />}
 
         <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
           {/* Übung zuerst — wichtigste Auswahl, beeinflusst alle anderen Felder */}
