@@ -23,7 +23,7 @@ import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, schluessel, schreibeUm, schreibSpeicher, unterschied } from './lib/warteschlange.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen } from './lib/bogenentwurf.js';
-import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, planAbgleich, vormerken } from './lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, planAbgleich, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
@@ -6287,6 +6287,9 @@ export default function App() {
     setzeData({ ...dataJetzt.current, trainingPlans: einarbeiten(alt, plaene) });
     snapshotAendern({ plaene, vorher: alt });
   }, [setzeData, snapshotAendern]);
+  // Die Trainings gehören jetzt einem anderen: die Marken im Plan müssen mit, sonst
+  // findet das Protokoll sie nicht mehr.
+  const planUmhaengen = (von, nach) => planAendern(alle => alle.map(p => umhaengen(p, von, nach, nach === myAthleteId)));
   // Nachsenden, was liegen blieb; beim Zurückkommen auf den Tab holen, was das
   // iPhone inzwischen geändert hat. Programme gleich mit: ihre Übungen gehen als
   // ganze Liste hinaus.
@@ -7140,10 +7143,11 @@ export default function App() {
   else if (view === 'uebungen') viewEl = <UebungenView data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} planAendern={planAendern} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} onResetAll={resetAll} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
-  else if (view === 'sportler') viewEl = <SportlerView profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
+  else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
     onZusammengefuehrt={(von, nach) => {
       const neu = schreibeUm(readOutbox(), von, nach);
       writeOutbox(neu); zeigeVorab(neu); flushOutbox(true);
+      planUmhaengen(von, nach);
     }} />;
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
   else if (view === 'rueckmeldungen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
@@ -26748,7 +26752,7 @@ function AdminAccountsView({ open, onClose, initialFilter = '', autoOpenUserId =
   );
 }
 
-function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt }) {
+function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt, planUmhaengen }) {
   const { t } = useI18n();
   // ALLE Hooks MÜSSEN vor dem ersten conditional return aufgerufen werden
   // (Rules-of-Hooks). Nach dem viewingAthlete-Early-Return waren ehemals
@@ -27124,6 +27128,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     const { error } = await moveAthleteData(moveSource.id, targetId, { sessions: moveSessions, competitions: moveComps });
     if (error) { setErr(error.message); setBusy(false); setMoveSource(null); return; }
     setMoveSource(null);
+    if (moveSessions) planUmhaengen?.(moveSource.id, targetId);
     // Sessions/Wettkämpfe hängen jetzt am Ziel → komplette Daten neu laden.
     window.location.reload();
   };

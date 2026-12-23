@@ -77,6 +77,22 @@ export const markeFuer = (tag, topf, betreut) => tag + '|' + topf + (betreut ? '
 export const istMarkeVon = (key, tag, betreut) => key.startsWith(tag + '|')
   && (betreut ? key.endsWith('|' + betreut) : key.split('|').length < 4);
 
+/** Trainings sind von einem Sportler zum anderen umgezogen: Marken, Haken und
+ *  Durchgänge im Plan ziehen mit. Hat `nach` schon einen Haken-Stand, gilt der.
+ *  @param eigen `nach` ist der eigene Sportler des Kontos */
+export function umhaengen(plan, von, nach, eigen) {
+  const um = (o) => {
+    const alle = Object.entries(o || {}), seine = alle.filter(([k]) => k.endsWith('|' + von));
+    return seine.length ? { ...Object.fromEntries(seine.map(([k, v]) => [k.slice(0, -von.length - 1) + (eigen ? '' : '|' + nach), v])),
+      ...Object.fromEntries(alle.filter(x => !seine.includes(x))) } : o;
+  };
+  const seine = (plan.runsBetreut || []).filter(r => r.athleteId === von).map(r => ({ ...r, athleteId: nach }));
+  const neu = { ...plan, logged: um(plan.logged), items: plan.items?.map(it => ({ ...it, doneCounts: um(it.doneCounts) })) };
+  if (!seine.length) return neu;
+  const andere = plan.runsBetreut.filter(r => r.athleteId !== von);
+  return eigen ? { ...neu, runs: [...(plan.runs || []), ...seine], runsBetreut: andere } : { ...neu, runsBetreut: [...andere, ...seine] };
+}
+
 // Vorgemerkt: { plaene: { id: Plan | null }, felder: { name: Wert }, anlegen: true }
 //   basis:    { id: Plan | null } Stand, auf dem die Änderung aufsetzt; null = hier neu.
 //             Fehlt er (ältere Fassung), ersetzt der Plan den am Server.

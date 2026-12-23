@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, planAbgleich, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, planAbgleich, umhaengen, vormerken } from '../src/lib/plaene.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
 
@@ -135,4 +135,17 @@ t('Schlüssel', eigene === '2026-12-23|ex1|0' && lenas === '2026-12-23|ex1|0|len
 const alle = [eigene, lenas, markeFuer('2026-12-23', 'ex1|1', 'tom'), markeFuer('2026-12-22', 'ex1|0', null), markeFuer('2026-12-22', 'ex1|0', 'lena')];
 t('Tag löschen beim eigenen Sportler trifft nur die eigenen', j(alle.filter(k => istMarkeVon(k, '2026-12-23', null))) === j([eigene]));
 t('… und bei Lena nur ihre', j(alle.filter(k => istMarkeVon(k, '2026-12-23', 'lena'))) === j([lenas]));
+
+// Zusammengeführt oder verschoben: die Marken gehen mit den Trainings mit.
+const sortiert = o => Object.entries(o).sort();
+const gemischt = { id: 'p', name: 'P', logged: { [eigene]: { repCount: 4 }, [lenas]: { repCount: 2 }, 'd|ex1|0|tom': {} },
+  items: [{ id: 'i1', doneCounts: { d: 5, 'd|lena': 2, 'e|lena': 1 } }, { id: 'i2' }],
+  runs: [{ id: 'r0', athleteId: 'ich' }], runsBetreut: [{ id: 'r1', athleteId: 'lena' }, { id: 'r2', athleteId: 'tom' }] };
+const zuAnna = umhaengen(gemischt, 'lena', 'anna', false);
+t('umgehängt: Marke, Haken und Durchgang tragen die neue Kennung', j(sortiert(zuAnna.logged)) === j(sortiert({ [eigene]: { repCount: 4 }, [lenas.replace('lena', 'anna')]: { repCount: 2 }, 'd|ex1|0|tom': {} }))
+  && j(sortiert(zuAnna.items[0].doneCounts)) === j(sortiert({ d: 5, 'd|anna': 2, 'e|anna': 1 })) && j(zuAnna.runsBetreut.map(r => r.athleteId)) === j(['tom', 'anna']) && zuAnna.runs.length === 1);
+const zuMir = umhaengen(gemischt, 'lena', 'ich', true);
+t('… zum eigenen Sportler: ohne Kennung, der eigene Stand gilt', j(sortiert(zuMir.logged)) === j(sortiert({ [eigene]: { repCount: 4 }, 'd|ex1|0|tom': {} }))
+  && j(sortiert(zuMir.items[0].doneCounts)) === j(sortiert({ d: 5, e: 1 })) && j(zuMir.runs.map(r => r.id)) === j(['r0', 'r1']) && j(zuMir.runsBetreut.map(r => r.id)) === j(['r2']));
+t('… wer nicht vorkommt, ändert nichts', j(aenderungen([gemischt, A], [gemischt, A].map(p => umhaengen(p, 'niemand', 'anna', false)))) === '{}');
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);
