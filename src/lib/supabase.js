@@ -230,8 +230,26 @@ export function clearInviteToken() {
 // Demo-Modul fallen dort weg (geprüft: kein „artcyc:demo-db" im Live-Bundle).
 export const DEMO_MODE = import.meta.env.DEV && demoRequested();
 
+const SITZUNG_KEY = 'sb-cpxsfctijcsezkspjlxy-auth-token';   // wie supabase-js ihn selbst bildet
+/** Die Anmeldung läuft nach einer Stunde ab und lässt sich ohne Netz nicht erneuern.
+ *  supabase-js meldet dann „nicht angemeldet“, lässt sie aber liegen; erst Abmelden
+ *  oder ein Nein vom Server räumt sie weg. */
+export function gespeicherteSitzung() {
+  if (DEMO_MODE) return null;
+  try { const s = JSON.parse(localStorage.getItem(SITZUNG_KEY)); return s?.refresh_token && s.user?.id ? s : null; } catch { return null; }
+}
+/** Abmelden, auch ohne Netz: dort scheitert signOut und ließe die Anmeldung liegen. */
+export async function abmelden() {
+  const { error } = navigator.onLine === false ? { error: true } : await Promise.race([
+    supabase.auth.signOut().catch(error => ({ error })), new Promise(r => { setTimeout(r, 3000, { error: true }); })]);
+  if (!error) return;
+  try { localStorage.removeItem(SITZUNG_KEY); } catch { /* egal */ }
+  supabase.auth.signOut().catch(() => {});   // nicht warten: das hängt hinter dem Erneuern
+}
+
 export const supabase = DEMO_MODE ? createDemoClient() : createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
+    storageKey: SITZUNG_KEY,
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
@@ -243,8 +261,8 @@ export const supabase = DEMO_MODE ? createDemoClient() : createClient(SUPABASE_U
 // Wird über den Auth-Listener aktuell gehalten; vor dem ersten Ereignis aus der
 // gespeicherten Session gefüllt.
 let _currentUserId = null;
-supabase.auth.getSession().then(({ data }) => { _currentUserId = data?.session?.user?.id || null; }).catch(() => {});
-supabase.auth.onAuthStateChange((_evt, s) => { _currentUserId = s?.user?.id || null; });
+supabase.auth.getSession().then(({ data }) => { _currentUserId = (data?.session || gespeicherteSitzung())?.user?.id || null; }).catch(() => {});
+supabase.auth.onAuthStateChange((_evt, s) => { _currentUserId = (s || gespeicherteSitzung())?.user?.id || null; });
 export function currentUserId() { return _currentUserId; }
 
 export async function getCurrentProfile() {
@@ -1315,6 +1333,11 @@ const NICHT_GEFUNDEN = { code: 'P0002', message: 'Zeile nicht gefunden oder nich
 export async function schreibeZeilen(entity, action, rows, meineId, basis) {
   const tabelle = TABELLE[entity];
   const ids = rows.map(r => r.id);
+  if (tabelle && basis) {
+    const { data, error } = await supabase.from(tabelle).select('blocks').eq('id', ids[0]).maybeSingle();
+    if (error) return { error };   // nicht gelesen → nicht schreiben
+    rows = [aufsetzen(data, { row: rows[0], basis })];
+  }
   if (tabelle && action === 'upsert') {
     // owner_id IMMER setzen — die Regeln für Programme und Übungen verlangen es,
     // und ohne gälte eine Übung als „gehört allen“.
@@ -1327,11 +1350,6 @@ export async function schreibeZeilen(entity, action, rows, meineId, basis) {
     const { id, ...geaendert } = rows[0];
     // Wer weiterzählt, was am iPhone inzwischen gelöscht wurde, will es behalten. Im
     // Papierkorb geändert gälten die Tipps als gesichert und wären trotzdem weg.
-  if (tabelle && basis) {
-    const { data, error } = await supabase.from(tabelle).select('blocks').eq('id', ids[0]).maybeSingle();
-    if (error) return { error };   // nicht gelesen → nicht schreiben
-    rows = [aufsetzen(data, { row: rows[0], basis })];
-  }
     const felder = { ...geaendert, deleted_at: null };
     const { data, error } = await supabase.from(tabelle).update(felder).in('id', ids).select('id');
     // Null Zeilen getroffen heißt: nichts gespeichert, und das ohne Fehler.

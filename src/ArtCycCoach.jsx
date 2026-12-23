@@ -22,9 +22,10 @@ import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, schluessel, schreibeUm, schreibSpeicher, unterschied } from './lib/warteschlange.js';
+import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen } from './lib/bogenentwurf.js';
 import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, planAbgleich, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
+import { supabase, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
@@ -5914,12 +5915,20 @@ export default function App() {
         }
       } catch (e) { console.warn('Magic-Link-Hash konnte nicht verarbeitet werden:', e); }
       if (cancelled) return;
-      const { data: { session } } = await supabase.auth.getSession();
-      setSession(session);
+      // Ohne Netz nicht auf das Erneuern warten, das probiert supabase-js über eine Minute.
+      const bald = setTimeout(() => {
+        const liegt = cancelled ? null : gespeicherteSitzung();
+        if (liegt) { setSession(da => da || liegt); setAuthChecked(true); }
+      }, navigator.onLine === false ? 0 : 3000);
+      const { data } = await supabase.auth.getSession().catch(() => ({}));
+      clearTimeout(bald);
+      setSession(data?.session || gespeicherteSitzung());
       setAuthChecked(true);
     })();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, sess) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, sitzung) => {
+      const sess = sitzung || gespeicherteSitzung();
       setSession(sess);
+      if (!sess) leereVorrat();
       // Supabase feuert PASSWORD_RECOVERY, sobald ein Reset-Link verarbeitet wurde
       // (auch im PKCE-Flow). → „Neues Passwort setzen"-Ansicht zeigen.
       if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
@@ -5931,9 +5940,8 @@ export default function App() {
   // Profil laden bei Login. Wichtig: ein bereits geladenes Profil NICHT mit
   // null überschreiben (z. B. bei kurzem Abruf-Aussetzer) — sonst verschwinden
   // Coach-Funktionen wie der Sportler-Tab grundlos. Logout leert separat (oben).
-  useEffect(() => {
-    if (session) getCurrentProfile().then(p => { if (p) setProfile(p); }).catch(() => {});
-  }, [session?.user?.id]);
+  const ladeProfil = useCallback(() => getCurrentProfile().then(p => { if (p) setProfile(p); }).catch(() => {}), []);
+  useEffect(() => { if (session) ladeProfil(); }, [session?.user?.id]);
 
   // Haptik-Element vorab erzeugen, damit schon der erste Tap auslösen kann.
   useEffect(() => { getHapticEl(); }, []);
@@ -5963,35 +5971,6 @@ export default function App() {
   const [dbCompetitions, setDbCompetitions] = useState([]);
   const [dbPrograms, setDbPrograms] = useState([]);
   const [dbExercises, setDbExercises] = useState([]);
-  // Ob die Sportlerliste schon einmal da war. Ohne das lässt sich „dieser
-  // Trainer betreut niemanden" nicht von „wird noch geladen" unterscheiden —
-  // und die Hinweiskarte für Trainer blitzte bei jedem Start kurz auf.
-  const [athletesGeladen, setAthletesGeladen] = useState(false);
-  const refreshAthletes = useCallback(async () => {
-    if (!session) { setDbAthletes([]); setDbProfiles([]); setDbAthleteCoaches([]); setDbTeamMembers([]); return; }
-    const [list, profs, links, members, codes] = await Promise.all([
-      fetchAthletes(),
-      fetchProfiles(),
-      fetchAthleteCoaches(),
-      fetchTeamMembers(),
-      // Die Codes kommen getrennt: die Datenbank gibt `claim_code` und
-      // `join_code` seit 11.12.2026 nicht mehr in der Sportlerzeile heraus,
-      // sonst könnte eine Gruppenleitung den Code eines Mitglieds lesen und
-      // dessen Eintrag übernehmen. Eine Abfrage für alle eigenen, kein N+1.
-      fetchMyAthleteCodes(),
-    ]);
-    if (profs) setDbProfiles(profs);
-    // Fehlt eines davon, bleibt der Stand: sonst fiele der gewählte Sportler aus der
-    // Auswahl, und was für ihn getippt wird, landete beim eigenen.
-    if (list && links && members) {
-      setDbAthletes(list.map(a => ({ ...a, ...(codes[a.id] || {}) })));
-      setDbAthleteCoaches(links);
-      setDbTeamMembers(members);
-      // Vor dem ersten Erfassen: der alte Einzelplatz zieht zu seinem Sportler um.
-      uebernimmAlten(session.user?.id, list.map(a => a.id));
-    }
-    setAthletesGeladen(true);
-  }, [session]);
   // Nicht-destruktiv: liefert der Fetch null (Netz-/RLS-Fehler), bleibt der
   // vorhandene Stand erhalten — sonst leert ein fehlgeschlagenes Nachladen
   // (v. a. offline) die ganze Liste (Offline-View-Wipe-Bug, Phase 2).
@@ -6008,23 +5987,76 @@ export default function App() {
   const abrufe = useRef({ nr: 0 });
   const [geladen, setGeladen] = useState({});   // { session: true, … } — einmal wirklich angekommen
   const hole = useCallback(async (entity, laden, setzen) => {
+    const konto = session?.user?.id;
     const nr = ++abrufe.current.nr;
     const ab = gesendet.current.length;
-    const list = await laden();
-    if (list == null || outboxKeyJetzt.current !== outboxKey || nr < (abrufe.current[entity] || 0)) return;
+    const mit = (stand, ops) => (Array.isArray(stand) ? einblenden(stand, ops, entity) : stand);
+    // Kam seit dem Start noch nichts an: einmal zeigen, was zuletzt geladen war.
+    const gezeigt = 'vorrat:' + entity;
+    const leer = () => !abrufe.current[entity] && !abrufe.current[gezeigt] && outboxKeyJetzt.current === outboxKey;
+    const ausVorrat = async () => {
+      const war = leer() ? await liesVorrat(konto, entity) : null;
+      if (!war || !leer()) return;
+      abrufe.current[gezeigt] = 1;
+      setzen(mit(Array.isArray(war) ? war.map(x => ({ ...x, ausVorrat: true })) : war,
+        [...gesendet.current.slice(ab), ...readOutbox()]));
+    };
+    // Nicht erst nach dem Scheitern: im Hallen-WLAN ohne Internet hängt eine Anfrage lange.
+    setTimeout(ausVorrat, navigator.onLine === false ? 0 : 3000);
+    // Ohne gültige Anmeldung gäbe der Server leere Listen heraus statt eines Fehlers.
+    const { data: s } = await supabase.auth.getSession().catch(() => ({}));
+    const list = s?.session?.user?.id === konto ? await laden() : null;
+    if (list == null) { await ausVorrat(); return; }
+    if (outboxKeyJetzt.current !== outboxKey || nr < (abrufe.current[entity] || 0)) return;
     abrufe.current[entity] = nr;
-    setzen(einblenden(list, [...gesendet.current.slice(ab), ...readOutbox()], entity));
+    const stand = mit(list, gesendet.current.slice(ab));
+    setzen(mit(stand, readOutbox()));
     setGeladen(g => (g[entity] ? g : { ...g, [entity]: true }));
+    legeInVorrat(konto, entity, stand);
   }, [outboxKey, readOutbox]);
+  // null = wird noch geladen, false = kein Netz und auch nichts auf dem Gerät. Ohne das
+  // sähe „noch nicht da“ aus wie „dieser Trainer betreut niemanden“.
+  const [athletesGeladen, setAthletesGeladen] = useState(null);
+  const refreshAthletes = useCallback(async () => {
+    if (!session) { setDbAthletes([]); setDbProfiles([]); setDbAthleteCoaches([]); setDbTeamMembers([]); setAthletesGeladen(null); return; }
+    let codes = {};   // liegen nie auf dem Gerät
+    await hole('athletes', async () => {
+      const [list, profs, links, members, meine] = await Promise.all([
+        fetchAthletes(),
+        fetchProfiles(),
+        fetchAthleteCoaches(),
+        fetchTeamMembers(),
+        // Die Codes kommen getrennt: die Datenbank gibt `claim_code` und
+        // `join_code` seit 11.12.2026 nicht mehr in der Sportlerzeile heraus,
+        // sonst könnte eine Gruppenleitung den Code eines Mitglieds lesen und
+        // dessen Eintrag übernehmen. Eine Abfrage für alle eigenen, kein N+1.
+        fetchMyAthleteCodes(),
+      ]);
+      codes = meine;
+      if (profs) setDbProfiles(profs);
+      // Fehlt eines davon, bleibt der Stand: sonst fiele der gewählte Sportler aus der
+      // Auswahl, und was für ihn getippt wird, landete beim eigenen.
+      if (!list || !links || !members) return null;
+      // Vor dem ersten Erfassen: der alte Einzelplatz zieht zu seinem Sportler um.
+      uebernimmAlten(session.user?.id, list.map(a => a.id));
+      return { list, profs, links, members };
+    }, ({ list, profs, links, members }) => {
+      if (profs) setDbProfiles(profs);
+      setDbAthletes(list.map(a => ({ ...a, ...(codes[a.id] || {}) })));
+      setDbAthleteCoaches(links);
+      setDbTeamMembers(members);
+      setAthletesGeladen(true);
+    });
+    if (outboxKeyJetzt.current === outboxKey) setAthletesGeladen(da => da || false);
+  }, [session, outboxKey, hole]);
   const refreshSessions = useCallback(async () => {
-    if (!session) { setDbSessions([]); setGeladen({}); return; }
+    if (!session) { setDbSessions([]); setGeladen({}); abrufe.current = { nr: abrufe.current.nr }; return; }
     await hole('session', fetchSessions, setDbSessions);
   }, [session, hole]);
   const refreshBlockRuns = useCallback(async () => {
     if (!session) { setDbBlockRuns([]); return; }
-    const list = await fetchBlockRuns();
-    if (list != null) setDbBlockRuns(list);
-  }, [session]);
+    await hole('blockrun', fetchBlockRuns, setDbBlockRuns);
+  }, [session, hole]);
   // Nach Erfassen oder Löschen eines Durchlaufs: die Zeile sofort anzeigen bzw.
   // entfernen und danach sauber nachladen. `save()` kann das nicht leisten — es
   // schreibt nur den Snapshot-Blob, und die Liste liest aus der Tabelle.
@@ -6107,6 +6139,33 @@ export default function App() {
     ]);
   }, [refreshAthletes, refreshSessions, refreshBlockRuns, refreshCompetitions, refreshPrograms, refreshExercises]);
   const { pull: ptrPull, refreshing: ptrRefreshing } = usePullToRefresh(refreshAll, !!session);
+  // Ohne Netz gestartet: holen, was fehlt, sobald es reicht. Im Takt, weil `online` in
+  // einer Halle mit einem Balken nie kommt.
+  const fehlt = useRef([]);
+  fehlt.current = !session ? [] : [
+    ['profil', ladeProfil], ['snapshot', () => abgleichRef.current?.()], ['athletes', refreshAthletes],
+    ['session', refreshSessions], ['blockrun', refreshBlockRuns], ['competition', refreshCompetitions],
+    ['program', refreshPrograms], ['exercise', refreshExercises],
+  ].filter(([was]) => (was === 'profil' ? !profile : !geladen[was])).map(([, lade]) => lade);
+  const fehltNoch = fehlt.current.length > 0;
+  useEffect(() => {
+    if (!fehltNoch) return undefined;
+    let dran = false;
+    const holen = async () => {
+      if (dran || document.hidden) return;
+      dran = true;
+      await mitZeitgrenze(Promise.all(fehlt.current.map(lade => lade()))).catch(() => {});
+      dran = false;
+    };
+    const takt = setInterval(holen, 20000);
+    window.addEventListener('online', holen);
+    document.addEventListener('visibilitychange', holen);
+    return () => {
+      clearInterval(takt);
+      window.removeEventListener('online', holen);
+      document.removeEventListener('visibilitychange', holen);
+    };
+  }, [fehltNoch]);
 
   // Lokale Daten erst nach Login laden (DATA_KEY pro User getrennt)
   const userDataKey = session ? DATA_KEY + ':' + session.user.id : null;
@@ -6167,7 +6226,11 @@ export default function App() {
         const { data: s } = await supabase.auth.getSession();
         if (s?.session?.user?.id !== uid) return { error: { message: 'nicht angemeldet' } };
         const { error } = await schreibeZeilen(paket[0].entity, paket[0].action, paket.map(o => o.row), uid, paket[0].basis);
-        if (!error) { gesendet.current.push(...paket); dran.add(paket[0].entity); }
+        if (!error) {
+          gesendet.current.push(...paket); dran.add(paket[0].entity);
+          // Reißt das Netz vor dem Nachladen, fehlte es sonst beim nächsten Start.
+          legeInVorrat(uid, paket[0].entity, alt => alt && einblenden(alt, paket, paket[0].entity));
+        }
         return { error };
       })())).error,
       // Nach einem Kontowechsel nichts mehr unter dem neuen Konto verschicken.
@@ -6245,7 +6308,7 @@ export default function App() {
         const stand = anwenden(migrateExerciseLabels(roh).data, lies());
         // Einmal umgezogen bleibt umgezogen, auch wenn der Snapshot es nicht weiß.
         if (dataJetzt.current?.migrated_to_tables) stand.migrated_to_tables = true;
-        if (dataJetzt.current && JSON.stringify(ohneTabellen(dataJetzt.current)) !== JSON.stringify(ohneTabellen(stand))) {
+        if (!dataJetzt.current || JSON.stringify(ohneTabellen(dataJetzt.current)) !== JSON.stringify(ohneTabellen(stand))) {
           setActiveDb(stand.uci_custom);
           setzeData(stand);
         }
@@ -6263,6 +6326,7 @@ export default function App() {
       }).catch(error => ({ error }));
       if (outboxKeyJetzt.current !== outboxKey) return { error: { message: 'Konto gewechselt' } };
       setCloudStatus(r.error && !istLeer(lies()) ? 'error' : 'idle');
+      if (!r.error) setGeladen(g => (g.snapshot ? g : { ...g, snapshot: true }));
       if (!r.stand) return r;
       const stand = zeige(r.stand);
       try { await storage.set(userDataKey, JSON.stringify(ohneTabellen(stand))); } catch { /* nur der Vorrat für ohne Netz */ }
@@ -6322,6 +6386,8 @@ export default function App() {
       // Vorgemerktes ist, was dieser Browser zuletzt zeigte: hier gibt es nichts abzugleichen.
       const offen = { ...liesSpeicher(snapshotKey, null), basis: null, gesendet: null };
       setzeData(localData ? anwenden(localData, offen) : null);
+      if (localData) setActiveDb(localData.uci_custom);
+      if (localData || navigator.onLine === false) setTimeout(() => setLoading(false), navigator.onLine === false ? 0 : 3000);
 
       // 2. Serverstand holen. Er gewinnt; nur was hier noch wartet, liegt obenauf.
       const { stand, error } = await snapshotAbgleich();
@@ -6367,7 +6433,8 @@ export default function App() {
     repCount: s.rep_count || null,  // ALT: eine Zahl für die ganze Erfassung
     repCounts: s.rep_counts || null,  // taktische Aufwertung JE VERSUCH
     blockRunId: s.block_run_id || null,   // aus einem Block-Durchlauf entstanden
-    created: s.created_at || null   // Zeitstempel für Sortierung + Uhrzeit-Anzeige
+    created: s.created_at || null,   // Zeitstempel für Sortierung + Uhrzeit-Anzeige
+    ausVorrat: s.ausVorrat   // zuletzt geladen, heute noch nicht abgeglichen
   }), []);
   // Block-Durchläufe bleiben in Spaltenschreibweise (wie beim Sichern), damit
   // Erfassen und Liste dasselbe Format sehen — ein zweites Format wäre die
@@ -6863,7 +6930,9 @@ export default function App() {
   }, [userDataKey]);
 
   const logout = useCallback(async () => {
-    await supabase.auth.signOut();
+    await abmelden();
+    setSession(null);
+    leereVorrat();
     setzeData(null);
     setView('dashboard');
   }, []);
@@ -7011,6 +7080,9 @@ export default function App() {
   // Nicht eingeloggt → AuthScreen
   if (!session) return <AuthScreen linkError={recoveryLinkError} onClearLinkError={() => setRecoveryLinkError(null)} einladung={inviteInfo} />;
 
+  if (!data && !geladen.snapshot) return (
+    <div className="min-h-screen bg-[#F2F2F7] flex items-center justify-center p-4"><div className="max-w-md w-full"><NichtsAufDemGeraet /></div></div>
+  );
   if (!data) {
     return <SetupScreen onStart={() => save({
       sessions: [],
@@ -7043,6 +7115,7 @@ export default function App() {
   // sondern auch, wie sie heißen und wie er wechselt. Muss vor `nav` stehen —
   // der Punkt „Meine Profile" liest es mit.
   const istReinerTrainer = athletesGeladen && isCoach && !myAthleteId;
+  const alterStand = athletesGeladen && !geladen.athletes;   // aus dem Vorrat, auch im WLAN ohne Internet
   // Export ist jetzt eine Sektion innerhalb der Einstellungen, nicht mehr im Nav.
   // `desktopOnly` heißt: nur in der Seitenleiste. Die Mobil-Leiste bleibt bei den
   // vier Tabs der nativen App — sonst wandern dort Einträge hinein, die es auf
@@ -7171,6 +7244,8 @@ export default function App() {
     viewEl = <Dashboard data={data} setView={setView} />;
   }
 
+  if (athletesGeladen === false && sportlerSeiten.includes(view)) viewEl = <div className="space-y-4"><NichtsAufDemGeraet />{viewEl}</div>;
+
   // Der Wechsel steht über JEDER Sportler-Seite, nicht nur über einer.
   // Ruben am 17.12.2026: „Und das systemweit, nicht nur auf das Feedback
   // bezogen." Eine Stelle statt acht Views, die alle dasselbe einbauen —
@@ -7192,13 +7267,13 @@ export default function App() {
       <PullToRefreshIndicator pull={ptrPull} refreshing={ptrRefreshing} />
       {/* Offline-Indikator: zeigt den gespeicherten Stand + offline erfasste, noch nicht
           gesyncte Einträge (Phase 2). Online + Outbox nicht leer = wird gerade gesynct. */}
-      {!isOnlineWeb && (
+      {(!isOnlineWeb || alterStand) && (
         <div className="fixed top-0 inset-x-0 z-50 bg-[#FF9500] text-white text-[13px] font-semibold px-4 py-1.5 text-center"
              style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
           {outboxCount > 0 ? t('offline.waiting', { n: outboxCount }) : t('offline.banner')}
         </div>
       )}
-      {isOnlineWeb && traegtNach && (
+      {isOnlineWeb && !alterStand && traegtNach && (
         <div className="fixed top-0 inset-x-0 z-50 bg-[#34C759] text-white text-[13px] font-semibold px-4 py-1.5 text-center"
              style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
           {t('offline.sending', { n: outboxCount })}
@@ -11742,7 +11817,9 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   // Genau EINE Tages-Session pro Übung lesen (nicht über mehrere summieren —
   // das war Theresas Bug: Zahl schaukelte sich auf / war bei jedem Öffnen anders).
   // Was aus einem Block-Durchlauf stammt, gehört nicht dem Plan.
-  const passt = (s, exId, rope) => s.exerciseId === exId && s.date === today && !s.blockRunId && !!s.withRope === !!rope;
+  // Aus dem Vorrat: das iPhone kann heute weitergezählt haben. Dann lieber ein zweites
+  // Training, als seine Versuche zu überschreiben.
+  const passt = (s, exId, rope) => s.exerciseId === exId && s.date === today && !s.blockRunId && !s.ausVorrat && !!s.withRope === !!rope;
   const meinTraining = (sessions, exId, rope) => {
     const id = idRef.current[logKey(exId, rope)];
     const passende = sessions.filter(s => passt(s, exId, rope));
@@ -12412,6 +12489,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
         athleteId={athleteId}
         onClose={() => setPickerItemId(null)}
         onPick={(ex, isNew) => {
+          if (isNew && !uebungenDa) { alert(t('plan.newNeedsNet')); return; }
           if (isNew) setData({ ...data, exercises: [...(data.exercises || []), ex] });
           patchItem(pickerItemId, {
             exerciseId: ex.id, loggable: true,
@@ -12489,7 +12567,6 @@ function ChangePasswordRow() {
   const [p2, setP2] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
-          if (isNew && !uebungenDa) { alert(t('plan.newNeedsNet')); return; }
   const [msg, setMsg] = useState(null);
   const save = async () => {
     setErr(null); setMsg(null);
@@ -15866,6 +15943,17 @@ function SportlerStreifen({ leute = [], gewaehlt = null, onWahl, onVerwalten }) 
         className="shrink-0 px-3 py-1.5 rounded-full card-surface text-[#FF9500] transition active:opacity-60">
         <UserPlus size={15} />
       </button>
+    </div>
+  );
+}
+
+/// Ohne Netz gestartet, und geladen war hier noch nie etwas.
+function NichtsAufDemGeraet() {
+  const { t } = useI18n();
+  return (
+    <div className="card-surface rounded-2xl p-4" role="status">
+      <div className="text-[17px] font-semibold">{t('offline.nothingTitle')}</div>
+      <div className="text-[14px] text-[#8E8E93] leading-snug mt-0.5">{t('offline.nothingText')}</div>
     </div>
   );
 }
