@@ -1457,7 +1457,8 @@ export async function insertBlockRuns(runs) {
 /// Sonst bliebe in der Erfolgsquote stehen, was der Trainer gerade gelöscht hat.
 export async function deleteBlockRun(id) {
   const jetzt = new Date().toISOString();
-  const { error: e1 } = await supabase.from('sessions').update({ deleted_at: jetzt }).eq('block_run_id', id);
+  const { error: e1 } = await supabase.from('sessions').update({ deleted_at: jetzt })
+    .eq('block_run_id', id).is('deleted_at', null);   // früher einzeln Gelöschtes behält seine Zeit
   if (e1) return { error: e1 };
   const { error } = await supabase.from('block_runs').update({ deleted_at: jetzt }).eq('id', id);
   return { error };
@@ -1481,6 +1482,8 @@ export async function fetchExercises() {
 // „gelöschten" Einträge der letzten 30 Tage zum Wiederherstellen zurück.
 export const TRASH_RETENTION_DAYS = 30;
 
+/** Alles Gelöschte der letzten 30 Tage, das Jüngste zuerst. Arten und Zeiten schreibt die
+ *  Ansicht in der Sprache der App. */
 export async function fetchTrash() {
   const cutoff = new Date(Date.now() - TRASH_RETENTION_DAYS * 24 * 3600 * 1000).toISOString();
   const q = (table, sel) => supabase
@@ -1488,13 +1491,16 @@ export async function fetchTrash() {
     .not('deleted_at', 'is', null)
     .gte('deleted_at', cutoff)
     .order('deleted_at', { ascending: false });
-  const [se, co, ex, pr, fb, zi, ath, alleEx] = await Promise.all([
-    q('sessions', 'id, athlete_id, exercise_name, date, deleted_at'),
+  const [se, co, ex, pr, fb, zi, bl, gr, leite, ath, alleEx] = await Promise.all([
+    q('sessions', 'id, athlete_id, exercise_name, date, block_run_id, deleted_at'),
     q('competitions', 'id, athlete_id, name, date, deleted_at'),
     q('exercises', 'id, owner_id, name, uci_code, deleted_at'),
     q('programs', 'id, owner_id, athlete_id, name, deleted_at'),
-    q('feedback_entries', 'id, athlete_id, deleted_at'),
+    q('feedback_entries', 'id, athlete_id, exercise_name, deleted_at'),
     q('goals', 'id, athlete_id, exercise_id, target_rate, due_date, deleted_at'),
+    q('block_runs', 'id, athlete_id, block_name, date, seconds, ok, deleted_at'),
+    q('groups', 'id, name, created_by, deleted_at'),
+    supabase.from('group_members').select('group_id').eq('user_id', currentUserId()).eq('role', 'leiter'),
     supabase.from('athletes').select('id, name, last_name'),
     supabase.from('exercises').select('id, name'),
   ]);
@@ -1502,29 +1508,57 @@ export async function fetchTrash() {
   // Wessen Eintrag ist das? Die Regeln lassen einen Trainer auch Gelöschtes seiner
   // Sportler sehen — ohne Namen war nicht erkennbar, zu wem ein Eintrag gehört.
   const athName = new Map((ath.data || []).map(a => [a.id, [a.name, a.last_name].filter(Boolean).join(' ')]));
-  const who = (id) => (id && athName.get(id)) || null;
   const items = [];
-  (se.data || []).forEach(r => items.push({ kind: 'session', kindLabel: 'Training', table: 'sessions', id: r.id, label: (r.exercise_name || 'Training') + (r.date ? ' · ' + r.date : ''), athlete: who(r.athlete_id), deleted_at: r.deleted_at }));
-  (co.data || []).forEach(r => items.push({ kind: 'competition', kindLabel: 'Wettkampf', table: 'competitions', id: r.id, label: (r.name || 'Wettkampf') + (r.date ? ' · ' + r.date : ''), athlete: who(r.athlete_id), deleted_at: r.deleted_at }));
-  (ex.data || []).forEach(r => items.push({ kind: 'exercise', kindLabel: 'Übung', table: 'exercises', id: r.id, label: r.name || (r.uci_code || 'Übung'), deleted_at: r.deleted_at }));
-  (pr.data || []).forEach(r => items.push({ kind: 'program', kindLabel: 'Programm', table: 'programs', id: r.id, label: r.name || 'Programm', athlete: who(r.athlete_id), deleted_at: r.deleted_at }));
-  (fb.data || []).forEach(r => items.push({ kind: 'feedback', kindLabel: 'Feedback', table: 'feedback_entries', id: r.id, label: 'Feedback-Eintrag', athlete: who(r.athlete_id), deleted_at: r.deleted_at }));
-  (zi.data || []).forEach(r => items.push({ kind: 'goal', table: 'goals', id: r.id, label: [exName.get(r.exercise_id), r.target_rate + ' %', r.due_date].filter(Boolean).join(' · '), athlete: who(r.athlete_id), deleted_at: r.deleted_at }));
+  const dazu = (antwort, kind, table, rest) => (antwort.data || []).forEach(r => items.push({
+    kind, table, id: r.id, deleted_at: r.deleted_at, date: r.date || null,
+    athlete: (r.athlete_id && athName.get(r.athlete_id)) || null, ...rest(r) }));
+  // Versuche, die mit ihrem Block-Lauf gelöscht wurden, stehen nicht einzeln da: sie kommen
+  // mit ihm zurück. Allein zählten sie wieder als Training der Übung.
+  const laeufe = new Map((bl.data || []).map(r => [r.id, zugleich(r.deleted_at)]));
+  const mitLauf = (r) => { const z = laeufe.get(r.block_run_id), d = new Date(r.deleted_at).toISOString(); return !!z && d >= z[0] && d <= z[1]; };
+  dazu({ data: (se.data || []).filter(r => !mitLauf(r)) }, 'session', 'sessions', r => ({ name: r.exercise_name }));
+  dazu(co, 'competition', 'competitions', r => ({ name: r.name }));
+  dazu(ex, 'exercise', 'exercises', r => ({ name: r.name || r.uci_code, uci_code: r.uci_code }));
+  dazu(pr, 'program', 'programs', r => ({ name: r.name }));
+  dazu(fb, 'feedback', 'feedback_entries', r => ({ name: r.exercise_name }));
+  dazu(zi, 'goal', 'goals', r => ({ name: exName.get(r.exercise_id), rate: r.target_rate, date: r.due_date }));
+  dazu(bl, 'blockRun', 'block_runs', r => ({ name: r.block_name, seconds: r.seconds, ok: r.ok }));
+  // Eine gelöschte Gruppe holt zurück, wer sie leitet. Sehen dürfen sie auch die Mitglieder.
+  const geleitet = new Set((leite.data || []).map(m => m.group_id));
+  dazu({ data: (gr.data || []).filter(g => g.created_by === currentUserId() || geleitet.has(g.id)) }, 'group', 'groups', r => ({ name: r.name }));
   items.sort((a, b) => (b.deleted_at || '').localeCompare(a.deleted_at || ''));
   return items;
 }
 
-// Stellt einen gelöschten Eintrag wieder her (deleted_at → null). RLS erlaubt das
-// Update nur, wenn der Nutzer die Daten verwalten darf.
-export async function restoreTrashItem(table, id) {
-  const { error } = await supabase.from(table).update({ deleted_at: null }).eq('id', id);
-  return { error };
+/** Von … bis: gilt als im selben Zug gelöscht. Das iPhone stempelt Versuche und Lauf nacheinander. */
+const zugleich = (wann) => [-60000, 60000].map(ms => new Date(Date.parse(wann) + ms).toISOString());
+
+/** Zurückholen: deleted_at → null. Zu einem Block-Lauf gehören die Versuche, die im selben
+ *  Zug mit ihm gelöscht wurden; einzeln früher Gelöschtes bleibt weg. */
+export async function restoreTrashItem({ table, id, deleted_at }) {
+  if (table === 'block_runs') {
+    const [von, bis] = zugleich(deleted_at);
+    const { error } = await supabase.from('sessions').update({ deleted_at: null })
+      .eq('block_run_id', id).gte('deleted_at', von).lte('deleted_at', bis);
+    if (error) return { error };
+  }
+  return genauEine(supabase.from(table).update({ deleted_at: null }).eq('id', id));
 }
 
-// Endgültig löschen (echtes DELETE) — für „unwiderruflich entfernen".
-export async function purgeTrashItem(table, id) {
-  const { error } = await supabase.from(table).delete().eq('id', id);
-  return { error };
+/** Endgültig löschen (echtes DELETE). Die Versuche eines Laufs gehen mit: die Datenbank löste
+ *  sonst nur die Verbindung, und sie stünden als eigene Trainings im Papierkorb. */
+export async function purgeTrashItem({ table, id }) {
+  if (table === 'block_runs') {
+    const { error } = await supabase.from('sessions').delete().eq('block_run_id', id).not('deleted_at', 'is', null);
+    if (error) return { error };
+  }
+  return genauEine(supabase.from(table).delete().eq('id', id));
+}
+
+/** Lassen die Regeln etwas nicht zu, meldet der Server keinen Fehler, sondern null Zeilen. */
+async function genauEine(abfrage) {
+  const { data, error } = await abfrage.select('id');
+  return { error: error || (data?.length ? null : { message: '' }) };
 }
 
 // Phase 9d-2: migriert Blob-Daten (sessions/competitions/programs/exercises)

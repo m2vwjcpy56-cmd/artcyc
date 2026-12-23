@@ -3560,14 +3560,21 @@ function computeLastTrainingRecap(data, maxDaysAgo = 3) {
   if (!exercises.length) return null;
   const totalReps = exercises.reduce((s, r) => s + r.total, 0);
   const totalSuccess = exercises.reduce((s, r) => s + r.success, 0);
-  return { lastDate, daysAgo, sessionCount, exercises, totalReps, totalSuccess };
+  return { lastDate, sessionCount, exercises, totalReps, totalSuccess };
+}
+
+/** „heute", „gestern", „vor 3 Tagen": nach Kalendertagen, für einen Tag oder einen Zeitpunkt. */
+function tageHerText(wann, t) {
+  const tag = String(wann).length > 10 ? tagISO(new Date(wann)) : wann;
+  const tage = Math.round((Date.parse(heuteISO()) - Date.parse(tag)) / 86400000);
+  return tage <= 0 ? t('date.today') : tage === 1 ? t('date.yesterday') : t('date.daysAgo', { n: tage });
 }
 
 function TrainingRecapCard({ data, onOpenExercise }) {
   const { t } = useI18n();
   const recap = useMemo(() => computeLastTrainingRecap(data), [data.sessions, data.exercises]);
   if (!recap) return null;
-  const rel = recap.daysAgo === 0 ? 'heute' : recap.daysAgo === 1 ? 'gestern' : `vor ${recap.daysAgo} Tagen`;
+  const rel = tageHerText(recap.lastDate, t);
   const rc = r => rateCls(r);
   const pct = r => r.total ? Math.round(r.success / r.total * 100) : 0;
   const ropePct = (s, t) => t ? Math.round(s / t * 100) : 0;
@@ -10687,7 +10694,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
             <div className="bg-white rounded-3xl sm:rounded-2xl w-full max-w-sm p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center"><Trash2 size={18} className="text-rose-600" /></div>
-                <div><h3 className="font-semibold">Session löschen?</h3><p className="text-xs text-slate-500">{t('common.cannotUndo')}</p></div>
+                <div><h3 className="font-semibold">{t('log.deleteSessionTitle')}</h3><p className="text-xs text-slate-500">{t('trash.footer')}</p></div>
               </div>
               <div className="flex gap-2 mt-4">
                 <button onClick={() => setConfirmDelete(null)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">{t('common.cancel')}</button>
@@ -12382,28 +12389,29 @@ function TrashSettings({ bare = false }) {
     if (next && items === null) load();
   };
 
-  const relTime = (iso) => {
-    if (!iso) return '';
-    const d = (Date.now() - new Date(iso).getTime()) / 86400000;
-    if (d < 1) return 'heute';
-    if (d < 2) return 'gestern';
-    return 'vor ' + Math.floor(d) + ' Tagen';
-  };
+  const art = { session: 'nav.training', competition: 'nav.wettkampf', exercise: 'log.exercise', program: 'detail.program',
+    feedback: 'fb.title', goal: 'goal.section', blockRun: 'block.ofBlock', group: 'group.kindGruppe' };
+  const zeile = (it) => [
+    it.kind === 'exercise' ? localizedExerciseName(it) : it.name || t(art[it.kind]),
+    it.rate != null && it.rate + ' %',
+    it.date && formatDateShort(it.date),
+    it.seconds != null ? zeitText(it.seconds, true) : it.ok != null && t(it.ok ? 'block.worked' : 'block.failed'),
+  ].filter(Boolean).join(' · ');
 
   const restore = async (it) => {
     setBusyId(it.table + it.id);
-    const { error } = await restoreTrashItem(it.table, it.id);
+    const { error } = await restoreTrashItem(it);
     setBusyId(null);
-    if (error) { alert(it.kind === 'goal' && error.code === '23505' ? t('goal.exists') : 'Wiederherstellen fehlgeschlagen: ' + error.message); return; }
+    if (error) { alert(it.kind === 'goal' && error.code === '23505' ? t('goal.exists') : [t('trash.restoreFailed'), error.message].filter(Boolean).join(' ')); return; }
     window.location.reload();
   };
 
   const purge = async (it) => {
-    if (!confirm('Diesen Eintrag endgültig löschen?\n\nDas kann NICHT rückgängig gemacht werden.')) return;
+    if (!confirm(t('trash.purgeConfirm'))) return;
     setBusyId(it.table + it.id);
-    const { error } = await purgeTrashItem(it.table, it.id);
+    const { error } = await purgeTrashItem(it);
     setBusyId(null);
-    if (error) { alert('Löschen fehlgeschlagen: ' + error.message); return; }
+    if (error) { alert([t('trash.purgeFailed'), error.message].filter(Boolean).join(' ')); return; }
     setItems((items || []).filter(x => !(x.table === it.table && x.id === it.id)));
   };
 
@@ -12431,18 +12439,18 @@ function TrashSettings({ bare = false }) {
           const busy = busyId === (it.table + it.id);
           return (
             <div key={it.table + it.id} className="px-4 py-2.5 flex items-center gap-2.5 border-t border-[#E5E5EA]/60">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-[#8E8E93] bg-[#8E8E93]/12 rounded px-1.5 py-0.5 shrink-0 w-[74px] text-center">{it.kind === 'goal' ? t('goal.section') : it.kindLabel}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-[#8E8E93] bg-[#8E8E93]/12 rounded px-1.5 py-0.5 shrink-0 min-w-[74px] text-center">{t(art[it.kind])}</span>
               <span className="flex flex-col min-w-0 flex-1">
-                <span className="text-[14px] text-[#1C1C1E] truncate">{it.label}</span>
+                <span className="text-[14px] text-[#1C1C1E] truncate">{zeile(it)}</span>
                 {/* Wessen Eintrag? Ein Trainer sieht hier auch Gelöschtes seiner Sportler. */}
                 <span className="text-[11px] text-[#8E8E93] truncate">
-                  {it.athlete ? it.athlete + ' · ' : ''}gelöscht {relTime(it.deleted_at)}
+                  {it.athlete ? it.athlete + ' · ' : ''}{t('trash.deletedWhen', { when: tageHerText(it.deleted_at, t) })}
                 </span>
               </span>
               <button
                 onClick={() => restore(it)} disabled={busy}
                 className="text-[13px] font-medium text-[#007AFF] px-2 py-1 rounded hover:bg-[#007AFF]/10 disabled:opacity-40 shrink-0 flex items-center gap-1">
-                {busy ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Wiederherstellen
+                {busy ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} {t('trash.restore')}
               </button>
               <button
                 onClick={() => purge(it)} disabled={busy}
@@ -12462,7 +12470,7 @@ function TrashSettings({ bare = false }) {
   if (bare) return zeilen;
   return (
     <IOSList
-      header="Papierkorb"
+      header={t('trash.title')}
       footer={t('trash.footer')}>
       {zeilen}
     </IOSList>
@@ -17933,7 +17941,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
       {confirmDeleteSession && (
         <DeleteConfirmModal
           title={t('log.deleteSessionTitle')}
-          message="Diese Trainings-Session wird gelöscht. Das kann nicht rückgängig gemacht werden."
+          message={t('trash.footer')}
           onConfirm={() => deleteSession(confirmDeleteSession)}
           onCancel={() => setConfirmDeleteSession(null)}
         />
