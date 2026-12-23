@@ -353,9 +353,13 @@ const DISCIPLINE_PREFIX = { '1er': '1', '2er': '2', '4er': '4', '6er': '6' };
 // Auch der Programm-Import liefert eigene Schreibweisen („4er-OB" für die
 // Oberstufe) — die Übungstabelle und damit die Höchstzahl ist dieselbe wie im 4er.
 // Deshalb auf die führende Kennung prüfen, nicht auf exakte Gleichheit.
+// Ausgeschrieben kommt sie auch vor („Einer Kunstradsport Männer" vom Bogen-Scan).
+const DISZIPLIN_WORT = { einer: '1er', zweier: '2er', vierer: '4er', sechser: '6er' };
 export function disciplineKey(discipline) {
-  const m = String(discipline || '').trim().match(/^([1246]er)\b/i);
-  return m ? m[1].toLowerCase() : null;
+  const m = String(discipline || '').trim().match(/^([1246]er|einer|zweier|vierer|sechser)(?![\p{L}\d])/iu);
+  if (!m) return null;
+  const wort = m[1].toLowerCase();
+  return DISZIPLIN_WORT[wort] || wort;
 }
 
 // Stamm-Code = Code ohne den nachgestellten Buchstaben.
@@ -675,10 +679,11 @@ export function validateProgram(program, options = {}) {
   // letzte Übung gezeigt werden."
   exercises.forEach((ex, idx) => {
     if (!isSchlussuebung(ex && ex.code)) return;
-    const istLetzte = idx === exercises.length - 1;
-    const vorWechsel = discipline === '2er' && idx + 1 < exercises.length
-      && isOnOneWheel2er(ex) !== isOnOneWheel2er(exercises[idx + 1]);
-    if (!istLetzte && !vorWechsel) {
+    // Auch hier zählt die nächste Zeile MIT Übungsnummer: eine noch leere Zeile am
+    // Ende machte die letzte Übung sonst zur vorletzten.
+    const next = exercises.slice(idx + 1).find(e => codeStem(e && e.code));
+    const vorWechsel = discipline === '2er' && next && isOnOneWheel2er(ex) !== isOnOneWheel2er(next);
+    if (next && !vorWechsel) {
       pushErr(errors, 'schluss_position',
         `Schlussübung an Position ${idx + 1}: nur als letzte Übung oder direkt vor dem Radwechsel.`,
         { exerciseIndex: idx, exerciseCode: ex && ex.code, positions: [idx + 1] });

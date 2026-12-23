@@ -81,6 +81,25 @@ console.log('\nDisziplin — „2er" und „2er Kunstrad" müssen gleich geprüf
 pruefe('disciplineKey („2er Kunstrad")', disciplineKey('2er Kunstrad') === '2er');
 pruefe('disciplineKey („4er-OB")', disciplineKey('4er-OB') === '4er');
 pruefe('disciplineKey (Unsinn)', disciplineKey('Einrad') === null);
+[['Einer Kunstradsport Männer', '1er'], ['Zweier-Kunstfahren', '2er'], ['Vierer', '4er'],
+ ['sechser einrad', '6er'], ['Einerlei', null], ['1erlei', null], ['', null]].forEach(([wort, soll]) =>
+  pruefe(`disciplineKey („${wort}")`, disciplineKey(wort) === soll, String(disciplineKey(wort))));
+pruefe('Höchstzahl greift auch bei „Einer Kunstradsport"',
+       befunde(Array.from({ length: 31 }, (_, i) => `1${String(100 + i)}a`), 'Einer Kunstradsport')
+         .some(e => e.rule === 'count_max'));
+
+// ── 8.2.011 Schlussübungen: 1301 (Einer) und 2250 (Zweier)
+console.log('\n8.2.011 — Schlussübungen');
+[
+  ['als letzte Übung', ['1001a', '1301a'], '1er', 0],
+  ['mittendrin', ['1301a', '1001a'], '1er', 1],
+  ['letzte Übung vor leeren Zeilen', ['1001a', '1301a', '', ''], '1er', 0],
+  ['mittendrin, dahinter erst eine leere Zeile', ['1301a', '', '1001a'], '1er', 1],
+  ['direkt vor dem Radwechsel', ['2250a', '2261a'], '2er', 0],
+  ['vor dem Radwechsel mit leerer Zeile dazwischen', ['2250a', '', '2261a'], '2er', 0],
+  ['Zweier: dahinter leer, dann noch auf zwei Rädern', ['2250a', '', '2001a', '2261a'], '2er', 1],
+].forEach(([name, codes, disc, soll]) =>
+  pruefe(name, zahl(codes, 'schluss_position', disc) === soll, String(zahl(codes, 'schluss_position', disc))));
 const zuViele = ['2067a', '2068a', '2069a', '2071a'];
 pruefe('„2er Kunstrad" findet dieselben Befunde wie „2er"',
        zahl(zuViele, 'too_many_einzeln', '2er Kunstrad') === zahl(zuViele, 'too_many_einzeln', '2er'));
