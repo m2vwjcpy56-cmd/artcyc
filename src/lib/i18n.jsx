@@ -1568,6 +1568,9 @@ const dict = {
     'exercise.thirdName': '3. Kategorie',
     'block.deleteRunTitle': 'Eintrag löschen?',
     'trash.backFor30': 'Du kannst es 30 Tage lang zurückholen.',
+    'detail.programMissing': 'Das Programm zu diesem Wettkampf fehlt. Das Endergebnis bleibt erhalten. Die einzelnen Übungen siehst du wieder, sobald das Programm da ist, zum Beispiel nach erneutem PDF-Import.',
+    'detail.nothingThere': 'Zu diesem Wettkampf gibt es weder ein Programm noch ein Endergebnis.',
+    'editor.dropPanels': 'Bei einem anderen Kampfgericht steht schon etwas. Beim Speichern fällt es weg. Trotzdem umstellen?',
   },
 
   en: {
@@ -3077,6 +3080,9 @@ const dict = {
     'exercise.thirdName': '3rd category',
     'block.deleteRunTitle': 'Delete entry?',
     'trash.backFor30': 'You can bring it back for 30 days.',
+    'detail.programMissing': 'The program for this competition is missing. The final score is kept. You will see the individual exercises again once the program is back, for example after importing the PDF again.',
+    'detail.nothingThere': 'This competition has neither a program nor a final score.',
+    'editor.dropPanels': 'Another panel already has entries. They will be removed when you save. Switch anyway?',
     },
 
   fr: {
@@ -4581,6 +4587,9 @@ const dict = {
     'exercise.thirdName': '3e catégorie',
     'block.deleteRunTitle': 'Supprimer l’entrée ?',
     'trash.backFor30': 'Tu peux le récupérer pendant 30 jours.',
+    'detail.programMissing': 'Le programme de cette compétition manque. Le résultat final est conservé. Tu reverras les exercices dès que le programme sera là, par exemple après un nouvel import du PDF.',
+    'detail.nothingThere': 'Cette compétition n’a ni programme ni résultat final.',
+    'editor.dropPanels': 'Un autre jury a déjà des saisies. Elles seront supprimées à l’enregistrement. Changer quand même ?',
     },
 
   it: {
@@ -6085,6 +6094,9 @@ const dict = {
     'exercise.thirdName': '3ª categoria',
     'block.deleteRunTitle': 'Eliminare la voce?',
     'trash.backFor30': 'Puoi recuperarlo per 30 giorni.',
+    'detail.programMissing': 'Manca il programma di questa gara. Il punteggio finale resta. Rivedrai i singoli esercizi quando il programma sarà di nuovo presente, per esempio reimportando il PDF.',
+    'detail.nothingThere': 'Questa gara non ha né un programma né un punteggio finale.',
+    'editor.dropPanels': 'Un’altra giuria ha già dei dati. Salvando andranno persi. Cambiare comunque?',
     },
 
   es: {
@@ -7589,6 +7601,9 @@ const dict = {
     'exercise.thirdName': '3.ª categoría',
     'block.deleteRunTitle': '¿Eliminar la entrada?',
     'trash.backFor30': 'Puedes recuperarlo durante 30 días.',
+    'detail.programMissing': 'Falta el programa de esta competición. El resultado final se conserva. Volverás a ver los ejercicios cuando el programa esté de nuevo, por ejemplo al importar otra vez el PDF.',
+    'detail.nothingThere': 'Esta competición no tiene ni programa ni resultado final.',
+    'editor.dropPanels': 'Otro jurado ya tiene datos. Se perderán al guardar. ¿Cambiar de todos modos?',
     },
 
   cs: {
@@ -9054,6 +9069,9 @@ const dict = {
     'exercise.thirdName': '3. kategorie',
     'block.deleteRunTitle': 'Smazat záznam?',
     'trash.backFor30': 'Do 30 dnů ho můžeš vrátit zpět.',
+    'detail.programMissing': 'Program k tomuto závodu chybí. Konečný výsledek zůstává. Jednotlivé cviky uvidíš, až bude program zpět, například po novém importu PDF.',
+    'detail.nothingThere': 'Tento závod nemá program ani konečný výsledek.',
+    'editor.dropPanels': 'U jiného sboru rozhodčích už něco je. Při uložení se to smaže. Přesto změnit?',
   },
 
   hu: {
@@ -10519,6 +10537,9 @@ const dict = {
     'exercise.thirdName': '3. kategória',
     'block.deleteRunTitle': 'Törlöd a bejegyzést?',
     'trash.backFor30': '30 napig visszaállíthatod.',
+    'detail.programMissing': 'Hiányzik a versenyhez tartozó program. A végeredmény megmarad. Az egyes gyakorlatokat újra látod, ha megvan a program, például a PDF újbóli importálása után.',
+    'detail.nothingThere': 'Ehhez a versenyhez sem program, sem végeredmény nincs.',
+    'editor.dropPanels': 'Egy másik bírói panelnél már van adat. Mentéskor törlődik. Mégis átváltasz?',
   },
 
   ja: {
@@ -11984,6 +12005,9 @@ const dict = {
     'exercise.thirdName': '3つ目の区分',
     'block.deleteRunTitle': '記録を削除しますか？',
     'trash.backFor30': '30日以内なら元に戻せます。',
+    'detail.programMissing': 'この大会のプログラムがありません。最終得点は残っています。PDFを再度取り込むなどしてプログラムが戻ると、各演技が再び表示されます。',
+    'detail.nothingThere': 'この大会にはプログラムも最終得点もありません。',
+    'editor.dropPanels': '別の審判団にすでに入力があります。保存すると消えます。それでも切り替えますか？',
   }
 };
 

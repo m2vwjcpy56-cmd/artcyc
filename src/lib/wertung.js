@@ -117,6 +117,17 @@ export function schwStufen(e) {
   return rest === 0 ? teile : [pct];
 }
 
+/**
+ * Die Zeile mit einem geänderten Feld. Die Einzelwerte aus „Gesamt" gehören zur alten Summe und
+ * gehen mit ihr, wie am iPhone. Blieben sie stehen, zählte es dort weiter die alten Stufen.
+ */
+export function zeileMit(e, feld, wert) {
+  const neu = { ...e, [feld]: wert };
+  if (feld === 'schwPct') delete neu.schwHits;
+  if (feld === 'taktischePunkte') delete neu.taktHits;
+  return neu;
+}
+
 /** Das von Hand oder aus dem PDF eingetragene Endergebnis, sonst null. */
 export function eingetragenesErgebnis(c) {
   const e = c?.pdf_ref?.endergebnis;
@@ -131,10 +142,18 @@ export const nurEndergebnis = (c) => eingetragenesErgebnis(c) != null
   && !zahl(c.t1_schwierigkeit) && !zahl(c.t2_schwierigkeit)
   && ![c.table1, c.table2, c.table3, c.table4].some(tableHasContent);
 
-/** Endergebnis: Schnitt der Kampfgerichte, bei „Gesamt" anerkannt − Abzug ÷ Anzahl. */
+/**
+ * Es gibt keinen Bogen zu zeigen: nur das Endergebnis ist bekannt, oder auf keiner Tabelle steht
+ * eine Zeile. Ohne Zeilen hat niemand gewertet, auch nicht „sauber": bis 23.12.2026 galt so ein
+ * Wettkampf mit den vollen Punkten des Programms. Dieselbe Regel wie `hatZeilen` am iPhone.
+ */
+export const ohneBogen = (c) => nurEndergebnis(c)
+  || ![c.table1, c.table2, c.table3, c.table4].some(t => t?.length > 0);
+
+/** Endergebnis: Schnitt der Kampfgerichte, bei „Gesamt" anerkannt − Abzug ÷ Anzahl. null, wenn unbekannt. */
 export function compFinalScore(program, c) {
   program = program || programForCompetition(c, null);
-  if (!program || nurEndergebnis(c)) return eingetragenesErgebnis(c);
+  if (!program || ohneBogen(c)) return eingetragenesErgebnis(c);
   const n = kgZahl(c), b = zaehlendeBoegen(c);
   const r = b.map(x => calcTableResult(program, x.zeilen, x.pauschal));
   return r2(b[0].kg === null ? r[0].anerkannt - r[0].abzugGesamt / n : r.reduce((s, x) => s + x.ergebnis, 0) / n);
@@ -143,13 +162,13 @@ export function compFinalScore(program, c) {
 /** Abzug, wie er ins Endergebnis eingeht. null, wenn keiner erfasst ist. */
 export function compTotalDeduction(program, c) {
   program = program || programForCompetition(c, null);
-  if (!program || nurEndergebnis(c)) return null;
+  if (!program || ohneBogen(c)) return null;
   return r2(zaehlendeBoegen(c).reduce((s, x) => s + calcTableResult(program, x.zeilen, x.pauschal).abzugGesamt, 0) / kgZahl(c));
 }
 
 /** Abzug je Übung, über die Kampfgerichte gemittelt. Leer, wenn keiner erfasst ist. */
 export function compExerciseDeductions(program, c) {
-  if (!program || nurEndergebnis(c)) return [];
+  if (!program || ohneBogen(c)) return [];
   const n = kgZahl(c), b = zaehlendeBoegen(c);
   return (program.exercises || []).map((ex, i) => r2(b.reduce((s, x) => {
     const e = zeileZu(x, i);
@@ -217,7 +236,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
     return n;
   };
   const boegenMitProgramm = (competitions || []).map(comp => ({ comp, program: programForCompetition(comp, programMap) }))
-    .filter(x => x.program && x.program.exercises && !nurEndergebnis(x.comp));
+    .filter(x => x.program && x.program.exercises && !ohneBogen(x.comp));
 
   // Pass 1: Name→Nummer, damit nummernlose Einträge zur Nummern-Gruppe finden.
   const codeByName = new Map();
@@ -283,7 +302,7 @@ function* wertungenZu(exercise, programs, competitions) {
   const programMap = new Map((programs || []).map(p => [p.id, p]));
   for (const comp of (competitions || [])) {
     const program = programForCompetition(comp, programMap);
-    if (!program || !program.exercises || nurEndergebnis(comp)) continue;
+    if (!program || !program.exercises || ohneBogen(comp)) continue;
     const n = kgZahl(comp), boegen = zaehlendeBoegen(comp);
     for (const [i, ex] of program.exercises.entries()) {
       if (istUebung(exercise, ex)) yield [comp, ex, zeichenVon(boegen, n, ex, i)];

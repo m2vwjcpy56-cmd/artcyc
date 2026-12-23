@@ -18,7 +18,7 @@ import {
   CheckCircle2, Circle, Layers, Play, Square, Timer
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
-import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, nurEndergebnis, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
+import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
 import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -24505,6 +24505,9 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   // Zum Bogen gehören nur die Kampfgerichte, die gewählt sind, bei „Gesamt" einer. Was in den
   // übrigen noch steht, bleibt bis zum Sichern im Editor und geht dann nicht mit.
   const bogenZahl = abzugGesamt ? 1 : N;
+  // Weniger Bögen: steht auf einem, der wegfiele, schon etwas, vorher fragen.
+  const wenigerBoegen = (bleiben) => !allTables.slice(bleiben, bogenZahl).some(tableHasContent)
+    || window.confirm(t('editor.dropPanels'));
   // Dieselbe Rechnung wie in der Liste, damit die Zahl vor und nach dem Sichern gleich ist.
   const finalScore = (program && compFinalScore(program, {
     ...Object.fromEntries(allTables.map((tb, i) => ['table' + (i + 1), i < bogenZahl ? tb : []])),
@@ -24572,7 +24575,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   };
   const updateEntry = (tableNum, idx, key, val) => {
     const setter = tableSetters[tableNum - 1] || setTable1;
-    setter(prev => prev.map((e, i) => i === idx ? { ...e, [key]: val } : e));
+    setter(prev => prev.map((e, i) => i === idx ? zeileMit(e, key, val) : e));
   };
 
   // Gesamt-Modus: Schwierigkeit je Kampfgericht (Liste 10/50/100) → schwPct = Summe.
@@ -25424,7 +25427,10 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
               <div className="flex gap-1.5">
                 {[1, 2, 3, 4].map(n => (
                   <button key={n} type="button"
-                    onClick={() => { setKampfgerichte(n); if (activeTable > n) setActiveTable(1); if (n < 2) setAbzugGesamt(false); }}
+                    onClick={() => {
+                      if (!wenigerBoegen(n)) return;
+                      setKampfgerichte(n); if (activeTable > n) setActiveTable(1); if (n < 2) setAbzugGesamt(false);
+                    }}
                     className={'flex-1 py-2 rounded-xl text-sm font-semibold border tabular-nums ' +
                       (N === n ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200')}>
                     {n}
@@ -25440,7 +25446,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                     className={'flex-1 py-2 rounded-xl text-sm font-semibold border ' + (!abzugGesamt ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200')}>
                     {t('editor.perPanel')}
                   </button>
-                  <button type="button" onClick={() => setAbzugGesamt(true)}
+                  <button type="button" onClick={() => { if (wenigerBoegen(1)) setAbzugGesamt(true); }}
                     className={'flex-1 py-2 rounded-xl text-sm font-semibold border ' + (abzugGesamt ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200')}>
                     {t('editor.totalDeduction')}
                   </button>
@@ -28658,7 +28664,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
       const tp = exercisesFor(c).reduce((s, e) => s + Number(e.points || 0), 0);
       bloecke[ci].forEach(b => {
         // Kein eigener Bogen: Spalte leer statt „voller Punktzahl".
-        if (!b || nurEndergebnis(c)) {
+        if (!b || ohneBogen(c)) {
           [fAuf, fSchw, fAusf, fGes, fEnd].forEach(row => row.push('', '', '', '', '', '', '', '', ''));
           return;
         }
@@ -28673,7 +28679,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
     // Wie überall: Endergebnis nach KG-Anzahl und Modus (nicht fest Ø KG1+KG2).
     const fFinal = ['Endergebnis', '', ''];
     selected.forEach((c, ci) => {
-      fFinal.push((compFinalScore(progFor(c), c) || 0).toFixed(2), '', '', '', '', '', '', '', '');
+      fFinal.push(compFinalScore(progFor(c), c)?.toFixed(2) ?? '', '', '', '', '', '', '', '', '');
       bloecke[ci].slice(1).forEach(() => fFinal.push('', '', '', '', '', '', '', '', ''));
     });
     rows.push([], fAuf, fSchw, fAusf, fGes, fEnd, fFinal);
@@ -29000,7 +29006,7 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
   const results = boegen.map(b => calcTableResult(program, b.zeilen, b.pauschal));
   const final = compFinalScore(program, c);
   // Nur das Endergebnis ist bekannt: die Abzugsfelder bleiben leer statt „0,00".
-  const abzug = (v) => (nurEndergebnis(c) ? '' : num(v));
+  const abzug = (v) => (ohneBogen(c) ? '' : num(v));
   const rowCount = Math.max(30, exercises.length);
   const fullDate = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : (iso || ''); };
   const today = fullDate(heuteISO());
@@ -29225,6 +29231,8 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
   if (!competition) return null;
 
   const ref = competition.pdf_ref || null;
+  // Von Hand eingetragen steht nur das Endergebnis da, aus einem PDF kommt immer mehr mit.
+  const ausPdf = !!ref && Object.entries(ref).some(([k, v]) => v != null && /^(aufgestellt|kg\d_)/.test(k));
   const effProgram = programForCompetition(competition, new Map(programs.map(p => [p.id, p])));
 
   // Die Bögen, wie sie gewertet werden: bei „Gesamt" einer, sonst je Kampfgericht einer.
@@ -29234,8 +29242,8 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
   const kgRes = effProgram ? boegen.map(b => calcTableResult(effProgram, b.zeilen, b.pauschal)) : [];
   const t1 = kgRes[0] || null;
   const finalScore = compFinalScore(effProgram, competition);
-  // Nur das Endergebnis ist bekannt: dann gibt es keine Abzüge zu zeigen, auch keine Nullen.
-  const nurEnde = nurEndergebnis(competition);
+  // Nur das Endergebnis oder gar nichts eingetragen: dann gibt es keine Abzüge zu zeigen, auch keine Nullen.
+  const nurEnde = ohneBogen(competition);
   const sheetIdx = gesamt ? 0 : Math.min(activeTable, kgN) - 1;
   const entries = boegen[sheetIdx].zeilen;
   const result = (!nurEnde && kgRes[sheetIdx]) || null;
@@ -29359,7 +29367,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <StatCard icon={Trophy} label={t('detail.finalScore')} value={zahlText(finalScore)}
-                sub={t('detail.fromPdfImport')} color="orange" size="large" />
+                sub={ausPdf ? t('detail.fromPdfImport') : t('competition.scoreOnly')} color="orange" size="large" />
               {ref.kg1_ausgefahren != null && (
                 <StatCard icon={BarChart3} label={t('detail.kg1Score')} value={zahlText(ref.kg1_ausgefahren)}
                   sub={ref.kg1_gesamt != null ? 'Abzug -' + zahlText(ref.kg1_gesamt) : ''} color="sky" />
@@ -29369,14 +29377,10 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                   sub={ref.kg2_gesamt != null ? 'Abzug -' + zahlText(ref.kg2_gesamt) : ''} color="emerald" />
               )}
             </div>
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 text-sm">
-              ⚠️ Programm-Details zu diesem Wettkampf fehlen — dein <strong>{t('detail.scoreKept')}</strong> und wird oben angezeigt. Die Übungs-Einzelwerte erscheinen wieder, sobald das Programm vorhanden ist (z. B. PDF erneut importieren).
-            </div>
+            {ausPdf && <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 text-sm">⚠️ {t('detail.programMissing')}</div>}
           </div>
         ) : (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 text-sm">
-            ⚠️ Programm zu diesem Wettkampf nicht mehr vorhanden — und kein gesichertes Endergebnis hinterlegt. Detail-Werte können nicht angezeigt werden.
-          </div>
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 text-sm">⚠️ {t('detail.nothingThere')}</div>
         )
       )}
 
@@ -29401,7 +29405,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
                 // Stand vorher über der zweiten, nach Abzug sortierten Liste — die ist
                 // weg (dieselben Übungen doppelt), die Kennzahl bleibt.
                 const avg = compAvgDeductionPerExercise(effProgram, competition);
-                return avg != null ? <span className="text-[13px] text-slate-500 tabular-nums">Ø −{zahlText(avg)}/Übung</span> : null;
+                return avg > 0 ? <span className="text-[13px] text-slate-500 tabular-nums">Ø −{zahlText(avg)}/{t('log.exercise')}</span> : null;
               })()}
             </div>
             <div className="space-y-1.5">

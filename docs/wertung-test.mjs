@@ -1,5 +1,5 @@
 // node docs/wertung-test.mjs — Punkte und Abzüge eines Bogens, ohne Browser.
-import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, istUebung, schwStufen, nurEndergebnis } from '../src/lib/wertung.js';
+import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit } from '../src/lib/wertung.js';
 import { layoutMaute, fillMauteTemplateBytes } from '../src/lib/mauteExport.js';
 import { strFromU8, unzipSync } from 'fflate';
 import fs from 'node:fs';
@@ -36,6 +36,13 @@ t('mit Pauschale auch', ende(nur([leer, leer], { t2_schwierigkeit: 1 })), 7.5);
 t('weder Ergebnis noch Programm', [compFinalScore(null, bogen(2, [[], []])), nurEndergebnis(bogen(2, [[], []], { pdf_ref: { endergebnis: null } }))], [null, false]);
 t('Zeichen auf einem Bogen, der nicht zählt: trotzdem gerechnet', ende(nur([[], [], k(5)], { kampfgerichte: 3 })), 7.67);
 
+// 2b. Weder Bogen noch Endergebnis: nichts gewertet, nicht „volle Punktzahl"
+const ohne = (mehr) => bogen(2, [[], null], { pdf_ref: { program_snapshot: p.exercises }, ...mehr });
+t('ohne eine einzige Zeile gibt es kein Ergebnis', [ende(ohne()), ende(ohne({ pdf_ref: null, table1: undefined })), compTotalDeduction(p, ohne()), compExerciseDeductions(p, ohne()), compAvgDeductionPerExercise(p, ohne())], [null, null, null, [], null]);
+t('eine Pauschale allein ist auch kein Bogen', ende(ohne({ t1_schwierigkeit: 1 })), null);
+t('Zeilen auf irgendeinem Bogen reichen', [ohneBogen(ohne()), ohneBogen(ohne({ table3: leer })), ende(ohne({ table3: leer }))], [true, false, 8]);
+t('in Statistik und Rangliste zählt er nicht mit', [calcExerciseCompetitionStats({ uci_code: '1001a' }, [], [ohne()]).wettkaempfe, calcDeductionRanking([p], [{ ...bogen(1, [k(5)]), program_id: 'p1' }, { ...ohne(), program_id: 'p1' }], [], [])[0].competitions], [0, 1]);
+
 // 3. Abzug je Übung (Punkt 13)
 t('je Übung gemittelt, Randabzug nur in der Summe', [compExerciseDeductions(p, bogen(2, [k(1, 0, 2), k(1, 0, 2)])), compTotalDeduction(p, bogen(2, [k(1, 0, 2), k(1, 0, 2)]))], [[0.2, 0], 1.2]);
 t('abgewählte Zeile zählt nicht', compExerciseDeductions(p, bogen(1, [[{ cross: 5, included: false }, { cross: 1 }]])), [0, 0.2]);
@@ -51,6 +58,7 @@ t('drei KG gesamt: Summe durch drei', stat(bogen(3, [k(6)], { abzug_gesamt: true
 const g = stat(bogen(3, [[{ schwPct: 60, schwHits: [10, 50] }, {}]], { abzug_gesamt: true }));
 t('Schwierigkeit gesamt: 10 und 50 einzeln', [g.schwPctHist, g.schwPctNonZero, +g.schwPts.toFixed(2)], [{ 10: 1, 50: 1 }, 2, 1]);
 t('Stufen: Einzelwerte, Summe, veraltete Einzelwerte, krumm', [schwStufen({ schwPct: 100, schwHits: [50, 50] }), schwStufen({ schwPct: 20 }), schwStufen({ schwPct: 50, schwHits: [10, 10] }), schwStufen({ schwPct: 25 }), schwStufen(null)], [[50, 50], [10, 10], [50], [25], []]);
+t('neue Prozentzahl: die Einzelwerte von „Gesamt" gehen mit', [zeileMit({ cross: 1, schwPct: 60, schwHits: [10, 50], taktHits: [6] }, 'schwPct', 50), zeileMit({ taktischePunkte: 6, taktHits: [6, 6] }, 'taktischePunkte', 0), zeileMit({ schwPct: 60, schwHits: [10, 50] }, 'cross', 1)], [{ cross: 1, schwPct: 50, taktHits: [6] }, { taktischePunkte: 0 }, { schwPct: 60, schwHits: [10, 50], cross: 1 }]);
 t('nur Endergebnis: die Übung wurde nicht gewertet', [stat({ ...nur([leer, leer]), pdf_ref: { endergebnis: 7, program_snapshot: p.exercises } }).wettkaempfe, exerciseCompRows(u, [p], [{ ...nur([leer, leer]), program_id: 'p1' }]).length], [0, 0]);
 t('Zeile „Pro Wettkampf": Zeichen, je KG, höchste Stufe', exerciseCompRows(u, [p], [bogen(2, [[{ cross: 1, schwPct: 10 }], [{ cross: 3 }]], { program_id: 'p1' })]).map(z => [z.sumCross, z.avg.cross, z.maxSchwPct, z.avg.schwPts]), [[4, 2, 10, 0.25]]);
 t('Nummer nur, wenn beide eine haben', [istUebung({ name: 'x', uci_code: '1a' }, { name: 'x', code: '2a' }), istUebung({ name: 'Steiger  rw. frh' }, { name: 'steiger rw. frh.', code: '1a', points: 9 }), istUebung({ name: 'Kopfstand.', uci_code: '1a' }, { name: 'kopfstand' }), istUebung({ name: '' }, { name: '' })], [false, true, true, false]);
