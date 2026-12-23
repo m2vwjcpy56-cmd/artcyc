@@ -119,7 +119,7 @@ export function erledigt(offen, gesendet) {
     if (id in (gesendet.plaene || {})) basis[id] = gesendet.plaene[id];
     else if (id in (offen.basis || {})) basis[id] = offen.basis[id];
   }
-  return { plaene, basis, felder: ohne(offen.felder, gesendet.felder) };
+  return { plaene, felder: ohne(offen.felder, gesendet.felder), ...(Object.keys(basis).length ? { basis } : {}) };
 }
 
 /**

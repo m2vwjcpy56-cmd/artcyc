@@ -6162,7 +6162,7 @@ export default function App() {
         // Eine abgelaufene Anmeldung sähe aus wie eine Ablehnung der Zeile.
         const { data: s } = await supabase.auth.getSession();
         if (s?.session?.user?.id !== uid) return { error: { message: 'nicht angemeldet' } };
-        const { error } = await schreibeZeilen(paket[0].entity, paket[0].action, paket.map(o => o.row), uid);
+        const { error } = await schreibeZeilen(paket[0].entity, paket[0].action, paket.map(o => o.row), uid, paket[0].basis);
         if (!error) { gesendet.current.push(...paket); dran.add(paket[0].entity); }
         return { error };
       })())).error,
@@ -6781,21 +6781,14 @@ export default function App() {
         return unterschied(db.filter(x => !andere.has(x.id)).map(blob), neu.filter(x => x && !andere.has(x.id)),
           entity, mitSportler(zeile), { info: wer, ohne });
       };
-      const wartend = new Map(readOutbox().map(o => [schluessel(o), o]));
       const programme = dbPrograms.filter(programInView).map(dbProgramToBlob);
       const ops = [
         ...(next.exercises ? unterschied(uebungenInSicht, next.exercises, 'exercise', normalizeExercise, { info: wer }) : [])
           // Fremde Übungen löschen wir nie.
           .filter(o => o.action !== 'delete' || !uebungenInSicht.some(e => e.id === o.row.id && e.owner_id && e.owner_id !== meinKonto)),
         ...(next.programs ? unterschied(programme, next.programs, 'program', normalizeProgram, { info: wer }) : [])
-          .map(o => {
-            // Zwei Block-Änderungen kurz nacheinander: die zweite kennt die erste
-            // noch nicht. Nur die eigenen Blöcke in den wartenden Stand einsetzen.
-            const schon = wartend.get(schluessel(o))?.row?.blocks;
-            const vorher = programme.find(p => p.id === o.row.id)?.blocks;
-            if (o.action !== 'update' || !o.row.blocks || !schon || JSON.stringify(schon) === JSON.stringify(vorher)) return o;
-            return { ...o, row: { ...o.row, blocks: einarbeiten(schon, aenderungen(vorher, o.row.blocks)) } };
-          }),
+          .map(o => (o.action === 'update' && o.row.blocks
+            ? { ...o, basis: programme.find(p => p.id === o.row.id).blocks } : o)),
         ...jeSportler(dbSessions, dbSessionToBlob, next.sessions, 'session', sessionBlobToRow, ['athlete_id', 'exercise_name', 'block_run_id']),
         ...jeSportler(dbCompetitions, dbCompetitionToBlob, next.competitions, 'competition', normalizeCompetition),
       ];
@@ -22553,6 +22546,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   // Übungen erst beim Sichern geschrieben — sonst stünden am Server schon
   // Blöcke, deren Übungen der Benutzer gerade noch verschiebt.
   const [blocks, setBlocks] = useState((program && program.blocks) || []);
+  const [bloeckeAnfangs] = useState(blocks);
   const [blockEdit, setBlockEdit] = useState(null);
   // Ein Programm gehoert zu EINEM Sportler — ohne Zuordnung sahen alle Sportler
   // eines Besitzers dieselben Programme (Paritaet zur nativen App).
@@ -22656,8 +22650,10 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
       athlete_id: athleteId,
       exercises,
       // Eine Kopie bekommt eigene Block-Kennungen: sonst fände sie die
-      // Durchläufe des Originals als ihre eigenen.
-      blocks: asCopy ? blocks.map(b => ({ ...b, id: blockId() })) : blocks,
+      // Durchläufe des Originals als ihre eigenen. Sonst bleibt, was am iPhone
+      // dazukam, während der Editor offen war.
+      blocks: asCopy ? blocks.map(b => ({ ...b, id: blockId() }))
+        : planAbgleich(blocks, (program && program.blocks) || [], bloeckeAnfangs),
       created: asCopy ? new Date().toISOString() : ((program && program.created) || new Date().toISOString())
     });
   };

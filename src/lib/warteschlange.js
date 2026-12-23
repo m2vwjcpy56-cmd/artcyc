@@ -13,8 +13,11 @@
 //
 // action: 'upsert' = ganze Zeile (neu angelegt; ältere Fassungen auch beim Ändern),
 //         'update' = nur die geänderten Felder, 'delete' = löschen.
+// basis: nur bei geänderten Blöcken eines Programms — die Blöcke, wie sie vorher waren.
 // abgelehnt: { code, message } — der Server nimmt die Zeile nicht an.
 // info: { date, name, athlete_id } — nur für die Anzeige.
+
+import { planAbgleich } from './plaene.js';
 
 export const schluessel = (op) => op.entity + ':' + (op.row && op.row.id);
 
@@ -22,13 +25,24 @@ export const schluessel = (op) => op.entity + ':' + (op.row && op.row.id);
 const RANG = { exercise: 0, program: 1, session: 2, competition: 3 };
 const rang = (op) => RANG[op.entity] ?? 9;
 
+/** Eine Änderung auf eine Zeile legen. Blöcke je Kennung: als ganze Liste nähmen sie
+ *  weg, was das iPhone inzwischen angelegt hat. */
+export const aufsetzen = (da, { row, basis }) => ({ ...da, ...row,
+  ...(basis && da?.blocks ? { blocks: planAbgleich(row.blocks, da.blocks, basis) } : {}) });
+
+// Zwei Block-Änderungen nacheinander: es gilt die erste Grundlage. Was die zweite
+// zurücknimmt, kommt aber dazu — es könnte schon am Server stehen und nur die Antwort
+// verloren sein.
+const ersteBasis = (wartet, op) => (!wartet.row.blocks ? op.basis
+  : wartet.basis && op.basis ? planAbgleich(op.basis, wartet.basis, op.row.blocks) : wartet.basis);
+
 /** Neue Vorgänge anhängen. Je Zeile zählt nur der letzte Stand. */
 export function einreihen(liste, neue) {
   const m = new Map(liste.map(o => [schluessel(o), o]));
   for (const op of neue) {
     const wartet = m.get(schluessel(op));
     m.set(schluessel(op), op.action === 'update' && wartet && wartet.action !== 'delete'
-      ? { ...op, action: wartet.action, row: { ...wartet.row, ...op.row } } : op);
+      ? { ...op, action: wartet.action, row: aufsetzen(wartet.row, op), basis: ersteBasis(wartet, op) } : op);
   }
   return [...m.values()].sort((a, b) => rang(a) - rang(b));
 }
@@ -78,9 +92,9 @@ export function unterschied(alt, neu, entity, zeile, { ohne = [], info = () => u
  *  und abgelaufene Anmeldung gehen von selbst vorbei. */
 export const istAblehnung = (f) => !!(f && f.code) && !/^(08|40|53|57|58|XX|PGRST0|PGRST3)/.test(String(f.code));
 
-// Was zusammen in eine Anfrage darf: gleiche Art und gleiche Felder.
+// Was zusammen in eine Anfrage darf: gleiche Art und gleiche Felder. Blöcke einzeln.
 const art = (o) => o.entity + ':' + o.action + ':' + (o.action === 'upsert' ? Object.keys(o.row).sort().join()
-  : o.action === 'update' ? JSON.stringify({ ...o.row, id: 0 }) : '');
+  : o.action === 'update' ? JSON.stringify(o.basis ? o.row : { ...o.row, id: 0 }) : '');
 const PAKET = 100;
 const PAKET_ZEICHEN = 60000;   // mehr geht bei einem Balken Empfang nicht durch
 
@@ -156,7 +170,7 @@ export function einblenden(liste, ops, entity) {
     if (o.entity !== entity || !o.row) continue;
     const da = m.get(o.row.id);
     if (o.action === 'delete') m.delete(o.row.id);
-    else if (da || o.action !== 'update') m.set(o.row.id, { ...da, ...o.row });
+    else if (da || o.action !== 'update') m.set(o.row.id, aufsetzen(da, o));
   }
   return [...m.values()];
 }

@@ -1,5 +1,5 @@
 // node docs/warteschlange-test.mjs — nachsenden ohne Verlust, ohne Browser.
-import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, schluessel,
+import { abarbeiten, allein, aufsetzen, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, schluessel,
   schreibeUm, schreibSpeicher, unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 console.warn = () => {};
@@ -79,6 +79,28 @@ t('das einzige löschen geht', unterschied([vor[0]], [], 'session', zeile)[0].ac
 t('alles ersetzen löscht das Alte', unterschied(vor, [{ id: U3 }], 'session', zeile).filter(o => o.action === 'delete').length === 2);
 t('nicht verglichene Felder', unterschied(vor, [{ ...vor[0], name: 'Z' }, vor[1]], 'session', zeile, { ohne: ['name'] }).length === 0);
 t('leeres Feld wird geleert, nicht vergessen', unterschied(vor, [{ ...vor[0], punkte: undefined }, vor[1]], 'session', zeile)[0].row.punkte === null);
+
+// Blöcke eines Programms: je Kennung auf den Serverstand, siehe planAbgleich.
+const bl = (id, name = id) => ({ id, name, idx: [0, 1] });
+const block = (vorher, nachher) => ({ entity: 'program', action: 'update', row: { id: 'p', blocks: nachher }, basis: vorher });
+const namen = (dort, q) => aufsetzen({ blocks: dort }, q).blocks.map(b => b.name).join();
+const neuer = block([bl('a')], [bl('a'), bl('web')]);
+t('Blöcke: beide legen einen an', namen([bl('a'), bl('iphone')], neuer) === 'a,iphone,web');
+t('Blöcke: umbenannt hier, dort dazu und gelöscht', namen([bl('a'), bl('iphone')], block([bl('a'), bl('b')], [bl('a', 'A2'), bl('b')])) === 'A2,iphone');
+t('Blöcke: gelöscht hier trifft nur den einen', namen([bl('a'), bl('b'), bl('iphone')], block([bl('a'), bl('b')], [bl('a')])) === 'a,iphone');
+t('Blöcke: ohne Grundlage (ältere Fassung) wie bisher', namen([bl('a'), bl('iphone')], { ...neuer, basis: undefined }) === 'a,web');
+const zwei = einreihen([neuer], [block([bl('a'), bl('web')], [bl('a'), bl('web'), bl('web2')])])[0];
+t('Blöcke: zwei Änderungen nacheinander', namen([bl('a'), bl('iphone')], zwei) === 'a,iphone,web,web2');
+const doch = einreihen([neuer], [block([bl('a'), bl('web')], [bl('a')])])[0];
+t('Blöcke: zurückgenommen, obwohl die Antwort verloren ging', namen([bl('a'), bl('web'), bl('iphone')], doch) === 'a,iphone' && namen([bl('a')], doch) === 'a');
+const ganz = einreihen([neuer], [{ entity: 'program', action: 'update', row: { id: 'p', name: 'Kür 2' } }])[0];
+t('Blöcke: Name dazu, Grundlage bleibt', ganz.row.name === 'Kür 2' && namen([bl('a'), bl('iphone')], ganz) === 'a,iphone,web');
+t('Blöcke: neues Programm bleibt ein ganzer Vorgang', JSON.stringify(einreihen([{ entity: 'program', action: 'upsert', row: { id: 'p', name: 'K', blocks: [bl('a')] } }], [neuer])[0])
+  === JSON.stringify({ entity: 'program', action: 'upsert', row: { id: 'p', name: 'K', blocks: [bl('a'), bl('web')] } }));
+t('Blöcke: die Liste zeigt beide', einblenden([{ id: 'p', blocks: [bl('a'), bl('iphone')] }], [neuer], 'program')[0].blocks.length === 3);
+liste = [neuer, { ...neuer, row: { ...neuer.row, id: 'p2' } }]; pakete = [];
+await abarbeiten({ lies, schreib, sende: async p => { pakete.push(p.length); } });
+t('Blöcke: jedes Programm einzeln', pakete.join() === '1,1' && !liste.length);
 
 const um = schreibeUm([{ entity: 'session', action: 'upsert', row: { id: 'a', athlete_id: 'alt' }, abgelehnt: NEIN }, op('b'),
   { entity: 'session', action: 'delete', row: { id: 'c' }, info: { athlete_id: 'alt' } }], 'alt', 'neu');
