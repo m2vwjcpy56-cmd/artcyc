@@ -4551,25 +4551,18 @@ function toolLabelKey(toolName) {
   }
 }
 
-// Blob-Feld-Namen (camelCase) auf DB-Feld-Namen (snake_case) mappen
-// — wichtig wenn migrated_to_tables aktiv ist und wir per Supabase-API
-// schreiben. Reduziert auf die Felder die der KI-Coach setzen kann.
-function blobFieldsToDb(fields) {
-  const out = {};
-  if (fields.withRope !== undefined) out.with_rope = fields.withRope;
-  if (fields.notes    !== undefined) out.notes    = fields.notes;
-  if (fields.date     !== undefined) out.date     = fields.date;
-  if (fields.entries  !== undefined) out.entries  = fields.entries;
-  return out;
-}
+// Nur diese Felder eines Trainings darf der KI-Coach setzen — nie die Kennung,
+// den Sportler oder die Übung.
+const chatFelder = (fields) => Object.fromEntries(['withRope', 'notes', 'date', 'entries']
+  .filter(k => (fields || {})[k] !== undefined).map(k => [k, fields[k]]));
 
-// Aktion vom AI auf den App-State anwenden.
-// ASYNC, weil DB-Pfad bei migrated_to_tables aktive Supabase-Aufrufe nötig.
-// onRefresh-Callbacks werden danach gerufen damit die UI frische Daten zieht.
-async function applyChatAction(action, data, setData, refreshers, athleteId = null) {
+// Aktion vom AI auf den App-State anwenden. Trainings und Übungen gehen den
+// normalen Weg über setData: `data` enthält nur den gewählten Sportler. Bis
+// 23.12.2026 änderte „alle Trainings dieser Übung“ direkt in der Datenbank die
+// Trainings ALLER Sportler, auf die jemand Zugriff hat.
+async function applyChatAction(action, data, setData, athleteId = null) {
   if (!action || !action.tool) return 'Keine Aktion.';
   const p = action.params || {};
-  const useDb = !!data.migrated_to_tables;
 
   // Ziel setzen. Ein Ziel hängt IMMER an einem Sportler — ohne den geht es
   // nicht, und raten wäre hier besonders schlecht (das Ziel landete beim
@@ -4630,24 +4623,12 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
 
   if (action.tool === 'propose_create_session') {
     const ex = (data.exercises || []).find(e => e.id === p.exerciseId);
+    if (!athleteId) return '⚠ Kein Sportler ausgewählt — ein Training hängt an einem Sportler.';
+    if (!ex) return '⚠ Übung nicht gefunden (ID: ' + (p.exerciseId || '—') + ')';
     const entries = Array.isArray(p.entries) ? p.entries : [];
     const withRope = (ex && ex.has_rope_variant) ? (typeof p.withRope === 'boolean' ? p.withRope : null) : null;
     const succ = entries.filter(x => x === 'success').length;
     const ropeTag = withRope === true ? ' · mit Seil' : withRope === false ? ' · ohne Seil' : '';
-    if (useDb) {
-      const { error } = await insertSession({
-        athlete_id: null,
-        exercise_id: p.exerciseId,
-        date: p.date || heuteISO(),
-        entries,
-        notes: p.notes || '',
-        exercise_name: ex ? ex.name : '',
-        with_rope: withRope,
-      });
-      if (error) return '⚠ DB-Fehler: ' + error.message;
-      if (refreshers && refreshers.sessions) await refreshers.sessions();
-      return '✓ Session angelegt: ' + (ex ? ex.name : 'Übung') + ' · ' + entries.length + ' Versuche (' + succ + ' geklappt)' + ropeTag;
-    }
     const newSession = {
       id: uid(),
       date: p.date || heuteISO(),
@@ -4656,22 +4637,19 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
       entries,
       notes: p.notes || null,
       withRope,
-      athleteId: null,
+      athleteId,
     };
     setData({ ...data, sessions: [...(data.sessions || []), newSession] });
     return '✓ Session angelegt: ' + (ex ? ex.name : 'Übung') + ' · ' + entries.length + ' Versuche (' + succ + ' geklappt)' + ropeTag;
   }
+  if (data._isReadOnly && ['propose_update_session', 'propose_bulk_update_sessions', 'propose_delete_session'].includes(action.tool)) {
+    return '⚠ Die Trainings dieses Sportlers kannst du nur ansehen.';
+  }
   if (action.tool === 'propose_update_session') {
-    const fields = p.fields || {};
-    const fieldList = Object.keys(fields).filter(k => fields[k] !== undefined).join(', ');
+    const fields = chatFelder(p.fields);
+    const fieldList = Object.keys(fields).join(', ');
     if (!fieldList) {
       return '⚠ KI-Coach hat keine Feld-Änderungen angegeben — bitte konkreter fragen (z. B. „setze withRope auf true").';
-    }
-    if (useDb) {
-      const { error } = await updateSession(p.sessionId, blobFieldsToDb(fields));
-      if (error) return '⚠ DB-Fehler: ' + error.message;
-      if (refreshers && refreshers.sessions) await refreshers.sessions();
-      return '✓ Session aktualisiert (' + fieldList + ')';
     }
     let updated = 0;
     const next = (data.sessions || []).map(s => {
@@ -4685,21 +4663,10 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
   }
   if (action.tool === 'propose_bulk_update_sessions') {
     const filter = p.filter || {};
-    const fields = p.fields || {};
-    const fieldList = Object.keys(fields).filter(k => fields[k] !== undefined).join(', ');
+    const fields = chatFelder(p.fields);
+    const fieldList = Object.keys(fields).join(', ');
     if (!fieldList) {
       return '⚠ KI-Coach hat keine Feld-Änderungen angegeben.';
-    }
-    if (useDb) {
-      const dbFilter = {};
-      if (filter.exerciseId) dbFilter.exercise_id = filter.exerciseId;
-      if (typeof filter.withRopeIs === 'boolean') dbFilter.with_rope_is = filter.withRopeIs;
-      const { error, count } = await bulkUpdateSessions(dbFilter, blobFieldsToDb(fields));
-      if (error) return '⚠ DB-Fehler: ' + error.message;
-      if (refreshers && refreshers.sessions) await refreshers.sessions();
-      return count > 0
-        ? '✓ ' + count + ' Sessions aktualisiert (' + fieldList + ')'
-        : '⚠ Keine passenden Sessions gefunden';
     }
     let updated = 0;
     const next = (data.sessions || []).map(s => {
@@ -4714,12 +4681,6 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
       : '⚠ Keine passenden Sessions gefunden';
   }
   if (action.tool === 'propose_delete_session') {
-    if (useDb) {
-      const { error } = await deleteSession(p.sessionId);
-      if (error) return '⚠ DB-Fehler: ' + error.message;
-      if (refreshers && refreshers.sessions) await refreshers.sessions();
-      return '✓ Session gelöscht';
-    }
     const before = (data.sessions || []).length;
     const next = (data.sessions || []).filter(s => s.id !== p.sessionId);
     setData({ ...data, sessions: next });
@@ -4737,12 +4698,6 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
       target_rate: typeof p.target_rate === 'number' ? p.target_rate : null,
       has_rope_variant: !!p.has_rope_variant,
     };
-    if (useDb) {
-      const { error } = await upsertExercise(newEx);
-      if (error) return '⚠ DB-Fehler: ' + error.message;
-      if (refreshers && refreshers.exercises) await refreshers.exercises();
-      return '✓ Übung „' + newEx.name + '" angelegt';
-    }
     setData({ ...data, exercises: [...(data.exercises || []), { ...newEx, id: uid() }] });
     return '✓ Übung „' + newEx.name + '" angelegt';
   }
@@ -4752,18 +4707,9 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
     if (!fieldList) {
       return '⚠ KI-Coach hat keine Feld-Änderungen angegeben — bitte konkreter fragen.';
     }
-    if (useDb) {
-      // Bestehende Übung holen, fields drüber-mergen, upserten
-      const existing = (data.exercises || []).find(e => e.id === p.exerciseId);
-      if (!existing) return '⚠ Übung nicht gefunden (ID: ' + (p.exerciseId || '—') + ')';
-      const { error } = await upsertExercise({ ...existing, ...fields, id: p.exerciseId });
-      if (error) return '⚠ DB-Fehler: ' + error.message;
-      if (refreshers && refreshers.exercises) await refreshers.exercises();
-      return '✓ Übung aktualisiert (' + fieldList + ')';
-    }
     let updated = 0;
     const next = (data.exercises || []).map(e => {
-      if (e.id === p.exerciseId) { updated++; return { ...e, ...fields }; }
+      if (e.id === p.exerciseId) { updated++; return { ...e, ...fields, id: e.id }; }
       return e;
     });
     setData({ ...data, exercises: next });
@@ -4774,7 +4720,7 @@ async function applyChatAction(action, data, setData, refreshers, athleteId = nu
   return '⚠ Aktion „' + action.tool + '" nicht erkannt';
 }
 
-function FloatingChat({ data, setData, profile, refreshers, open, onClose, athleteId, athleteName, athleteDiscipline }) {
+function FloatingChat({ data, setData, profile, open, onClose, athleteId, athleteName, athleteDiscipline }) {
   const { t, lang } = useI18n();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -4876,7 +4822,7 @@ function FloatingChat({ data, setData, profile, refreshers, open, onClose, athle
         action: result.action || null,
       };
       setMessages([...next, assistantMsg]);
-      if (result.action) setPendingAction({ action: result.action, msgIdx: next.length });
+      if (result.action) setPendingAction({ action: result.action, msgIdx: next.length, athleteId });
     } catch (e) {
       // Bei Stream-Abbruch: schon empfangenen Text als Assistant-Message
       // speichern (mit Hinweis), damit der User die Teil-Antwort behält.
@@ -4907,7 +4853,9 @@ function FloatingChat({ data, setData, profile, refreshers, open, onClose, athle
     const action = pendingAction.action;
     setPendingAction(null);
     setMessages(m => [...m, { role: 'system', content: '⏳ Wird ausgeführt…' }]);
-    const result = await applyChatAction(action, data, setData, refreshers, athleteId);
+    const result = pendingAction.athleteId === athleteId
+      ? await applyChatAction(action, data, setData, athleteId)
+      : '⚠ Der Sportler wurde gewechselt — frag bitte noch einmal.';
     // Letzte Status-Message durch das echte Ergebnis ersetzen
     setMessages(m => [...m.slice(0, -1), { role: 'system', content: result }]);
     // Ziel/Rückmeldung frisch nachladen, damit die nächste Frage den neuen
@@ -7511,13 +7459,7 @@ export default function App() {
         onClose={() => setChatOpen(false)}
         athleteId={selectedAthleteId || myAthleteId || null}
         athleteName={selectedAthlete?.name || profile?.display_name || null}
-        athleteDiscipline={selectedAthlete?.discipline || null}
-        refreshers={{
-          sessions:    refreshSessions,
-          exercises:   refreshExercises,
-          competitions: refreshCompetitions,
-          programs:    refreshPrograms,
-        }} />
+        athleteDiscipline={selectedAthlete?.discipline || null} />
 
       {/* Globales Feedback-Modal — kann aus Dashboard, Settings o.\xa0a. geöffnet werden */}
       {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
@@ -17816,12 +17758,14 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
   const STATUS = { success: '#34C759', hit: '#FF9F0A', danger: '#FF453A' };
 
   // Übungs-Einstellungen direkt in der Detailansicht ändern. `setData` stößt den
-  // Abgleich mit der Datenbank an (syncListToDb) — hier wird nichts extra gespeichert.
+  // Abgleich mit der Datenbank an (save) — hier wird nichts extra gespeichert.
   const setzbar = !data._isReadOnly && !!setData;
   const [katOffen, setKatOffen] = useState(false);
   // Immer den Stand aus `data` lesen: die Eltern-Komponente reicht `exercise` als
   // Kopie herein und zieht sie nach einer Änderung nicht zwingend nach.
   const exAkt = (data.exercises || []).find(e => e.id === exercise.id) || exercise;
+  // Text und Zahl erst beim Verlassen des Felds: je Tastendruck gesichert, ginge
+  // jeder Buchstabe einzeln hinaus.
   const setzeFeld = (feld, wert) => {
     if (!setzbar) return;
     setData({
@@ -18093,8 +18037,8 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                 </select>}>{t('exercise.statusMode')}</IOSListRow>
               {exAkt.category_mode === 3 && (
                 <IOSListRow trailing={
-                  <input type="text" value={exAkt.third_label || ''}
-                    onChange={e => setzeFeld('third_label', e.target.value)}
+                  <input type="text" key={exAkt.third_label || ''} defaultValue={exAkt.third_label || ''}
+                    onBlur={e => { if (e.target.value !== (exAkt.third_label || '')) setzeFeld('third_label', e.target.value); }}
                     placeholder={t('exercise.thirdDefault')}
                     className="bg-transparent text-[15px] text-[#8E8E93] text-right outline-none w-36" />}>
                   {t('exercise.thirdName')}</IOSListRow>
@@ -18116,8 +18060,12 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                   onChange={e => setzeFeld('has_rope_variant', e.target.checked)}
                   className="w-[51px] h-[31px] accent-[#34C759]" />}>{t('exercise.ropeVariant')}</IOSListRow>
               <IOSListRow trailing={
-                <input type="number" min="1" max="50" value={exAkt.default_series ?? 10}
-                  onChange={e => setzeFeld('default_series', Math.min(50, Math.max(1, Number(e.target.value) || 1)))}
+                <input type="number" min="1" max="50" key={exAkt.default_series ?? 10} defaultValue={exAkt.default_series ?? 10}
+                  onBlur={e => {
+                    const n = Math.min(50, Math.max(1, Number(e.target.value) || 1));
+                    e.target.value = n;
+                    if (n !== (exAkt.default_series ?? 10)) setzeFeld('default_series', n);
+                  }}
                   className="bg-transparent text-[15px] text-[#8E8E93] text-right outline-none w-16 tabular-nums" />}>
                 {t('exercise.defaultSeries')}</IOSListRow>
             </>) : (<>
