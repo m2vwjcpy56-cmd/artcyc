@@ -16451,6 +16451,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // Eigene Sportlerprofile — beim Beitritt per Code steht zur Wahl, unter
   // welchem man in der Gruppe erscheint.
   const [meineProfile, setMeineProfile] = useState(null);   // null = noch nicht geladen
+  const [profilFehler, setProfilFehler] = useState(false);
   const [profilWahl, setProfilWahl] = useState('');
   // Der Beitritts-Code der geöffneten Gruppe. Kommt einzeln, weil die Spalte
   // seit 11.12.2026 nicht mehr in der Gruppenzeile steht.
@@ -16510,6 +16511,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
 
   const ladeProfile = useCallback(async () => {
     const p = await fetchMyAthleteProfiles();
+    setProfilFehler(!p);
     if (!p) return;
     setMeineProfile(p);
     // Nur bei genau einem Profil vorbelegen — bei mehreren (eigener Eintrag,
@@ -17645,7 +17647,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             {/* Unter welchem Profil man erscheint — nur zu fragen, wenn es
                 wirklich etwas zu wählen gibt. Bei genau einem Profil wäre die
                 Zeile eine Pflichtentscheidung ohne Alternative. */}
-            {!meineProfile && <LadeHinweis onNochmal={ladeProfile} />}
+            {!meineProfile && (profilFehler ? <LadeHinweis onNochmal={ladeProfile} /> : <LadeKarte />)}
             {meineProfile?.length > 1 && (
               <div>
                 <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium mb-1.5">
