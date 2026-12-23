@@ -21,6 +21,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
+import { abarbeiten, allein, einblenden, einreihen, mitZeitgrenze, schluessel } from './lib/warteschlange.js';
 import { supabase, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, fetchCloudSnapshot, pushCloudSnapshot, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, insertSession, updateSession, deleteSession, bulkInsertSessions, upsertSessions, deleteSessionsByExercise, bulkUpdateSessions, fetchCompetitions, upsertCompetition, deleteCompetition, fetchPrograms, upsertProgram, deleteProgram, fetchExercises, upsertExercise, deleteExercise, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
 import { useI18n, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
@@ -6031,11 +6032,17 @@ export default function App() {
   // Nicht-destruktiv: liefert der Fetch null (Netz-/RLS-Fehler), bleibt der
   // vorhandene Stand erhalten — sonst leert ein fehlgeschlagenes Nachladen
   // (v. a. offline) die ganze Liste (Offline-View-Wipe-Bug, Phase 2).
+  // Warteschlange (siehe „Offline-Outbox" weiter unten). Steht hier oben, weil jedes
+  // Neuladen Wartendes wieder einblenden muss.
+  const outboxKey = session ? 'artcyc:outbox:v2:' + session.user.id : null;
+  const readOutbox = useCallback(() => {
+    try { return outboxKey ? JSON.parse(localStorage.getItem(outboxKey) || '[]') : []; } catch { return []; }
+  }, [outboxKey]);
   const refreshSessions = useCallback(async () => {
     if (!session) { setDbSessions([]); return; }
     const list = await fetchSessions();
-    if (list != null) setDbSessions(list);
-  }, [session]);
+    if (list != null) setDbSessions(einblenden(list, readOutbox(), 'session'));
+  }, [session, readOutbox]);
   const refreshBlockRuns = useCallback(async () => {
     if (!session) { setDbBlockRuns([]); return; }
     const list = await fetchBlockRuns();
@@ -6055,17 +6062,17 @@ export default function App() {
   const refreshCompetitions = useCallback(async () => {
     if (!session) { setDbCompetitions([]); return; }
     const list = await fetchCompetitions();
-    if (list != null) setDbCompetitions(list);
-  }, [session]);
+    if (list != null) setDbCompetitions(einblenden(list, readOutbox(), 'competition'));
+  }, [session, readOutbox]);
   const [uebungenDa, setUebungenDa] = useState(false);
   const [programmeDa, setProgrammeDa] = useState(false);
   const refreshPrograms = useCallback(async () => {
     if (!session) { setDbPrograms([]); setProgrammeDa(false); return; }
     try {
       const list = await fetchPrograms();
-      if (list != null) setDbPrograms(list);
+      if (list != null) setDbPrograms(einblenden(list, readOutbox(), 'program'));
     } finally { setProgrammeDa(true); }
-  }, [session]);
+  }, [session, readOutbox]);
   const refreshExercises = useCallback(async () => {
     if (!session) { setDbExercises([]); setUebungenDa(false); return; }
     try {
@@ -6136,23 +6143,17 @@ export default function App() {
   //    eine Client-id; geflusht wird per Upsert (onConflict:id) → idempotent, keine
   //    Dubletten bei Retry. Entitäten: session, competition, program. Greift NUR
   //    offline; der Online-Pfad in save() bleibt unverändert.
-  const outboxKey = session ? 'artcyc:outbox:v2:' + session.user.id : null;
   const legacySessionsKey = session ? 'artcyc:outbox:sessions:' + session.user.id : null;
   const [outboxCount, setOutboxCount] = useState(0);
-  const readOutbox = useCallback(() => {
-    try { return outboxKey ? JSON.parse(localStorage.getItem(outboxKey) || '[]') : []; } catch { return []; }
-  }, [outboxKey]);
+  const outboxKeyJetzt = useRef(outboxKey);
+  useEffect(() => { outboxKeyJetzt.current = outboxKey; }, [outboxKey]);
   const writeOutbox = useCallback((ops) => {
     try { if (outboxKey) localStorage.setItem(outboxKey, JSON.stringify(ops)); } catch { /* egal */ }
     setOutboxCount(ops.length);
   }, [outboxKey]);
   const enqueueOps = useCallback((newOps) => {
     if (!newOps || !newOps.length) return;
-    const cur = readOutbox();
-    // Dedupe pro (entity + row-id): letzte Änderung gewinnt (LWW).
-    const map = new Map(cur.map(o => [o.entity + ':' + (o.row && o.row.id), o]));
-    for (const op of newOps) map.set(op.entity + ':' + (op.row && op.row.id), op);
-    writeOutbox([...map.values()]);
+    writeOutbox(einreihen(readOutbox(), newOps));
   }, [readOutbox, writeOutbox]);
   const mergeRows = useCallback((prev, rows) => {
     if (!rows || !rows.length) return prev || [];
@@ -6196,24 +6197,23 @@ export default function App() {
   }, []);
   const flushOutbox = useCallback(async () => {
     if (!outboxKey || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
-    const remaining = readOutbox();
-    if (!remaining.length) return;
-    while (remaining.length) {
-      const op = remaining[0];
-      let error = null;
-      try {
-        if (op.entity === 'session' && op.action === 'upsert') ({ error } = await upsertSessions([op.row]));
-        else if (op.entity === 'competition' && op.action === 'upsert') ({ error } = await upsertCompetition(op.row));
-        else if (op.entity === 'program' && op.action === 'upsert') ({ error } = await upsertProgram(op.row));
-        else if (op.entity === 'session' && op.action === 'delete') ({ error } = await deleteSession(op.row.id));
-        else if (op.entity === 'competition' && op.action === 'delete') ({ error } = await deleteCompetition(op.row.id));
-        else if (op.entity === 'program' && op.action === 'delete') ({ error } = await deleteProgram(op.row.id));
-      } catch (e) { error = e; }
-      if (error) { console.warn('Outbox-Flush:', error.message || error); break; } // später erneut
-      remaining.shift();
-      writeOutbox(remaining);
-    }
-    if (remaining.length === 0) { await refreshSessions(); await refreshCompetitions(); await refreshPrograms(); }
+    if (!readOutbox().length) { setOutboxCount(0); return; } // evtl. hat es ein anderes Fenster erledigt
+    const wege = {
+      'session:upsert': (row) => upsertSessions([row]), 'session:delete': (row) => deleteSession(row.id),
+      'competition:upsert': upsertCompetition, 'competition:delete': (row) => deleteCompetition(row.id),
+      'program:upsert': upsertProgram, 'program:delete': (row) => deleteProgram(row.id),
+    };
+    const angekommen = await allein(() => abarbeiten({
+      lies: readOutbox,
+      schreib: writeOutbox,
+      sende: async (op) => {
+        const weg = wege[op.entity + ':' + op.action];
+        return weg ? (await mitZeitgrenze(weg(op.row))).error : { code: 'unbekannt' };
+      },
+      // Nach einem Kontowechsel nichts mehr unter dem neuen Konto verschicken.
+      darf: () => outboxKeyJetzt.current === outboxKey,
+    }));
+    if (angekommen && !readOutbox().length) { await refreshSessions(); await refreshCompetitions(); await refreshPrograms(); }
   }, [outboxKey, readOutbox, writeOutbox, refreshSessions, refreshCompetitions, refreshPrograms]);
 
   useEffect(() => {
@@ -6253,10 +6253,7 @@ export default function App() {
     } catch { /* egal */ }
     const ops = readOutbox();
     setOutboxCount(ops.length);
-    const opt = (setter, ent) => {
-      const rows = ops.filter(o => o.entity === ent && o.action === 'upsert').map(o => o.row);
-      if (rows.length) setter(prev => mergeRows(prev, rows));
-    };
+    const opt = (setter, ent) => { if (ops.length) setter(prev => einblenden(prev, ops, ent)); };
     opt(setDbSessions, 'session');
     opt(setDbCompetitions, 'competition');
     opt(setDbPrograms, 'program');
@@ -6411,6 +6408,16 @@ export default function App() {
     has_rope_variant: !!e.has_rope_variant
   }), []);
 
+  const seilVon = (v) => (typeof v?.withRope === 'boolean' ? v.withRope : (typeof v?.with_rope === 'boolean' ? v.with_rope : null));
+  const sessionGeaendert = (old, s) =>
+    (old.date || '') !== (s.date || '') ||
+    JSON.stringify(old.entries || []) !== JSON.stringify(s.entries || []) ||
+    (old.notes || '') !== (s.notes || '') ||
+    (old.exerciseId || old.exercise_id || '') !== (s.exerciseId || s.exercise_id || '') ||
+    seilVon(old) !== seilVon(s) ||
+    (old.repCount || old.rep_count || null) !== (s.repCount || s.rep_count || null) ||
+    JSON.stringify(old.repCounts || old.rep_counts || null) !== JSON.stringify(s.repCounts || s.rep_counts || null);
+
   // Phase 9d-3: Diff-basierter Sync Blob → DB-Tabellen
   // Gibt { errors, failed } zurück: `failed` sind Outbox-Ops für alles, was NICHT
   // am Server angekommen ist. Vorher endete ein fehlgeschlagener Schreibvorgang in
@@ -6418,7 +6425,10 @@ export default function App() {
   // migrierten Konten keine Sessions mehr, und refreshSessions holt den Serverstand).
   // Genau das hat Hannah gemeldet. Jede Zeile trägt jetzt eine Client-id und geht
   // per Upsert raus, damit der Nachzügler aus der Outbox keine Dublette anlegt.
-  const syncSessionsToDb = useCallback(async (oldSessions, newSessions) => {
+  // `wartet(entity, id)`: Diese Zeile steht schon in der Warteschlange. Dann geht
+  // auch die neue Fassung dorthin statt daran vorbei — sonst käme die alte später
+  // an und überschriebe sie, oder ein Löschen liefe ins Leere.
+  const syncSessionsToDb = useCallback(async (oldSessions, newSessions, wartet = () => false) => {
     const errors = [];
     const failed = [];
     const oldById = new Map((oldSessions || []).filter(s => s && s.id).map(s => [s.id, s]));
@@ -6442,18 +6452,8 @@ export default function App() {
       if (!s || !s.id) continue;
       const old = oldById.get(s.id);
       if (!old) continue; // war ein Insert (oben behandelt)
-      const wr = (v) => (typeof v?.withRope === 'boolean' ? v.withRope : (typeof v?.with_rope === 'boolean' ? v.with_rope : null));
-      const rc = (v) => (v?.repCount || v?.rep_count || null);
-      const rcs = (v) => JSON.stringify(v?.repCounts || v?.rep_counts || null);
-      const changed =
-        (old.date || '') !== (s.date || '') ||
-        JSON.stringify(old.entries || []) !== JSON.stringify(s.entries || []) ||
-        (old.notes || '') !== (s.notes || '') ||
-        (old.exerciseId || old.exercise_id || '') !== (s.exerciseId || s.exercise_id || '') ||
-        wr(old) !== wr(s) ||
-        rc(old) !== rc(s) ||
-        rcs(old) !== rcs(s);
-      if (!changed) continue;
+      if (!sessionGeaendert(old, s)) continue;
+      if (wartet('session', s.id)) { failed.push({ entity: 'session', action: 'upsert', row: sessionBlobToRow(s) }); continue; }
       let error = null;
       try {
         ({ error } = await updateSession(s.id, {
@@ -6461,8 +6461,8 @@ export default function App() {
           entries: s.entries || [],
           notes: s.notes || '',
           exercise_id: s.exerciseId || s.exercise_id,
-          with_rope: wr(s),
-          rep_count: rc(s),
+          with_rope: seilVon(s),
+          rep_count: s.repCount || s.rep_count || null,
           // Taktische Aufwertung je Versuch — fehlte hier, sodass ein
           // nachträgliches Bearbeiten sie wegwarf.
           rep_counts: s.repCounts || s.rep_counts || null
@@ -6483,6 +6483,7 @@ export default function App() {
       console.warn('Sessions-Diff wollte alle', toDelete.length, 'Zeilen löschen — abgelehnt (veralteter Stand).');
     } else {
       for (const o of toDelete) {
+        if (wartet('session', o.id)) { failed.push({ entity: 'session', action: 'delete', row: { id: o.id } }); continue; }
         let error = null;
         try { ({ error } = await deleteSession(o.id)); } catch (e) { error = e; }
         if (error) {
@@ -6498,7 +6499,7 @@ export default function App() {
   // Generischer Diff-Sync für upsertable Entitäten (competitions, programs, exercises)
   // Gibt { errors, failed } zurück. `failed` sind Outbox-Ops für alles, was nicht
   // durchkam — `entity` null (Übungen) heißt: keine Outbox, nur Fehlermeldung.
-  const syncListToDb = useCallback(async (oldList, newList, upsertFn, deleteFn, normalizeFn, entity = null) => {
+  const syncListToDb = useCallback(async (oldList, newList, upsertFn, deleteFn, normalizeFn, entity = null, wartet = () => false) => {
     const errors = [];
     const failed = [];
     const merke = (op) => { if (entity) failed.push({ entity, ...op }); };
@@ -6515,6 +6516,7 @@ export default function App() {
         const oldStr = JSON.stringify(normalizeFn(oldById.get(item.id)));
         if (oldStr === JSON.stringify(payload)) continue; // unverändert
       }
+      if (entity && wartet(entity, row.id)) { merke({ action: 'upsert', row }); continue; }
       let error = null;
       try { ({ error } = await upsertFn(row)); } catch (e) { error = e; }
       if (error) {
@@ -6531,6 +6533,7 @@ export default function App() {
       return { errors, failed };
     }
     for (const o of toDelete) {
+      if (entity && wartet(entity, o.id)) { merke({ action: 'delete', row: { id: o.id } }); continue; }
       let error = null;
       try { ({ error } = await deleteFn(o.id)); } catch (e) { error = e; }
       if (error) {
@@ -6850,6 +6853,17 @@ export default function App() {
       // Alles, was der Server NICHT angenommen hat. Landet unten in der Outbox und
       // bleibt sichtbar — „online" heißt bei wackeligem Empfang nicht „angekommen".
       const gescheitert = [];
+      const schonDrin = new Set(readOutbox().map(schluessel));
+      const wartet = (entity, id) => schonDrin.has(entity + ':' + id);
+      // ERST vormerken, dann neu laden: so übersteht der Eintrag auch ein Schließen
+      // mittendrin. Danach einblenden, falls das Laden selbst nicht durchkam.
+      const merkeUndLade = async (r, lade, setzen, entity) => {
+        const failed = r?.failed || [];
+        gescheitert.push(...failed);
+        enqueueOps(failed);
+        await lade();
+        if (failed.length) setzen(prev => einblenden(prev, failed, entity));
+      };
       try {
         // Übungen: offline (noch) nicht in die Outbox — werden selten offline erstellt.
         if (catalogWritable && next.exercises && !offline) {
@@ -6865,12 +6879,9 @@ export default function App() {
             const ops = diffToUpsertOps(current, next.programs, normalizeProgram, 'program');
             if (ops.length) { enqueueOps(ops); setDbPrograms(prev => mergeRows(prev, ops.map(o => o.row))); }
           } else {
-            const r = await syncListToDb(current, next.programs, upsertProgram, deleteProgram, normalizeProgram, 'program');
+            const r = await syncListToDb(current, next.programs, upsertProgram, deleteProgram, normalizeProgram, 'program', wartet);
             syncErrors.push(...(r?.errors || []));
-            gescheitert.push(...(r?.failed || []));
-            await refreshPrograms();
-            const rows = (r?.failed || []).filter(o => o.action === 'upsert').map(o => o.row);
-            if (rows.length) setDbPrograms(prev => mergeRows(prev, rows));
+            await merkeUndLade(r, refreshPrograms, setDbPrograms, 'program');
           }
         }
         if (next.sessions) {
@@ -6879,17 +6890,14 @@ export default function App() {
           if (offline) {
             // OFFLINE: neue Sessions in die Outbox (mit Client-id) statt sie zu verlieren,
             // und optimistisch anzeigen. Flush + echter Sync passieren beim Reconnect.
-            const oldIds = new Set(current.filter(s => s && s.id).map(s => s.id));
-            const rows = newOnes.filter(s => !s.id || !oldIds.has(s.id)).map(sessionBlobToRow).filter(r => r.exercise_id);
+            // Auch GEÄNDERTE: bis 23.12.2026 war eine offline bearbeitete Einheit still weg.
+            const alt = new Map(current.filter(s => s && s.id).map(s => [s.id, s]));
+            const rows = newOnes.filter(s => !alt.has(s.id) || sessionGeaendert(alt.get(s.id), s)).map(sessionBlobToRow).filter(r => r.exercise_id);
             if (rows.length) { enqueueOps(rows.map(r => ({ entity: 'session', action: 'upsert', row: r }))); setDbSessions(prev => mergeRows(prev, rows)); }
           } else {
-            const r = await syncSessionsToDb(current, newOnes);
+            const r = await syncSessionsToDb(current, newOnes, wartet);
             syncErrors.push(...(r?.errors || []));
-            gescheitert.push(...(r?.failed || []));
-            await refreshSessions();
-            // Nach dem Neuladen wieder einblenden: der Server kennt die Zeile ja nicht.
-            const rows = (r?.failed || []).filter(o => o.action === 'upsert').map(o => o.row);
-            if (rows.length) setDbSessions(prev => mergeRows(prev, rows));
+            await merkeUndLade(r, refreshSessions, setDbSessions, 'session');
           }
         }
         if (next.competitions) {
@@ -6900,19 +6908,17 @@ export default function App() {
             const ops = diffToUpsertOps(current, newOnes, normalizeCompetition, 'competition');
             if (ops.length) { enqueueOps(ops); setDbCompetitions(prev => mergeRows(prev, ops.map(o => o.row))); }
           } else {
-            const r = await syncListToDb(current, newOnes, upsertCompetition, deleteCompetition, normalizeCompetition, 'competition');
+            const r = await syncListToDb(current, newOnes, upsertCompetition, deleteCompetition, normalizeCompetition, 'competition', wartet);
             syncErrors.push(...(r?.errors || []));
-            gescheitert.push(...(r?.failed || []));
-            await refreshCompetitions();
-            const rows = (r?.failed || []).filter(o => o.action === 'upsert').map(o => o.row);
-            if (rows.length) setDbCompetitions(prev => mergeRows(prev, rows));
+            await merkeUndLade(r, refreshCompetitions, setDbCompetitions, 'competition');
           }
         }
       } catch (e) {
         console.warn('DB-Sync fehlgeschlagen:', e);
         syncErrors.push(String(e?.message || e));
       }
-      if (gescheitert.length) enqueueOps(gescheitert);
+      // Kein Fehler, nur hinter Wartendem eingereiht: gleich einen Anlauf nehmen.
+      if (gescheitert.length && !syncErrors.length) flushOutbox();
       if (syncErrors.length > 0) {
         setCloudStatus('error');
         setSaveError(gescheitert.length
@@ -6945,7 +6951,7 @@ export default function App() {
     refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises,
     normalizeCompetition, normalizeProgram, normalizeExercise,
     selectedAthleteId, isOwnAthlete, programInView, selectedAthlete,
-    enqueueOps, mergeRows, diffToUpsertOps, sessionBlobToRow
+    enqueueOps, readOutbox, flushOutbox, mergeRows, diffToUpsertOps, sessionBlobToRow
   ]);
 
   // Speichervorgänge hintereinander, nie nebeneinander. Wer in der Halle zügig
@@ -10131,16 +10137,20 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
   const [showAllDays, setShowAllDays] = useState(false);
   const [expandedDays, setExpandedDays] = useState(() => new Set());
 
-  const saveEdit = (updated) => {
-    const next = (data.sessions || []).slice();
-    next[updated._origIdx] = { ...updated };
-    delete next[updated._origIdx]._origIdx;
-    setData({ ...data, sessions: next });
+  // Über die Kennung, NIE über den Listenplatz: Lädt die Liste nach, während das
+  // Fenster offen ist, steht auf dem Platz ein anderes Training. Bis 23.12.2026
+  // hat ein Bearbeiten dann genau dieses fremde gelöscht. Der Platz zählt nur für
+  // Alt-Daten ohne Kennung.
+  const istGemeint = (ziel) => (s, i) => (ziel.id ? s.id === ziel.id : i === ziel._origIdx);
+  const saveEdit = ({ _origIdx, ...updated }) => {
+    const gemeint = istGemeint({ id: updated.id, _origIdx });
+    setData({ ...data, sessions: (data.sessions || []).map((s, i) => (gemeint(s, i) ? updated : s)) });
     setEditing(null);
   };
 
-  const doDelete = (origIdx) => {
-    const next = (data.sessions || []).filter((_, i) => i !== origIdx);
+  const doDelete = (ziel) => {
+    const gemeint = istGemeint(ziel);
+    const next = (data.sessions || []).filter((s, i) => !gemeint(s, i));
     setData({ ...data, sessions: next });
     setConfirmDelete(null);
     setEditing(null);
@@ -10154,7 +10164,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     const rate = total > 0 ? Math.round((success / total) * 100) : 0;
     const rateColor = rateCls(rate);
     return (
-      <button key={s._origIdx} onClick={() => setEditing(s)}
+      <button key={s.id || s._origIdx} onClick={() => setEditing(s)}
         className="w-full text-left px-4 py-3 hover:bg-slate-50 active:bg-slate-100 transition flex items-center gap-3 border-b border-slate-100 last:border-0">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -11053,7 +11063,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           }}
         />
 
-        {editing && <SessionEditModal session={editing} exercises={data.exercises || []} onSave={saveEdit} onDelete={() => setConfirmDelete(editing._origIdx)} onClose={() => setEditing(null)} />}
+        {editing && <SessionEditModal session={editing} exercises={data.exercises || []} onSave={saveEdit} onDelete={() => setConfirmDelete(editing)} onClose={() => setEditing(null)} />}
         {confirmDelete !== null && (
           <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onClick={() => setConfirmDelete(null)}>
             <div className="bg-white rounded-3xl sm:rounded-2xl w-full max-w-sm p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
@@ -11256,7 +11266,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           session={editing}
           exercises={data.exercises || []}
           onSave={saveEdit}
-          onDelete={() => setConfirmDelete(editing._origIdx)}
+          onDelete={() => setConfirmDelete(editing)}
           onClose={() => setEditing(null)} />
       )}
 

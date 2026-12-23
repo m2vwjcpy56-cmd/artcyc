@@ -20,6 +20,7 @@ const quelle = fs.readFileSync(path.join(REPO, 'src/lib/uciRules.js'), 'utf8')
   .replace(/^import .*supabase\.js.*$/m, 'const supabase = null;');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'artcyc-')), 'rules.mjs');
 fs.writeFileSync(tmp, quelle);
+fs.copyFileSync(path.join(REPO, 'src/lib/datum.js'), path.join(path.dirname(tmp), 'datum.js'));
 const { validateProgram, disciplineKey, isOnOneWheel2er, ERSTE_AUF_EINEM_RAD_2ER,
         ageClassKey, istSchueler, AGE_CLASSES } = await import(tmp);
 

@@ -399,7 +399,23 @@ class Query {
   maybeSingle() { this.one = 'maybe'; return this; }
   throwOnError() { return this; }
   abortSignal() { return this; }
-  then(res, rej) { return Promise.resolve().then(() => this.run()).then(res, rej); }
+  // Nur eq und eine Ebene and(…) — mehr benutzt die App nicht.
+  or(ausdruck) {
+    const teil = (t) => { const [c, , ...v] = t.split('.'); return (r) => String(r[c]) === v.join('.'); };
+    const teile = (ausdruck.match(/and\([^)]*\)|[^,]+/g) || []).map(t => {
+      const alle = (t.startsWith('and(') ? t.slice(4, -1).split(',') : [t]).map(teil);
+      return (r) => alle.every(f => f(r));
+    });
+    this.filters.push(r => teile.some(f => f(r)));
+    return this;
+  }
+  // Schwaches Netz nachstellen, in der Konsole: `demoNetz = 'weg'` (jede Anfrage
+  // scheitert) oder `demoNetz = 3000` (jede dauert drei Sekunden).
+  then(res, rej) {
+    const netz = typeof window === 'undefined' ? null : window.demoNetz;
+    const warten = netz > 0 ? new Promise(r => setTimeout(r, netz)) : Promise.resolve();
+    return warten.then(() => (netz === 'weg' ? { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } } : this.run())).then(res, rej);
+  }
 
   run() {
     const rows = table(this.t);
