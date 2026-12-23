@@ -22,7 +22,7 @@ App auf einem Mac in der Cloud, signiert sie und lädt sie zu App Store Connect 
 - den **Build** für TestFlight,
 - die **Texte** aus `fastlane/metadata/de-DE/` und `en-GB/` (Name, Untertitel, Beschreibung, Keywords, „Neue Funktionen“, URLs),
 - die **Notizen fürs Apple-Prüfteam** aus `fastlane/review-notes.txt` (Englisch, bei jeder Version oben „What is new“ anpassen, keine Kontaktdaten),
-- die **Screenshots** aus `fastlane/screenshots/` (`de-DE` und `en-GB`; iPhone 1320 × 2868 px, 6,9″; iPad `ipad-*` 2048 × 2732 px, 13″). Das sind echte Screenshots aus dem iOS-Simulator (iPhone 17 Pro Max, iPad Air 13″, Statusleiste 9:41) ohne Rahmen und Überschrift. `npm run screenshots` würde sie durch die alten gestalteten Bilder ersetzen, deshalb nur noch `npm run screenshots web` für die Webseite nutzen,
+- die **Screenshots** aus `fastlane/screenshots/` (`de-DE` und `en-GB`; iPhone 1320 × 2868 px, 6,9″; iPad `ipad-*` 2048 × 2732 px, 13″). Das sind echte Screenshots aus dem iOS-Simulator (iPhone 17 Pro Max, iPad Air 13″, Statusleiste 9:41) ohne Rahmen und Überschrift. `npm run screenshots` würde sie durch die alten gestalteten Bilder ersetzen, deshalb nur noch `npm run screenshots web` nutzen: Das setzt die deutschen iPhone-Screenshots und die beiden aus `docs/zaehlbrett-screenshots/` in einen iPhone-Rahmen und legt sie für die Webseite ab,
 - die **Altersfreigabe** aus `fastlane/rating.json` (4+, keine kritischen Inhalte).
 
 Er läuft bei jeder Änderung in `zaehlbrett/` auf `main` und manuell über

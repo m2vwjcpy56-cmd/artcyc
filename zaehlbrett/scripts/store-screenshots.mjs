@@ -9,8 +9,10 @@
 //
 //   npm run screenshots web
 //
-// macht dieselben Bilder ohne Überschrift als freigestellte iPhones (WebP)
-// für die Webseite unter public/zaehlbrett/img/.
+// macht die Bilder für die Webseite (public/zaehlbrett/img/, WebP): die echten
+// Simulator-Screenshots aus fastlane/screenshots/de-DE und, nur für die Webseite,
+// aus docs/zaehlbrett-screenshots (Repo-Wurzel) in einem iPhone-Rahmen
+// mit den Maßen des iPhone 17 Pro Max. An den Screenshots selbst wird nichts geändert.
 
 import { createServer } from "vite";
 import puppeteer from "puppeteer-core";
@@ -166,31 +168,65 @@ function compose(d, shot, img) {
   </body></html>`;
 }
 
-// ---- Webseite: ganzes iPhone, freigestellt ----
-const WEB = { cssW: 390, appH: 844 - 47, status: 47, statusFont: 16, bezel: 13, radius: 62, island: true };
+// ---- Webseite: echter Screenshot im iPhone-Rahmen, freigestellt ----
+// Alle Maße in Punkten (iPhone 17 Pro Max: Display 440 × 956 pt, Gerät 78,0 × 163,4 mm).
+const PHONE = { w: 440, h: 956, radius: 62, bezel: 9.5, rim: 5.5, button: 2.6, island: { w: 126, h: 37, y: 14 } };
+const WEB_DIR = path.resolve(root, "../docs/zaehlbrett-screenshots");
 const WEB_SHOTS = [
-  { file: "zaehlen", scroll: "top" },
-  { file: "muenzen", scroll: "#list-coins" },
-  { file: "gespeichert", scroll: ".hist-item", open: true },
-  { file: "dunkel", scroll: "top", dark: true },
-  { file: "wechselgeld", scroll: "top", settings: { float: 15000, cloud: true, haptics: true, theme: "auto" } },
+  { file: "iphone-zaehlen", from: "01-zaehlen" },
+  { file: "iphone-angaben", from: "03-angaben" },
+  { file: "iphone-liste", from: "liste", dir: WEB_DIR },
+  { file: "iphone-einstellungen", from: "einstellungen", dir: WEB_DIR },
+  { file: "iphone-dunkel", from: "05-dunkel" },
 ];
-function composeWeb(shot, img) {
-  const d = WEB, bg = shot.dark ? "#000" : "#EDEFEC";
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    @font-face { font-family: I; src: url(${INTER}); font-weight: 100 900; }
-    html, body { margin: 0; background: transparent; }
-    .frame { width: ${d.cssW + 2 * d.bezel}px; padding: ${d.bezel}px; box-sizing: border-box; background: #0B0D0C;
-      border-radius: ${d.radius}px; box-shadow: inset 0 0 0 2px #2A2E2C; }
-    .screen { border-radius: ${d.radius - d.bezel}px; overflow: hidden; background: ${bg}; position: relative; }
-    .sb { height: ${d.status}px; display: flex; align-items: center; justify-content: space-between;
-      padding: 0 30px; font: 600 ${d.statusFont}px I; box-sizing: border-box; background: ${bg}; }
-    .island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; transform: translateX(-50%); background: #000; border-radius: 999px; }
-    img { display: block; width: ${d.cssW}px; }
-  </style></head><body>
-    <div class="frame"><div class="screen">${statusBar(d, shot.dark)}<img src="${img}"><div class="island"></div></div></div>
-  </body></html>`;
+// Rechteck mit Apples weich auslaufenden Ecken (kein einfacher Viertelkreis).
+function squircle(x, y, w, h, r) {
+  const R = x + w, B = y + h, p = (...n) => n.map((v) => +v.toFixed(3)).join(" ");
+  const [a, b, c, d, e, f, g, i, j] = [1.528665, 1.088493, 0.868407, 0.669934, 0.065496, 0.631494, 0.074911, 0.372824, 0.169059].map((k) => k * r);
+  return `M${p(x + a, y)}L${p(R - a, y)}C${p(R - b, y, R - c, y, R - d, y + e)}L${p(R - f, y + g)}C${p(R - i, y + j, R - j, y + i, R - g, y + f)}C${p(R, y + c, R, y + b, R, y + a)}`
+    + `L${p(R, B - a)}C${p(R, B - b, R, B - c, R - e, B - d)}L${p(R - g, B - f)}C${p(R - j, B - i, R - i, B - j, R - f, B - g)}C${p(R - c, B, R - b, B, R - a, B)}`
+    + `L${p(x + a, B)}C${p(x + b, B, x + c, B, x + d, B - e)}L${p(x + f, B - g)}C${p(x + i, B - j, x + j, B - i, x + g, B - f)}C${p(x, B - c, x, B - b, x, B - a)}`
+    + `L${p(x, y + a)}C${p(x, y + b, x, y + c, x + e, y + d)}L${p(x + g, y + f)}C${p(x + j, y + i, x + i, y + j, x + f, y + g)}C${p(x + c, y, x + b, y, x + a, y)}Z`;
 }
+function composeWeb(img) {
+  const { w, h, radius, bezel, rim, button, island } = PHONE, edge = bezel + rim;
+  const W = w + 2 * (edge + button), H = h + 2 * edge, x = button + edge, y = edge;
+  const shape = (o) => squircle(x - o, y - o, w + 2 * o, h + 2 * o, radius + o);
+  // Tasten: Mitte und Höhe wie beim Gerät (links Aktionstaste und Lautstärke, rechts Seitentaste).
+  const keys = [[0, 180, 34], [0, 262, 64], [0, 342, 64], [1, 298, 104]]
+    .map(([right, mid, len]) => `<rect x="${right ? W - button - 3 : 0}" y="${mid - len / 2}" width="${button + 3}" height="${len}" rx="1.6" fill="url(#key${right})"/>`).join("");
+  const bands = [[0, 92], [1, 92], [0, H - 92], [1, H - 92]]
+    .map(([right, at]) => `<rect x="${right ? W - button - rim : button}" y="${at - 2.5}" width="${rim - 0.6}" height="5" fill="#000" fill-opacity=".16"/>`).join("");
+  const side = (id, flip) => `<linearGradient id="${id}" x1="${flip ? 1 : 0}" x2="${flip ? 0 : 1}"><stop offset="0" stop-color="#6F7376"/><stop offset=".45" stop-color="#C9CCCE"/><stop offset="1" stop-color="#8B8F92"/></linearGradient>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+    <defs>${side("key0", false)}${side("key1", true)}
+      <linearGradient id="metal" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#F3F4F5"/><stop offset=".3" stop-color="#C4C8CA"/><stop offset=".55" stop-color="#E4E6E7"/><stop offset=".8" stop-color="#AEB2B5"/><stop offset="1" stop-color="#D9DBDC"/></linearGradient>
+      <clipPath id="display"><path d="${shape(0)}"/></clipPath></defs>
+    ${keys}
+    <path d="${shape(edge)}" fill="#7C8083"/><path d="${shape(edge - 0.6)}" fill="url(#metal)"/>${bands}
+    <path d="${shape(bezel + 1.1)}" fill="#5A5E61"/><path d="${shape(bezel + 0.4)}" fill="#050505"/>
+    <image href="${img}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" clip-path="url(#display)"/>
+    <rect x="${x + (w - island.w) / 2}" y="${y + island.y}" width="${island.w}" height="${island.h}" rx="${island.h / 2}" fill="#000"/>
+  </svg></body></html>`;
+}
+async function webImages() {
+  const webDir = path.resolve(root, "../public/zaehlbrett/img"), browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
+  const width = PHONE.w + 2 * (PHONE.bezel + PHONE.rim + PHONE.button), height = PHONE.h + 2 * (PHONE.bezel + PHONE.rim);
+  mkdirSync(webDir, { recursive: true });
+  try {
+    for (const shot of WEB_SHOTS) {
+      const img = "data:image/png;base64," + readFileSync(path.join(shot.dir || outDir, shot.from + ".png")).toString("base64");
+      const page = await browser.newPage(), file = path.join(webDir, shot.file + ".webp");
+      await page.setViewport({ width: Math.ceil(width), height: Math.ceil(height), deviceScaleFactor: 2 });
+      await page.setContent(composeWeb(img), { waitUntil: "load" });
+      await page.screenshot({ path: file, type: "webp", quality: 88, omitBackground: true });
+      await page.close();
+      console.log("✓", path.relative(root, file));
+    }
+  } finally { await browser.close(); }
+}
+if (process.argv[2] === "web") { await webImages(); process.exit(0); }
 
 // Fester Bereich statt „port: 0“: Vite versteht 0 als „nicht gesetzt“ und nimmt 5173.
 // Dort läuft oft schon ArtCyc, und „localhost“ zeigt dann mal auf die eine, mal auf die andere App.
@@ -204,21 +240,6 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: true 
 mkdirSync(outDir, { recursive: true });
 try {
   const only = process.argv[2];
-  if (only === "web") {
-    const webDir = path.resolve(root, "../public/zaehlbrett/img");
-    mkdirSync(webDir, { recursive: true });
-    for (const shot of WEB_SHOTS) {
-      const img = await shootApp(browser, url, WEB, shot, WEB.appH);
-      const page = await browser.newPage();
-      await page.setViewport({ width: WEB.cssW + 2 * WEB.bezel, height: WEB.appH + WEB.status + 2 * WEB.bezel, deviceScaleFactor: 2 });
-      await page.setContent(composeWeb(shot, img), { waitUntil: "load" });
-      await page.evaluate(() => document.fonts.ready);
-      const file = path.join(webDir, shot.file + ".webp");
-      await page.screenshot({ path: file, type: "webp", quality: 86, omitBackground: true });
-      await page.close();
-      console.log("✓", path.relative(root, file));
-    }
-  }
   for (const [name, d] of Object.entries(DEVICES)) {
     if (only && only !== name) continue;
     for (const shot of SHOTS[name]) {
