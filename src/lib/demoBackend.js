@@ -432,6 +432,10 @@ function rpc(name, args = {}) {
       return ok({ id: row.id, claim_code: row.claim_code, label: row.label, rotated_at: row.claim_code_rotated_at });
     }
     case 'rotate_stale_coach_invites': return ok(0);
+    case 'group_member_names': return ok(table('group_members').filter(m => m.group_id === args.gid).map(m => {
+      const a = athletes.find(x => x.id === m.athlete_id);
+      return { athlete_id: m.athlete_id, vorname: a?.name, nachname: a?.last_name };
+    }));
     case 'join_team': {
       const t = athletes.find(x => x.type === 'team' && x.join_code && x.join_code === String(args.input_code || args.code || '').trim().toUpperCase());
       if (!t) return fail('Code ungültig');
