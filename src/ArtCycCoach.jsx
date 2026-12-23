@@ -24418,7 +24418,7 @@ function StellungScorer({ program, tables, gesamt, kampfgerichte, startIndex = 0
       {!gesamt && N > 1 && (
         <div className="flex gap-1.5 px-4 pt-3 shrink-0">
           {Array.from({ length: N }, (_, i) => i + 1).map(n => (
-            <button key={n} onClick={() => setKg(n)} className={seg(kg === n)}>Kampfgericht {n}</button>
+            <button key={n} onClick={() => setKg(n)} className={seg(kg === n)}>{N > 2 ? 'KG' : 'Kampfgericht'} {n}</button>
           ))}
         </div>
       )}
