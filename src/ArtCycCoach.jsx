@@ -6811,7 +6811,7 @@ export default function App() {
   //
   // ⚠️ UND: Übungen, auf die eigene Trainings zeigen, bleiben ebenfalls —
   // auch wenn sie einem fremden Konto gehören. Beim Prüfen kam heraus, dass
-  // Ruben und Theresa sich zwei Übungen teilen: „Sattellenkerstand rw. 8"
+  // zwei Sportler sich Übungen teilen: „Sattellenkerstand rw. 8"
   // trägt 104 Trainings, davon 44 von ihm und 60 von ihr. Ein reiner
   // Besitzer-Filter hätte seine 44 von ihrer Übung getrennt — die Einträge
   // blieben, aber die Statistik je Übung wäre auseinandergefallen. Lieber
