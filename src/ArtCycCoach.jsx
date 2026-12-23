@@ -6812,9 +6812,10 @@ export default function App() {
   // Nicht eingeloggt → AuthScreen
   if (!session) return <><AuthScreen linkError={recoveryLinkError} onClearLinkError={() => setRecoveryLinkError(null)} einladung={inviteInfo} />{rueckmeldeBlatt}</>;
 
-  if (!data && !geladen.snapshot) return (
+  if (!data && !geladen.snapshot) return (<>
     <div className="min-h-screen bg-[#F2F2F7] flex items-center justify-center p-4"><div className="max-w-md w-full"><NichtsAufDemGeraet /></div></div>
-  );
+    {rueckmeldeBlatt}
+  </>);
   if (!data) {
     return <><SetupScreen onStart={() => save({
       sessions: [],
