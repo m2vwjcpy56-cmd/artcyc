@@ -5663,9 +5663,11 @@ export default function App() {
   };
   // null = wird noch geladen, false = kein Netz und auch nichts auf dem Gerät. Ohne das
   // sähe „noch nicht da“ aus wie „dieser Trainer betreut niemanden“.
-  const [athletesGeladen, setAthletesGeladen] = useState(null);
+  // Gemerkt wird, wessen Liste es war: Beim Kontowechsel gilt die vorige nicht.
+  const [athletesStand, setAthletesStand] = useState({ uid: null, da: null });
+  const athletesGeladen = session && athletesStand.uid === session.user.id ? athletesStand.da : null;
   const refreshAthletes = useCallback(async () => {
-    if (!session) { setDbAthletes([]); setDbProfiles([]); setDbAthleteCoaches([]); setDbTeamMembers([]); setAthletesGeladen(null); return; }
+    if (!session) { setDbAthletes([]); setDbProfiles([]); setDbAthleteCoaches([]); setDbTeamMembers([]); setAthletesStand({ uid: null, da: null }); return; }
     let codes = {};   // liegen nie auf dem Gerät
     await hole('athletes', async () => {
       const [list, profs, links, members, meine] = await Promise.all([
@@ -5692,9 +5694,9 @@ export default function App() {
       setDbAthletes(list.map(a => ({ ...a, ...(codes[a.id] || {}) })));
       setDbAthleteCoaches(links);
       setDbTeamMembers(members);
-      setAthletesGeladen(true);
+      setAthletesStand({ uid: session.user.id, da: true });
     });
-    if (outboxKeyJetzt.current === outboxKey) setAthletesGeladen(da => da || false);
+    if (outboxKeyJetzt.current === outboxKey) setAthletesStand(s => (s.uid === session.user.id && s.da ? s : { uid: session.user.id, da: false }));
   }, [session, outboxKey, hole]);
   const refreshSessions = useCallback(async () => {
     if (!session) { setDbSessions([]); setGeladen({}); abrufe.current = { nr: abrufe.current.nr }; return; }
@@ -6401,7 +6403,10 @@ export default function App() {
     if (saved && waehlbar(saved)) { setSelectedAthleteId(saved); return; }
     const auto = myTeamId || myAthleteId || (availableAthletes.length > 0 ? availableAthletes[0].id : null);
     if (auto && auto !== selectedAthleteId) setSelectedAthleteId(auto);
-  }, [myAthleteId, selectedAthleteId, availableAthletes, dbTeamMembers, session?.user?.id, waehlbar]);
+    // Der einzige Sportler ist weg, etwa „Ich fahre selbst“ wieder ausgeschaltet: Sonst zeigte die
+    // App ihn bis zum nächsten Öffnen weiter, mit lauter Nullen.
+    else if (!auto && selectedAthleteId && athletesGeladen) setSelectedAthleteId(null);
+  }, [myAthleteId, selectedAthleteId, availableAthletes, dbTeamMembers, session?.user?.id, waehlbar, athletesGeladen]);
 
   // Auswahl pro Konto merken, damit sie App-Neustart/Reload überlebt.
   useEffect(() => {
@@ -6414,6 +6419,18 @@ export default function App() {
     setSelectedAthleteId(id);
     try { const uid = session?.user?.id; if (uid && id) localStorage.setItem(CHOSEN_ATHLETE_KEY + uid, id); } catch { /* egal */ }
   }, [session?.user?.id]);
+
+  // Ob dieses Konto statt des Dashboards seine Gruppe sieht (`trainerOhneSportler`), steht erst
+  // fest, wenn die Sportler geladen sind. Bis dahin gilt der Stand vom letzten Mal: Sonst stünde
+  // bei langsamem Netz erst ein leeres Dashboard da.
+  const heimMerker = 'artcyc:heimGruppe:' + (session?.user?.id || '');
+  useEffect(() => {
+    if (!athletesGeladen || !profile) return;
+    const ja = ['coach', 'admin'].includes(profile.role) && !myAthleteId && availableAthletes.length === 0;
+    try { if (ja) localStorage.setItem(heimMerker, '1'); else localStorage.removeItem(heimMerker); } catch { /* egal */ }
+  }, [athletesGeladen, profile, myAthleteId, availableAthletes, heimMerker]);
+  // Ein Tipp auf den leuchtenden Punkt „Dashboard“ führt dort zurück zu den Namen.
+  const [heimTipp, setHeimTipp] = useState(0);
 
   // Bei jedem Wechsel des aktiven Sportlers ALLE Daten neu laden — sonst
   // bleiben veraltete Cache-Daten in dbSessions/dbCompetitions/etc. stehen
@@ -6960,6 +6977,11 @@ export default function App() {
   // ein Trainer ohne Sportler aus.
   const trainerOhneSportler = istReinerTrainer
     && !selectedAthleteId && availableAthletes.length === 0;
+  // Sein Dashboard ist seine Gruppe: Leute hat er ja, nur keine einzeln betreuten.
+  const heimIstGruppe = trainerOhneSportler || (!athletesGeladen && isCoach && (() => {
+    try { return localStorage.getItem(heimMerker) === '1'; } catch { return false; }
+  })());
+  const zuPunkt = (id) => { if (heimIstGruppe && id === view) setHeimTipp(n => n + 1); setView(id); };
   // Jede Seite, die Daten EINES Sportlers zeigt. Genau hier gilt beides: ohne
   // Sportler die Hinweiskarte statt Leere, mit Sportlern der Wechsel-Streifen
   // oben. „einstellungen", „sportler", „rueckmeldungen" und „gruppen" stehen
@@ -6999,15 +7021,20 @@ export default function App() {
   };
 
   let viewEl;
-  if (trainerOhneSportler && sportlerSeiten.includes(view)) viewEl = (
+  if (heimIstGruppe && view === 'dashboard') viewEl = <FeedbackView myUserId={session?.user?.id || null}
+    exercises={dbExercises} setView={setView} istTrainer istAdmin={profile?.role === 'admin'}
+    onAngelegt={refreshAthletes} sportlerStand={sportlerStand} titel={t('nav.dashboard')} heim heimTipp={heimTipp} />;
+  else if (heimIstGruppe && sportlerSeiten.includes(view)) viewEl = (
     <div className="space-y-4">
       <header className="pt-2 px-1">
         <h1 className="text-[34px] font-bold tracking-tight leading-none">
           {nav.find(n => n.id === view)?.label || ''}
         </h1>
       </header>
-      <TrainerOhneSportler onGruppen={(hat) => setView(hat ? 'rueckmeldungen' : 'gruppen')} onSportler={() => setView('sportler')}
-        onAngelegt={refreshAthletes} />
+      {sportlerStand === 'fehler' ? <LadeHinweis onNochmal={refreshAthletes} /> : !athletesGeladen ? <LadeKarte /> : (
+        <TrainerOhneSportler myUserId={session?.user?.id || null} onGruppen={(leitet) => setView(leitet ? 'dashboard' : 'gruppen')}
+          onSportler={() => setView('sportler')} onAngelegt={refreshAthletes} />
+      )}
     </div>
   );
   else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onErfassen={erfassenOeffnen}
@@ -7055,7 +7082,7 @@ export default function App() {
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
     meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} istAdmin={profile?.role === 'admin'} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
     fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')}
-    offeneId={unterpfad} setOffeneId={setUnterpfad} />;
+    offeneId={unterpfad} setOffeneId={setUnterpfad} heim={heimIstGruppe} heimTipp={heimTipp} />;
   // 'gruppen' bleibt als Einstieg bestehen: aus den Einstellungen und aus
   // älteren Verweisen führt der Weg weiter hierher — jetzt aber in denselben
   // zusammengelegten Punkt, mit dem Streifen auf der Gruppen-Seite.
@@ -7071,7 +7098,8 @@ export default function App() {
     viewEl = <Dashboard data={data} setView={setView} />;
   }
 
-  if (athletesGeladen === false && sportlerSeiten.includes(view)) viewEl = <div className="space-y-4"><NichtsAufDemGeraet />{viewEl}</div>;
+  // Die Gruppe des Trainers sagt selbst, dass das Laden scheiterte.
+  if (athletesGeladen === false && !heimIstGruppe && sportlerSeiten.includes(view)) viewEl = <div className="space-y-4"><NichtsAufDemGeraet />{viewEl}</div>;
 
   // Der Wechsel steht über JEDER Sportler-Seite, nicht nur über einer.
   // Ruben am 17.12.2026: „Und das systemweit, nicht nur auf das Feedback
@@ -7208,7 +7236,7 @@ export default function App() {
           const Icon = n.icon;
           const active = view === n.id;
           return (
-            <button key={n.id} onClick={() => setView(n.id)}
+            <button key={n.id} onClick={() => zuPunkt(n.id)}
               className={'flex items-center justify-between px-3 py-2.5 rounded-2xl text-left transition ' +
                 (active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100')}>
               <span className="flex items-center gap-3"><Icon size={18} strokeWidth={active ? 2.4 : 1.8} /><span className="font-medium">{n.label}</span></span>
@@ -7235,7 +7263,8 @@ export default function App() {
       <SwipeableMain
         view={view}
         setView={setView}
-        visibleNav={nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}>
+        // Über die Namen wischt man auch einmal schräg. Das darf nicht auf „Training“ führen.
+        visibleNav={heimIstGruppe && view === 'dashboard' ? [] : nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}>
         <div className="max-w-5xl mx-auto p-4 sm:p-8">
           {/* `key` auf der Ansicht: React baut den Block beim Wechsel neu auf,
               dadurch läuft die Einblend-Animation jedes Mal erneut. Ohne den
@@ -7284,7 +7313,7 @@ export default function App() {
       <BottomNav
         items={nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}
         view={view}
-        setView={setView} />
+        setView={zuPunkt} />
 
       {/* KI-Coach Chat-Sheet — Trigger sitzt im Header/Sidebar */}
       <FloatingChat
@@ -14482,7 +14511,9 @@ function RatingPicker({ value, onChange }) {
 // das schon allgemein." Ohne die Liste bleibt alles wie vorher: ein fester
 // Sportler kommt von außen, und es gibt kein Feld dafür.
 // `namen`: Konto → Name, damit beim Ändern dasteht, wer das Feedback gegeben hat.
-function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, group, exercises, namen = {}, onClose, onSaved }) {
+// `fuer` (optional): Name des Sportlers, wenn für jemand anderen geschrieben wird. Er steht
+// dann als Überschrift da.
+function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercise, entry, group, exercises, namen = {}, onClose, onSaved }) {
   const { t } = useI18n();
   const [athlet, setAthlet] = useState(athleteId || '');
   const [athletWahl, setAthletWahl] = useState(false);
@@ -14537,7 +14568,9 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     const vorgabe = entry?.athlete_id || athleteId || '';
     const erlaubt = !athleten || athleten.some(a => a.id === vorgabe);
     setAthlet(erlaubt ? vorgabe : '');
-    setAthletWahl(false);
+    // Steht noch niemand fest, kommt die Frage zuerst. Sonst blieb „Speichern“ blass, und
+    // niemand sagte, warum.
+    setAthletWahl(!entry && !!athleten?.length && !(erlaubt && vorgabe));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, entry?.id, athleteId]);
 
@@ -14555,7 +14588,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     const e = feedbackEntwurf(uid, ort, ziel);
     fuelle(mitEntwurf(f, e?.stand));
     const wer = e?.stand.athlet;
-    if (wer && (!athleten || athleten.some(a => a.id === wer))) setAthlet(wer);
+    if (wer && (!athleten || athleten.some(a => a.id === wer))) { setAthlet(wer); setAthletWahl(false); }
     setAusEntwurf(!!e); setAblage({ uid, ort, ziel: e?.ziel || ziel });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry, open, exercise?.id, exercise?.name, group?.id]);
@@ -14626,10 +14659,10 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
       <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto">
         <div className="sticky top-0 bg-[var(--surface,#F2F2F7)]/95 backdrop-blur-xl px-4 py-3 z-10">
           <div className="flex items-center justify-between">
-            <button onClick={schliessen} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
-            <h3 className="font-semibold text-[17px]">{entry ? t('fb.edit') : t('fb.new')}</h3>
+            <button onClick={schliessen} className="shrink-0 text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
+            <h3 className="min-w-0 truncate px-2 font-semibold text-[17px]">{entry ? t('fb.edit') : (fuer || t('fb.new'))}</h3>
             <button onClick={save} disabled={!canSave}
-              className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
+              className="shrink-0 text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
               {busy ? '…' : t('common.save')}
             </button>
           </div>
@@ -14651,7 +14684,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
             <IOSList header={t('fb.forWhom')}>
               <button onClick={() => setAthletWahl(true)}
                 className="w-full px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
-                <span className={'flex-1 text-[15px] ' + (athletName ? '' : 'text-[#8E8E93]')}>
+                <span className={'flex-1 text-[15px] ' + (athletName ? '' : 'text-[#FF9500]')}>
                   {athletName || t('fb.forWhomPick')}
                 </span>
                 <ChevronRight size={16} className="text-[#C7C7CC]" />
@@ -14752,6 +14785,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
           titel={t('fb.forWhomPick')}
           leute={athleten || []}
           gewaehlt={athlet}
+          tastatur={window.innerWidth >= 640}
           onWahl={id => { setAthlet(id); setAthletWahl(false); }}
           onZu={() => setAthletWahl(false)} />
       )}
@@ -14908,7 +14942,9 @@ function UebungsWahl({ athleteId, exercises, onWahl, onZu }) {
 // genug ist, dass Suchen schneller geht als Scrollen. Ruben am 16.12.2026:
 // „Hier muss eine Suchfunktion rein. Ich möchte nicht aus einer ewig langen
 // Liste die Sportler aussuchen."
-function NamenWahl({ titel, leute, gewaehlt, onWahl, onZu }) {
+// `tastatur`: das Suchfeld gleich auswählen. Am Handy verdeckt die Tastatur sonst die halbe
+// Liste, wenn sie von selbst aufgeht.
+function NamenWahl({ titel, leute, gewaehlt, tastatur = true, onWahl, onZu }) {
   const { t } = useI18n();
   useZurueckSchliesst(true, onZu);
   const [suche, setSuche] = useState('');
@@ -14916,9 +14952,11 @@ function NamenWahl({ titel, leute, gewaehlt, onWahl, onZu }) {
   // Jedes getippte Wort muss irgendwo im Namen stehen, in beliebiger Reihenfolge.
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const woerter = norm(suche).split(/\s+/).filter(Boolean);
+  // „…“: Der Name lädt noch. So jemanden wählt man nicht aus.
+  const da = leute.filter(p => p.name !== '…');
   const liste = woerter.length
-    ? leute.filter(p => { const n = norm(p.name); return woerter.every(w => n.includes(w)); })
-    : leute;
+    ? da.filter(p => { const n = norm(p.name); return woerter.every(w => n.includes(w)); })
+    : da;
   const mitSuche = leute.length > 6;
 
   return (
@@ -14937,7 +14975,7 @@ function NamenWahl({ titel, leute, gewaehlt, onWahl, onZu }) {
           <div className="px-4 pb-3">
             <div className="rounded-2xl bg-black/5 dark:bg-white/10 px-3.5 flex items-center gap-2">
               <Search size={16} className="text-[#8E8E93] shrink-0" />
-              <input value={suche} onChange={e => setSuche(e.target.value)} autoFocus
+              <input value={suche} onChange={e => setSuche(e.target.value)} autoFocus={tastatur}
                 placeholder={t('fb.forWhomSearch')}
                 className="flex-1 bg-transparent py-2.5 text-[16px] outline-none placeholder:text-[#8E8E93]" />
               {suche && (
@@ -14949,15 +14987,18 @@ function NamenWahl({ titel, leute, gewaehlt, onWahl, onZu }) {
         )}
 
         <div className="flex-1 overflow-y-auto px-2 pb-4">
-          {liste.length ? liste.map(p => (
+          {liste.map(p => (
             <button key={p.id} onClick={() => onWahl(p.id)}
               className={'w-full text-left px-4 py-3 rounded-xl flex items-center gap-3 active:bg-[#D1D1D6]/40 '
                 + (p.id === gewaehlt ? 'bg-[#FF9500]/10' : '')}>
               <span className="flex-1 text-[15px] truncate">{p.name}</span>
               {p.id === gewaehlt && <Check size={18} className="text-[#FF9500] shrink-0" />}
             </button>
-          )) : (
-            <div className="text-center text-[14px] text-[#8E8E93] py-8">{t('fb.forWhomNoHits')}</div>
+          ))}
+          {(da.length < leute.length || !liste.length) && (
+            <div className="text-center text-[14px] text-[#8E8E93] py-8">
+              {t(da.length < leute.length ? 'common.loadingShort' : 'fb.forWhomNoHits')}
+            </div>
           )}
         </div>
       </div>
@@ -15118,6 +15159,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // Seite, die kaputt aussieht.
   const wessen = (mitglieder.find(m => m.athleteId === athleteId) || {}).name
     || titel || nameFallback || null;
+  // Der Name für Kopf und Zurück, wenn es ein anderer ist als ich. „…“ und „—“ sind keine Namen.
+  const andererName = fremd && !['…', '—'].includes(wessen) ? wessen : null;
   // Das Feedback und von WEM es ist: Beim Wechsel darf nie das des vorigen dastehen.
   const [stand, setStand] = useState({ von: null, liste: [], fehler: false });
   const alle = useMemo(() => (stand.von === athleteId ? stand.liste : []), [stand, athleteId]);
@@ -15259,10 +15302,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 
   // ───── „Seit deinem letzten Besuch" ─────
   //
-  // Der Merker hängt am Nutzer. Gezählt wird nach `created_at`, nicht nach
-  // `given_on`: Eine Rückmeldung von letzter Woche, die heute eingetragen
-  // wurde, ist für den Leser neu — das Datum, an dem sie gegeben wurde,
-  // sagt darüber nichts.
+  // Der Merker hängt am Nutzer. Was als neu zählt, steht bei `istNeu`.
   const bereich = group ? ('group:' + group.id) : (athleteId ? ('athlete:' + athleteId) : null);
   useEffect(() => {
     if (!bereich) { setGesehenBis(null); return undefined; }
@@ -15371,8 +15411,9 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       <div className="space-y-5">
         <header className="pt-2 px-1">
           <button onClick={() => setUebungOffen(null)}
-            className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
-            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('fb.title')}
+            className="max-w-full text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500] shrink-0" />
+            <span className="truncate">{andererName || t('fb.title')}</span>
           </button>
           {/* So breit wie das längste Wort: Nur wenn das nicht neben den Knopf passt, rutscht
               der Knopf darunter. Vorher schoben lange Namen ihn aus dem Bild. */}
@@ -15432,7 +15473,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           </IOSList>
         )}
 
-        <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
+        <FeedbackEditor open={editorOpen} athleteId={athleteId} fuer={andererName} exercise={editorExercise} entry={editEntry}
           group={group} exercises={exercises} namen={namen}
           onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
       </div>
@@ -15642,7 +15683,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         </div>
       )}
 
-      <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
+      <FeedbackEditor open={editorOpen} athleteId={athleteId} fuer={andererName} exercise={editorExercise} entry={editEntry}
         group={group} exercises={exercises} namen={namen}
         onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
 
@@ -16200,30 +16241,42 @@ function NichtsAufDemGeraet() {
   );
 }
 
+/** Die Gruppe, die ich leite oder als Trainer begleite, bei mehreren die mit den meisten
+ *  Sportlern: Sonst startete man nach dem Anlegen einer neuen in der leeren. */
+const gefuehrteGruppe = (gruppen, mitglieder, ich) => {
+  const leute = (g) => mitglieder.filter(m => m.group_id === g.id && m.athlete_id).length;
+  return gruppen.filter(g => g.created_by === ich
+    || mitglieder.some(m => m.group_id === g.id && m.user_id === ich && ['leiter', 'trainer'].includes(m.role)))
+    .reduce((a, b) => (a && leute(a) >= leute(b) ? a : b), undefined);
+};
+
 /// Was ein Trainer sieht, der noch niemanden betreut.
 ///
 /// Vorher stand hier „Noch keine Rückmeldungen" — eine Feststellung, die
 /// stimmt und nichts nützt. Ein Trainer OHNE eigenes Sportlerprofil wird diese
 /// Liste nie gefüllt sehen, egal wie lange er wartet: Rückmeldungen hängen an
 /// einem Sportler, und er ist keiner. Also sagt die Karte, was ihm fehlt und
-/// welche zwei Wege es gibt. Gleiche Bauart wie das Einladungs-Fenster: ein
+/// welche Wege es gibt. Gleiche Bauart wie das Einladungs-Fenster: ein
 /// Satz je Weg, keine Absätze.
-function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt = null }) {
+///
+/// Wer eine Gruppe leitet, hat seine Leute dort: Für ihn bleiben ein Satz und ein Knopf.
+/// „Ich fahre selbst" legt ein Sportlerprofil an, und ein Fehltipp darauf nahm ihm bis
+/// 24.12.2026 die Startseite. Beide Wege stehen weiter im Zahnrad.
+function TrainerOhneSportler({ gruppen = null, leitet = null, myUserId = null, onGruppen, onSportler, onAngelegt = null }) {
   const { t } = useI18n();
   // Die Karte steht an zwei Stellen: im Rückmeldungs-Punkt (dort sind die
   // Gruppen schon geladen) und auf den vier Sportler-Seiten (dort nicht).
   // Statt die Liste durch den halben Dispatcher zu reichen, holt sie sie
   // selbst, wenn sie keine bekommt.
-  const [selbstGeladen, setSelbstGeladen] = useState(null);
-  useEffect(() => {
+  const [selbst, setSelbst] = useState(null);   // null = lädt noch, false = gescheitert
+  const laden = useCallback(async () => {
     if (gruppen) return;
-    let ab = false;
-    fetchMyGroups().then(g => { if (!ab) setSelbstGeladen(g); });
-    return () => { ab = true; };
-  }, [gruppen]);
-  // null, solange es niemand weiß: dann steht dort nur „Gruppen“, das stimmt immer.
-  const bekannt = gruppen || selbstGeladen;
-  const hatGruppen = bekannt ? bekannt.length > 0 : null;
+    const mitglieder = fetchGroupMembers();
+    const [gs, ms] = await Promise.all([fetchMyGroups(null, mitglieder), mitglieder]);
+    setSelbst(!!gs && !!ms && { hatGruppen: gs.length > 0, leitet: !!gefuehrteGruppe(gs, ms, myUserId) });
+  }, [gruppen, myUserId]);
+  useEffect(() => { laden(); }, [laden]);
+  const stand = gruppen ? { hatGruppen: gruppen.length > 0, leitet } : selbst;
   // Seit 17.12. der erste Weg: Wer selbst fährt, braucht dafür kein zweites
   // Konto mehr — die Rolle ist kein Entweder-oder (siehe `RollenAbschnitt`).
   const [selbstBusy, setSelbstBusy] = useState(false);
@@ -16236,28 +16289,29 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
     if (onAngelegt) await onAngelegt();
     setSelbstBusy(false);
   };
-  const zuGruppen = { id: 'g', icon: Users,
-    titel: t(hatGruppen === null ? 'group.title' : hatGruppen ? 'fb.coachOpenGroups' : 'fb.coachNewGroup'),
-    text: hatGruppen === null ? '' : t(hatGruppen ? 'fb.coachOpenGroupsHint' : 'fb.coachNewGroupHint'),
-    tun: () => onGruppen(hatGruppen) };
-  // Wer schon Gruppen hat, will zu seinen Leuten: Der Weg steht dann oben. „Ich
-  // fahre selbst" legt ein Sportlerprofil an und gehört dort nicht an erste Stelle.
+  // Erst wenn feststeht, wer er ist: Sonst stünde „Ich fahre selbst" kurz unter seinem Finger.
+  if (stand === false) return <LadeHinweis onNochmal={laden} />;
+  if (!stand) return <LadeKarte />;
+  const { hatGruppen } = stand;
+  const zuGruppen = { id: 'g', icon: Users, titel: t(hatGruppen ? 'fb.coachOpenGroups' : 'fb.coachNewGroup'),
+    text: stand.leitet ? '' : t(hatGruppen ? 'fb.coachOpenGroupsHint' : 'fb.coachNewGroupHint'),
+    tun: () => onGruppen(stand.leitet) };
   const wege = [
-    hatGruppen !== false && zuGruppen,
-    { id: 's', icon: User, titel: t('fb.coachSelfAthlete'), text: t('fb.coachSelfAthleteHint'), tun: ichFahreSelbst },
-    onSportler && { id: 'a', icon: UserPlus, titel: t('fb.coachAddAthlete'), text: t('fb.coachAddAthleteHint'), tun: onSportler },
-    hatGruppen === false && zuGruppen,
+    hatGruppen && zuGruppen,
+    !stand.leitet && { id: 's', icon: User, titel: t('fb.coachSelfAthlete'), text: t('fb.coachSelfAthleteHint'), tun: ichFahreSelbst },
+    !stand.leitet && onSportler && { id: 'a', icon: UserPlus, titel: t('fb.coachAddAthlete'), text: t('fb.coachAddAthleteHint'), tun: onSportler },
+    !hatGruppen && zuGruppen,
   ].filter(Boolean);
   return (
     <div className="card-surface rounded-2xl p-4 space-y-3">
       <div>
-        <div className="text-[17px] font-semibold">{t('fb.coachNoneTitle')}</div>
-        {/* Wer schon Gruppen leitet, betreut sehr wohl Leute — nur eben nicht
+        {!stand.leitet && <div className="text-[17px] font-semibold">{t('fb.coachNoneTitle')}</div>}
+        {/* Wer Gruppen leitet, betreut sehr wohl Leute — nur eben nicht
             einzeln. Ihm „du betreust noch keinen" hinzuschreiben wäre schlicht
             falsch, und der Satz soll ihn ja genau dorthin schicken, wo seine
             Rückmeldungen stehen. */}
-        <div className="text-[14px] text-[#8E8E93] leading-snug mt-0.5">
-          {t(hatGruppen === false ? 'fb.coachNoneText' : 'fb.coachNoneTextGroups')}
+        <div className={'text-[14px] text-[#8E8E93] leading-snug ' + (stand.leitet ? '' : 'mt-0.5')}>
+          {t(stand.leitet ? 'fb.coachNoneTextGroups' : 'fb.coachNoneText')}
         </div>
       </div>
       {wege.map(w => (
@@ -16267,7 +16321,7 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
           <w.icon size={20} className="text-[#FF9500] shrink-0 mt-0.5" />
           <span className="min-w-0">
             <span className="block text-[15px] font-medium">{w.titel}</span>
-            <span className="block text-[13px] text-[#8E8E93] leading-snug">{w.text}</span>
+            {w.text && <span className="block text-[13px] text-[#8E8E93] leading-snug">{w.text}</span>}
           </span>
         </button>
       ))}
@@ -16288,11 +16342,14 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
 /// Rückmeldungen, daneben je Gruppe ein Knopf, rechts das Plus zum Anlegen
 /// oder Beitreten. Wer in keiner Gruppe ist, sieht den Streifen gar nicht —
 /// für den ändert sich nichts.
+///
+/// `titel`: Die Seite steht als Dashboard da, für den Trainer ohne einzeln betreute Sportler.
+/// `heim`: So einer ist es, oder war es beim letzten Mal (`heimIstGruppe`).
 function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
                         athleteId = null, fremd = false, onBack,
                         meineSportler = [], onWaehleSportler = null, setView = null,
                         istTrainer = false, onAngelegt = null, sportlerStand = 'da',
-                        istAdmin = false,
+                        istAdmin = false, titel = null, heim = false, heimTipp = 0,
                         startWahl = 'eigene', offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState(null);   // null = noch nie geladen
@@ -16315,18 +16372,25 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   suchtRef.current = sucht;
   const waehle = (id) => { setSucht(false); setWahl(id); };
 
+  // Ein Trainer ohne eigenes Profil und ohne einzeln betreute Sportler. Leitet er eine Gruppe,
+  // stehen seine Leute dort, und „Meine Sportler“ bliebe leer. null: steht noch nicht fest,
+  // dann fehlt der Knopf, statt kurz aufzublitzen.
+  const ohneLeute = !myAthleteId && istTrainer && !(meineSportler || []).length && (werSteht || heim);
+  const [leitetEine, setLeitetEine] = useState(null);
+  const heimGruppe = useRef(null);   // wo seine Leute stehen
+
   const laden = useCallback(async () => {
-    const suche = suchtRef.current;
+    const suche = suchtRef.current, mitLeuten = suche || ohneLeute;
     const eigenes = Promise.resolve(suche && athleteId ? fetchFeedback(athleteId) : []);
     eigenes.then(fb => { if (fb?.length) setSucht(false); });   // sofort zeigen, nicht auf die Gruppen warten
     const mitglieder = fetchGroupMembers();
     const [gs, ms, fb] = await Promise.all([fetchMyGroups(null, mitglieder), mitglieder, eigenes]);
     if (gs) setGruppen(gs);
-    setLadeFehler(!gs || !fb);
+    setLadeFehler(!gs || !ms || !fb);
+    const g = gs && ms && gefuehrteGruppe(gs, ms, myUserId);
+    if (gs && ms && mitLeuten) { setLeitetEine(!!g); heimGruppe.current = g?.id || null; }
     // Nur was wirklich leer ankam, ist leer.
-    if (suche && suchtRef.current && gs && fb && !fb.length && werSteht) {
-      const g = gs.find(x => x.created_by === myUserId || ms.some(m => m.group_id === x.id
-        && m.user_id === myUserId && ['leiter', 'trainer'].includes(m.role)));
+    if (suche && suchtRef.current && gs && ms && fb && !fb.length && werSteht) {
       if (g) setWahl(g.id);
       setSucht(false);
     }
@@ -16335,8 +16399,16 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     // niemand, und die 170 Altlasten blieben für immer liegen.
     const n = await fetchOpenExerciseNames();
     if (n) setOffeneNamen(n.length);
-  }, [athleteId, werSteht, myUserId]);
+  }, [athleteId, werSteht, myUserId, ohneLeute]);
   useEffect(() => { laden(); }, [laden, zuordnen]);
+  // Ein Tipp auf das leuchtende „Dashboard“ führt auch aus dem Verwalten zu den Namen. Dort kann
+  // eine Gruppe dazugekommen oder weggefallen sein, also neu laden. Den Rest macht GruppenView.
+  useEffect(() => {
+    if (!heimTipp || wahl !== 'verwalten') return;
+    setWahl(heimGruppe.current || 'eigene');
+    laden();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heimTipp]);
   // Geht an die Ansicht darunter: ihr Hinweis steht dann für beides.
   const nachladen = ladeFehler ? laden : null;
 
@@ -16388,9 +16460,15 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   // deshalb auch die betreuten Leute leeren — sonst zeigt die Seite deren
   // Liste, was richtig ist, aber eben ein anderer Fall.
   const leute = leerprobe ? [] : (meineSportler || []).filter(a => a && a.id);
-  const streifen = (
+  // Hat er nur diese eine Gruppe, gibt es nichts umzuschalten. Verwaltet wird sie über
+  // Zahnrad → Gruppen, dort steht der Streifen immer.
+  const einzige = leitetEine && gruppen?.length === 1 && (sucht || wahl === gruppen[0].id);
+  // Als Dashboard ohne jede Gruppe: Den Weg dorthin nennt schon die Karte.
+  const nurKarte = !!titel && wahl === 'eigene' && !gruppen?.length;
+  const streifen = ohneLeute && startWahl === 'eigene' && (leitetEine === null || einzige || nurKarte) ? null : (
     <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-      {[{ id: 'eigene', name: nurTrainer ? t('fb.myAthletes') : t('fb.mine') }, ...(gruppen || [])].map(g => (
+      {[...(ohneLeute && leitetEine !== false ? [] : [{ id: 'eigene', name: nurTrainer ? t('fb.myAthletes') : t('fb.mine') }]),
+        ...(gruppen || [])].map(g => (
         <button key={g.id} onClick={() => waehle(g.id)}
           className={'shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-medium transition active:opacity-60 '
             + (wahl === g.id ? 'bg-[#FF9500] text-white' : 'card-surface text-[#8E8E93]')}>
@@ -16429,8 +16507,13 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
       return (
         <div className="space-y-4">
           {streifen}
-          {gruppen === null ? (ladeFehler ? <LadeHinweis onNochmal={laden} /> : <LadeKarte />) : (
-            <TrainerOhneSportler gruppen={gruppen} onGruppen={() => setWahl('verwalten')}
+          {titel && (
+            <header className="pt-2 px-1">
+              <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel}</h1>
+            </header>
+          )}
+          {gruppen === null || leitetEine === null ? (ladeFehler ? <LadeHinweis onNochmal={laden} /> : <LadeKarte />) : (
+            <TrainerOhneSportler gruppen={gruppen} leitet={leitetEine} onGruppen={() => setWahl('verwalten')}
               onSportler={setView ? () => setView('sportler') : null} onAngelegt={onAngelegt} />
           )}
         </div>
@@ -16488,7 +16571,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     // nur REIN Anzeige!"
     <GruppenView myUserId={myUserId} myAthleteId={myAthleteId} exercises={exercises}
       startGroupId={wahl === 'verwalten' ? null : wahl} kopf={streifen} onBack={onBack}
-      onGeladen={setGruppen} nurAnzeige={wahl !== 'verwalten'} nachladen={nachladen} onAngelegt={onAngelegt}
+      onGeladen={setGruppen} nurAnzeige={wahl !== 'verwalten'} nachladen={nachladen} onAngelegt={onAngelegt} heimTipp={heimTipp}
       darfAendern={f => istAdmin || f.created_by === myUserId || (meineSportler || []).some(a => a.id === f.athlete_id)} />
   );
 }
@@ -16600,7 +16683,7 @@ function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@
 /// Einstieg über die Gruppenliste bleibt also erhalten.
 function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                        startGroupId = null, kopf = null, onGeladen = null, nurAnzeige = false, nachladen = null, onAngelegt = null,
-                       darfAendern = () => false }) {
+                       heimTipp = 0, darfAendern = () => false }) {
   const { t } = useI18n();
   // Erst wenn Gruppen und Mitglieder einmal da waren, darf hier „keine Gruppe“ stehen.
   const [geladen, setGeladen] = useState(false);
@@ -16792,6 +16875,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const sportlerZu = () => { setZeigeSportler(null); ladeRueck(offen, mitglieder); };
   useZurueckSchliesst(!!zeigeSportler, sportlerZu, true);
   useZurueckSchliesst(zeigeFeed, () => setZeigeFeed(false), true);
+  useEffect(() => {
+    if (zeigeSportler) sportlerZu();
+    setZeigeFeed(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heimTipp]);
 
   // Der Stand DIESES Leiters für die geöffnete Gruppe.
   useEffect(() => {
@@ -16809,8 +16897,6 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     return () => { ab = true; };
   }, [offen]);
 
-  // Nach `created_at`, nicht nach `given_on`: Eine Rückmeldung von letzter
-  // Woche, die heute eingetragen wurde, ist für den Leiter neu.
   const neuInGruppe = useMemo(
     () => rueck.filter(f => istNeu(f, gesehenBis, currentUserId())).length,
     [rueck, gesehenBis]);
@@ -16971,8 +17057,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     return (
       <div className="space-y-5">
         <header className="pt-2 px-1">
-          <button onClick={() => setZeigeFeed(false)} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
-            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {g ? g.name : t('group.title')}
+          <button onClick={() => setZeigeFeed(false)} className="max-w-full text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500] shrink-0" />
+            <span className="truncate">{g ? g.name : t('group.title')}</span>
           </button>
           <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('group.feedTitle')}</h1>
         </header>
@@ -17007,8 +17094,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const detail = gruppen.find(g => g.id === offen);
   if (detail) {
     const ms = [...mitgliederVon(detail.id)].sort((a, b) => {
+      // Die Leitung steht am Ende: Gesucht werden die Sportler.
       const al = fuehrt(a), bl = fuehrt(b);
-      if (al !== bl) return al ? -1 : 1;
+      if (al !== bl) return al ? 1 : -1;
       return mitgliedName(a).localeCompare(mitgliedName(b));
     });
     return (
@@ -17031,15 +17119,10 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             </button>
           )}
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
-              <p className="text-[#8E8E93] text-[15px] mt-1">
-                {[t('group.count', { n: ms.length }), ...(leitet(detail) && rueckDa && rueck.length ? [
-                  t('group.fbCount', { n: rueck.length }),
-                  t('group.lastFeedback').replace('%@', tagText(juengsterTag(rueck, fbTag))),
-                ] : [])].join(' · ')}
-              </p>
-            </div>
+            {/* Lange Wörter liefen unter das Plus oder aus dem Bild: Dann so groß wie auf der
+                Übungsseite, und was auch so nicht passt, wird getrennt. */}
+            <h1 className={'min-w-0 font-bold tracking-tight [overflow-wrap:anywhere] '
+              + (/\S{12}/.test(detail.name) ? 'text-[28px] leading-tight hyphens-auto' : 'text-[34px] leading-none')}>{detail.name}</h1>
             <div className="flex items-center gap-2 shrink-0 mt-1">
               {/* Rückmeldung für ein Mitglied eintragen. Ruben am 16.12.2026:
                   „Wenn der Lehrgangsleiter jetzt Optimierte Förderung aufruft,
@@ -17063,23 +17146,35 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
               )}
             </div>
           </div>
+          {/* Hier stand bis 10.12.2026 die Gruppen-Art („Lehrgang"). Die
+              Zahl der Mitglieder sagt mehr über die Gruppe als ihre Sorte.
+              Bis 24.12.2026 folgten für die Leitung sechs Zahlenkästen, und der erste
+              Sportler stand unter dem Bildrand. Was davon zählt, steht jetzt hier. */}
+          <p className="text-[#8E8E93] text-[15px] mt-1">
+            {[
+              t('group.count', { n: ms.length }),
+              ...(leitet(detail) && rueckDa && rueck.length > 0 ? [
+                t('group.fbCount', { n: rueck.length }),
+                t('group.lastFeedback').replace('%@', tagText(juengsterTag(rueck, fbTag))),
+              ] : []),
+            ].join(' · ')}
+          </p>
         </header>
 
         {hinweis}
 
-        {/* Erst der Weg in den ganzen Verlauf, dann sofort die Namen: Sie sind das Arbeitsmittel
-            des Lehrgangsleiters. Bis 24.12.2026 lagen sechs Kacheln dazwischen, und der erste
-            Name begann unter dem Bildrand. */}
-        {leitet(detail) && rueck.length > 0 && (
+        {/* Beim Laden hält der Knopf seinen Platz: Sonst rutschen die Namen darunter
+            genau dann weg, wenn man einen antippt. */}
+        {leitet(detail) && (rueck.length > 0 || (!rueckDa && !fehlt.rueck)) && (
           // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
           // damit sie nicht erst auffällt, wenn man schon drin ist.
-          <button onClick={() => {
+          <button disabled={!rueckDa} onClick={() => {
               setFeedQ(''); setZeigeFeed(true);
               markFeedbackSeen('group:' + detail.id);
             }}
             className="w-full card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
             <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
-            {t('fb.showAll').replace('{n}', rueck.length)}
+            {rueckDa ? t('fb.showAll').replace('{n}', rueck.length) : t('common.loadingShort')}
             {neuInGruppe > 0 && (
               <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
                 +{neuInGruppe}
@@ -17090,33 +17185,35 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
 
         {leitet(detail) ? (
           <IOSList header={t('group.members')} footer={t('group.membersFooter')}>
-            {ms.length === 0 ? <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('group.noMembers')}</div> : null}
-            {ms.map(m => (
-              <div key={m.id} className="px-4 py-3 flex items-center gap-3">
+            {ms.length === 0 ? <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('group.noMembers')}</div> : ms.map(m => (
+              <div key={m.id} className="flex items-center">
                 <button disabled={!m.athlete_id}
                   onClick={() => setZeigeSportler({ athleteId: m.athlete_id, name: mitgliedName(m) })}
-                  className="flex-1 text-left active:opacity-60 disabled:opacity-100">
-                  <div className="text-[15px]">{mitgliedName(m)}</div>
-                  <div className="text-[12px] text-[#8E8E93]">
-                    {fuehrt(m) && (
-                      <span className="font-semibold">{t(groupRoleKey(m.role))}{ohneAlles(m) ? '' : ' · '}</span>
-                    )}
-                    {ohneAlles(m) ? null : !m.athlete_id ? t('group.noAthlete') : (() => {
-                      // Steht VOR dem Rückmeldungs-Stand: ein Name, der sich
-                      // nicht zuordnen lässt, wiegt schwerer als die Frage, ob
-                      // schon jemand eine Rückmeldung bekommen hat.
-                      if (brauchtNachname(m)) {
-                        return <span className="text-[#FF9500] font-medium">{t('group.lastNameMissing')}</span>;
-                      }
-                      if (!rueckDa) return '…';
-                      const s = standVon(m);
-                      // Orange, weil hier etwas zu TUN ist (jemand hat noch
-                      // nichts bekommen) — nicht, weil eine Zahl schlecht wäre.
-                      if (s.anzahl === 0) return <span className="text-[#FF9500] font-medium">{t('group.noFeedbackYet')}</span>;
-                      const zahl = t(s.anzahl === 1 ? 'group.fbCountOne' : 'group.fbCount').replace('{n}', s.anzahl);
-                      return s.letzter ? `${zahl} · ${t('group.lastFeedback').replace('%@', tagText(s.letzter))}` : zahl;
-                    })()}
+                  className="flex-1 min-w-0 px-4 py-3 flex items-center gap-3 text-left active:opacity-60 disabled:opacity-100">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[15px]">{mitgliedName(m)}</div>
+                    <div className="text-[12px] text-[#8E8E93]">
+                      {fuehrt(m) && (
+                        <span className="font-semibold">{t(groupRoleKey(m.role))}{ohneAlles(m) ? '' : ' · '}</span>
+                      )}
+                      {ohneAlles(m) ? null : !m.athlete_id ? t('group.noAthlete') : (() => {
+                        // Steht VOR dem Rückmeldungs-Stand: ein Name, der sich
+                        // nicht zuordnen lässt, wiegt schwerer als die Frage, ob
+                        // schon jemand eine Rückmeldung bekommen hat.
+                        if (brauchtNachname(m)) {
+                          return <span className="text-[#FF9500] font-medium">{t('group.lastNameMissing')}</span>;
+                        }
+                        if (!rueckDa) return '…';
+                        const s = standVon(m);
+                        // Orange, weil hier etwas zu TUN ist (jemand hat noch
+                        // nichts bekommen) — nicht, weil eine Zahl schlecht wäre.
+                        if (s.anzahl === 0) return <span className="text-[#FF9500] font-medium">{t('group.noFeedbackYet')}</span>;
+                        const zahl = t(s.anzahl === 1 ? 'group.fbCountOne' : 'group.fbCount').replace('{n}', s.anzahl);
+                        return s.letzter ? `${zahl} · ${t('group.lastFeedback').replace('%@', tagText(s.letzter))}` : zahl;
+                      })()}
+                    </div>
                   </div>
+                  {nurAnzeige && m.athlete_id && <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />}
                 </button>
                 {/* EIN Knopf statt vier Steuerelementen — und nur, wenn man
                     wirklich verwaltet. Über einen Gruppen-Chip geöffnet ist
@@ -17129,7 +17226,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                     nur sah der Knopf nicht danach aus. */}
                 {!nurAnzeige && verwaltet(detail) && m.user_id !== myUserId && (
                   <button onClick={() => { setFehler(''); setMitgliedMenu(m); }}
-                    className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center
+                    className="w-9 h-9 mr-3 rounded-full flex items-center justify-center
                                text-[#FF9500] active:bg-[#FF9500]/15 shrink-0"
                     aria-label={t('group.manageMember')}>
                     <MoreHorizontal size={20} />

@@ -100,5 +100,8 @@ export function mitWartendem(liste, ops, ids, jetzt = new Date().toISOString()) 
   return offen.length ? alle.sort((a, b) => nach('given_on')(a, b) || nach('created_at')(a, b)) : alle;
 }
 
-/** Neu seit dem letzten Ansehen, nach dem Eintragen, nicht nach dem Tag. Das Eigene nie (E6). */
-export const istNeu = (f, gesehenBis, ich) => !!gesehenBis && (f.created_at || '') > gesehenBis && !(ich && f.created_by === ich);
+/** Neu seit dem letzten Ansehen, nach dem Eintragen, nicht nach dem Tag. Das Eigene nie (E6).
+ *  `created_by` allein reicht dafür nicht: Was über meinen QR-Code kommt, trägt mich als
+ *  Ersteller, aber niemanden in `given_by_user`. */
+export const istNeu = (f, gesehenBis, ich) => !!gesehenBis && (f.created_at || '') > gesehenBis
+  && !(ich && f.created_by === ich && f.given_by_user === ich);

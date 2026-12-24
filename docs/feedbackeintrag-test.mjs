@@ -77,8 +77,10 @@ gleich('die Änderung geht nur mit ihrem Feld hinaus', gesandt.find(o => o.actio
 t('danach ist nichts mehr offen', q.length === 0 && gesandt.length === 3);
 
 // Neu (E6)
-const am = (created_at, created_by) => istNeu({ created_at, created_by }, '2026-12-20T10:00:00Z', ICH);
+const am = (created_at, created_by, given_by_user = created_by) => istNeu({ created_at, created_by, given_by_user }, '2026-12-20T10:00:00Z', ICH);
 t('fremdes von danach ist neu, von davor nicht', am('2026-12-21T10:00:00Z', 'anders') && am('2026-12-21T10:00:00Z', null) && !am('2026-12-19T10:00:00Z', 'anders'));
 t('das eigene ist nie neu', !am('2026-12-21T10:00:00Z', ICH));
+// Über den Aushang (QR-Code) bin ich der Ersteller, geschrieben hat es jemand ohne Konto.
+t('über den Aushang ist es neu, auch wenn ich ihn angelegt habe', am('2026-12-21T10:00:00Z', ICH, null) && !am('2026-12-19T10:00:00Z', ICH, null));
 t('beim ersten Besuch ist nichts neu', !istNeu({ created_at: '2026-12-21T10:00:00Z' }, null, ICH));
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);
