@@ -94,7 +94,8 @@ html.lp-html.lp-unten, html.lp-html.lp-unten body { background: #E6ECF6; }
 .lp-kopf-text { grid-area: 2 / 1; }
 .lp-kopf-tun { grid-area: 3 / 1; }
 .lp-vorzeile { font-weight: 600; font-size: 15px; color: #B9CBEE; }
-.lp .lp-kopf h1 { font-size: clamp(56px, 7.4vw, 100px); line-height: .96; letter-spacing: -.035em; margin-top: 16px; }
+/* So groß, dass „Training und“ zwischen 561 und 1440 Punkt in eine Zeile neben den Fahrer passt. */
+.lp .lp-kopf h1 { font-size: clamp(min(56px, 8.7vw), 6.6vw, 84px); line-height: .96; letter-spacing: -.035em; margin-top: 16px; }
 .lp .lp-lead { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.5; color: rgba(236, 242, 255, .86); margin-top: 26px; max-width: 23em; }
 .lp-knoepfe { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
 .lp .lp-knopf { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 13px 26px; border-radius: 999px; font: 600 16.5px/1.2 var(--textschrift); text-decoration: none; transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease; }
@@ -197,7 +198,6 @@ html.lp-html.lp-unten, html.lp-html.lp-unten body { background: #E6ECF6; }
 .lp-tafel td { border-top: 1px solid var(--linie); padding: 15px 0; vertical-align: baseline; }
 .lp-tafel td:first-child { width: 5.4em; font: 500 17px var(--kopfschrift); color: var(--leise); font-variant-numeric: tabular-nums; }
 .lp-tafel td:nth-child(2) { font-weight: 600; padding-right: 12px; }
-.lp-tafel td span { font-weight: 400; font-size: 14px; color: var(--leise); margin-left: 6px; white-space: nowrap; }
 .lp-tafel th:last-child, .lp-tafel td:last-child { text-align: right; }
 .lp-tafel td:last-child { font: 700 21px var(--kopfschrift); font-variant-numeric: tabular-nums; }
 
@@ -322,7 +322,7 @@ html.lp-html.lp-unten, html.lp-html.lp-unten body { background: #E6ECF6; }
   .lp-kopf-text { grid-area: 1 / 1 / 2 / 3; padding: 40px 0 26px; }
   .lp-kopf-tun { grid-area: 2 / 1 / 3 / 3; }
   .lp-fahrer { grid-area: 1 / 2 / 2 / 3; margin: 20px -6px -1px 0; }
-  .lp .lp-kopf h1 { font-size: clamp(38px, 12vw, 68px); line-height: 1; margin-top: 14px; }
+  .lp .lp-kopf h1 { font-size: clamp(36px, 11.2vw, 63px); line-height: 1; margin-top: 14px; }
   .lp .lp-kopf-start .lp-lead { font-size: 17px; margin-top: 20px; max-width: calc(100% - var(--fahrer) * .4681 + 2px); text-wrap: wrap; }
   .lp .lp-kopf-klein h1 { font-size: clamp(27px, 8.2vw, 38px); margin-top: 44px; }
   .lp-knoepfe { display: grid; }

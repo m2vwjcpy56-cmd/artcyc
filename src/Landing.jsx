@@ -90,15 +90,16 @@ const ZEICHEN = [
   { name: 'Sturz', wert: '2,0', d: 'M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z' },
 ];
 
-// Auszug aus dem hinterlegten Reglement: Nummer, Disziplin, Bezeichnung, Punkte.
+// Auszug aus dem hinterlegten Reglement, nur bekannte Übungen aus dem 1er-Kunstrad:
+// Nummer, Bezeichnung, Punkte.
 const REGLEMENT = [
-  ['1103a', '1er', 'Sattelstand HR.', '5,7'],
-  ['1124c', '1er', 'Lenkerhandstand S', '8,8'],
-  ['1175a', '1er', 'Drehsprung 1-fach', '4,8'],
-  ['1186a', '1er', 'Maute Sprung', '7,3'],
-  ['2193a', '2er', 'Standsteiger Mühle', '2,7'],
-  ['4241a', '4er', 'Mühle', '2,0'],
-  ['6121a', '6er', 'Drei Mühlen', '0,8'],
+  ['1103a', 'Sattelstand HR.', '5,7'],
+  ['1104a', 'Frontlenkerstand HR.', '4,0'],
+  ['1121a', 'Kopfstand HR.', '4,4'],
+  ['1124c', 'Lenkerhandstand S', '8,8'],
+  ['1175a', 'Drehsprung 1-fach', '4,8'],
+  ['1186a', 'Maute Sprung', '7,3'],
+  ['1201a', 'Reitsitzsteiger HR.', '2,4'],
 ];
 
 // Der Beispiel-Bogen neben der Wettkampf-Aufnahme: dieselben Übungen und Zeichen, aus denen
@@ -156,21 +157,21 @@ function Bogen() {
 }
 
 const KACHELN = [
-  { icon: ListOrdered, titel: 'Programme', text: 'Stell deine Kür zusammen, die Punkte rechnet die App mit. Im Training wertest du sie wie im Wettkampf.' },
-  { icon: WifiOff, titel: 'Auch ohne Netz', text: 'Kein Empfang in der Halle? Du erfasst einfach weiter, übertragen wird später.' },
-  { icon: FileSpreadsheet, titel: 'Excel und CSV', text: 'Deine Wettkämpfe als Wettkampfstatistik in der Excel-Vorlage oder als einfache Tabelle.' },
-  { icon: MessageCircleQuestion, titel: 'KI-Coach', text: 'Frag deine eigenen Daten, zum Beispiel was zuletzt besser wurde. Zurzeit in der Web-App am Rechner.' },
+  { icon: ListOrdered, titel: 'Programme', text: 'Du stellst deine Kür zusammen und ArtCyc rechnet die Punkte aus. Im Training kannst du sie genauso werten wie im Wettkampf.' },
+  { icon: WifiOff, titel: 'Auch ohne Internet', text: 'Auch wenn du in der Halle keinen Empfang hast, kannst du dein Training eintragen. Übertragen wird es, sobald du wieder Internet hast.' },
+  { icon: FileSpreadsheet, titel: 'Wettkämpfe in Excel', text: 'Du kannst deine Wettkämpfe in der Excel-Vorlage „Wettkampfstatistik“ speichern oder als einfache Tabelle.' },
+  { icon: MessageCircleQuestion, titel: 'KI-Coach', text: 'Er beantwortet Fragen zu deinem Training, zum Beispiel, was zuletzt besser geworden ist. Zurzeit gibt es ihn nur im Browser am Rechner.' },
 ];
 
 const FRAGEN = [
-  { q: 'Was kostet ArtCyc?', a: <p>Im App Store lädst du ArtCyc kostenlos. Im Browser kostet es auch nichts.</p> },
-  { q: 'Brauche ich ein iPhone?', a: <p>Nein. Unter <a href="/web">artcyc.app/web</a> läuft ArtCyc im Browser, am Rechner und auf dem Android-Handy. Mit demselben Konto siehst du überall dieselben Daten. Nur die Widgets und den Trainings-Rückblick am Abend gibt es allein in der App für iPhone und iPad. Sie braucht iOS 18 oder neuer.</p> },
-  { q: 'Geht das auch ohne Internet?', a: <p>Das meiste ja. Training erfassen, Wettkämpfe werten und Programme bearbeiten gehen offline. Übertragen wird, sobald du wieder Netz hast. Für die Anmeldung und den KI-Coach brauchst du Internet. Einen Bogen als PDF liest du am besten auch mit Netz ein, dann ist das Ergebnis genauer.</p> },
-  { q: 'Wie bekommt mein Trainer Zugriff?', a: <p>Du lädst ihn in den Einstellungen mit einem Code ein. Er sieht dann deine Trainings, Wettkämpfe und Ziele. Für jeden Trainer legst du einzeln fest, ob er nur eintragen oder auch ändern und löschen darf.</p> },
-  { q: 'Wozu sind Gruppen da?', a: <p>Für Lehrgang, Kader oder Verein. In einer Gruppe geht es nur um Feedback. Deine Trainings sieht die Leitung dort nicht. Wer alles sehen soll, den lädst du als Trainer ein.</p> },
-  { q: 'Wie genau liest ArtCyc den Bogen?', a: <p>Die App zählt die Abzüge zusammen und vergleicht sie mit den Summen auf dem Bogen. Passt etwas nicht, sagt sie es dir. Schau vor dem Speichern trotzdem kurz drüber.</p> },
-  { q: 'Ich habe etwas gelöscht. Ist es weg?', a: <p>Meistens nicht. Trainings, Wettkämpfe, Übungen, Programme und Feedback holst du 30 Tage lang zurück: in den Einstellungen unter „Zuletzt gelöscht“, in der iPhone-App unter „Papierkorb“. Nur ein gelöschtes Sportlerprofil ist sofort weg.</p> },
-  { q: 'Wer sieht meine Daten?', a: <p>Andere Nutzer sehen deine Trainings nur, wenn du sie als Trainer einlädst. Gespeichert wird in einem Rechenzentrum in der EU. Mehr steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p> },
+  { q: 'Was kostet ArtCyc?', a: <p>Nichts. ArtCyc ist im App Store und im Browser kostenlos.</p> },
+  { q: 'Brauche ich ein iPhone?', a: <p>Nein. Unter <a href="/web">artcyc.app/web</a> läuft ArtCyc auch im Browser, am Rechner genauso wie auf dem Android-Handy. Mit demselben Konto siehst du überall dieselben Daten. Die App für iPhone und iPad braucht iOS 18 oder neuer. Nur dort gibt es Widgets und abends einen Rückblick auf dein Training.</p> },
+  { q: 'Geht ArtCyc auch ohne Internet?', a: <p>Ja, das meiste. Du kannst Trainings eintragen, Wettkämpfe werten und Programme bearbeiten. Sobald du wieder Internet hast, wird alles übertragen. Zum Anmelden und für den KI-Coach brauchst du Internet. Auch einen Wertungsbogen liest du am besten mit Internet ein, im Browser geht es nur so.</p> },
+  { q: 'Wie lade ich meinen Trainer ein?', a: <p>In den Einstellungen erstellst du einen Code und gibst ihn deinem Trainer. Sobald er ihn eingegeben hat, sieht er deine Trainings, Wettkämpfe und Ziele. Du legst für jeden Trainer einzeln fest, ob er nur eintragen oder auch alles ändern und löschen darf.</p> },
+  { q: 'Wozu sind Gruppen da?', a: <p>Gruppen sind für Lehrgänge, Kader und Vereine gedacht. Dort geht es nur um Feedback, deine Trainings und Wettkämpfe sieht die Leitung nicht. Wenn jemand auch die sehen soll, lädst du ihn als Trainer ein.</p> },
+  { q: 'Wie genau liest ArtCyc den Wertungsbogen ein?', a: <p>ArtCyc zählt die Abzüge zusammen und vergleicht sie mit den Summen auf dem Bogen. Wenn etwas nicht passt, bekommst du einen Hinweis. Schau vor dem Speichern trotzdem kurz drüber.</p> },
+  { q: 'Kann ich Gelöschtes zurückholen?', a: <p>Meistens ja. Trainings, Wettkämpfe, Übungen, Programme und Feedback findest du noch 30 Tage lang in den Einstellungen unter „Zuletzt gelöscht“, in der iPhone-App unter „Papierkorb“. Ein gelöschtes Sportlerprofil oder Konto ist dagegen sofort weg.</p> },
+  { q: 'Wer sieht meine Daten?', a: <p>Andere Nutzer sehen deine Trainings nur, wenn sie als Trainer mit dir verbunden sind. Gespeichert werden deine Daten in einem Rechenzentrum in der EU. Mehr dazu steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p> },
   { q: 'Welche Sprachen gibt es?', a: <p>Deutsch, Englisch, Französisch, Italienisch, Spanisch, Tschechisch, Ungarisch und Japanisch.</p> },
 ];
 
@@ -193,7 +194,7 @@ function KontaktKarte() {
       <div className="lp-wrap">
         <div className="lp-kontakt-karte">
           <h2>Fragen, Fehler oder Wünsche?</h2>
-          <p>Schreib uns. Aus der App geht es am schnellsten: Einstellungen, dann „Idee oder Problem melden“.</p>
+          <p>Schreib uns einfach eine E-Mail. Am schnellsten geht es direkt in der App: Tippe in den Einstellungen auf „Idee oder Problem melden“.</p>
           <a className="lp-knopf lp-knopf-haupt" href={`mailto:${MAIL}`}>{MAIL}</a>
         </div>
       </div>
@@ -210,9 +211,9 @@ function Start() {
           <Leiste />
           <div className="lp-kopf-raster">
             <div className="lp-kopf-text">
-              <p className="lp-vorzeile">Die App für Kunstradsport</p>
-              <h1>Wissen,<br />was sitzt.</h1>
-              <p className="lp-lead">ArtCyc zählt jeden Versuch im Training und jeden Abzug im Wettkampf. So siehst du für jede Übung, wie sicher sie ist.</p>
+              <p className="lp-vorzeile">Die App für den Kunstradsport</p>
+              <h1>Training und<br />Wettkampf<br />im Blick.</h1>
+              <p className="lp-lead">Mit ArtCyc siehst du bei jeder Übung, wie oft sie im Training klappt und wie viele Punkte sie dich im Wettkampf kostet.</p>
             </div>
             <div className="lp-kopf-tun">
               <Knoepfe />
@@ -229,12 +230,12 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Training</p>
-              <h2>Geklappt oder nicht?<br />Ein Tipp.</h2>
-              <p>Übung wählen oder direkt aus deinem Trainingsplan öffnen, fahren, antippen. Nach dem Training weißt du genau, wie oft der Lenkerhandstand stand. Nach ein paar Wochen siehst du, ob es mehr wird.</p>
+              <h2>Du tippst an,<br />ob es geklappt hat.</h2>
+              <p>Wähl eine Übung aus oder öffne sie direkt aus deinem Trainingsplan. Nach dem Training weißt du genau, wie oft dir zum Beispiel der Lenkerhandstand gelungen ist. Nach ein paar Wochen siehst du, ob er öfter klappt.</p>
               <div className="lp-versuche" role="img" aria-label="Sechs Versuche: fünf geklappt, der dritte nicht">
                 {[1, 1, 0, 1, 1, 1].map((ok, i) => <span key={i} className={ok ? undefined : 'lp-daneben'}>{i + 1}</span>)}
               </div>
-              <p className="lp-dazu">Mit Seil und ohne Seil getrennt gezählt</p>
+              <p className="lp-dazu">Mit und ohne Seil wird getrennt gezählt.</p>
             </div>
             <Handy bild="erfassen" alt="Training erfassen in ArtCyc: Lenkerhandstand S, 5 Versuche geklappt, 1 nicht geklappt" />
           </div>
@@ -244,9 +245,9 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Wettkampf</p>
-              <h2>Bogen einlesen.<br />Abzüge sehen.</h2>
-              <p>Hast du den Wertungsbogen als PDF? ArtCyc liest Übungen, Abzüge und Endergebnis heraus. Du schaust drüber und speicherst. Das geht auf dem iPhone und im Browser.</p>
-              <p>Oder du tippst die Zeichen selbst ein, für jedes Kampfgericht einzeln.</p>
+              <h2>ArtCyc liest deinen<br />Wertungsbogen ein.</h2>
+              <p>Wenn du den Bogen als PDF hast, übernimmt ArtCyc daraus die Übungen, die Abzüge und das Endergebnis. Du schaust kurz drüber und speicherst. Das geht auf dem iPhone und im Browser.</p>
+              <p>Du kannst die Zeichen vom Bogen auch selbst eintragen, für jedes Kampfgericht einzeln.</p>
               <ul className="lp-zeichen">
                 {ZEICHEN.map(z => (
                   <li key={z.name}>
@@ -267,9 +268,9 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Statistik</p>
-              <h2>Was wird besser?<br />Was kostet Punkte?</h2>
-              <p>Jede Übung hat ihre eigene Seite: Erfolgsquote im Training, Abzug im Wettkampf, Verlauf über Wochen und Monate.</p>
-              <p>Setz dir ein Ziel mit Quote und Datum. ArtCyc zeigt dir, ob du vor oder hinter deinem Plan liegst.</p>
+              <h2>Jede Übung hat<br />ihre eigene Seite.</h2>
+              <p>Dort siehst du die Erfolgsquote im Training, die Abzüge im Wettkampf und wie sich beides über Wochen und Monate entwickelt.</p>
+              <p>Du kannst dir auch ein Ziel setzen, zum Beispiel 85 Prozent bis zur Meisterschaft. ArtCyc zeigt dir, ob du dafür gut in der Zeit liegst.</p>
             </div>
             <Handy bild="uebung" alt="Seite einer Übung in ArtCyc: Lenkerhandstand S mit 83 Prozent, Ziel 85 Prozent, noch 58 Tage, darunter die Erfolgsquote aus allen Trainings" />
           </div>
@@ -279,10 +280,10 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Trainer und Gruppen</p>
-              <h2 className="lp-lang">Was die Trainerin sagt,<br />steht an der Übung.</h2>
-              <p>Feedback landet in ArtCyc direkt bei der Übung. Beim nächsten Training liest du nach, worauf du achten wolltest.</p>
-              <p>Für Lehrgang oder Kader legst du eine Gruppe an. Alle treten per Code oder <span className="lp-nb">E-Mail</span> bei.</p>
-              <Haken>{['Trainer betreuen mehrere Sportler in einem Konto', 'Wer als Trainer eingeladen ist, sieht deine Trainings und Wettkämpfe', 'Du bestimmst, wer ändern und löschen darf']}</Haken>
+              <h2 className="lp-lang">Feedback vom Trainer,<br />direkt bei der Übung.</h2>
+              <p>Dein Trainer speichert sein Feedback bei der jeweiligen Übung. Du kannst es jederzeit abrufen und dir noch einmal vor Augen führen, worauf du achten sollst.</p>
+              <p>Für Lehrgänge oder Kader kannst du auch eine Gruppe anlegen. Beitreten kann man ganz einfach per Code oder über eine Einladung per <span className="lp-nb">E-Mail</span>.</p>
+              <Haken>{['Trainer können mehrere Sportler mit einem Konto betreuen', 'Trainer, die du einlädst, sehen deine Trainings und Wettkämpfe', 'Du bestimmst, wer etwas ändern oder löschen darf']}</Haken>
             </div>
             <Handy bild="feedback" alt="Feedback zum Lenkerhandstand S in ArtCyc: drei Einträge vom Lehrgang, jeweils was auffiel und was beim nächsten Mal zu tun ist" />
           </div>
@@ -292,14 +293,14 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Reglement</p>
-              <h2>Über 2.000 Übungen.<br />Alle schon drin.</h2>
-              <p>Du legst nichts von Hand an. Such nach dem Namen oder der Übungsnummer und tippe an. Vom 1er bis zum 6er ist alles aus dem offiziellen Reglement hinterlegt.</p>
+              <h2>Über 2.000 Übungen<br />sind schon drin.</h2>
+              <p>Du musst keine Übung selbst anlegen. Such einfach nach dem Namen oder der Übungsnummer. Vom 1er bis zum 6er ist alles aus dem offiziellen Reglement dabei.</p>
             </div>
             <table className="lp-tafel">
               <thead><tr><th scope="col">Nr.</th><th scope="col">Übung</th><th scope="col">Punkte</th></tr></thead>
               <tbody>
-                {REGLEMENT.map(([nr, art, name, punkte]) => (
-                  <tr key={nr}><td>{nr}</td><td>{name} <span>{art}</span></td><td>{punkte}</td></tr>
+                {REGLEMENT.map(([nr, name, punkte]) => (
+                  <tr key={nr}><td>{nr}</td><td>{name}</td><td>{punkte}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -368,12 +369,12 @@ function Kontakt() {
         <p><a href={`mailto:${MAIL}`}>{MAIL}</a></p>
       </section>
       <section>
-        <h2>Aus der App</h2>
-        <p>Fragen, Fehler oder Wünsche meldest du am schnellsten direkt in der App: Einstellungen, dann „Idee oder Problem melden“.</p>
+        <h2>In der App</h2>
+        <p>Am schnellsten erreichst du uns direkt in der App. Tippe dafür in den Einstellungen auf „Idee oder Problem melden“.</p>
       </section>
       <section>
-        <h2>Oft gefragt</h2>
-        <p>Kosten, Android, Trainer einladen: Vieles steht schon bei den <a href="/faq">häufigen Fragen</a>.</p>
+        <h2>Häufige Fragen</h2>
+        <p>Was ArtCyc kostet, ob es auf Android läuft und wie du deinen Trainer einlädst, steht schon bei den <a href="/faq">häufigen Fragen</a>.</p>
       </section>
     </Textseite>
   );
@@ -496,7 +497,7 @@ function Fuss({ mitBildern }) {
           <a href="/datenschutz">Datenschutz</a>
           <a href="/konto-loeschen">Konto löschen</a>
         </nav>
-        <p>© {new Date().getFullYear()} ArtCyc{mitBildern && '. Die App-Bilder zeigen die Web-App auf dem iPhone mit Beispieldaten, teils gekürzt.'}</p>
+        <p>© {new Date().getFullYear()} ArtCyc{mitBildern && '. Die Bilder zeigen ArtCyc im Browser auf dem iPhone. Die Daten sind Beispiele, manche Bilder sind gekürzt.'}</p>
       </div>
     </footer>
   );
