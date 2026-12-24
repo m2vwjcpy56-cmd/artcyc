@@ -48,8 +48,10 @@ export function bloeckeFrei({ rolle, ich = null, sportler = null, programme, lae
 /**
  * Was mit einem Sportler oder Team verloren geht, für die Rückfrage vor dem Löschen. Die Versuche
  * eines Block-Laufs zählen nicht einzeln, ein gewerteter Durchlauf im Training zählt als Training.
+ * null, solange eine der Listen nicht vom Server da ist: „0“ hieße, es ginge nichts verloren.
  */
-export function haengtAn(id, { trainings, laeufe, boegen }) {
+export function haengtAn(id, { trainings, laeufe, boegen }, geladen) {
+  if (!(geladen.session && geladen.competition && geladen.blockrun)) return null;
   const seins = (liste) => (liste || []).filter(x => x.athlete_id === id);
   const b = seins(boegen), geuebt = b.filter(c => c.kind === 'training').length;
   return { trainings: seins(trainings).filter(s => !s.block_run_id).length + seins(laeufe).length + geuebt,

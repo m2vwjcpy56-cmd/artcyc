@@ -7049,7 +7049,7 @@ export default function App() {
   else if (view === 'uebungen') viewEl = <UebungenView betreut={availableAthletes} data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} wartet={wartetNoch()} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
-  else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions })} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
+  else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions }, geladen)} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
     onZusammengefuehrt={(von, nach) => {
       const neu = schreibeUm(readOutbox(), von, nach);
       writeOutbox(neu); zeigeVorab(neu); flushOutbox(true);
@@ -27451,14 +27451,15 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
 
   // Mit dem Sportler geht alles, was an ihm hängt, endgültig (CASCADE). Bis 24.12.2026 stand hier,
   // die Trainings blieben.
-  const loeschFrage = (key, a) => {
+  const loeschenOk = (key, a) => {
     const n = anhang(a.id);
-    return t(key, { name: vollerName(a) }) + '\n\n' + t('athletes.deleteLoses', { trainings: n.trainings, competitions: n.wettkaempfe });
+    if (!n) { alert(t('load.failed')); return false; }   // das Team-Fenster läge über der Meldung
+    return confirm(t(key, { name: vollerName(a) }) + '\n\n' + t('athletes.deleteLoses', { trainings: n.trainings, competitions: n.wettkaempfe }));
   };
   const loeschFehler = (error) => setErr(t(istAblehnung(error) ? 'trash.purgeFailed' : 'fb.offline'));
 
   const onDeleteAthlete = async (a) => {
-    if (!confirm(loeschFrage('athletes.deleteAsk', a))) return;
+    if (!loeschenOk('athletes.deleteAsk', a)) return;
     setBusy(true); setErr('');
     const { error } = await deleteAthlete(a.id);
     if (error) loeschFehler(error);
@@ -27490,7 +27491,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   };
 
   const onDeleteTeam = async (team) => {
-    if (!confirm(loeschFrage('teams.deleteAsk', team))) return;
+    if (!loeschenOk('teams.deleteAsk', team)) return;
     setBusy(true); setErr('');
     const { error } = await deleteAthlete(team.id);   // ein Team ist auch eine Zeile in athletes
     if (error) loeschFehler(error);

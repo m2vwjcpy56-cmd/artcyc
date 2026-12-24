@@ -130,10 +130,12 @@ pruefe('unlesbar oder leer', ['1:2x', 'eins', '0', '-5', '', '  ', '45', '1:23,5
 // --- Was hängt an einem Sportler? ---
 {
   const a = (mehr) => ({ athlete_id: 'a', ...mehr }), b = { athlete_id: 'b' };
+  const da = { session: true, competition: true, blockrun: true };
   pruefe('Versuche eines Block-Laufs zählen nicht extra, Durchläufe im Training als Training',
-    haengtAn('a', { trainings: [a(), a(), a({ block_run_id: 'l' }), b], laeufe: [a(), b], boegen: [a({ kind: 'training' }), a({ kind: 'wettkampf' }), a(), b] }),
+    haengtAn('a', { trainings: [a(), a(), a({ block_run_id: 'l' }), b], laeufe: [a(), b], boegen: [a({ kind: 'training' }), a({ kind: 'wettkampf' }), a(), b] }, da),
     { trainings: 4, wettkaempfe: 2 });
-  pruefe('nichts da', haengtAn('a', {}), { trainings: 0, wettkaempfe: 0 });
+  pruefe('nichts da', haengtAn('a', {}, da), { trainings: 0, wettkaempfe: 0 });
+  pruefe('eine Liste ist noch nicht vom Server da: keine Zahl, vor allem keine 0', ['session', 'competition', 'blockrun'].map(k => haengtAn('a', {}, { ...da, [k]: undefined })), [null, null, null]);
 }
 
 console.log(`\n${ok}/${ok + fehler} bestanden`);
