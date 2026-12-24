@@ -5136,7 +5136,7 @@ function useAnsichtAdresse() {
 
   useEffect(() => {
     const zurueck = () => {
-      if (overlayVerwaist.has(obersteMarke())) { window.history.back(); return; }
+      if (toterEintrag(obersteMarke())) { window.history.back(); return; }
       ausHistorie.current = true; setOrtRoh(ortAusAdresse());
     };
     window.addEventListener('popstate', zurueck);
@@ -5174,12 +5174,19 @@ let offeneOverlays = 0;
  * `imAbbau`: der Eintrag liegt noch obenauf und wird gleich weggeräumt. Geht im
  * selben Moment das nächste Blatt auf (Mitglied antippen → Rolle wählen), nimmt
  * es sich diesen Platz, statt einen zweiten daneben zu legen.
- * `verwaist`: der Eintrag liegt unter anderen und lässt sich nicht einzeln
- * entfernen. Kommt man beim Zurückgehen darauf, wird er übersprungen — sonst
- * täte ein Druck auf Zurück scheinbar nichts.
  */
 const overlayImAbbau = new Set();
-const overlayVerwaist = new Set();
+/**
+ * Die Einträge der offenen Blätter, das unterste zuerst. Zurück schließt nur, was
+ * über dem erreichten Eintrag liegt: Bei drei Ebenen (Sportler, Übung, Formular)
+ * risse das Formular sonst die Sportlerseite mit.
+ *
+ * Steht hier zu einem Eintrag kein Blatt, ist er tot: Er liegt unter anderen und ließ
+ * sich nicht entfernen, oder man kommt mit Vorwärts darauf. Er wird übersprungen,
+ * sonst täte ein Druck auf Zurück scheinbar nichts.
+ */
+const overlayOffen = [];
+const toterEintrag = (marke) => !!marke && !overlayOffen.includes(marke);
 const obersteMarke = () => window.history.state?.artcycOverlay || null;
 
 /** Seite hinter einem Overlay festhalten — und wieder freigeben. */
@@ -5228,13 +5235,16 @@ function hintergrundFreigeben() {
  * Stelle: sonst laufen die zwei Listen auseinander.
  *
  * Gibt `schliessen` false zurück, bleibt das Overlay offen (Rückfrage verneint).
+ *
+ * `ganzeSeite`: für eine Seite IN einer Ansicht (Sportler in der Gruppe). Zurück geht
+ * dann ebenso eine Ebene hoch, gescrollt wird aber sie selbst, also ohne Sperre.
  */
-function useZurueckSchliesst(offen, schliessen) {
+function useZurueckSchliesst(offen, schliessen, ganzeSeite = false) {
   useEffect(() => {
-    if (!offen) return undefined;
+    if (!offen || ganzeSeite) return undefined;
     hintergrundSperren();
     return hintergrundFreigeben;
-  }, [offen]);
+  }, [offen, ganzeSeite]);
   const zuRef = useRef(schliessen);
   zuRef.current = schliessen;
   // Der Eintrag, der gerade zum Abräumen ansteht (siehe unten).
@@ -5264,12 +5274,12 @@ function useZurueckSchliesst(offen, schliessen) {
         else window.history.pushState(eintrag, '', window.location.href);
       } catch { eigenerEintrag = false; }
     }
+    overlayOffen.push(marke);
     const zurueck = () => {
-      // Liegt UNSER Eintrag jetzt obenauf, wurde nur ein Blatt über uns
-      // geschlossen. Dann bleiben wir stehen — sonst risse das obere das
-      // untere mit.
+      // Liegt unser Eintrag jetzt obenauf oder der eines Blatts über uns, wurde
+      // nur weiter oben geschlossen. Dann bleiben wir stehen.
       const oben = obersteMarke();
-      if (oben === marke || overlayVerwaist.has(oben)) return;
+      if (toterEintrag(oben) || overlayOffen.indexOf(oben) >= overlayOffen.indexOf(marke)) return;
       eigenerEintrag = false;
       if (zuRef.current() !== false) return;
       // Bleibt offen: Der Eintrag ist verbraucht, das nächste Zurück braucht wieder einen.
@@ -5281,6 +5291,7 @@ function useZurueckSchliesst(offen, schliessen) {
     window.addEventListener('popstate', zurueck);
     return () => {
       window.removeEventListener('popstate', zurueck);
+      overlayOffen.splice(overlayOffen.indexOf(marke), 1);
       if (!eigenerEintrag) return;
       // ⚠️ NICHT sofort abräumen, sondern einen Takt später.
       //
@@ -5299,7 +5310,6 @@ function useZurueckSchliesst(offen, schliessen) {
         overlayImAbbau.delete(alteMarke);
         try {
           if (obersteMarke() === alteMarke) window.history.back();
-          else overlayVerwaist.add(alteMarke);
         } catch { /* egal */ }
       }, 0);
       abbau.current = { marke: alteMarke, timer };
@@ -15181,6 +15191,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // sofort richtig da, ohne dass irgendwo ein zweiter Stand nachgezogen
   // werden muss.
   const offeneUebung = uebungOffen ? bloecke.find(b => b.key === uebungOffen) : null;
+  // Mit eigener Adresse steht die Übung schon im Verlauf, in der Gruppe nicht.
+  useZurueckSchliesst(!setOffeneId && !!offeneUebung, () => setLokalOffen(null), true);
 
   // Die Grundübung der offenen Übung, und ihr Feedback. `nummer` trägt in der
   // Anzeige ein Präfix („Nr. 1175b") — zum Nachschlagen taugt nur der Code.
@@ -16628,6 +16640,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   }, [melde]);
   useEffect(() => { if (geladen) ladeRueck(offen, mitglieder); }, [geladen, offen, mitglieder, ladeRueck]);
 
+  // Zurück aus der Sportlerseite: Dort kann Feedback dazugekommen sein, also neu laden.
+  const sportlerZu = () => { setZeigeSportler(null); ladeRueck(offen, mitglieder); };
+  useZurueckSchliesst(!!zeigeSportler, sportlerZu, true);
+  useZurueckSchliesst(zeigeFeed, () => setZeigeFeed(false), true);
+
   // Der Stand DIESES Leiters für die geöffnete Gruppe.
   useEffect(() => {
     if (!offen) { setGesehenBis(null); return undefined; }
@@ -16785,7 +16802,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
       exercises={exercises} group={g}
       fremd={!myAthleteId || zeigeSportler.athleteId !== myAthleteId}
       mitglieder={wechselbar} onWechsel={(m) => setZeigeSportler({ athleteId: m.athleteId, name: m.name })}
-      darfAendern={darfAendern} onBack={() => setZeigeSportler(null)} />;
+      darfAendern={darfAendern} onBack={sportlerZu} />;
   }
 
   // Stift nur, wo die Datenbank es zulässt: Eine Leitung sieht das Feedback der Gruppe,
