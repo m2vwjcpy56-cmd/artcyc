@@ -5979,7 +5979,7 @@ export default function App() {
           const zeile = await mitZeitgrenze(leseSnapshot());
           return outboxKeyJetzt.current === outboxKey ? zeile : { error: { message: 'Konto gewechselt' } };
         },
-        aendere: async (stand) => mitZeitgrenze(aendereSnapshot(stand)),
+        aendere: async (stand, seit) => mitZeitgrenze(aendereSnapshot(stand, seit)),
         lege: async (stand) => mitZeitgrenze(legeSnapshotAn(stand)),
         grund: () => ohneTabellen(dataJetzt.current || {}),
       }).catch(error => ({ error }));

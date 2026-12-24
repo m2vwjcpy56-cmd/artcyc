@@ -146,18 +146,27 @@ export function erledigt(offen, gesendet) {
 }
 
 /**
- * Einmal abgleichen: lesen, Eigenes daraufsetzen, schreiben.
+ * Abgleichen: lesen, Eigenes daraufsetzen, schreiben. Geschrieben wird nur, wenn dort noch
+ * steht, was gelesen wurde; sonst war ein anderes Gerät schneller, und es geht von vorn los.
+ * Bis 24.12.2026 verschwand, was genau dazwischen geschrieben worden war. Nach fünf Runden
+ * wartet die Änderung weiter.
  *
  * @param lies    () => Vorgemerktes     aktueller Stand
  * @param schreib (Vorgemerktes) => void
- * @param hole    async () => { data: Zeile | null, error }
+ * @param hole    async () => { data: { data, updated_at } | null, error }
  * @param zeige   (Stand) => void        vor dem Schreiben: der gemeinsame Stand
- * @param aendere async (Stand) => { error }   vorhandene Zeile ändern
- * @param lege    async (Stand) => { error }   neue Zeile; darf keine vorhandene ersetzen
+ * @param aendere async (Stand, updated_at) => { error, belegt }   die Zeile ändern, die noch
+ *                diese Zeit trägt; belegt: es gibt sie so nicht mehr
+ * @param lege    async (Stand) => { error }   neue Zeile; darf keine vorhandene ersetzen (23505)
  * @param grund   () => Stand            für den Fall, dass es noch keine Zeile gibt
  * @returns { stand } nach dem Abgleich (null: es gibt keine Zeile) oder { error }
  */
-export async function abgleichen({ lies, schreib, hole, zeige = () => {}, aendere, lege, grund }) {
+export async function abgleichen(wege, runden = 5) {
+  let r;
+  do { r = await eineRunde(wege); } while (r.belegt && --runden > 0);
+  return r;
+}
+async function eineRunde({ lies, schreib, hole, zeige = () => {}, aendere, lege, grund }) {
   const { data: zeile, error } = await hole();
   if (error) return { error };   // nicht gelesen → nicht schreiben, es bleibt vorgemerkt
   const offen = lies();          // erst jetzt: beim Lesen kann getippt worden sein
@@ -175,7 +184,8 @@ export async function abgleichen({ lies, schreib, hole, zeige = () => {}, aender
     basis: { ...offen.basis, ...aus(zeile?.data) }, gesendet: aus(stand) };
   schreib(unterwegs);
   zeige(stand);
-  const { error: nein } = await (zeile ? aendere(stand) : lege(stand));
+  const { error: nein, belegt } = await (zeile ? aendere(stand, zeile.updated_at ?? null) : lege(stand));
+  if (belegt || nein?.code === '23505') return { belegt: true, error: nein || { message: 'ein anderes Gerät war schneller' } };
   if (nein) return { error: nein };
   schreib(erledigt(lies(), unterwegs));
   return { stand };

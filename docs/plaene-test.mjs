@@ -110,6 +110,36 @@ t('beim Senden weitergetippt: wartet, der gemeinsame Stand bleibt stehen', offen
 server.trainingPlans[0] = mitDone(dort(), { do: 1 }); await sende();
 t('… und setzt auf dem Gesendeten auf', j(dort().items[0].doneCounts) === j({ mo: 5, di: 3, mi: 2, do: 1 }) && dort().runs.length === 1 && istLeer(offen));
 
+// ── Zwei Geräte zugleich: Der Server nimmt nur an, was auf seinem jetzigen Stand aufsetzt.
+{
+  // Eine Zeile mit Zeitstempel. `dazwischen` läuft zwischen dem Lesen und dem Schreiben.
+  let zeit, uhr = 0, dazwischen = null, runden = 0;
+  const schreibt = (daten) => { server = kopie(daten); zeit = 'T' + (++uhr); };
+  const zug = () => { runden++; const f = dazwischen; dazwischen = null; f?.(); };
+  const echt = {
+    hole: async () => { const zeile = server ? { data: kopie(server), updated_at: zeit } : null; zug(); return { data: zeile, error: null }; },
+    aendere: async (s, seit) => { if (!server || seit !== zeit) return { error: null, belegt: true }; schreibt(s); return { error: null }; },
+    lege: async s => { if (server) return { error: { code: '23505' } }; schreibt(s); return { error: null }; } };
+  const zweites = (tag) => schreibt({ ...server, vomIphone: tag, trainingPlans: server.trainingPlans.map(p => ({ ...p, logged: { ...p.logged, [tag + '|x|0']: {} } })) });
+  for (const leer of [false, true]) {
+    anfang(P(), P()); zeit = leer ? null : 'T0'; dazwischen = () => zweites('di');
+    tippe(p => ({ ...p, logged: { ...p.logged, 'mi|x|0': {} } })); offen = kopie(vormerken(offen, { felder: { hier: 1 } }));
+    const e = await sende(echt);
+    t('zwei Geräte am selben Plan: beide Marken stehen da' + (leer ? ' (Zeile ohne Zeitstempel)' : ''), !e.error && j(Object.keys(dort().logged)) === j(['mo|x|0', 'di|x|0', 'mi|x|0']));
+    t('… auch die Felder daneben, und nichts wartet mehr', server.vomIphone === 'di' && server.hier === 1 && istLeer(offen) && j(zeigt) === j(dort()));
+  }
+  anfang(P(), P()); zeit = 'T0'; runden = 0;
+  const immer = () => { dazwischen = () => { zweites('w' + runden); immer(); }; };
+  immer(); tippe(p => ({ ...p, logged: { ...p.logged, 'mi|x|0': {} } }));
+  const e = await sende(echt);
+  t('Dauerkonflikt: nach fünf Runden Schluss, die Änderung wartet weiter', e.error && runden === 5 && !istLeer(offen) && !('mi|x|0' in dort().logged) && 'mi|x|0' in offen.plaene.p.logged);
+  dazwischen = null; await sende(echt);
+  t('… und kommt beim nächsten Mal dazu, ohne das andere zu verdrängen', Object.keys(dort().logged).length === 7 && 'mi|x|0' in dort().logged && istLeer(offen));
+  server = null; offen = vormerken(null, { plaene: { a: A } }); dazwischen = () => schreibt({ trainingPlans: [B] });
+  await abgleichen(wege(echt));
+  t('Zeile entsteht genau dazwischen: beide Pläne stehen da', j(server.trainingPlans.map(p => p.id)) === j(['b', 'a']) && istLeer(offen));
+}
+
 server = { trainingPlans: [] }; offen = null; zeigt = { id: 'p', name: 'Neu', items: [] };
 offen = vormerken(null, { plaene: { p: zeigt }, vorher: [] }); await sende(kommtAn);
 server.trainingPlans[0] = { ...dort(), runs: [{ id: 'vomIphone' }] }; await sende();

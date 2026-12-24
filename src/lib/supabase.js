@@ -395,12 +395,15 @@ export async function leseSnapshot(targetUserId = null) {
   if (!user_id) return { data: null, error: { message: 'Nicht angemeldet' } };
   return supabase.from('user_data_snapshots').select('data, updated_at').eq('user_id', user_id).maybeSingle();
 }
-export async function aendereSnapshot(stand) {
+// `seit`: updated_at vom Lesen, genau derselbe Text. Steht dort inzwischen etwas anderes,
+// wird nichts geschrieben (belegt), siehe abgleichen in lib/plaene.js.
+export async function aendereSnapshot(stand, seit) {
   const user_id = (await angemeldet()).data.user?.id;
   if (!user_id) return { error: { message: 'Nicht angemeldet' } };
-  const { data, error } = await supabase.from('user_data_snapshots')
-    .update({ data: stand, updated_at: new Date().toISOString() }).eq('user_id', user_id).select('user_id');
-  return { error: error || (data?.length ? null : { message: 'Snapshot nicht gefunden' }) };
+  const zeile = supabase.from('user_data_snapshots')
+    .update({ data: stand, updated_at: new Date().toISOString() }).eq('user_id', user_id);
+  const { data, error } = await (seit ? zeile.eq('updated_at', seit) : zeile.is('updated_at', null)).select('user_id');
+  return { error, belegt: !error && !data?.length };
 }
 // insert statt upsert: eine doch vorhandene Zeile wird so nie ersetzt.
 export async function legeSnapshotAn(stand) {
