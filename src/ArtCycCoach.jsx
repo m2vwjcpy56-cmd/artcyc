@@ -27,7 +27,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
-import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, laufenderDurchgang, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
@@ -5667,7 +5667,7 @@ export default function App() {
   const [geladen, setGeladen] = useState({});   // { session: true, … } — einmal wirklich angekommen
   const hole = useCallback(async (entity, laden, setzen) => {
     const konto = session?.user?.id;
-    const nr = ++abrufe.current.nr;
+    const nr = ++abrufe.current.nr, von = Date.now();
     const ab = gesendet.current.length;
     const mit = (stand, ops) => (Array.isArray(stand) ? einblenden(stand, ops, entity) : stand);
     // Kam seit dem Start noch nichts an: einmal zeigen, was zuletzt geladen war.
@@ -5688,6 +5688,7 @@ export default function App() {
     if (list == null) { await ausVorrat(); return; }
     if (outboxKeyJetzt.current !== outboxKey || nr < (abrufe.current[entity] || 0)) return;
     abrufe.current[entity] = nr;
+    abrufe.current['von:' + entity] = von;
     const stand = mit(list, gesendet.current.slice(ab));
     setzen(mit(stand, readOutbox()));
     setGeladen(g => (g[entity] ? g : { ...g, [entity]: true }));
@@ -6063,7 +6064,8 @@ export default function App() {
   }, [snapshotKey, snapshotAbgleich, t]);
   // Der EINE Weg, Trainingspläne zu ändern: fn bekommt den neuesten Stand.
   const planAendern = useCallback((fn) => {
-    const alt = dataJetzt.current?.trainingPlans || [];
+    if (!dataJetzt.current) return;   // abgemeldet: der offene Editor gehört zu keinem Konto mehr
+    const alt = dataJetzt.current.trainingPlans || [];
     const plaene = aenderungen(alt, fn(alt));
     if (!Object.keys(plaene).length) return;
     setzeData({ ...dataJetzt.current, trainingPlans: einarbeiten(alt, plaene) });
@@ -6987,7 +6989,8 @@ export default function App() {
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={(id) => setView('blockdurchlaeufe', id)} onDone={() => setView('training')} />;
   // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
   // Und die Sportler: ohne sie weiß niemand, wer ein eigenes Konto hat.
-  else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} uebungenDa={!!(geladen.exercise && geladen.session && geladen.athletes) || (!data.migrated_to_tables && isOwnAthlete)} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
+  else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} uebungenDa={!!(geladen.exercise && geladen.session && geladen.athletes) || (!data.migrated_to_tables && isOwnAthlete)}
+    trainingsVon={!data.migrated_to_tables && isOwnAthlete ? Infinity : abrufe.current['von:session'] || 0} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView betreut={availableAthletes} data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
@@ -11352,9 +11355,9 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
 // die verknüpfte Übung geschrieben (Datum heute) → fließt in alle Statistiken.
 // Nicht alle Einträge sind protokollierbar (z. B. „letzter Block").
 // =============================================================
-function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise, zuletztBetreut = null, uebungenDa = true }) {
+/** @param trainingsVon Zeitpunkt (ms), zu dem die Trainings zuletzt geholt wurden */
+function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise, zuletztBetreut = null, uebungenDa = true, trainingsVon = Infinity }) {
   const { t } = useI18n();
-  useEdgeSwipeBack(onBack);
   const plans = data.trainingPlans || [];
   const today = heuteISO();
   // Ohne Netz gestartet ist niemand gewählt; dann gilt wie beim Speichern der letzte.
@@ -11371,6 +11374,23 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   // Buchstaben). Persistenz erst bei „Fertig".
   const [draft, setDraft] = useState(null);
   const draftVon = useRef(null);   // der Plan, wie er beim Öffnen des Editors war
+  // Wer die Seite verlässt, ohne „Fertig“ zu tippen, behält seine Eingaben: Reiter, Zurück-Taste,
+  // Seite geschlossen. Nur der Plan geht hinaus; eine neue Übung legt erst „Fertig“ an.
+  const entwurfRef = useRef(null); entwurfRef.current = editing ? draft : null;
+  const entwurfSichern = useRef(() => {});
+  entwurfSichern.current = () => {
+    const d = entwurfRef.current, war = draftVon.current;
+    if (!d || JSON.stringify(d) === JSON.stringify(war || neuerPlan(d.id))) return;
+    planAendern(alle => planSichern(alle, d, war, { ...d, items: d.items.map(it => ({ ...it, logMode: modusVon(it) })) }));
+    draftVon.current = clone(d);
+  };
+  useEffect(() => {
+    const sichern = () => entwurfSichern.current();
+    const sicht = () => { if (document.visibilityState === 'hidden') sichern(); };
+    document.addEventListener('visibilitychange', sicht);
+    window.addEventListener('pagehide', sichern);
+    return () => { document.removeEventListener('visibilitychange', sicht); window.removeEventListener('pagehide', sichern); sichern(); };
+  }, []);
   const [pickerItemId, setPickerItemId] = useState(null); // Übungs-Picker für welchen Eintrag
   const [deleteProtocol, setDeleteProtocol] = useState(null); // Protokoll-Tag zum Löschen
   const plan = plans.find(p => p.id === selectedId) || null;
@@ -11461,10 +11481,11 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   // Immer auf den neuesten Stand rechnen, nie auf den vom letzten Zeichnen.
   const aenderePlan = (id, fn) => planAendern(alle => alle.map(p => (p.id === id ? fn(p) : p)));
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  const neuerPlan = (id) => ({ id, name: 'Neuer Plan', items: [] });
 
   const createPlan = () => {
-    const p = { id: uid(), name: 'Neuer Plan', items: [] };
-    draftVon.current = null; setSelectedId(p.id); setDraft(clone(p)); setEditing(true);
+    const p = neuerPlan(uid());
+    draftVon.current = null; setSelectedId(p.id); setDraft(p); setEditing(true);
   };
   const startEdit = () => { if (plan) { draftVon.current = plan; setDraft(clone(plan)); setEditing(true); } };
   // Speichern: für Einträge mit Protokoll-Modus (2/3) ohne verknüpfte Übung wird
@@ -11475,8 +11496,8 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     if (!draft) { setEditing(false); setDraft(null); return; }
     let exs = (data.exercises || []).slice();
     const items = (draft.items || []).map(it => {
-      const mode = it.logMode || (it.loggable ? '2' : 'check');
-      if (mode === 'check' || !it.loggable) return { ...it, logMode: 'check', loggable: false };
+      const mode = modusVon(it);
+      if (mode === 'check') return { ...it, logMode: 'check', loggable: false };
       const catMode = mode === '3' ? 3 : 2;
       const third = catMode === 3 ? ((it.thirdLabel || '').trim() || t('exercise.thirdDefault')) : null;
       const existing = it.exerciseId && exs.find(e => e.id === it.exerciseId);
@@ -11504,15 +11525,12 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
       return { ...it, logMode: mode, loggable: true, exerciseId: exId };
     });
     setData({ ...data, exercises: exs });
-    // Durchgänge, Protokoll, Zähler und Einträge können während des Bearbeitens
-    // dazugekommen sein.
-    planAendern(alle => {
-      const jetzt = alle.find(p => p.id === draft.id);
-      if (!jetzt) return [...alle, { ...draft, items }];
-      return alle.map(p => (p === jetzt ? planAbgleich({ ...draft, items }, jetzt, draftVon.current) : p));
-    });
+    planAendern(alle => planSichern(alle, draft, draftVon.current, { ...draft, items }));
     setEditing(false); setDraft(null);
   };
+  // Der Knopf oben links, die Zurück-Geste am Rand und das Verlassen gehen denselben Weg.
+  const zurueck = editing ? finishEdit : (selectedId ? () => setSelectedId(null) : onBack);
+  useEdgeSwipeBack(zurueck);
   const deletePlan = (id) => { planAendern(alle => alle.filter(p => p.id !== id)); setSelectedId(null); setEditing(false); setDraft(null); };
 
   // Entwurf rein lokal bearbeiten (sofort, korrekt)
@@ -11794,28 +11812,8 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     if (weg) persistDoneBuf();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.trainingPlans]);
-  // Stand des LAUFENDEN Durchgangs — Grundlage für Zusammenfassung und Abschluss.
-  const currentRun = () => {
-    const baseline = {}, uebungen = []; let succ = 0, total = 0, checks = 0;
-    for (const it of (plan?.items || [])) {
-      const ex = uebungVon(it);
-      if (ex) {
-        const key = runKeyEx(ex.id, !!it.hasRope);
-        const all = alleVersuche(ex.id, it.hasRope);
-        baseline[key] = all.length || exAbzug(ex.id, !!it.hasRope);   // hier nicht gezählt: der alte Abzug gilt weiter
-        const mine = all.slice(Math.min(exBase(ex.id, !!it.hasRope), all.length));
-        total += mine.length;
-        if (mine.length) uebungen.push(ex.id);
-        succ += mine.filter(e => e === 'success').length;
-      } else {
-        const key = runKeyCheck(it.id);
-        const cnt = getDone(it);
-        baseline[key] = cnt;
-        checks += Math.max(0, cnt - runBase(key));
-      }
-    }
-    return { baseline, succ, total, checks, uebungen, any: total > 0 || checks > 0 };
-  };
+  const currentRun = () => laufenderDurchgang({ items: plan?.items, uebungVon, haken: getDone, hakenBasis: runBase,
+    stand: (id, seil) => ({ alle: alleVersuche(id, seil), abzug: exAbzug(id, seil), basis: exBase(id, seil) }) });
 
   // Ortszeit im selben Format wie die native App (ISO mit Zonen-Offset) — sonst
   // stünde in der Liste eine Uhrzeit, zu der gar nicht trainiert wurde.
@@ -11874,10 +11872,15 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     persistBuf(); rerender(); scheduleFlush();
   };
   const logEntry = (it, exId, kind) => {
-    const topf = logKey(exId, it.hasRope);
+    const topf = logKey(exId, it.hasRope), da = alleVersuche(exId, it.hasRope).length;
+    const usedUp = Math.min(exBase(exId, !!it.hasRope), da);
+    // Der Durchgang zieht mehr ab, als noch da ist. Erst wenn die Trainings nach ihm geladen sind:
+    // Vom iPhone kommt der Plan manchmal vor den Versuchen an, dann fehlen sie nur scheinbar.
+    if (uebungenDa && da < exAbzug(exId, it.hasRope) && Date.parse(letzterLauf.finishedAt) < trainingsVon) {
+      aenderePlan(plan.id, p => abzugSenken(p, letzterLauf.id, [exId, ...auchUnter(exId)].map(x => runKeyEx(x, it.hasRope)), da));
+    }
     tippe(topf, [...getEntries(exId, it.hasRope), kind]);
     const reps = Number(it.reps || 0);
-    const usedUp = exBase(exId, !!it.hasRope);
     if (reps > 0 && alleVersuche(exId, it.hasRope).length - usedUp === reps) {
       const ex = uebungVon(it);
       const title = (it.label || '').trim() || (ex ? localizedExerciseName(ex) : t('log.exercise'));
@@ -11939,7 +11942,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
       <div className="max-w-2xl mx-auto space-y-5">
         <header className="flex items-center gap-1 -ml-1">
-          <button onClick={editing ? finishEdit : (selectedId ? () => setSelectedId(null) : onBack)}
+          <button onClick={zurueck}
             className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
             <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {editing ? t('common.done') : (selectedId ? t('plan.plans') : t('common.back'))}
           </button>
@@ -12004,7 +12007,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                       <span className="text-[13px] text-slate-500">{t('plan.logMode')}</span>
                       <div className="grid grid-cols-3 gap-1.5">
                         {(() => {
-                          const cur = it.logMode || (it.loggable ? '2' : 'check');
+                          const cur = modusVon(it);
                           return [['check', t('plan.modeCheck')], ['2', t('exercise.mode2')], ['3', t('exercise.mode3')]].map(([m, lbl]) => (
                             <button key={m} type="button" onClick={() => setItemMode(it, m)}
                               className={'py-2 px-1 rounded-lg text-[12px] font-medium border transition active:scale-95 ' +

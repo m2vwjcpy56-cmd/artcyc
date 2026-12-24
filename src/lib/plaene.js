@@ -69,6 +69,24 @@ export function planAbgleich(neu, alt, basis) {
   return neu;
 }
 
+/** Modus eines Eintrags: 'check' (abhaken), '2' oder '3'. Alte Einträge tragen nur `loggable`.
+ *  Wie `effectiveMode` am iPhone. */
+export const modusVon = (it) => it.logMode || (it.loggable ? '2' : 'check');
+
+/**
+ * Den Entwurf aus dem Plan-Editor auf den jetzigen Stand legen: Durchgänge, Haken und Einträge
+ * können während des Bearbeitens dazugekommen sein.
+ *
+ * @param war    der Plan beim Öffnen des Editors, null bei einem neuen
+ * @param fertig der Entwurf, wie er gesichert wird
+ * Einen anderswo gelöschten Plan legt nur eine Änderung wieder an.
+ */
+export function planSichern(alle, entwurf, war, fertig = entwurf) {
+  const jetzt = mitId(alle, entwurf);
+  if (!jetzt) return war && gleich(entwurf, war) ? alle : [...alle, fertig];
+  return alle.map(p => (p === jetzt ? planAbgleich(fertig, jetzt, war) : p));
+}
+
 // Ein Plan gehört dem Konto, nicht dem Sportler. Für den eigenen Sportler stehen
 // Markierungen („Tag|Übung|Seil“) und Durchgänge dort, wo das iPhone sie sucht. Für
 // betreute hängt die Kennung am Schlüssel, und ihre Durchgänge liegen in „runsBetreut“:
@@ -117,6 +135,49 @@ export const nurEineUebung = (ids) => new Set(ids).size === 1;
 /** Die Übungen eines abgeschlossenen Durchgangs: deren Zähler seit dem Durchgang davor gestiegen ist. */
 export const uebungenIm = (lauf, davor) => Object.entries(lauf.baseline || {})
   .filter(([k, n]) => k.startsWith('ex|') && Number(n) > Number(davor?.baseline?.[k] || 0)).map(([k]) => k.split('|')[1]);
+
+/**
+ * Der laufende Durchgang: Grundlage für Zusammenfassung und Abschluss. Zählen zwei Zeilen
+ * dieselbe Übung mit derselben Seil-Wahl, meinen sie dieselben Versuche: Die zählen einmal.
+ *
+ * @param uebungVon (Zeile) => Übung oder null (abhaken)
+ * @param stand     (Übungskennung, Seil) => { alle: Versuche von heute, abzug, basis }
+ * @param haken     (Zeile) => heute abgehakt
+ * @param hakenBasis (Schlüssel) => davon schon in einem Durchgang
+ */
+export function laufenderDurchgang({ items, uebungVon, stand, haken, hakenBasis }) {
+  const r = { baseline: {}, uebungen: [], succ: 0, total: 0, checks: 0 };
+  for (const it of items || []) {
+    const ex = uebungVon(it), key = ex ? 'ex|' + ex.id + '|' + (it.hasRope ? 1 : 0) : 'check|' + it.id;
+    if (!ex) {
+      r.baseline[key] = haken(it);
+      r.checks += Math.max(0, r.baseline[key] - hakenBasis(key));
+      continue;
+    }
+    if (key in r.baseline) continue;
+    const { alle, abzug, basis } = stand(ex.id, !!it.hasRope);
+    r.baseline[key] = alle.length || abzug;   // hier nicht gezählt: der alte Abzug gilt weiter
+    const neu = alle.slice(Math.min(basis, alle.length));
+    if (neu.length) r.uebungen.push(ex.id);
+    r.total += neu.length;
+    r.succ += neu.filter(e => e === 'success').length;
+  }
+  return { ...r, any: r.total > 0 || r.checks > 0 };
+}
+
+/**
+ * Weniger Versuche da, als der Durchgang abzieht (Training gelöscht oder gekürzt)? Dann sinkt
+ * sein Abzug auf die vorhandenen, steigen tut er nie. Sonst blieben neue Tipps unsichtbar, bis
+ * der alte Stand wieder erreicht ist. Wie `planAbzugSenken` am iPhone.
+ * @param keys die Schlüssel der Übung: ihre eigene Kennung und die, unter denen der Plan sie sonst führt
+ */
+export function abzugSenken(plan, laufId, keys, da) {
+  const senke = (r) => {
+    const zuViel = r.id === laufId ? keys.filter(k => Number(r.baseline?.[k] || 0) > da) : [];
+    return zuViel.length ? { ...r, baseline: { ...r.baseline, ...Object.fromEntries(zuViel.map(k => [k, da])) } } : r;
+  };
+  return { ...plan, ...(plan.runs && { runs: plan.runs.map(senke) }), ...(plan.runsBetreut && { runsBetreut: plan.runsBetreut.map(senke) }) };
+}
 
 /** Trainings sind von einem Sportler zum anderen umgezogen: Marken, Haken und
  *  Durchgänge im Plan ziehen mit. Hat `nach` schon einen Haken-Stand, gilt der.

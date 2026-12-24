@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, protokollTage, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, laufenderDurchgang, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
 import { fremdesKonto, gehoertZu, mitNummer, planUebung, uebungenFuer } from '../src/lib/uebungen.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
@@ -237,4 +237,32 @@ t('Durchgang mit zwei Übungen: keine Quote', j(uebungenIm(L1, undefined)) === j
 t('… danach nur eine weitergezählt: ihre Quote', j(uebungenIm(lauf({ 'ex|sattel|0': 4, 'ex|maute|1': 6, 'check|i1': 5 }), L1)) === j(['maute']));
 t('mit und ohne Seil ist dieselbe Übung', nurEineUebung(uebungenIm(lauf({ 'ex|maute|0': 2, 'ex|maute|1': 3 }), undefined)));
 t('nur Abgehaktes, alte Zeile ohne baseline', !nurEineUebung(uebungenIm(lauf({ 'check|i1': 2 }), undefined)) && !nurEineUebung(uebungenIm({}, L1)));
+// ── Plan bearbeiten: Der Entwurf geht nie verloren und legt nichts ungefragt wieder an.
+{
+  const war = { id: 'a', name: 'Kür', items: [{ id: 'i1', label: 'Warm', reps: 3 }], runs: [] };
+  const entwurf = { ...war, items: [...war.items, { id: 'i2', label: 'Neu' }] };
+  const jetzt = { ...war, items: [{ ...war.items[0], doneCounts: { heute: 2 } }], runs: [{ id: 'r1' }] };
+  const [p1] = planSichern([jetzt], entwurf, war);
+  t('Entwurf: neue Zeile kommt dazu, Haken und Durchgang von unterwegs bleiben', p1.items.length === 2 && p1.items[0].doneCounts.heute === 2 && p1.runs.length === 1);
+  t('anderswo gelöscht, hier geändert: Plan ist wieder da', j(planSichern([B], entwurf, war)) === j([B, entwurf]));
+  t('anderswo gelöscht, hier nicht geändert: bleibt weg', j(planSichern([B], kopie(war), war)) === j([B]));
+  t('neuer Plan wird angelegt', planSichern([], entwurf, null).length === 1);
+  t('zweimal sichern (App im Hintergrund, dann fertig) legt nichts doppelt an', planSichern(planSichern([war], entwurf, war), { ...entwurf, name: 'X' }, entwurf)[0].items.length === 2);
+  t('Modus: alter Eintrag mit Zählung, reiner Haken, Modus ohne Übung', j([{ loggable: true, exerciseId: 'e' }, { loggable: false }, { logMode: '3', loggable: false }, { logMode: 'check', loggable: true }].map(modusVon)) === j(['2', 'check', '3', 'check']));
+}
+// ── Durchgang: dieselbe Übung in zwei Zeilen zählt einmal, ein zu großer Abzug sinkt.
+{
+  const items = [{ id: 'z1', e: 'maute' }, { id: 'z2', e: 'maute' }, { id: 'z3', e: 'maute', hasRope: true }, { id: 'h1' }, { id: 'h2' }];
+  const alle = { 'maute|false': ['success', 'fail', 'fail', 'success', 'success'], 'maute|true': ['fail', 'fail'] };
+  const lauf = (basis = 0) => laufenderDurchgang({ items, uebungVon: (it) => (it.e ? { id: it.e } : null),
+    stand: (id, seil) => ({ alle: alle[id + '|' + seil], abzug: basis, basis }), haken: () => 2, hakenBasis: () => 1 });
+  t('zwei Zeilen derselben Übung: fünf Versuche, nicht zehn', lauf().total === 7 && lauf().succ === 3);
+  t('mit und ohne Seil getrennt, Haken je Zeile', j(lauf().baseline) === j({ 'ex|maute|0': 5, 'ex|maute|1': 2, 'check|h1': 2, 'check|h2': 2 }) && lauf().checks === 2);
+  t('nach einem Durchgang nur das Neue', lauf(4).total === 1);
+  const plan = { id: 'a', runs: [{ id: 'r1', baseline: { 'ex|maute|0': 10 } }, { id: 'r2', baseline: { 'ex|maute|0': 10, 'ex|fremd|0': 8, 'ex|maute|1': 9 } }], runsBetreut: [{ id: 'r3', baseline: { 'ex|maute|0': 10 } }] };
+  const davor = j(plan), neu = abzugSenken(plan, 'r2', ['ex|maute|0', 'ex|fremd|0'], 3);
+  t('Abzug sinkt auf die vorhandene Zahl, auch unter der fremden Kennung; andere Läufe und Seil bleiben', j(neu.runs.map(r => r.baseline)) === j([{ 'ex|maute|0': 10 }, { 'ex|maute|0': 3, 'ex|fremd|0': 3, 'ex|maute|1': 9 }]) && j(neu.runsBetreut) === j(plan.runsBetreut));
+  t('… und steigt nie', j(abzugSenken(neu, 'r2', ['ex|maute|0'], 7)) === j(neu) && j(plan) === davor);
+  t('auch bei betreuten Sportlern', abzugSenken(plan, 'r3', ['ex|maute|0'], 0).runsBetreut[0].baseline['ex|maute|0'] === 0);
+}
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);
