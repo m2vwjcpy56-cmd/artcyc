@@ -236,6 +236,10 @@ const ids = l => l.map(e => e.id);
   t('… Marke mit seiner Kennung gilt trotzdem', protokollTage({ marken, sessions: [tr('a', 'p1', ['fail'])], heute: '2026-12-24', betreut: 'paul', aufloesen, eigene: [tr('x', 't1', ['success'])] }).length === 1);
   t('… anderer Tag, anderes Seil, nur im Block, ohne Versuch: Die Marke gilt', [{ date: '2026-12-20' }, { withRope: false }, { blockRunId: 'l' }, { entries: [] }].every(x => beim([{ ...eigene[0], ...x }]) === 1));
   t('beim eigenen Sportler ändert es nichts', protokollTage({ marken, sessions: eigene, heute: '2026-12-24', eigene }).length === 1);
+  // Dieselbe Übung doppelt angelegt, beide am selben Tag mit verschiedener Anzahl: wie am iPhone die alphabetisch letzte.
+  const zahl = (m) => protokollTage({ marken: m, sessions: [tr('a', 'p1', ['fail'])], heute: '2026-12-24', aufloesen: () => 'eine' })[0]?.items[0].repCount;
+  t('zwei Marken auf dieselbe Übung: die Reihenfolge im Speicher ist egal', zahl({ '2026-12-22|x|0': { repCount: 8 }, '2026-12-22|b|0': { repCount: 3 } }) === 8
+    && zahl({ '2026-12-22|b|0': { repCount: 3 }, '2026-12-22|x|0': { repCount: 8 } }) === 8);
   t('nur im Block gefahren: kein Tag', zeig([tr('block', 'p1', ['fail'], { blockRunId: 'lauf1' })]).length === 0);
 }
 // Eine Quote gibt es nur für eine Übung, nie über mehrere zusammen.

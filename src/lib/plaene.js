@@ -134,7 +134,8 @@ export function protokollTage({ marken, sessions, heute, betreut = null, aufloes
   // Sonst löschte „Protokoll löschen“ beim Sportler ein Training, das nie im Plan stand.
   const selbst = new Set((betreut ? eigene : []).filter(s => !s.blockRunId && s.entries?.length).map(s => topf(s.date, s.exerciseId, s.withRope ? 1 : 0)));
   for (const mit of [false, true]) {
-    for (const [k, marke] of Object.entries(marken || {})) {
+    // Zwei Marken auf dieselbe Übung: es gilt die alphabetisch letzte, wie am iPhone.
+    for (const [k, marke] of Object.entries(marken || {}).sort(([a], [b]) => (a < b ? -1 : 1))) {
       const [tag, uebung, seil, wer] = k.split('|');
       const zeile = topf(tag, uebung, seil);
       if (mit ? betreut && wer === betreut : !wer && !selbst.has(zeile)) passt.set(zeile, marke);

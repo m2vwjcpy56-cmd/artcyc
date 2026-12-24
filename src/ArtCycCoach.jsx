@@ -2956,9 +2956,9 @@ async function holeUebung(vorlage, athleteId, data, setData) {
   const da = seineUebung(exercises, vorlage, wer);
   if (da) return { ex: da };
   if (fremdesKonto(wer)) {
-    const { zeile, error } = freieUebung(vorlage) ? { error: { code: 'P0002' } }
+    const { zeile, error, keinZugriff } = freieUebung(vorlage) ? { error: { code: 'P0002' } }
       : await mitZeitgrenze(uebungFuerSportler(athleteId, vorlage)).catch(e => ({ error: e }));
-    if (!zeile) return { hinweis: uebungFehlt(athleteId, error?.code === 'P0002') };
+    if (!zeile) return { hinweis: uebungFehlt(athleteId, error?.code === 'P0002' ? 'Free' : keinZugriff ? 'Access' : 'Online') };
     uebernimmUebung(zeile);
     return { ex: zeile };
   }
@@ -3008,7 +3008,7 @@ const freieUebung = (ex) => !(ex.uci_code || '').trim() && !(ex.base_code || '')
 /** Name eines Wettkampfs oder Trainingsdurchlaufs. Fehlt er, steht die Art da, in der Sprache der App (C43). */
 const wertungsName = (c) => (c?.name || '').trim() || tJetzt(c?.kind === 'training' ? 'nav.training' : 'nav.wettkampf');
 /** „Diese Übung fehlt bei … noch.“ `frei`: Es gibt sie nicht im Reglement, Internet hülfe nicht. */
-const uebungFehlt = (athleteId, frei) => tJetzt(frei ? 'exercise.missingFree' : 'exercise.missingOnline', { name: sportlerKonten.get(athleteId)?.name || '—' });
+const uebungFehlt = (athleteId, grund) => tJetzt('exercise.missing' + grund, { name: sportlerKonten.get(athleteId)?.name || '—' });
 
 /** Ändern darf eine Übung nur, wem sie gehört, eine ohne Besitzer nur die Verwaltung. Der
  *  Server lehnte es sonst ab. `undefined`: hier angelegt, noch nicht gesendet. */
@@ -12417,7 +12417,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                         </div>
                       )}
                       {it.loggable && !ex && (fehltHinweis[it.id] || !zeigt) && (
-                        <div className="text-[12px] text-slate-500 mt-1.5">{fehltHinweis[it.id] || (uebungenDa && fremd ? uebungFehlt(athleteId, true)
+                        <div className="text-[12px] text-slate-500 mt-1.5">{fehltHinweis[it.id] || (uebungenDa && fremd ? uebungFehlt(athleteId, 'Free')
                           : t(uebungenDa ? 'plan.noExerciseLinked' : it.exerciseId ? 'plan.notLoaded' : 'plan.newNeedsNet'))}</div>
                       )}
                       {!it.loggable && (() => {
@@ -29493,8 +29493,9 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
   const pages = boegen.length;
   const results = boegen.map(b => calcTableResult(program, b.zeilen, b.pauschal));
   const final = compFinalScore(program, c);
-  // Nur das Endergebnis ist bekannt: die Abzugsfelder bleiben leer statt „0,00".
-  const abzug = (v) => (ohneBogen(c) ? '' : num(v));
+  // Niemand hat gewertet, oder nur das Endergebnis ist bekannt: Abzug und Ergebnis je
+  // Kampfgericht bleiben leer statt „0,00" und voller Punkte.
+  const gewertet = (v) => (ohneBogen(c) ? '' : num(v));
   const rowCount = Math.max(30, exercises.length);
   const fullDate = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : (iso || ''); };
   const today = fullDate(heuteISO());
@@ -29561,21 +29562,21 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
       [t('pdf.form.diffPoints'), num(r.aufgestellt), true],
       [t('pdf.form.tacticalPoints'), num(r.taktBonus), false],
       [t('pdf.form.totalPoints'), num(r.anerkannt), true],
-      [t('pdf.form.minusTotalDed'), abzug(gesamt ? r.abzugGesamt / kgCount : r.abzugGesamt), false],
-      [t('pdf.form.result'), num(gesamt ? final : r.ergebnis), true],
+      [t('pdf.form.minusTotalDed'), gewertet(gesamt ? r.abzugGesamt / kgCount : r.abzugGesamt), false],
+      [t('pdf.form.result'), gesamt ? num(final) : gewertet(r.ergebnis), true],
     ];
-    if (!gesamt) for (let k = 0; k < kgCount; k++) if (k !== pi) mid.push([t('pdf.form.resultJury', { n: k + 1 }), num(results[k].ergebnis), false]);
+    if (!gesamt) for (let k = 0; k < kgCount; k++) if (k !== pi) mid.push([t('pdf.form.resultJury', { n: k + 1 }), gewertet(results[k].ergebnis), false]);
     const footRows = Math.max(8, mid.length + 1);
     while (mid.length < footRows - 1) mid.push(['', '', false]);
     const juryList = Array.from({ length: gesamt ? 1 : kgCount }, (_, i) => i + 1).join(' + ');
     const sumAll = gesamt ? null : results.reduce((a, x) => a + x.ergebnis, 0);
-    mid.push([t('pdf.form.jurySum', { list: juryList }), gesamt ? '' : num(sumAll), true]);
+    mid.push([t('pdf.form.jurySum', { list: juryList }), gesamt ? '' : gewertet(sumAll), true]);
     // Rechts: Abzüge mit Strichliste
     const tally = [['X', counts.x, 0.2], ['~', counts.w, 0.5], ['|', counts.b, 1.0], ['O', counts.o, 2.0]];
-    const right = [['', t('pdf.form.dedDifficulty'), abzug(r.abzugSchwierigkeit), false]];
+    const right = [['', t('pdf.form.dedDifficulty'), gewertet(r.abzugSchwierigkeit), false]];
     for (const [sym, cnt, f] of tally) right.push([cnt > 0 ? num(cnt, 0) : '', `${sym} x ${num(f, 1)} =`, cnt > 0 ? num(cnt * f) : '', false]);
-    right.push(['', t('pdf.form.dedExecution'), abzug(r.abzugAusfuehrung), false]);
-    right.push(['', t('pdf.form.dedTotal'), abzug(r.abzugGesamt), true]);
+    right.push(['', t('pdf.form.dedExecution'), gewertet(r.abzugAusfuehrung), false]);
+    right.push(['', t('pdf.form.dedTotal'), gewertet(r.abzugGesamt), true]);
     while (right.length < footRows - 1) right.push(['', '', '', false]);
     right.push(['', t('pdf.form.juryDiv', { n: kgCount }), final != null ? num(final) : '', true]);
     const mark = [scopeLabel, gesamt ? '' : t('pdf.form.jury', { n: pi + 1 })].filter(Boolean).join(' · ');
