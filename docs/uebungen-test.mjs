@@ -1,5 +1,5 @@
 // node docs/uebungen-test.mjs — Übung ändern: nur Geändertes hinaus, die dritte Kategorie behält ihren Namen.
-import { archivierteZu, chatUebung, kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa, trainierteUebungen } from '../src/lib/uebungen.js';
+import { archivierteZu, chatUebung, erfassenListe, kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa, reglementTreffer, suchwortKurz, trainierteUebungen } from '../src/lib/uebungen.js';
 import { unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify;
@@ -105,5 +105,58 @@ const j = JSON.stringify;
   t('Name nur bei freien Übungen, nie leer', chatUebung({ name: 'Neu' }, frei, 'G').name === 'Neu' && j([chatUebung({ name: 'Neu' }, regel, 'G'), chatUebung({ name: ' ' }, frei, 'G'), chatUebung(undefined, frei, 'G')]) === '[{},{},{}]');
   t('drei Kategorien ohne Namen: Vorgabe', j(chatUebung({ category_mode: 3 }, regel, 'Gefährlich')) === j({ category_mode: 3, third_label: 'Gefährlich', category_order: null }));
   t('zurück auf zwei: der Name bleibt gemerkt', chatUebung({ category_mode: 2 }, { ...regel, category_mode: 3, third_label: 'Getroffen' }, 'G').third_label === 'Getroffen');
+}
+// ── Erfassen: „Heute“, „Zuletzt verwendet“, der Rest von A bis Z
+{
+  const heute = '2026-12-24', wer = { id: 'a1', konto: 'ich', ich: 'ich' };
+  const ub = (id, mehr = {}) => ({ id, name: id, uci_code: null, owner_id: 'ich', athlete_id: null, active: true, ...mehr });
+  const tr = (exerciseId, date, zeit = null, versuche = 5, mehr = {}) => ({ exerciseId, date, created: zeit && `${date}T${zeit}:00Z`, entries: Array(versuche).fill('success'), ...mehr });
+  const liste = (ex, tage, mehr = {}, w = wer, alle = ex) => erfassenListe(ex, alle, tage, w, { heute, ...mehr });
+  const namen = (l) => j([l.heute, l.zuletzt, l.rest].map(x => x.map(z => z.ex.id)));
+  const acht = 'abcdefgh'.split('').map(x => ub(x));
+
+  t('neues Konto: alles im Rest, A bis Z', namen(liste([ub('c'), ub('a'), ub('b')], [])) === j([[], [], ['a', 'b', 'c']]));
+  t('gar keine Übung', namen(liste([], [tr('x', heute)])) === '[[],[],[]]');
+  t('Heute: die zuletzt gesicherte oben', namen(liste(acht.slice(0, 3), [tr('a', heute, '09:00'), tr('b', heute, '11:00'), tr('c', heute, '10:00')])) === j([['b', 'c', 'a'], [], []]));
+  t('Heute zählt alle Versuche des Tages', liste(acht, [tr('a', heute, '09:00', 5), tr('a', heute, '10:00', 3), tr('a', '2026-12-23', '10:00', 9)]).heute[0].heute === 8);
+  const acht_tage = acht.map((e, i) => tr(e.id, `2026-12-${String(10 + i)}`));
+  t('höchstens sechs unter „Zuletzt verwendet“, keine doppelt', namen(liste(acht, acht_tage)) === j([[], ['h', 'g', 'f', 'e', 'd', 'c'], ['a', 'b']]));
+  t('… und die von heute nimmt keinen der sechs Plätze', namen(liste(acht, [...acht_tage, tr('a', heute)])) === j([['a'], ['h', 'g', 'f', 'e', 'd', 'c'], ['b']]));
+  t('ohne Uhrzeit: hier erfasst und noch nicht am Server, das spätere vorn', namen(liste(acht.slice(0, 3), [tr('c', '2026-12-20'), tr('a', '2026-12-20'), tr('b', '2026-12-20')])) === j([[], ['b', 'a', 'c'], []]));
+  t('… und vor allem, was am selben Tag schon am Server steht', namen(liste(acht.slice(0, 3), [{ ...tr('c', '2026-12-20'), created: '2026-12-20T18:00:00Z' }, tr('a', '2026-12-20')])) === j([[], ['a', 'c'], ['b']]));
+  t('Uhrzeit in anderer Schreibweise', namen(liste(acht.slice(0, 2), [{ ...tr('a', heute), created: `${heute}T10:00:00.5+01:00` }, { ...tr('b', heute), created: `${heute}T09:30:00.123456+00:00` }])) === j([['b', 'a'], [], []]));
+
+  // Ein Block mit vier Übungen darf „Heute“ nicht füllen.
+  const block = 'abcd'.split('').map(x => tr(x, heute, '12:00', 1, { blockRunId: 'lauf' }));
+  t('Trainings aus einem Block zählen nicht', namen(liste(acht.slice(0, 5), [...block, tr('e', heute, '08:00')])) === j([['e'], [], ['a', 'b', 'c', 'd']]));
+  t('… auch nicht bei der Zahl', liste(acht, [...block, tr('a', heute, '08:00', 2)]).heute[0].heute === 2);
+
+  // Angefangene Übungen
+  const offen = (zielId, datum = heute, geaendert = 1e9) => ({ zielId, datum, geaendert });
+  const mitOffen = liste(acht, [...acht_tage, tr('b', heute, '09:00')], { entwuerfe: [offen('a')] });
+  t('angefangen und nie gesichert: oben in „Zuletzt“, nicht in „Heute“', namen(mitOffen) === j([['b'], ['a', 'h', 'g', 'f', 'e', 'd'], ['c']]) && mitOffen.zuletzt[0].offen);
+  t('angefangen und heute schon gesichert: oben in „Heute“', namen(liste(acht.slice(0, 2), [tr('a', heute, '09:00'), tr('b', heute, '10:00')], { entwuerfe: [offen('a')] })) === j([['a', 'b'], [], []]));
+  t('alter Entwurf zu frischem Training: das Datum bleibt das spätere', liste(acht, [tr('a', '2026-12-23')], { entwuerfe: [offen('a', '2026-12-20')] }).zuletzt[0].tag === '2026-12-23');
+  t('Entwurf zu einer Übung, die nicht zur Wahl steht', namen(liste(acht.slice(0, 1), [], { entwuerfe: [offen('weg')] })) === j([[], [], ['a']]));
+
+  t('Trainings von morgen stehen nicht unter „Heute“', namen(liste(acht.slice(0, 1), [tr('a', '2026-12-25')])) === j([[], ['a'], []]));
+  t('heute gemacht und eines für morgen eingetragen: „Heute“', namen(liste(acht.slice(0, 1), [tr('a', heute), tr('a', '2026-12-25')])) === j([['a'], [], []]));
+  t('Suche: alle Zeilen, das zuletzt Benutzte zuerst, dann A bis Z', j(liste([ub('z'), ub('y'), ub('x')], [tr('y', '2026-12-01')]).zeilen.map(z => z.ex.id)) === j(['y', 'x', 'z']));
+
+  // Trainings an der Übung eines anderen Kontos zählen bei SEINER mit derselben Nummer.
+  const seine = ub('seine', { uci_code: '1186a' }), fremde = ub('fremde', { uci_code: '1186A', owner_id: 'trainer' });
+  t('Training an der Übung des Trainers zählt bei seiner', namen(liste([seine], [tr('fremde', heute)], {}, wer, [seine, fremde])) === j([['seine'], [], []]));
+  t('Training an einer unbekannten Übung stört nicht', namen(liste([seine], [tr('nirgends', heute)])) === j([[], [], ['seine']]));
+}
+// ── Suche im Reglement
+{
+  const db = [['2104a', '2er'], ['1083a', '1er'], ['1083b', '1er'], ['4001a', '4er']].map(([c, d]) => ({ c, d, n: 'Kehrhang ' + c }));
+  const codes = (belegt, d, wieviel) => j(reglementTreffer(db, () => true, new Set(belegt), d, wieviel).map(u => u.c));
+  t('eigene Disziplin zuerst', codes([], '1er') === j(['1083a', '1083b', '2104a', '4001a']));
+  t('was er schon hat, fehlt', codes(['1083a'], '1er') === j(['1083b', '2104a', '4001a']));
+  t('höchstens so viele, die eigene Disziplin fällt nicht heraus', codes([], '1er', 2) === j(['1083a', '1083b']));
+  t('höchstens zwanzig', reglementTreffer(Array.from({ length: 50 }, (_, i) => ({ c: String(i), d: '1er' })), () => true, new Set(), '1er').length === 20);
+  t('Suchwort wie getippt, ohne Rand', suchwortKurz('  Kehrhang  HR. ') === 'Kehrhang  HR.');
+  t('Suchwort ab 40 Zeichen gekürzt', suchwortKurz('a'.repeat(40)) === 'a'.repeat(40) && suchwortKurz('a'.repeat(41)) === 'a'.repeat(40) + '…');
 }
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

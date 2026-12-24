@@ -112,6 +112,67 @@ export function langeNichtTrainiert(exercises, sessions, wer, jetzt = Date.now()
     .filter(x => x.days >= ab).sort((a, b) => b.days - a.days);
 }
 
+/**
+ * Die Übungsliste beim Erfassen: „Heute“, „Zuletzt verwendet“ (die nächsten sechs) und der Rest von A bis Z.
+ * Jede Übung steht genau einmal da. Trainings aus einem Block zählen nicht, sonst füllte ein einziger Block
+ * die ganze Liste. Wer an der gleichen Nummer eines anderen Kontos trainiert hat, bei dem zählt es bei SEINER.
+ * Eine angefangene Übung steht in ihrem Abschnitt oben; heute gesichert ist sie damit noch nicht.
+ *
+ * @param uebungen  zur Wahl für diesen Sportler, nur aktive
+ * @param alle      alle Übungen in Sicht (für Trainings an der eines anderen Kontos)
+ * @param entwuerfe offene Übungs-Entwürfe { zielId, datum, geaendert }
+ * @returns { heute, zuletzt, rest, zeilen } mit Zeilen { ex, tag, heute (Versuche), offen }; `zeilen` sind alle,
+ *          das zuletzt Benutzte zuerst, für die Suche
+ */
+export function erfassenListe(uebungen, alle, sessions, wer, { entwuerfe = [], heute, name = (e) => e.name, hoechstens = 6 } = {}) {
+  const zeile = new Map((uebungen || []).map(ex => [ex.id, { ex, tag: '', zeit: 0, platz: Infinity, heute: 0, offen: false }]));
+  const ziel = new Map();
+  const bei = (id) => {
+    if (!ziel.has(id)) {
+      const da = !zeile.has(id) && (alle || []).find(e => e.id === id);
+      ziel.set(id, zeile.get(da ? seineUebung(uebungen, da, wer)?.id : id) || null);
+    }
+    return ziel.get(id);
+  };
+  (sessions || []).forEach((s, platz) => {
+    const z = s.exerciseId && s.date && !s.blockRunId && bei(s.exerciseId);
+    if (!z) return;
+    if (s.date === heute) z.heute += (s.entries || []).length;
+    // Ohne Zeitstempel ist es hier erfasst und noch nicht am Server, also neuer als alles andere.
+    const zeit = Date.parse(s.created || '') || 8.64e15 + platz;
+    if (s.date > z.tag || (s.date === z.tag && (zeit > z.zeit || (zeit === z.zeit && platz < z.platz)))) Object.assign(z, { tag: s.date, zeit, platz });
+  });
+  const heuteDran = new Set([...zeile.values()].filter(z => z.tag && z.tag === heute).map(z => z.ex.id));
+  // Heute gemacht und danach eine für morgen eingetragen: Auch die steht unter „Heute“.
+  for (const z of zeile.values()) if (z.heute > 0) heuteDran.add(z.ex.id);
+  for (const e of entwuerfe) {
+    const z = zeile.get(e.zielId);
+    if (!z) continue;
+    z.offen = true;
+    if ((e.datum || '') >= z.tag) Object.assign(z, { tag: e.datum || z.tag, zeit: Math.max(z.zeit, (e.geaendert || 0) * 1000) });
+  }
+  const nachName = (a, b) => String(name(a.ex)).localeCompare(String(name(b.ex)), 'de');
+  const zeilen = [...zeile.values()].sort((a, b) => b.tag.localeCompare(a.tag) || b.zeit - a.zeit
+    || (a.platz === b.platz ? 0 : a.platz - b.platz) || nachName(a, b));
+  const oben = zeilen.filter(z => z.offen).concat(zeilen.filter(z => !z.offen));
+  const benutzt = oben.filter(z => z.tag && !heuteDran.has(z.ex.id));
+  const zuletzt = benutzt.slice(0, hoechstens), da = new Set(zuletzt);
+  return { heute: oben.filter(z => heuteDran.has(z.ex.id)), zuletzt, zeilen,
+    rest: zeilen.filter(z => !heuteDran.has(z.ex.id) && !da.has(z)).sort(nachName) };
+}
+
+/** Treffer im Reglement, die er noch nicht hat: die eigene Disziplin zuerst, höchstens zwanzig. */
+export function reglementTreffer(katalog, passt, belegt, disziplin, hoechstens = 20) {
+  const treffer = (katalog || []).filter(u => !belegt.has(klein(u.c)) && passt(u));
+  return [...treffer.filter(u => u.d === disziplin), ...treffer.filter(u => u.d !== disziplin)].slice(0, hoechstens);
+}
+
+/** Das Suchwort, wie es im Satz steht: ohne Leerraum am Rand, ab 40 Zeichen gekürzt. */
+export const suchwortKurz = (q, hoechstens = 40) => {
+  const z = [...String(q || '').trim()];
+  return z.length > hoechstens ? z.slice(0, hoechstens).join('').trimEnd() + '…' : z.join('');
+};
+
 const namensKern = (s) => String(s || '').normalize('NFC').toLowerCase().replace(/[\s.\-‐‑–]+/g, '');
 
 /**
