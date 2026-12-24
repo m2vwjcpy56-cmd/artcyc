@@ -17019,9 +17019,13 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // Siehe fetchGroupMemberNames. Dazu die Namen der Konten: für „von wem" in der Zeile
   // und für Mitglieder ohne Sportlerprofil.
   const [namenDa, setNamenDa] = useState(null);   // für welche Gruppe die Namen da sind
+  const [ohneNachname, setOhneNachname] = useState({});   // je Gruppe, wem er laut Datenbank fehlt
   const ladeNamen = useCallback(async (gid) => {
     const [n, ps] = await Promise.all([fetchGroupMemberNames(gid), fetchProfiles()]);
-    if (n) setGruppenNamen(v => ({ ...v, ...n }));
+    if (n) {
+      setGruppenNamen(v => ({ ...v, ...n.namen }));
+      setOhneNachname(v => ({ ...v, [gid]: n.ohneNachname }));
+    }
     if (ps) setProfilNamen(Object.fromEntries(
       ps.map(p => [p.id, [p.display_name, p.last_name].filter(Boolean).join(' ')])));
     if (n && ps) setNamenDa(gid);
@@ -17119,8 +17123,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // Leitung und Trainer sind meist selbst nicht zum Fahren da: Ohne Feedback fehlt ihnen nichts.
   const fuehrt = (m) => ['leiter', 'trainer'].includes(m.role);
   // Ohne Sportlerprofil oder ohne Namen darin: der Name am Konto, wie am iPhone (memberName).
+  // Kamen die Namen nicht an, steht ein Strich da: „…“ hieße, dass noch geladen wird.
   const mitgliedName = (m) => namen[m.athlete_id] || profilNamen[m.user_id]
-    || (namenDa === offen ? '—' : '…');
+    || (namenDa === offen || fehlt.namen ? '—' : '…');
   /// Fehlt der Nachname? In der Optimierten Förderung stehen drei Sportler
   /// namens „Simon" und zwei namens „Hannah" — ohne Nachnamen lassen sich
   /// deren Rückmeldungen später nicht mehr auseinanderhalten.
@@ -17129,9 +17134,13 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   /// Leerzeichen heißt also, dass eins von beiden fehlt. Wer den vollen Namen
   /// in einem Feld hat (so kamen die importierten Sportler an), fällt damit
   /// richtigerweise NICHT auf. Parität zu AppData.memberBrauchtNachname.
+  ///
+  /// Sind die Namen vom Server da, entscheidet er. Dann fällt auch auf, wer ganz ohne Namen
+  /// dasteht: Am 24.12.2026 blieb er ein Strich ohne Hinweis und ohne den Weg zum Nachtragen.
   const brauchtNachname = (m) => {
-    const n = namen[m.athlete_id];
-    return !!m.athlete_id && !!n && !n.includes(' ');
+    if (!m.athlete_id) return false;
+    const n = namen[m.athlete_id], ohne = ohneNachname[m.group_id];
+    return ohne ? ohne.has(m.athlete_id) && (!!n || mitgliedName(m) === '—') : !!n && !n.includes(' ');
   };
   const sportlerName = (aid) => namen[aid]
     || profilNamen[mitglieder.find(m => m.athlete_id === aid)?.user_id] || null;
@@ -17396,7 +17405,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                         if (brauchtNachname(m)) {
                           return <span className="text-[#FF9500] font-medium">{t('group.lastNameMissing')}</span>;
                         }
-                        if (!rueckDa) return '…';
+                        if (!rueckDa) return fehlt.rueck ? '—' : '…';
                         const s = standVon(m);
                         // Orange, weil hier etwas zu TUN ist (jemand hat noch
                         // nichts bekommen) — nicht, weil eine Zahl schlecht wäre.
