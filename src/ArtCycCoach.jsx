@@ -3441,6 +3441,31 @@ const CAT_UI = {
 };
 const catUi = (rolle) => CAT_UI[rolle] || CAT_UI.third;
 
+/** Ein Titel in 17, der bei wenig Platz bis auf 60 Prozent schrumpft, statt abgeschnitten zu werden. */
+function useTitelPasst(titel) {
+  const name = useRef(null);
+  useLayoutEffect(() => {
+    const passe = () => {
+      const el = name.current;
+      if (!el) return;
+      // Schritt für Schritt: Kleine Schrift läuft weiter, die Breite wächst nicht genau mit der Größe.
+      // Gemessen wird der Text selbst: scrollWidth rundet, und schon ein halber Punkt zu viel kostet
+      // drei Buchstaben („Programm fahr…“ bei 375).
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      const zuBreit = () => text.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.01;
+      let px = 17;
+      el.style.fontSize = el.style.letterSpacing = '';
+      el.style.textOverflow = 'clip';
+      while (zuBreit() && px > 10.5) { px -= 0.5; el.style.fontSize = px + 'px'; el.style.letterSpacing = '-0.02em'; }
+      el.style.textOverflow = '';
+    };
+    passe();
+    window.addEventListener('resize', passe);
+    return () => window.removeEventListener('resize', passe);
+  }, [titel]);
+  return name;
+}
 /**
  * Der Kopf beim Erfassen (Liste, Übung, Block). Er klebt oben; links Schließen oder Pfeil, rechts die
  * eine Aktion, dazwischen der Name mit einer kleinen Zeile darunter. Wird es eng, schrumpft der Name
@@ -3455,20 +3480,7 @@ function ErfassenKopf({ links, titel, unter = '', rechts = null, children = null
     window.addEventListener('scroll', neu, { passive: true });
     return () => window.removeEventListener('scroll', neu);
   }, []);
-  const name = useRef(null);
-  useLayoutEffect(() => {
-    const passe = () => {
-      const el = name.current;
-      if (!el) return;
-      // Schritt für Schritt: Kleine Schrift läuft weiter, die Breite wächst nicht genau mit der Größe.
-      let px = 17;
-      el.style.fontSize = el.style.letterSpacing = '';
-      while (el.scrollWidth > el.clientWidth && px > 10.5) { px -= 0.5; el.style.fontSize = px + 'px'; el.style.letterSpacing = '-0.02em'; }
-    };
-    passe();
-    window.addEventListener('resize', passe);
-    return () => window.removeEventListener('resize', passe);
-  }, [titel, unter]);
+  const name = useTitelPasst(titel + unter);
   return (
     <div className={'sticky top-[var(--kopf)] z-20 -mb-2 px-4 pt-1 pb-2 ' + (gerollt ? 'ios-header-bg backdrop-blur-xl' : '')}>
       <header className="grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-2">
@@ -24918,6 +24930,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   // Ort, Ausrichter oder Startnummer. Die native App lässt sie seit Build 105
   // weg; im Web standen sie weiter da.
   const istDurchlauf = (competition ? (competition.kind || 'wettkampf') : kind) === 'training';
+  const titelRef = useTitelPasst(lang + isNew);
 
   // Draft-Persistierung: alle Form-Felder werden bei Änderung in localStorage
   // gespiegelt, damit ein Tab-Wechsel oder App-Reload nichts wegwirft.
@@ -25671,7 +25684,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
         {/* Beim Programm steht „Training“ darunter: Der Bogen sieht sonst aus wie ein Wettkampf. Der
             Kopf bleibt so hoch wie mit einer Zeile, der Punktestand klebt genau darunter. */}
         <div className={'min-w-0 px-2 text-center ' + (istDurchlauf ? '-my-1.5' : '')}>
-          <h1 className={'font-semibold text-[17px] truncate ' + (istDurchlauf ? 'leading-[21px]' : '')}>{isNew ? (istDurchlauf ? t('training.scoreRun') : t('competition.scoreSheet')) : (istDurchlauf ? t('training.editRun') : t('competition.editTitle'))}</h1>
+          <h1 ref={istDurchlauf ? titelRef : null} className={'font-semibold text-[17px] truncate ' + (istDurchlauf ? 'leading-[21px]' : '')}>{isNew ? (istDurchlauf ? t('training.scoreRun') : t('competition.scoreSheet')) : (istDurchlauf ? t('training.editRun') : t('competition.editTitle'))}</h1>
           {istDurchlauf && <p className="text-[12px] leading-4 text-[#8E8E93] truncate">{[t('nav.training'), fremd].filter(Boolean).join(' · ')}</p>}
         </div>
         <button onClick={save} disabled={!canSave}
