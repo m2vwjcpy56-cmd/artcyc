@@ -43,7 +43,7 @@ import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
-import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
+import { fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
@@ -2962,6 +2962,15 @@ async function holeUebung(vorlage, athleteId, data, setData) {
 }
 /** Eine Übung mit den Angaben aus dem Reglement (Zeile aus getUciDb). */
 const ausReglement = (u) => ({ name: u.n, uci_code: u.c, uci_disc: u.d, points: Number(u.p || 0), category_mode: 2, default_series: 10 });
+/** Dieselbe Übung für einen anderen Sportler. `fremd`: Er hat ein eigenes Konto. */
+const alsVorlage = (g, fremd) => {
+  const reglement = g.uci_code && activeUciByCode.get(g.uci_code);
+  const v = { name: g.name, uci_code: g.uci_code || null, base_code: g.base_code || null, uci_disc: g.uci_disc || null, points: g.points,
+    has_rope_variant: !!g.has_rope_variant, ...(reglement ? ausReglement(reglement) : { category_mode: 2, default_series: 10 }) };
+  // Die Einstellungen kommen mit, wo wir selbst anlegen. Die Datenbank legt sie mit zwei Kategorien an.
+  return fremd ? v : { ...v, category_mode: g.category_mode, third_label: g.third_label, success_label: g.success_label,
+    fail_label: g.fail_label, category_order: g.category_order, default_series: g.default_series || 10 };
+};
 /**
  * Neue Übung aus dem Formular. Gibt es die Nummer bei diesem Sportler schon, ist DIE das
  * Ergebnis; die des ganzen Kontos zählt nicht, wenn sie „für ihn“ angelegt wird.
@@ -6969,8 +6978,16 @@ export default function App() {
   // ersten Tipp, ohne Auswahl dazwischen (Ruben, 23.12.2026). `sonst` ist, was
   // ohne Entwurf geschieht. Die Weiche sitzt im Tipp, nicht in der Auswahl
   // selbst: dort würfe die Zurück-Taste sofort wieder ins Formular.
-  const erfassenOeffnen = (uebungId = null, sonst = null) => {
-    if (uebungId) { setWahlUebung(uebungId); setWahlBlock(null); setView('erfassen'); return; }
+  const erfassenOeffnen = async (uebungId = null, sonst = null) => {
+    if (uebungId) {
+      // Seine Übung, nicht die, an der er früher trainiert hat: Die kennt „Erfassen“ nicht und
+      // öffnete eine andere. Hat er keine, wird sie angelegt wie beim ersten Tipp im Plan.
+      const g = (effectiveData.exercises || []).find(e => e.id === uebungId), wer = werIst(selectedAthleteId);
+      const da = !g || !wer.id ? { id: uebungId } : planUebung(effectiveData.exercises, uebungId, wer);
+      const { ex, hinweis } = da ? { ex: da } : await holeUebung(alsVorlage(g, fremdesKonto(wer)), wer.id, effectiveData, save);
+      if (hinweis) { alert(hinweis); return; }
+      setWahlUebung(ex.id); setWahlBlock(null); setView('erfassen'); return;
+    }
     const e = neuesterEntwurf(session?.user?.id, selectedAthleteId);
     if (e && e.art === 'uebung' && exercisesForAthlete(effectiveData.exercises || [], selectedAthleteId)
       .some(x => x.id === e.zielId && x.active)) {
@@ -8624,24 +8641,8 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
 
   // Vernachlässigte Übungen: aktive Übungen, die früher trainiert wurden, aber
   // seit >= 14 Tagen nicht mehr. Unabhängig vom Saison-Filter (aktueller Stand).
-  const neglected = useMemo(() => {
-    const THRESHOLD = 14;
-    const now = Date.now();
-    const lastByEx = new Map();
-    for (const s of (data.sessions || [])) {
-      if (!s.exerciseId || !s.date) continue;
-      const prev = lastByEx.get(s.exerciseId);
-      if (!prev || s.date > prev) lastByEx.set(s.exerciseId, s.date);
-    }
-    const list = [];
-    for (const ex of data.exercises.filter(e => e.active)) {
-      const last = lastByEx.get(ex.id);
-      if (!last) continue; // nie trainiert → nicht „vernachlässigt"
-      const days = Math.floor((now - new Date(last).getTime()) / 86400000);
-      if (days >= THRESHOLD) list.push({ ex, days });
-    }
-    return list.sort((a, b) => b.days - a.days);
-  }, [data.exercises, data.sessions]);
+  const neglected = useMemo(() => langeNichtTrainiert(data.exercises, data.sessions, werIst(data._viewingAthleteId)),
+    [data.exercises, data.sessions, data._viewingAthleteId]);
 
   // Gesamt-Trainingserfolg der Saison (für DashboardV2-Hero/Trend) + 4-Wochen-Delta.
   const overall = useMemo(() => {
@@ -11575,13 +11576,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   const fremd = fremdesKonto(werIst(athleteId));
   const vorlageVon = (it) => {
     const g = uebungenDa && it.loggable && it.exerciseId && (data.exercises || []).find(e => e.id === it.exerciseId);
-    if (!g || (fremd && freieUebung(g))) return null;
-    const reglement = g.uci_code && activeUciByCode.get(g.uci_code);
-    const v = { name: g.name, uci_code: g.uci_code || null, base_code: g.base_code || null, uci_disc: g.uci_disc || null, points: g.points,
-      has_rope_variant: !!g.has_rope_variant, ...(reglement ? ausReglement(reglement) : { category_mode: 2, default_series: 10 }) };
-    // Die Einstellungen kommen mit, wo wir selbst anlegen. Die Datenbank legt sie mit zwei Kategorien an.
-    return fremd ? v : { ...v, category_mode: g.category_mode, third_label: g.third_label, success_label: g.success_label,
-      fail_label: g.fail_label, category_order: g.category_order, default_series: g.default_series || 10 };
+    return !g || (fremd && freieUebung(g)) ? null : alsVorlage(g, fremd);
   };
   // Zur Wahl beim Verknüpfen: seine Übungen, nicht die gleichnamigen anderer Sportler.
   // Was schon verknüpft ist, bleibt sichtbar.

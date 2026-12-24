@@ -57,6 +57,25 @@ export function planUebung(exercises, id, wer) {
   return gemeint ? seineUebung(exercises, gemeint, wer) : null;
 }
 
+/**
+ * Karte „Lange nicht trainiert“: Was er ab `ab` Tagen nicht mehr gemacht hat, das Älteste zuerst.
+ * Jedes Training zählt bei SEINER Übung mit derselben Nummer, auch wenn es an der eines anderen
+ * Kontos hängt: Sonst stünde da, was er gestern gemacht hat. Hat er keine, steht die trainierte
+ * da; hat er sie archiviert, keine. Genauso am iPhone (neglectedExercises).
+ */
+export function langeNichtTrainiert(exercises, sessions, wer, jetzt = Date.now(), ab = 14) {
+  const letzter = new Map();
+  for (const s of sessions || []) if (s.exerciseId && s.date > (letzter.get(s.exerciseId) || '')) letzter.set(s.exerciseId, s.date);
+  const seine = new Map();
+  for (const [id, tag] of letzter) {
+    const da = (exercises || []).find(e => e.id === id);
+    const ex = da && wer.id ? seineUebung(exercises, da, wer) || seineUebung(exercises, da, wer, true) || da : da;
+    if (ex && aktiv(ex) && tag > (seine.get(ex.id)?.tag || '')) seine.set(ex.id, { ex, tag });
+  }
+  return [...seine.values()].map(({ ex, tag }) => ({ ex, days: Math.floor((jetzt - new Date(tag).getTime()) / 864e5) }))
+    .filter(x => x.days >= ab).sort((a, b) => b.days - a.days);
+}
+
 /** Aus dem Formular: Nur was seit dem Öffnen geändert wurde, kommt auf den jetzigen Stand.
  *  Bis 24.12.2026 ging die beim Öffnen gelesene Übung ganz zurück und nahm mit, was ein
  *  anderes Gerät inzwischen geändert hatte. */

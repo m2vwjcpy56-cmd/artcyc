@@ -1,5 +1,5 @@
 // node docs/uebungen-test.mjs — Übung ändern: nur Geändertes hinaus, die dritte Kategorie behält ihren Namen.
-import { kategorien, mitAenderungen } from '../src/lib/uebungen.js';
+import { kategorien, langeNichtTrainiert, mitAenderungen } from '../src/lib/uebungen.js';
 import { unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify;
@@ -16,6 +16,21 @@ const j = JSON.stringify;
   t('zurückgeändert auf den alten Stand: nicht geändert', hinaus({ name: 'Drehsprung' }).length === 0);
   t('geleert geht als null hinaus', j(unterschied([{ ...dort, uci_code: '1186a' }], [mitAenderungen({ ...dort, uci_code: '1186a' }, { uci_code: '1186a' }, { uci_code: null })], 'exercise', (e) => e)[0].row) === j({ id: offen.id, uci_code: null }));
   t('leer und fehlend ist dasselbe', !('uci_code' in mitAenderungen({ id: 'x' }, { uci_code: undefined }, { uci_code: null })));
+}
+
+// ── Karte „Lange nicht trainiert“
+{
+  const wer = { id: 'a1', konto: 'sein', ich: 'trainer' }, jetzt = Date.parse('2026-12-24');
+  const ub = (id, uci_code, owner_id, mehr = {}) => ({ id, name: id, uci_code, owner_id, athlete_id: null, active: true, ...mehr });
+  const tr = (exerciseId, date) => ({ athleteId: 'a1', exerciseId, date });
+  const karte = (ex, tage, w = wer) => j(langeNichtTrainiert(ex, tage, w, jetzt).map(x => [x.ex.id, x.days]));
+  const beide = [ub('x-trainer', '1202f', 'trainer'), ub('x-sein', '1202F', 'sein')];
+  t('gestern an seiner, früher an der des Trainers: fehlt', karte(beide, [tr('x-trainer', '2026-11-20'), tr('x-sein', '2026-12-23')]) === '[]');
+  t('… lange her: seine steht da, mit dem letzten Tag beider', karte(beide, [tr('x-trainer', '2026-11-24'), tr('x-sein', '2026-11-14')]) === j([['x-sein', 30]]));
+  t('hat er keine mit der Nummer: die trainierte', karte(beide.slice(0, 1), [tr('x-trainer', '2026-11-24')]) === j([['x-trainer', 30]]));
+  t('hat er sie archiviert: fehlt', karte([beide[0], ub('x-sein', '1202f', 'sein', { active: false })], [tr('x-trainer', '2026-11-24')]) === '[]');
+  t('das Älteste zuerst, ab 14 Tagen', karte([ub('a', '1', 'sein'), ub('b', '2', 'sein'), ub('c', '3', 'sein')], [tr('a', '2026-12-10'), tr('b', '2026-11-24'), tr('c', '2026-12-11')]) === j([['b', 30], ['a', 14]]));
+  t('niemand gewählt: jede für sich', karte(beide, [tr('x-trainer', '2026-11-24')], { id: null, konto: null, ich: 'trainer' }) === j([['x-trainer', 30]]));
 }
 
 // ── Dritte Kategorie
