@@ -5845,6 +5845,12 @@ export default function App() {
   const userDataKey = session ? DATA_KEY + ':' + session.user.id : null;
   const [cloudStatus, setCloudStatus] = useState('idle'); // 'idle' | 'syncing' | 'error' | 'offline'
   const [saveError, setSaveError] = useState(null); // Meldung bei DB-Speicherfehler; 'wartet' = steht in der Warteschlange
+  // „Wartet“ ist kein Fehler, der Eintrag ist ja gespeichert: Der Hinweis geht von selbst.
+  useEffect(() => {
+    if (saveError !== 'wartet') return undefined;
+    const id = setTimeout(() => setSaveError(e => (e === 'wartet' ? null : e)), 7000);
+    return () => clearTimeout(id);
+  }, [saveError]);
   // Offline-Indikator (Paket D, Phase 1): Verbindungsstatus live überwachen.
   const [isOnlineWeb, setIsOnlineWeb] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
 
@@ -6723,7 +6729,7 @@ export default function App() {
         setCloudStatus('syncing');
         if (!sicher) setSaveError(t('offline.storageFull'));
         flushOutbox().then(versucht => {
-          if (versucht && sicher && readOutbox().some(o => !o.abgelehnt)) setSaveError('wartet');
+          if (versucht && sicher && readOutbox().some(o => !o.abgelehnt)) setSaveError(e => e || 'wartet');
         });
       }
     }
@@ -7159,7 +7165,8 @@ export default function App() {
 
   // Wie es um die Übertragung steht: ohne Netz der gespeicherte Stand und was noch wartet,
   // mit Netz, was gerade nachgetragen wird oder was der Server nicht annahm.
-  const uebertragung = abgelehnte.length > 0 ? { farbe: 'bg-[#FF3B30]', text: t('offline.rejected', { n: abgelehnte.length }), onClick: () => setZeigeAbgelehnte(true) }
+  const uebertragung = saveError === 'wartet' ? { farbe: 'bg-[#34C759]', text: t('offline.weak') }
+    : abgelehnte.length > 0 ? { farbe: 'bg-[#FF3B30]', text: t('offline.rejected', { n: abgelehnte.length }), onClick: () => setZeigeAbgelehnte(true) }
     : (!isOnlineWeb || alterStand) ? { farbe: 'bg-[#FF9500]', text: outboxCount > 0 ? t('offline.waiting', { n: outboxCount }) : t('offline.banner') }
     : traegtNach ? { farbe: 'bg-[#34C759]', text: t('offline.sending', { n: outboxCount }) } : null;
 
@@ -7422,11 +7429,11 @@ export default function App() {
       )}
 
       {/* Speicherfehler-Toast — z. B. wenn ein Wettkampf nicht in die Cloud kam */}
-      {saveError && (
+      {saveError && saveError !== 'wartet' && (
         <div className="fixed left-3 right-3 bottom-24 z-[60] mx-auto max-w-md">
           <div className="bg-rose-600 text-white rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.25)] px-4 py-3 flex items-start gap-3">
             <span className="mt-0.5 text-lg leading-none">⚠️</span>
-            <div className="flex-1 text-[13px] leading-snug">{saveError === 'wartet' ? t('offline.weak') : saveError}</div>
+            <div className="flex-1 text-[13px] leading-snug">{saveError}</div>
             <button onClick={() => setSaveError(null)}
               className="text-white/80 active:opacity-60 text-[13px] font-semibold shrink-0">
               OK
