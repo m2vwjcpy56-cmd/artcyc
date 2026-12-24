@@ -20,6 +20,9 @@ for (const l of SPRACHEN) {
   ist(`${l}: sichtbares \\n`, alle.filter(k => String(dict[l][k]).includes('\\n')), []);
 }
 
+// Das Reglement heißt auf Englisch überall gleich (R3).
+ist('en: „rulebook“, nie „regulation“', alle.filter(k => /regulation/i.test(dict.en[k])), []);
+
 // Ein Text mit {n} ohne Angaben stünde so auf dem Bildschirm
 const quelle = readFileSync(pfad('src/ArtCycCoach.jsx'), 'utf8');
 ist('Platzhalter ohne Angaben', [...quelle.matchAll(/\bt(?:Jetzt)?\('([\w.]+)'\)(?!\s*\)?\s*\.replace)/g)].map(m => m[1]).filter(k => marken(dict.de[k])), []);
