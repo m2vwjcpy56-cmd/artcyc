@@ -1,5 +1,5 @@
 // node docs/warteschlange-test.mjs — nachsenden ohne Verlust, ohne Browser.
-import { stufenZu, abarbeiten, allein, aufsetzen, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, schluessel,
+import { stufenZu, abarbeiten, allein, aufsetzen, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, nacheinander, schluessel,
   grundlage, nurGeaendertes, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, versucheZusammen, vorhandeneZu } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 console.warn = () => {};
@@ -162,6 +162,17 @@ frei(); t('erster läuft zu Ende', await erster === 7);
 t('danach wieder frei', await allein(async () => 9) === 9);
 await allein(async () => { throw new Error('x'); }).catch(() => {});
 t('nach einem Fehler wieder frei', await allein(async () => 9) === 9);
+// Der Takt schickt alle 20 Sekunden nach. Hängt der Server länger, darf sich nichts stauen (W3).
+{
+  let los = 0, fertig; const takt = nacheinander(() => { los++; return new Promise((ja, nein) => { fertig = [ja, nein]; }); });
+  const a = takt(); takt(); takt();
+  t('solange einer läuft, beginnt kein zweiter', los === 1);
+  fertig[0](5);
+  t('… und alle bekommen sein Ergebnis', await a === 5);
+  const b = takt(); fertig[1](new Error('x')); await b.catch(() => {});
+  takt();
+  t('danach, auch nach einem Fehler, geht der nächste los', los === 3);
+}
 // Versuche eines Trainings: beide Seiten zählen weiter
 const V = (x) => [...x], zus = (neu, dort, basis) => versucheZusammen(V(neu), V(dort), V(basis)).join('');
 t('Versuche: angehängt auf beiden Seiten', zus('sfs', 'sfff', 'sf') === 'sfffs');

@@ -232,6 +232,13 @@ export async function allein(tun) {
   try { return await tun(); } finally { laeuft = false; }
 }
 
+/** Für das Nachsenden im Takt: Läuft der vorige Versuch noch, beginnt kein neuer. Hängt der
+ *  Server, stauten sie sich sonst. */
+export function nacheinander(tun) {
+  let laeuft = null;
+  return () => (laeuft ??= tun().finally(() => { laeuft = null; }));
+}
+
 /** Serverstand plus alles, was noch wartet. Ohne das verschwände ein wartender
  *  Eintrag beim nächsten Neuladen aus der Liste, bis er nachgesendet ist. */
 export function einblenden(liste, ops, entity) {

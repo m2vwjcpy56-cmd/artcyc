@@ -25,7 +25,7 @@ import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup, programmVon, programmZeile } from './lib/programme.js';
-import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
+import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nacheinander, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
@@ -5976,14 +5976,16 @@ export default function App() {
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, [flushOutbox]);
 
-  // „Ziel erreicht“ nachtragen: beim Start, mit dem Netz und beim Zurückkommen.
+  // „Ziel erreicht“ nachtragen: beim Start, mit dem Netz, beim Zurückkommen und wie alles andere
+  // im Takt. Ohne Wartendes geht nichts hinaus.
   useEffect(() => {
     if (!outboxKey) return;
     const los = () => { if (!document.hidden) zieleNachtragen(); };
     los();
+    const takt = setInterval(los, 20000);
     window.addEventListener('online', los);
     document.addEventListener('visibilitychange', los);
-    return () => { window.removeEventListener('online', los); document.removeEventListener('visibilitychange', los); };
+    return () => { clearInterval(takt); window.removeEventListener('online', los); document.removeEventListener('visibilitychange', los); };
   }, [outboxKey]);
 
   // Nachzügler automatisch nachtragen. Das `online`-Ereignis reicht nicht: in einer
@@ -6124,7 +6126,8 @@ export default function App() {
   useEffect(() => {
     if (!snapshotKey) return undefined;
     const offen = () => !istLeer(liesSpeicher(snapshotKey, null));
-    const takt = setInterval(() => { if (!document.hidden && navigator.onLine && offen()) snapshotAbgleich(); }, 20000);
+    const nochmal = nacheinander(snapshotAbgleich);
+    const takt = setInterval(() => { if (!document.hidden && navigator.onLine && offen()) nochmal(); }, 20000);
     const sicht = () => {
       if (!document.hidden) { snapshotAbgleich(); refreshPrograms(); refreshSessions(); refreshBlockRuns(); } else if (offen()) snapshotAbgleich();
     };
@@ -13897,12 +13900,12 @@ function GoalStrip({ goal, exercise, progress }) {
 const ZIELE_EVENT = 'artcyc:ziele';
 // „Erreicht“, das ohne Netz nicht hinausging, je Konto. Bis 24.12.2026 stand es nur in der Anzeige.
 const erreichtKey = () => 'artcyc:ziel-erreicht:' + currentUserId();
-const zieleNachtragen = () => {
+const zieleNachtragen = nacheinander(async () => {
   const key = erreichtKey();
-  erreichtNachtragen({ lies: () => liesSpeicher(key, {}), schreib: (x) => schreibSpeicher(key, x),
-    sende: (z) => (key === erreichtKey() ? markGoalAchieved(z, z.achieved_at) : { error: {} }) })   // Konto gewechselt: bleibt liegen
-    .then(da => { if (da) window.dispatchEvent(new Event(ZIELE_EVENT)); });
-};
+  const da = await erreichtNachtragen({ lies: () => liesSpeicher(key, {}), schreib: (x) => schreibSpeicher(key, x),
+    sende: (z) => (key === erreichtKey() ? mitZeitgrenze(markGoalAchieved(z, z.achieved_at)) : { error: {} }) });   // Konto gewechselt: bleibt liegen
+  if (da) window.dispatchEvent(new Event(ZIELE_EVENT));
+});
 function useZiele(athleteId) {
   const [stand, setStand] = useState({ liste: [] });
   const aktuell = useRef(athleteId);
