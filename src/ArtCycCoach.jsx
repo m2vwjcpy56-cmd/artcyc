@@ -14639,7 +14639,9 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
           {err && <div role="alert" className="text-[13px] text-[#FF3B30] px-1 pt-2">✗ {err}</div>}
         </div>
 
-        <div className="px-3 py-4 space-y-5">
+        {/* Gesperrt, solange gesichert wird: Was dann noch dazukäme, fehlte im Feedback und
+            stünde beim nächsten Mal als Entwurf da. */}
+        <fieldset disabled={busy} className="px-3 py-4 space-y-5 min-w-0">
           {ausEntwurf && (
             <div className="flex items-center justify-between px-4 text-[13px] text-[#8E8E93]">
               <span>{t('editor.draftRestored')}</span>
@@ -14745,7 +14747,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
               </div>
             ))}
           </IOSList>
-        </div>
+        </fieldset>
       </div>
 
       {athletWahl && (
