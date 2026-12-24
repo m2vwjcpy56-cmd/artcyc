@@ -259,7 +259,7 @@ function Start() {
             </div>
             <div className="lp-paar">
               <Bogen />
-              <Handy bild="wettkampf" alt="Derselbe Wettkampf in ArtCyc: die Übungen der Reihe nach, jeweils mit Punkten, Zeichen und Abzug von beiden Kampfgerichten" />
+              <Handy bild="wettkampf" alt="Derselbe Wettkampf in ArtCyc: Endergebnis 123,70 von 128,90 aufgestellten Punkten, dazu beide Kampfgerichte und die Abzüge je Übung" />
             </div>
           </div>
         </section>
@@ -283,7 +283,7 @@ function Start() {
               <h2 className="lp-lang">Feedback vom Trainer,<br />direkt bei der Übung.</h2>
               <p>Dein Trainer speichert sein Feedback direkt bei der Übung. Du kannst es jederzeit abrufen und dir noch einmal vor Augen führen, worauf du achten sollst.</p>
               <p>Für Lehrgänge oder Kader kannst du auch eine Gruppe anlegen. Beitreten kann man ganz einfach per Code oder über eine Einladung per <span className="lp-nb">E-Mail</span>.</p>
-              <Haken>{['Trainer können mehrere Sportler betreuen', 'Trainer, die du einlädst, sehen deine Trainings und Wettkämpfe', 'Du bestimmst, wer etwas ändern oder löschen darf']}</Haken>
+              <Haken>{['Zum Feedback kann dein Trainer ein Video verlinken', 'Trainer können mehrere Sportler betreuen', 'Trainer, die du einlädst, sehen deine Trainings und Wettkämpfe', 'Du bestimmst, wer etwas ändern oder löschen darf']}</Haken>
             </div>
             <Handy bild="feedback" alt="Feedback zum Lenkerhandstand S in ArtCyc: drei Einträge vom Lehrgang, jeweils was auffiel und was beim nächsten Mal zu tun ist" />
           </div>
@@ -497,7 +497,7 @@ function Fuss({ mitBildern }) {
           <a href="/datenschutz">Datenschutz</a>
           <a href="/konto-loeschen">Konto löschen</a>
         </nav>
-        <p>© {new Date().getFullYear()} ArtCyc{mitBildern && '. Die Bilder zeigen die iPhone-App mit Beispieldaten.'}</p>
+        <p>© {new Date().getFullYear()} ArtCyc{mitBildern && '. Die Bilder zeigen ArtCyc auf dem iPhone mit Beispieldaten.'}</p>
       </div>
     </footer>
   );
