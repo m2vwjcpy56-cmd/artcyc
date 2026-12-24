@@ -1,5 +1,5 @@
 // node docs/ziele-test.mjs — zwei Ziele je Übung (mit/ohne Seil), ohne Browser.
-import { zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielPlatz, zielSessions } from '../src/lib/ziele.js';
+import { zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielPlatz, zielSessions, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen } from '../src/lib/ziele.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const g = (id, rope, extra = {}) => ({ id, exercise_id: 'E', stage: 'einzeln', rope, achieved_at: null, ...extra });
 const ids = (l) => l.map(x => x.id).join('');
@@ -36,4 +36,40 @@ const s = [{ exerciseId: 'E', withRope: true }, { exerciseId: 'E', withRope: fal
 t('Trainings: egal nimmt alle der Übung', zielSessions(s, 'E', null).length === 4);
 t('Trainings: ohne Angabe zählt nicht als ohne Seil',
   zielSessions(s, 'E', true).length === 1 && zielSessions(s, 'E', false).length === 1);
+// Vorschlag: der nächste Fünfer über der heutigen Quote, 90 bis 100
+t('Vorschlag', [null, 0, 27, 84, 89, 90, 94, 95, 99, 100].map(zielVorschlag).join() === '90,90,90,90,90,95,95,100,100,100');
+
+// Hochrechnung: gleiche Fälle wie am iPhone
+{
+  const h = (mehr) => { const r = hochrechnung({ tage: 30, quote: 70, punkte: 2, ziel: 90, wert: 93, fehlen: 0, ...mehr }); return r.wert + '/' + r.fehlen; };
+  t('vor Plan und am Ziel: steht da', h() === '93/0' && h({ wert: 90, punkte: 0 }) === '90/0');
+  t('hinter Plan und darunter: steht da', h({ punkte: -3, wert: 80 }) === '80/0');
+  t('Frist heute oder vorbei: nichts, auch keine fehlenden Wochen', h({ tage: 0 }) === 'null/0' && h({ tage: -1, wert: null, fehlen: 2 }) === 'null/0');
+  t('ohne Quote: nichts', h({ quote: null, punkte: null }) === 'null/0' && h({ quote: null, punkte: null, wert: null, fehlen: 1 }) === 'null/0');
+  t('fehlende Wochen bei laufender Frist', h({ wert: null, fehlen: 2 }) === 'null/2');
+  t('im Plan, aber unter dem Ziel: schweigt', h({ punkte: 0, wert: 89 }) === 'null/0' && h({ punkte: 5, wert: 60 }) === 'null/0');
+  t('hinter Plan, aber am Ziel: schweigt', h({ punkte: -1, wert: 90 }) === 'null/0');
+  t('ohne Plan gibt es keinen Satz, dem sie widerspricht', h({ punkte: null, wert: 60 }) === '60/0');
+}
+
+// „Erreicht“ ohne Netz
+{
+  const z = { id: 'z', created_at: 'A', target_rate: 80, due_date: 'F', counting: 'strict', rope: null, note: 'x' };
+  let offen = merkeErreicht({}, z, 'T1');
+  t('vorgemerkt mit allem, woran man es erkennt', JSON.stringify(offen.z) === JSON.stringify({ id: 'z', created_at: 'A', target_rate: 80, due_date: 'F', counting: 'strict', rope: null, achieved_at: 'T1' }));
+  t('noch einmal: der erste Zeitpunkt gilt', merkeErreicht(offen, z, 'T2').z.achieved_at === 'T1');
+  t('andere Frist: ein anderes Ziel', merkeErreicht(offen, { ...z, due_date: 'G' }, 'T2').z.achieved_at === 'T2');
+  offen = merkeErreicht(offen, { ...z, id: 'y' }, 'T3');
+  const lauf = (sende) => erreichtNachtragen({ lies: () => offen, schreib: (x) => { offen = x; }, sende });
+  t('Netz weg: alles bleibt', await lauf(async () => ({ error: { message: 'Failed to fetch', code: '' } })) === false && ids(Object.values(offen)) === 'zy');
+  const gesendet = [];
+  t('Netz da: eingetragen und weg', await lauf(async (x) => { gesendet.push(x.id + x.achieved_at); return { data: {} }; }) && gesendet.join() === 'zT1,yT3' && !Object.keys(offen).length);
+  offen = merkeErreicht({}, z, 'T1');
+  t('Ziel inzwischen anders (keine Zeile): Vermerk weg', await lauf(async () => ({ data: null, error: null })) && !offen.z);
+  offen = merkeErreicht({}, z, 'T1');
+  t('abgelehnt: auch weg', await lauf(async () => ({ error: { code: '42501' } })) && !offen.z);
+  offen = merkeErreicht({}, z, 'T1');
+  await lauf(async () => { offen = merkeErreicht(offen, { ...z, created_at: 'B' }, 'T9'); return {}; });
+  t('während des Sendens neu gesetzt und erreicht: bleibt', offen.z?.achieved_at === 'T9');
+}
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);

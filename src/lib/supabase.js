@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { normClub } from './clubs.js';
+import { ZIEL_MERKMALE } from './ziele.js';
 import { aufsetzen, gleicherWert, grundlage, istVersuche, versucheVon } from './warteschlange.js';
 import { alsPaar } from './bogenkopie.js';
 import { meineGruppen } from './gruppen.js';
@@ -1162,14 +1163,12 @@ export async function haengeUebungUm(alt, neu) {
 }
 
 /// Einmalig beim ersten Erreichen — danach bleibt das Ziel stehen, statt zu verschwinden.
-/// Nur solange es noch DASSELBE Ziel ist: Wer Quote, Frist, Zählweise oder Seil ändert,
-/// setzt auch `created_at` neu. Sonst gälte ein inzwischen höheres Ziel als erreicht.
-/// Keine Zeile getroffen = woanders geändert, neu laden.
-export async function markGoalAchieved(goal) {
-  const { data, error } = await supabase
-    .from('goals').update({ achieved_at: new Date().toISOString() })
-    .eq('id', goal.id).eq('created_at', goal.created_at).eq('target_rate', goal.target_rate)
-    .is('achieved_at', null).select().maybeSingle();
+/// Nur solange es noch DASSELBE Ziel ist, sonst gälte ein inzwischen höheres als erreicht.
+/// Keine Zeile getroffen = woanders geändert, gelöscht oder schon erreicht, neu laden.
+export async function markGoalAchieved(goal, am) {
+  let b = supabase.from('goals').update({ achieved_at: am }).eq('id', goal.id).is('achieved_at', null).is('deleted_at', null);
+  for (const k of ZIEL_MERKMALE) b = k === 'rope' ? b.is(k, goal[k] ?? null) : b.eq(k, goal[k]);
+  const { data, error } = await b.select().maybeSingle();
   return { data, error };
 }
 

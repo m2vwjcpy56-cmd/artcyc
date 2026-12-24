@@ -43,7 +43,7 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
 import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
-import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile } from './lib/ziele.js';
+import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen } from './lib/ziele.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL, REGEL_TEXT } from './lib/uciRules.js';
 
@@ -5893,6 +5893,16 @@ export default function App() {
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, [flushOutbox]);
 
+  // „Ziel erreicht“ nachtragen: beim Start, mit dem Netz und beim Zurückkommen.
+  useEffect(() => {
+    if (!outboxKey) return;
+    const los = () => { if (!document.hidden) zieleNachtragen(); };
+    los();
+    window.addEventListener('online', los);
+    document.addEventListener('visibilitychange', los);
+    return () => { window.removeEventListener('online', los); document.removeEventListener('visibilitychange', los); };
+  }, [outboxKey]);
+
   // Nachzügler automatisch nachtragen. Das `online`-Ereignis reicht nicht: in einer
   // Halle mit einem Balken war der Browser nie „offline" — er hat nur jede Anfrage
   // verloren. Also so lange im Takt nachfassen, bis die Outbox leer ist. Außerdem
@@ -11309,7 +11319,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
 
   // Ziele EINMAL für den ganzen Plan holen, nicht je Zeile: `GoalSection` in der
   // Detailansicht lädt selbst nach, was hier zehn gleiche Abfragen wären.
-  const { goals, ladeZiele, setGoals } = useZiele(athleteId);
+  const { goals, geladen: zieleDa, ladeZiele, setGoals } = useZiele(athleteId);
   const [zielFuer, setZielFuer] = useState(null);   // { exercise, existing, platz } im Editor
   useEffect(() => setZielFuer(null), [athleteId]);   // sonst wanderte das offene Ziel zum nächsten Sportler
 
@@ -12045,7 +12055,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                               <GoalStrip goal={zeilenZiel} exercise={ex} progress={calcGoalProgress(zeilenZiel, data.sessions || [])} />
                             </button>
                           )
-                        ) : !data._isReadOnly ? (
+                        ) : zieleDa && !data._isReadOnly ? (
                           <button onClick={() => setZielFuer({ exercise: ex, platz: uebZiele.length && ex.has_rope_variant ? !!it.hasRope : null })}
                             className="mt-2.5 flex items-center gap-1.5 text-[13px] text-[#FF9500] active:opacity-60">
                             <Target size={14} /> {t('goal.set')}
@@ -13637,16 +13647,18 @@ function calcGoalProgress(goal, sessions) {
   const seit = vorTagen(GOAL_WINDOW.processDays);
   const letzte = zielSessions(sessions, goal.exercise_id, goal.rope)
     .filter(s => s.date && tagBeginn(s.date) >= seit);
-  const f = goalForecast(goal, sessions);
+  const deltaToPlan = (w.rate != null && planned != null) ? w.rate - planned : null;
+  const roh = goalForecast(goal, sessions);
+  const f = hochrechnung({ tage: daysLeft, quote: w.rate, punkte: deltaToPlan, ziel: goal.target_rate, wert: roh.value, fehlen: roh.missing });
 
   return {
     total: w.total, hits: w.hits, rate: w.rate,
     missing: Math.max(0, GOAL_WINDOW.minAttempts - w.total),
     daysLeft, planned,
-    deltaToPlan: (w.rate != null && planned != null) ? w.rate - planned : null,
+    deltaToPlan,
     recentSessions: letzte.length,
     recentAttempts: letzte.reduce((a, s) => a + (s.entries || []).length, 0),
-    forecast: f.value, bucketsMissing: f.missing,
+    forecast: f.wert, bucketsMissing: f.fehlen,
   };
 }
 
@@ -13711,21 +13723,39 @@ function GoalStrip({ goal, exercise, progress }) {
 // Mit dem alten Stand hielte sie ein Ziel zu früh als erreicht fest oder
 // überschriebe beim nächsten Bearbeiten, was der Coach geändert hat.
 const ZIELE_EVENT = 'artcyc:ziele';
+// „Erreicht“, das ohne Netz nicht hinausging, je Konto. Bis 24.12.2026 stand es nur in der Anzeige.
+const erreichtKey = () => 'artcyc:ziel-erreicht:' + currentUserId();
+const zieleNachtragen = () => {
+  const key = erreichtKey();
+  erreichtNachtragen({ lies: () => liesSpeicher(key, {}), schreib: (x) => schreibSpeicher(key, x),
+    sende: (z) => (key === erreichtKey() ? markGoalAchieved(z, z.achieved_at) : { error: {} }) })   // Konto gewechselt: bleibt liegen
+    .then(da => { if (da) window.dispatchEvent(new Event(ZIELE_EVENT)); });
+};
 function useZiele(athleteId) {
   const [stand, setStand] = useState({ liste: [] });
   const aktuell = useRef(athleteId);
-  aktuell.current = athleteId;
+  const nochmal = useRef(null);
   const ladeZiele = useCallback(() => {
     fetchGoals(athleteId).then(liste => {
       // Eine späte Antwort für den vorherigen Sportler ersetzt die richtige nicht.
-      // Scheitert das Nachladen, bleibt stehen, was schon da ist.
-      if (aktuell.current === athleteId) setStand(s => ({ fuer: athleteId, liste: liste || (s.fuer === athleteId ? s.liste : []) }));
+      if (aktuell.current !== athleteId) return;
+      clearTimeout(nochmal.current);
+      if (liste) setStand({ fuer: athleteId, liste });
+      // Gescheitert heißt nicht „keine Ziele“: Es bleibt, was da ist, und `geladen` bleibt falsch.
+      else nochmal.current = setTimeout(ladeZiele, 20000);
     });
   }, [athleteId]);
   useEffect(() => {
+    aktuell.current = athleteId;
     ladeZiele();
     window.addEventListener(ZIELE_EVENT, ladeZiele);
-    return () => window.removeEventListener(ZIELE_EVENT, ladeZiele);
+    window.addEventListener('online', ladeZiele);
+    return () => {
+      aktuell.current = undefined;   // die Ansicht ist zu, oder ein anderer Sportler ist dran
+      clearTimeout(nochmal.current);
+      window.removeEventListener(ZIELE_EVENT, ladeZiele);
+      window.removeEventListener('online', ladeZiele);
+    };
   }, [ladeZiele]);
   return {
     // Beim Wechsel des Sportlers stehen kurz noch die Ziele des vorherigen da —
@@ -13756,9 +13786,14 @@ function GoalSection({ exercise, athleteId, sessions, readOnly }) {
       const { rate } = calcGoalProgress(g, sessions);
       if (rate == null || rate < g.target_rate) continue;
       unterwegs.current.add(g.id);
-      markGoalAchieved(g).then(({ data: row, error }) => {
+      // Schon vorgemerkt? Dann gilt der Zeitpunkt von damals.
+      const offen = merkeErreicht(liesSpeicher(erreichtKey(), {}), g, new Date().toISOString());
+      const am = offen[g.id].achieved_at;
+      markGoalAchieved(g, am).then(({ data: row, error }) => {
         if (!row && !error) { ladeZiele(); return; }   // inzwischen woanders geändert
-        setGoals(l => l.map(x => (x.id === g.id ? (row || { ...x, achieved_at: new Date().toISOString() }) : x)));
+        if (error && istAblehnung(error)) return;      // steht nicht am Server, also auch nicht hier
+        if (error) schreibSpeicher(erreichtKey(), merkeErreicht(liesSpeicher(erreichtKey(), {}), g, am));
+        setGoals(l => l.map(x => (x.id === g.id ? (row || { ...x, achieved_at: am }) : x)));
       }).finally(() => unterwegs.current.delete(g.id));
     }
   }, [merkmal, readOnly]);
@@ -13913,12 +13948,12 @@ function GoalCard({ goal, titel, exercise, sessions, readOnly, onEdit }) {
 function GoalEditorModal({ exercise, athleteId, sessions, existing, platz = null, ziele, onClose, onSaved, onDeleted, onKonflikt }) {
   const { t } = useI18n();
   useZurueckSchliesst(true, onClose);
-  const [target, setTarget] = useState(existing ? existing.target_rate : 90);
-  const [due, setDue] = useState(() => {
-    if (existing) return existing.due_date;
-    const d = new Date(); d.setMonth(d.getMonth() + 2);
-    return tagISO(d);
-  });
+  // Quote und Frist, sobald sie jemand anfasst. Bis dahin gilt das vorhandene Ziel oder der Vorschlag.
+  const [regler, setRegler] = useState(null);
+  const [frist, setFrist] = useState(null);
+  // Ein erreichtes Ziel öffnet, wie es war. Wer daran Quote, Zählweise oder Seil anfasst, setzt sich
+  // ein neues: Dann gelten auch dort Vorschlag und Frist eines neuen.
+  const [vonVorn, setVonVorn] = useState(!existing);
   const [lenient, setLenient] = useState(existing ? existing.counting === 'lenient' : false);
   const [rope, setRope] = useState(existing ? zielPlatz(existing) : platz);   // true, false oder null = egal
   const [note, setNote] = useState((existing && existing.note) || '');
@@ -13932,6 +13967,15 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, platz = null
   const erfolgLbl = exercise.success_label || t('log.success');
   const mittelLbl = exercise.third_label || t('exercise.thirdDefault');
   const jetzt = goalWindowRate(sessions, exercise.id, lenient, rope).rate;
+  const inZweiMonaten = () => { const d = new Date(); d.setMonth(d.getMonth() + 2); return tagISO(d); };
+  const target = regler ?? (vonVorn ? zielVorschlag(jetzt) : existing.target_rate);
+  const due = frist ?? (vonVorn ? inZweiMonaten() : existing.due_date);
+  const angefasst = () => { if (existing?.achieved_at) setVonVorn(true); };
+  const reglerAuf = (n) => {
+    // Der erste Griff an ein erreichtes Ziel springt mindestens auf den Vorschlag.
+    setRegler(existing?.achieved_at && !vonVorn ? Math.max(n, zielVorschlag(jetzt)) : n);
+    angefasst();
+  };
 
   const speichern = async () => {
     setSichern(true);
@@ -13948,8 +13992,8 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, platz = null
       note: note.trim() || null,
       start_rate: neuGesetzt ? jetzt : existing.start_rate,
       created_at: neuGesetzt ? new Date().toISOString() : existing.created_at,
-      // Wer ein erreichtes Ziel bearbeitet, setzt sich ein neues.
-      achieved_at: null,
+      // Nur die Notiz geändert: „Erreicht am …“ bleibt mit dem alten Datum stehen.
+      achieved_at: neuGesetzt ? null : existing.achieved_at,
     };
     const { data: row, error } = await saveGoal(payload, existing);
     setSichern(false);
@@ -13986,18 +14030,19 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, platz = null
             <label className="text-[13px] font-medium text-slate-600">{t('goal.target')}</label>
             <div className="flex items-center gap-3 mt-1.5">
               <input type="range" min="1" max="100" step="1" value={target}
-                onChange={e => setTarget(Number(e.target.value))} className="flex-1 accent-[#FF9500]" />
+                onChange={e => reglerAuf(Number(e.target.value))} className="flex-1 accent-[#FF9500]" />
               <span className="w-16 text-right text-[17px] font-semibold tabular-nums">{target} %</span>
             </div>
             <p className="text-[12px] text-slate-500 mt-1">
               {jetzt == null ? t('goal.currentUnknown') : t('goal.currentIs', { n: jetzt })}
+              {jetzt != null && target <= jetzt && ' ' + t('goal.alreadyReached')}
             </p>
           </div>
 
           <div>
             <label className="text-[13px] font-medium text-slate-600">{t('goal.due')}</label>
             <input type="date" value={due} min={heuteISO()}
-              onChange={e => setDue(e.target.value)}
+              onChange={e => setFrist(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px]" />
           </div>
 
@@ -14007,8 +14052,8 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, platz = null
             <div>
               <label className="text-[13px] font-medium text-slate-600">{t('goal.counting')}</label>
               <div className="mt-1.5 flex gap-1 bg-slate-100 rounded-xl p-1">
-                <button onClick={() => setLenient(false)} className={seg(!lenient)}>{t('goal.countStrict', { erfolg: erfolgLbl })}</button>
-                <button onClick={() => setLenient(true)} className={seg(lenient)}>{t('goal.countLenient', { erfolg: erfolgLbl, mittel: mittelLbl })}</button>
+                <button onClick={() => { setLenient(false); angefasst(); }} className={seg(!lenient)}>{t('goal.countStrict', { erfolg: erfolgLbl })}</button>
+                <button onClick={() => { setLenient(true); angefasst(); }} className={seg(lenient)}>{t('goal.countLenient', { erfolg: erfolgLbl, mittel: mittelLbl })}</button>
               </div>
               <p className="text-[12px] text-slate-500 mt-1">{t('goal.countFooter', { mittel: mittelLbl })}</p>
             </div>
@@ -14021,7 +14066,7 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, platz = null
               <label className="text-[13px] font-medium text-slate-600">{t('goal.rope')}</label>
               {frei.length > 1 ? (
                 <div className="mt-1.5 flex gap-1 bg-slate-100 rounded-xl p-1">
-                  {frei.map(p => <button key={String(p)} onClick={() => setRope(p)} className={seg(rope === p)}>{ropeText(p)}</button>)}
+                  {frei.map(p => <button key={String(p)} onClick={() => { setRope(p); angefasst(); }} className={seg(rope === p)}>{ropeText(p)}</button>)}
                 </div>
               ) : <div className="mt-1.5 text-[15px]">{ropeText(rope)}</div>}
               <p className="text-[12px] text-slate-500 mt-1">{t(frei.length < 3 ? 'goal.ropeTaken' : 'goal.ropeFooter')}</p>
