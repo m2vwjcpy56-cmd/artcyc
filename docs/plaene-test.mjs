@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, erledigt, fremderLauf, istLeer, istMarkeVon, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, erledigt, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
 import { fremdesKonto, gehoertZu, mitNummer, planUebung, uebungenFuer } from '../src/lib/uebungen.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
@@ -278,6 +278,10 @@ t('nur Abgehaktes, alte Zeile ohne baseline', !nurEineUebung(uebungenIm(lauf({ '
   t('… nie mehr als gespeichert', laufZiehtAb(alt, 'paul', 2, [um('07:00:00', 5)]) === 2);
   t('eigener Sportler oder Durchgang mit Sportler: der gespeicherte Abzug', laufZiehtAb(alt, null, 10, []) === 10 && laufZiehtAb({ ...alt, athleteId: 'paul' }, 'paul', 10, []) === 10 && laufZiehtAb(undefined, 'paul', 0, []) === 0);
   t('nur der fremde ist fremd', [[alt, 'paul'], [alt, null], [{ ...alt, athleteId: 'paul' }, 'paul'], [undefined, 'paul']].map(x => fremderLauf(...x)).join() === 'true,false,false,false');
+  // R2: „Aufheben“ beim Betreuten nahm den Durchgang des Trainers zurück.
+  const beide = { id: 'p', runs: [alt, { ...alt, id: 'r1' }], runsBetreut: [{ ...alt, id: 'r2', athleteId: 'paul' }] };
+  t('Aufheben beim Betreuten: seinen ja, den ohne Sportler nie', laufAufheben(beide, 'r2', 'paul').runsBetreut.length === 0 && j(laufAufheben(beide, 'r0', 'paul')) === j(beide));
+  t('… beim eigenen Sportler auch den ohne Angabe, nur diesen', j(laufAufheben(beide, 'r0', null).runs.map(r => r.id)) === '["r1"]' && laufAufheben({ id: 'p' }, 'r0', null).runs === undefined);
   t('auch bei betreuten Sportlern', abzugSenken(plan, 'r3', ['ex|maute|0'], 0).runsBetreut[0].baseline['ex|maute|0'] === 0);
 }
 // ── Dritte Kategorie in der Plan-Zeile: der Eintrag geht vor, wie am iPhone.

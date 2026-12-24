@@ -194,6 +194,12 @@ export function laufenderDurchgang({ items, uebungVon, stand, haken, hakenBasis 
  *  Trainers sein: Geändert wird er dort nie, und seine Haken zählen nicht. */
 export const fremderLauf = (lauf, betreut) => !!(betreut && lauf && !lauf.athleteId);
 
+/** Einen Durchgang wieder aufheben, die Versuche bleiben. Ein fremder bleibt stehen: siehe oben. */
+export function laufAufheben(plan, id, betreut) {
+  const ohne = (liste) => liste?.filter(r => r.id !== id || fremderLauf(r, betreut));
+  return { ...plan, runs: ohne(plan.runs), runsBetreut: ohne(plan.runsBetreut) };
+}
+
 /** Was der Durchgang bei DIESEM Sportler abzieht: ein fremder höchstens die Versuche aus
  *  `trainings` (seine von heute, diese Übung und Seil-Wahl), die davor begonnen haben. */
 export const laufZiehtAb = (lauf, betreut, abzug, trainings) => (!fremderLauf(lauf, betreut) ? abzug

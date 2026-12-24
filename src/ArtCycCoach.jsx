@@ -28,7 +28,7 @@ import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup
 import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
-import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
@@ -11884,10 +11884,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
 
   // Vertipper: Durchgang wieder aufheben — die Versuche bleiben erhalten und
   // zählen danach wieder zum laufenden Durchgang.
-  const undoRun = (id) => {
-    const ohne = (liste) => liste?.filter(r => r.id !== id);
-    if (plan) aenderePlan(plan.id, p => ({ ...p, runs: ohne(p.runs), runsBetreut: ohne(p.runsBetreut) }));
-  };
+  const undoRun = (id) => { if (plan) aenderePlan(plan.id, p => laufAufheben(p, id, betreut)); };
 
   // Kurzer Debounce (200 ms) bündelt nur eine Tap-Salve, schreibt sonst quasi
   // sofort in die DB — so steht jede Aktion fast unmittelbar in der Datenbank.
@@ -12330,14 +12327,18 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                       <span className="text-[12px] text-slate-400 tabular-nums">{runTime(r)}</span>
                       <div className="flex-1" />
                       {r.total > 0 && versucheText(r, uebungenIm(r, runsToday[i - 1]))}
-                      <button onClick={() => undoRun(r.id)} aria-label={t('plan.undoRun')} title={t('plan.undoRun')}
-                        className="ml-2 text-slate-400 hover:text-slate-600 active:opacity-60">
-                        <RotateCcw size={16} />
-                      </button>
+                      {!fremderLauf(r, betreut) && (
+                        <button onClick={() => undoRun(r.id)} aria-label={t('plan.undoRun')} title={t('plan.undoRun')}
+                          className="ml-2 text-slate-400 hover:text-slate-600 active:opacity-60">
+                          <RotateCcw size={16} />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
-                <p className="text-[12px] text-slate-400 px-4 leading-snug">{t('plan.undoRunHint')}</p>
+                {runsToday.some(r => !fremderLauf(r, betreut)) && (
+                  <p className="text-[12px] text-slate-400 px-4 leading-snug">{t('plan.undoRunHint')}</p>
+                )}
               </div>
             )}
 
