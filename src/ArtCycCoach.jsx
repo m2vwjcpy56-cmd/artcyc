@@ -16964,8 +16964,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
 
         {leitet(detail) ? (
           <IOSList header={t('group.members')} footer={t('group.membersFooter')}>
-            {ms.length === 0 ? <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('group.noMembers')}</div> : null}
-            {ms.map(m => (
+            {ms.length === 0 ? <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('group.noMembers')}</div> : ms.map(m => (
               <div key={m.id} className="flex items-center">
                 <button disabled={!m.athlete_id}
                   onClick={() => setZeigeSportler({ athleteId: m.athlete_id, name: mitgliedName(m) })}
