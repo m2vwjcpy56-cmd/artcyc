@@ -230,7 +230,7 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Training</p>
-              <h2>Trag ein,<br />ob es geklappt hat.</h2>
+              <h2>Geklappt oder nicht?<br />Einfach antippen.</h2>
               <p>Wähl eine Übung aus oder öffne sie direkt aus deinem Trainingsplan. Nach dem Training weißt du, wie oft dein Lenkerhandstand geklappt hat, und nach ein paar Wochen siehst du, ob er sicherer wird.</p>
               <div className="lp-versuche" role="img" aria-label="Sechs Versuche: fünf geklappt, der dritte nicht">
                 {[1, 1, 0, 1, 1, 1].map((ok, i) => <span key={i} className={ok ? undefined : 'lp-daneben'}>{i + 1}</span>)}
