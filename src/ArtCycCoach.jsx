@@ -5591,13 +5591,16 @@ function hintergrundFreigeben() {
  * Stelle: sonst laufen die zwei Listen auseinander.
  *
  * Gibt `schliessen` false zurück, bleibt das Overlay offen (Rückfrage verneint).
+ *
+ * `ganzeSeite`: für eine Seite IN einer Ansicht (Sportler in der Gruppe). Zurück geht
+ * dann ebenso eine Ebene hoch, gescrollt wird aber sie selbst, also ohne Sperre.
  */
-function useZurueckSchliesst(offen, schliessen) {
+function useZurueckSchliesst(offen, schliessen, ganzeSeite = false) {
   useEffect(() => {
-    if (!offen) return undefined;
+    if (!offen || ganzeSeite) return undefined;
     hintergrundSperren();
     return hintergrundFreigeben;
-  }, [offen]);
+  }, [offen, ganzeSeite]);
   const zuRef = useRef(schliessen);
   zuRef.current = schliessen;
   // Der Eintrag, der gerade zum Abräumen ansteht (siehe unten).
@@ -14943,6 +14946,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     if (setOffeneId) setOffeneId(wert ? wert.replace(/^(nr|nm):/, '$1-') : null);
     else setLokalOffen(wert ?? null);
   }, [setOffeneId, uebungOffen]);
+  // Mit eigener Adresse steht die Übung schon im Verlauf, in der Gruppe nicht.
+  useZurueckSchliesst(!setOffeneId && !!lokalOffen, () => setLokalOffen(null), true);
 
   const athletRef = useRef(athleteId);
   athletRef.current = athleteId;
@@ -16542,6 +16547,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   }, [melde]);
   useEffect(() => { if (geladen) ladeRueck(offen, mitglieder); }, [geladen, offen, mitglieder, ladeRueck]);
 
+  // Zurück aus der Sportlerseite: Dort kann Feedback dazugekommen sein, also neu laden.
+  const sportlerZu = () => { setZeigeSportler(null); ladeRueck(offen, mitglieder); };
+  useZurueckSchliesst(!!zeigeSportler, sportlerZu, true);
+  useZurueckSchliesst(zeigeFeed, () => setZeigeFeed(false), true);
+
   // Der Stand DIESES Leiters für die geöffnete Gruppe.
   useEffect(() => {
     if (!offen) { setGesehenBis(null); return undefined; }
@@ -16699,7 +16709,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
       exercises={exercises} group={g}
       fremd={!myAthleteId || zeigeSportler.athleteId !== myAthleteId}
       mitglieder={wechselbar} onWechsel={(m) => setZeigeSportler({ athleteId: m.athleteId, name: m.name })}
-      darfAendern={darfAendern} onBack={() => setZeigeSportler(null)} />;
+      darfAendern={darfAendern} onBack={sportlerZu} />;
   }
 
   // Stift nur, wo die Datenbank es zulässt: Eine Leitung sieht das Feedback der Gruppe,
@@ -20506,7 +20516,7 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null 
             <div className="mb-3 flex items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2 text-[13px] text-sky-900">
               <span className="flex items-center gap-1.5"><RotateCcw size={14} className="shrink-0" /> {t('editor.draftRestored')}</span>
               <button type="button"
-                onClick={(ev) => { pressFeedback(ev, 'light'); setEntries([]); setNotes(''); setRepCount(0); setDraftRestored(false); try { localStorage.removeItem(DRAFT_KEY); } catch { /* egal */ } }}
+                onClick={(ev) => { pressFeedback(ev, 'light'); setEntries([]); setNotes(''); setRepCounts([]); setDraftRestored(false); try { localStorage.removeItem(DRAFT_KEY); } catch { /* egal */ } }}
                 className="font-medium text-sky-700 active:opacity-60 shrink-0">
                 Verwerfen
               </button>
