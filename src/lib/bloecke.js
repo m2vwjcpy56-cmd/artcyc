@@ -32,6 +32,19 @@ export function istBlockHuelle(p) {
   return b.length === 1 && b[0] && b[0].standalone === true;
 }
 
+/**
+ * Sieht man die Blöcke überhaupt? Vorerst nur, wer schon welche hat, und die Verwaltung.
+ * Das gilt NUR für die Anzeige: Speichern, Kopieren, Papierkorb und Warteschlange fragen nie danach.
+ *
+ * @param sportler der gewählte Sportler, sonst gilt `ich` (das eigene Profil)
+ */
+export function bloeckeFrei({ rolle, ich = null, sportler = null, programme, laeufe }) {
+  const wer = sportler || ich;
+  const seins = (x) => !wer || !x.athlete_id || x.athlete_id === wer;
+  return rolle === 'admin' || (laeufe || []).some(seins)
+    || (programme || []).some(p => (p.blocks || []).length > 0 && seins(p));
+}
+
 // === Zeit ===
 
 /** Sekunden → „m:ss", mit `zehntel` → „m:ss,z" (Komma oder Punkt nach der Sprache). */

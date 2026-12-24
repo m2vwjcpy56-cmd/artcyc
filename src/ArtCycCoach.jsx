@@ -15,7 +15,7 @@ import {
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
-  CheckCircle2, Circle, Layers, Play, Square, Timer
+  CheckCircle2, Circle, Layers, Play, Square, SquarePen, Timer, WifiOff
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
 import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
@@ -40,7 +40,7 @@ import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
-         istBlockHuelle, blockModus, blockModusMerken } from './lib/bloecke.js';
+         istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei } from './lib/bloecke.js';
 import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile } from './lib/ziele.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
@@ -5528,7 +5528,7 @@ export default function App() {
   // „Hey, neues Feature" — einmal, dann nie wieder (Ruben, 21.12.2026).
   // Fuer die NAECHSTE Neuerung eine neue Kennung vergeben; dann kommt der
   // Hinweis wieder, auch bei denen, die diesen hier schon weggetippt haben.
-  const NEUHEIT = 'bloecke-2026-12';
+  const NEUHEIT = 'ziele-entwurf-2026-12';
   const [neuheitOffen, setNeuheitOffen] = useState(false);
 
   // Supabase-Session prüfen + Listener.
@@ -6719,7 +6719,8 @@ export default function App() {
     // Auch im nicht-migrierten Blob-Fall den Athleten-Bezug mitgeben, damit
     // DB-Features (z. B. Feedback je Übung) den richtigen Sportler kennen.
     if (!data.migrated_to_tables && !coachView) {
-      return { ...data, _viewingAthleteId: selectedAthleteId || myAthleteId || null, _hasCoachingFeedback: hasCoachingFeedback };
+      return { ...data, _viewingAthleteId: selectedAthleteId || myAthleteId || null, _hasCoachingFeedback: hasCoachingFeedback,
+        _bloecke: bloeckeFrei({ rolle: profile?.role, sportler: selectedAthleteId, ich: myAthleteId, programme: data.programs, laeufe: data.blockRuns }) };
     }
     const exercises = uebungenInSicht;
     // Sessions/Competitions auf den ausgewählten Athleten filtern.
@@ -6767,8 +6768,20 @@ export default function App() {
       _isReadOnly: isReadOnlyView,
       _istAdmin: profile?.role === 'admin',
       _hasCoachingFeedback: hasCoachingFeedback,
+      _bloecke: bloeckeFrei({ rolle: profile?.role, sportler: selectedAthleteId, ich: myAthleteId, programme: programs, laeufe: blockRuns }),
     };
-  }, [data, dbSessions, dbBlockRuns, dbCompetitions, dbPrograms, uebungenInSicht, dbSessionToBlob, dbBlockRunToBlob, dbCompetitionToBlob, dbProgramToBlob, selectedAthleteId, myAthleteId, isReadOnlyView, isOwnAthlete, dbAthletes, hasCoachingFeedback, programInView]);
+  }, [data, profile?.role, dbSessions, dbBlockRuns, dbCompetitions, dbPrograms, uebungenInSicht, dbSessionToBlob, dbBlockRunToBlob, dbCompetitionToBlob, dbProgramToBlob, selectedAthleteId, myAthleteId, isReadOnlyView, isOwnAthlete, dbAthletes, hasCoachingFeedback, programInView]);
+
+  // Wer keine Blöcke hat, landet mit einer alten Block-Adresse beim Training. Erst wenn feststeht,
+  // dass er keine hat; bis dahin dreht sich die Warteanzeige. Der Eintrag im Verlauf wird ersetzt,
+  // sonst führte Zurück immer wieder hierher.
+  const ohneBloecke = ['blockfahren', 'blockdurchlaeufe', 'blockstats'].includes(view) && !!effectiveData && !effectiveData._bloecke;
+  const bloeckeKlar = (profile && geladen.program && geladen.blockrun) || wartenVorbei;
+  useEffect(() => {
+    if (!ohneBloecke || !bloeckeKlar) return;
+    try { window.history.replaceState(window.history.state, '', adresseFuerOrt('training') + window.location.search); } catch { /* egal */ }
+    setView('training');
+  }, [ohneBloecke, bloeckeKlar, setView]);
 
   // Hinweis auf die Neuerung — erst nachsehen, wenn die Daten da sind: ein
   // frisches Konto sieht leer aus, und wer die App gerade erst oeffnet,
@@ -6973,7 +6986,7 @@ export default function App() {
     onDone={() => setView('training')} />;
   // Der Trainingsplan braucht dazu die Trainings: ohne sie legte er zum Training
   // von heute Morgen ein zweites an.
-  else if (((view === 'erfassen' || view === 'blockfahren') && !erfassenBereit)
+  else if (ohneBloecke || ((view === 'erfassen' || view === 'blockfahren') && !erfassenBereit)
     || (view === 'trainingsplan' && !(erfassenBereit && (geladen.session || wartenVorbei)))) viewEl = (
     <div className="min-h-screen bg-[#F2F2F7] flex items-center justify-center" role="status">
       <Loader2 size={28} className="animate-spin text-[#FF9500]" />
@@ -7250,16 +7263,10 @@ export default function App() {
       {/* Globales Feedback-Modal — kann aus Dashboard, Settings o.\xa0a. geöffnet werden */}
       {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
       {neuheitOffen && (
-        <NeuheitModal
-          onAnsehen={() => {
-            try { localStorage.setItem('artcyc:neuheit', NEUHEIT); } catch { /* egal */ }
-            setNeuheitOffen(false);
-            window.open('https://artcyc.app/neu/bloecke', '_blank', 'noopener');
-          }}
-          onZu={() => {
-            try { localStorage.setItem('artcyc:neuheit', NEUHEIT); } catch { /* egal */ }
-            setNeuheitOffen(false);
-          }} />
+        <NeuheitModal onZu={() => {
+          try { localStorage.setItem('artcyc:neuheit', NEUHEIT); } catch { /* egal */ }
+          setNeuheitOffen(false);
+        }} />
       )}
       {/* Rückmeldung schreiben — ohne Umweg über drei Bildschirme. Genau dieser
           Weg fehlte: in 173 Zeilen entstanden nur drei wirklich in der App. */}
@@ -10540,7 +10547,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         {/* Block-Durchläufe: benannte Ausschnitte des Programms am Stück.
             Ohne diese Liste war die Stoppuhr nur halb nützlich — erfassen ging,
             ansehen nicht. Gleicher Aufbau wie die Wertungen darüber. */}
-        <div className="card-surface rounded-[20px] overflow-hidden">
+        {data._bloecke && <div className="card-surface rounded-[20px] overflow-hidden">
           {(() => {
             const laeufe = (data.blockRuns || [])
               .slice().sort((x, y) => (y.date || '').localeCompare(x.date || '')
@@ -10597,7 +10604,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
               )}
             </>);
           })()}
-        </div>
+        </div>}
 
         {/* OVERVIEW — getönte Karten; Erfolgsquote NICHT als Warnung (violet, neutral-positiv) */}
         {/* DIESELBEN VIER KACHELN WIE IM WETTKAMPF (03.11.): Bestleistung ·
@@ -21047,8 +21054,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
                 setUhrHinweis(false);
                 if (laeuft) uhrAnhalten();
                 else {
-                  // Ein Block wird am Stück gefahren: Start beginnt immer bei null.
-                  setVerstrichen(0); setZeit('');
+                  // Weiter mit der Zeit aus dem Feld, auch einer getippten. Auf null geht nur Zurücksetzen.
+                  setVerstrichen(sekunden || 0); setZeit('');
                   setStartZeit(Date.now()); setLaeuft(true);
                 }
               }}
@@ -21382,38 +21389,36 @@ function BlockAbzuegeSheet({ uebungen, stellungen, setStellungen, onClose }) {
 //
 // Ohne diese Seite war die Stoppuhr nur halb nützlich: erfassen ging, die
 // Zeiten wiedersehen nicht. Spiegel von BlockRunsListView in der nativen App.
-/**
- * „Hey, neues Feature" — kurz, mit einem Weg zur ganzen Geschichte.
- *
- * Ruben am 21.12.2026: „außerdem auch kurz so ein Pop-up quasi in der App.
- * Hey, neues Feature, bla bla bla, mit so einer Art Landingpage oder so."
- * Die Landingpage ist dieselbe Seite wie der Newsletter.
- *
- * Spiegel von NeuheitSheet (MainTabView.swift).
- */
-function NeuheitModal({ onAnsehen, onZu }) {
+/** „Neu in ArtCyc“: drei Punkte, ein Knopf. Spiegel von NeuheitSheet (MainTabView.swift). */
+function NeuheitModal({ onZu }) {
   const { t } = useI18n();
   // ⚠️ KEIN useZurueckSchliesst: der Hook legt einen History-Eintrag an, und
   // weil der Zustand dieses Hinweises in App lebt, baut das die ganze App neu
   // auf — der Hinweis blitzte auf und war sofort wieder weg. (Dieselbe Falle
   // wie beim Block-Blatt am 19.12.2026.) Geschlossen wird mit Tippen daneben
-  // oder über die beiden Knöpfe.
+  // oder über den Knopf.
   return (
     <div className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onZu}>
-      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm p-7 text-center"
-        onClick={e => e.stopPropagation()}>
-        <Layers size={48} className="mx-auto text-[#FF9500]" strokeWidth={2} />
-        <h2 className="text-[26px] font-bold tracking-tight mt-5">{t('neu.title')}</h2>
-        <p className="text-[15px] leading-relaxed text-[#8E8E93] mt-2.5">{t('neu.text')}</p>
-        <button onClick={onAnsehen}
-          className="w-full mt-6 py-3.5 rounded-2xl bg-[#FF9500] text-white text-[16px] font-semibold active:opacity-80">
-          {t('neu.more')}
-        </button>
-        <button onClick={onZu}
-          className="w-full mt-2 py-3 text-[15px] text-[#8E8E93] active:opacity-60">
-          {t('neu.later')}
-        </button>
+      <div role="dialog" aria-label={t('neu.title')} onClick={e => e.stopPropagation()}
+        className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-sm max-h-[90vh] flex flex-col">
+        <div className="overflow-y-auto min-h-0 px-7 pt-7">
+          <Sparkles size={44} className="mx-auto text-[#FF9500]" strokeWidth={2} />
+          <h2 className="text-[26px] font-bold tracking-tight mt-4 text-center">{t('neu.title')}</h2>
+          <ul className="mt-5 space-y-4">
+            {[[Target, 'neu.goals'], [SquarePen, 'neu.draft'], [WifiOff, 'neu.offline']].map(([Symbol, text]) => (
+              <li key={text} className="flex gap-3.5 text-[15px] leading-relaxed">
+                <Symbol size={22} className="text-[#FF9500] shrink-0 mt-0.5" /> <span>{t(text)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="p-7 pt-5 shrink-0">
+          <button onClick={onZu}
+            className="w-full py-3.5 rounded-2xl bg-[#FF9500] text-white text-[16px] font-semibold active:opacity-80">
+            {t('neu.ok')}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -22489,7 +22494,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
     const editing = editId ? (data.programs || []).find(p => p.id === editId) : (dupProgram || null);
     return <ProgrammEditor
       program={editing}
-      competitions={data.competitions}
+      competitions={data.competitions} bloeckeFrei={data._bloecke}
       athletes={sportlerZurWahl(betreut, dbAthletes, editing?.athlete_id, data._viewingAthleteId)}
       defaultAthleteId={data._viewingAthleteId || null}
       onSave={(p) => { if (upsert(p) === false) return; setShowNew(false); setEditId(null); setDupProgram(null); }}
@@ -22840,7 +22845,7 @@ function regelText(t, f) {
   return text + (f.positions?.length ? ' (' + t('rule.line', { n: f.positions.join(', ') }) + ')' : '');
 }
 
-function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], defaultAthleteId = null, competitions = [] }) {
+function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], defaultAthleteId = null, competitions = [], bloeckeFrei: frei = false }) {
   const { t } = useI18n();
   const [confirmDel, setConfirmDel] = useState(false);
   const [name, setName] = useState((program && program.name) || '');
@@ -23175,8 +23180,8 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
             </IOSListRow>
           </div>
 
-          {/* Blöcke: benannte Ausschnitte zum Üben am Stück. */}
-          <IOSList header={t('block.section')}
+          {/* Blöcke: benannte Ausschnitte zum Üben am Stück. Hat das Programm welche, stehen sie immer da. */}
+          {(frei || blocks.length > 0 || anfangs.blocks.length > 0) && <IOSList header={t('block.section')}
             footer={blocks.length === 0 ? t('block.emptyHint') : undefined}>
             {blocks.map((b, i) => (
               <IOSListRow key={b.id || i} onClick={() => setBlockEdit(b)}
@@ -23208,7 +23213,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
                 {t('block.new')}
               </span>
             </IOSListRow>
-          </IOSList>
+          </IOSList>}
 
           {/* Programm löschen — nur bei bestehendem Programm, ganz unten. */}
           {program && (

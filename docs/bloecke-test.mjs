@@ -1,6 +1,6 @@
 // Prüft die Block-Logik gegen das, was die native App rechnet.
 // Aufruf:  node docs/bloecke-test.mjs
-import { bloeckeOhne, sollText, zeitUnlesbar,
+import { bloeckeFrei, bloeckeOhne, sollText, zeitUnlesbar,
   zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt, blockPunkte, eintragUebung,
   blockUebungGelungen, blockZaehltEinzeln, laufAbzug,
 } from '../src/lib/bloecke.js';
@@ -115,6 +115,17 @@ pruefe('Abzug ohne Stellungen', laufAbzug([], uebungen), 0);
 pruefe('Sollzeit: nur krumme zeigen Zehntel', [sollText(90), sollText(83.5), sollText(45), sollText(59.96), sollText(null)], ['1:30', '1:23,5', '0:45', '1:00', '–']);
 pruefe('hin und zurück bleibt sie gleich', [90, 83.5, 0.3, 125.1].map(x => zeitLesen(sollText(x))), [90, 83.5, 0.3, 125.1]);
 pruefe('unlesbar oder leer', ['1:2x', 'eins', '0', '-5', '', '  ', '45', '1:23,5'].map(zeitUnlesbar), [true, true, true, true, false, false, false, false]);
+
+// --- Wer sieht die Blöcke? ---
+{
+  const mit = { athlete_id: 'a', blocks: [{ id: 'b' }] }, ohneB = { athlete_id: 'a', blocks: [] };
+  const frei = (x) => bloeckeFrei({ rolle: 'athlete', sportler: 'a', programme: [ohneB, {}], laeufe: [], ...x });
+  pruefe('Admin immer', frei({ rolle: 'admin' }), true);
+  pruefe('Sportler mit eigenen Läufen', frei({ laeufe: [{ athlete_id: 'a' }] }), true);
+  pruefe('ein Programm mit Blöcken', [frei({ programme: [ohneB, mit] }), frei({ programme: [{ blocks: [{}] }] })], [true, true]);
+  pruefe('sonst nicht: neu, ohne Daten, nur bei einem anderen Sportler', [frei({}), bloeckeFrei({}), frei({ sportler: 'x', programme: [mit], laeufe: [{ athlete_id: 'a' }] })], [false, false, false]);
+  pruefe('niemand gewählt: das eigene Profil', [bloeckeFrei({ ich: 'a', programme: [mit] }), bloeckeFrei({ ich: 'x', programme: [mit] })], [true, false]);
+}
 
 console.log(`\n${ok}/${ok + fehler} bestanden`);
 process.exit(fehler ? 1 : 0);
