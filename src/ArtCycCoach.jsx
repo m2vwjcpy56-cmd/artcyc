@@ -14212,6 +14212,12 @@ const LadeKarte = () => {
 
 // Tag einer Rückmeldung: given_on, ersatzweise der Erfassungstag (Altdaten).
 const fbTag = (f) => (f.given_on || (f.created_at || '').slice(0, 10));
+// Neu seit dem letzten Hinschauen: nach `created_at`, nicht nach `given_on`. Eine Rückmeldung
+// von letzter Woche, die heute eingetragen wurde, ist für den Leser neu.
+// Was ich selbst geschrieben habe, ist es nicht. `created_by` allein reicht dafür nicht: Was
+// über meinen QR-Code kommt, trägt mich als Ersteller, aber niemanden in `given_by_user`.
+const fbNeu = (f, seit, ich) => (f.created_at || '') > seit
+  && !(ich && f.created_by === ich && f.given_by_user === ich);
 // Örtlicher Tag, NICHT der UTC-Tag. `toISOString()` rechnet nach UTC um: in
 // Mitteleuropa liegt der zwischen 00:00 und 01:00 (Sommerzeit 02:00) noch im
 // Vortag. Wer nach einem späten Training um halb eins eine Rückmeldung
@@ -14932,7 +14938,7 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
 function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null,
                               mitglieder = [], onWechsel = null, fremd = false, onBack,
                               offeneId = null, setOffeneId = null, nameFallback = null,
-                              nachladen = null, darfAendern = () => true }) {
+                              nachladen = null, darfAendern = () => true, ich = null }) {
   const { t, lang } = useI18n();
   // Wessen Feedback hier steht. Für den leeren Zustand das Wichtigste: wer
   // oben versehentlich ein Team ausgewählt hat, soll das sehen statt eine
@@ -15085,10 +15091,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 
   // ───── „Seit deinem letzten Besuch" ─────
   //
-  // Der Merker hängt am Nutzer. Gezählt wird nach `created_at`, nicht nach
-  // `given_on`: Eine Rückmeldung von letzter Woche, die heute eingetragen
-  // wurde, ist für den Leser neu — das Datum, an dem sie gegeben wurde,
-  // sagt darüber nichts.
+  // Der Merker hängt am Nutzer. Was als neu zählt, steht bei `fbNeu`.
   const bereich = group ? ('group:' + group.id) : (athleteId ? ('athlete:' + athleteId) : null);
   useEffect(() => {
     if (!bereich) { setGesehenBis(null); return undefined; }
@@ -15108,8 +15111,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 
   const neueListe = useMemo(() => {
     if (!gesehenBis) return [];
-    return alle.filter(f => (f.created_at || '') > gesehenBis);
-  }, [alle, gesehenBis]);
+    return alle.filter(f => fbNeu(f, gesehenBis, ich));
+  }, [alle, gesehenBis, ich]);
 
   /// Abhaken: ab jetzt gilt alles als gesehen. Die Zahl verschwindet dadurch
   /// erst beim nächsten Laden — wer gerade liest, soll nicht zusehen müssen,
@@ -16289,7 +16292,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
         <RueckmeldungenView athleteId={aktiv.id} titel={aktiv.name} exercises={exercises}
           mitglieder={leute.map(a => ({ athleteId: a.id, name: a.name }))}
           onWechsel={onWaehleSportler ? (m) => onWaehleSportler(m.athleteId) : null}
-          fremd onBack={onBack} nachladen={nachladen}
+          fremd onBack={onBack} nachladen={nachladen} ich={myUserId}
           offeneId={offeneId} setOffeneId={setOffeneId} />
       </div>
     );
@@ -16313,7 +16316,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
           </button>
         )}
         <RueckmeldungenView athleteId={athleteId} exercises={exercises}
-          fremd={fremd} onBack={onBack} nachladen={nachladen}
+          fremd={fremd} onBack={onBack} nachladen={nachladen} ich={myUserId}
           nameFallback={(meineSportler.find(a => a && a.id === athleteId) || {}).name || null}
           offeneId={offeneId} setOffeneId={setOffeneId} />
       </div>
@@ -16641,11 +16644,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     return () => { ab = true; };
   }, [offen]);
 
-  // Nach `created_at`, nicht nach `given_on`: Eine Rückmeldung von letzter
-  // Woche, die heute eingetragen wurde, ist für den Leiter neu.
   const neuInGruppe = useMemo(
-    () => (gesehenBis ? rueck.filter(f => (f.created_at || '') > gesehenBis).length : 0),
-    [rueck, gesehenBis]);
+    () => (gesehenBis ? rueck.filter(f => fbNeu(f, gesehenBis, myUserId)).length : 0),
+    [rueck, gesehenBis, myUserId]);
 
   // Die Chronik der Gruppe — acht Einträge, „alle ansehen" klappt auf.
   const gruppenChronik = useMemo(() => {
@@ -16782,7 +16783,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
       exercises={exercises} group={g}
       fremd={!myAthleteId || zeigeSportler.athleteId !== myAthleteId}
       mitglieder={wechselbar} onWechsel={(m) => setZeigeSportler({ athleteId: m.athleteId, name: m.name })}
-      darfAendern={darfAendern} onBack={sportlerZu} />;
+      darfAendern={darfAendern} onBack={sportlerZu} ich={myUserId} />;
   }
 
   // Stift nur, wo die Datenbank es zulässt: Eine Leitung sieht das Feedback der Gruppe,
