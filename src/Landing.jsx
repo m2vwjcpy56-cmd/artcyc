@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect } from 'react';
-import { ClipboardList, FileSpreadsheet, ListOrdered, MessageCircleQuestion, Undo2, WifiOff } from 'lucide-react';
+import { FileSpreadsheet, ListOrdered, MessageCircleQuestion, WifiOff } from 'lucide-react';
 import './landing.css';
 
 // =============================================================
@@ -11,7 +11,8 @@ import './landing.css';
 // Gestaltung: src/landing.css, alles unter der Klasse .lp, damit die App nichts
 // davon abbekommt. Bilder und Schriften: public/webseite (nicht im
 // Offline-Speicher der App, siehe globIgnores in vite.config.js).
-// Die App-Bilder macht scripts/webseite-bilder.mjs aus docs/webseite-aufnahmen.
+// Die App-Bilder macht scripts/webseite-bilder.mjs aus docs/webseite-aufnahmen,
+// den Fahrer im Kopf zeichnet scripts/webseite-fahrer.mjs.
 // Wenn sich die App sichtbar ändert, dort mit erneuern: alte Bilder versprechen
 // sonst Falsches.
 // =============================================================
@@ -37,7 +38,7 @@ const SPEICHEN = Array.from({ length: 32 }, (_, i) => {
 
 function Rad() {
   return (
-    <div className="lp-radhalter"><svg className="lp-rad" viewBox="0 0 1000 1000" focusable="false">
+    <div className="lp-hinten" aria-hidden="true"><div className="lp-radhalter"><svg className="lp-rad" viewBox="0 0 1000 1000" focusable="false">
       <g fill="none" stroke="currentColor">
         <circle cx="500" cy="500" r="484" strokeWidth="15" />
         <circle cx="500" cy="500" r="458" strokeWidth="3" />
@@ -45,7 +46,7 @@ function Rad() {
         <circle cx="500" cy="500" r="18" strokeWidth="5" />
         <path d={SPEICHEN} strokeWidth="2.4" />
       </g>
-    </svg></div>
+    </svg></div></div>
   );
 }
 
@@ -95,27 +96,80 @@ const REGLEMENT = [
   ['1124c', '1er', 'Lenkerhandstand S', '8,8'],
   ['1175a', '1er', 'Drehsprung 1-fach', '4,8'],
   ['1186a', '1er', 'Maute Sprung', '7,3'],
-  ['2268a', '2er', 'Reitsitz / Schulterstand HR.', '2,0'],
+  ['2193a', '2er', 'Standsteiger Mühle', '2,7'],
   ['4241a', '4er', 'Mühle', '2,0'],
   ['6121a', '6er', 'Drei Mühlen', '0,8'],
 ];
 
+// Der Beispiel-Bogen neben der Wettkampf-Aufnahme: dieselben Übungen und Zeichen, aus denen
+// das Ergebnis auf dem Handy entstanden ist. Je Kampfgericht Kreuz, Welle, Strich, Sturz.
+const BOGEN = [
+  ['Sattelstand HR.', 5.7, [1, 1], []],
+  ['Frontlenkerstand HR.', 4, [1, 1], []],
+  ['Maute Sprung', 7.3, [], []],
+  ['Lenkerhandstand S', 8.8, [], [0, 1]],
+  ['Kopfstand HR.', 4.4, [], []],
+  ['Drehsprung 2-fach T', 6.8, [0, 1], []],
+  ['Standsteiger HR.', 4, [], []],
+  ['Standsteiger rw. R.', 5.9, [1], []],
+  ['Kehrstandsteiger rw. HR.', 5.5, [1], [0, 1]],
+  ['Dornstandsteiger rw. R.', 6, [], []],
+  ['Steuerrohrst. rw. frh. HR.', 4.4, [0, 1], []],
+  ['Kehrsteuerrohrst. rw. frh. R.', 5.2, [], []],
+  ['Lenkersitzst. rw. frh. HR.', 4.4, [1], [2]],
+  ['Kehrlenkersitzst. rw. frh.', 4.8, [], []],
+  ['Überg. Reitsitzst. Steuerr.', 5.3, [0, 1], [2, 1]],
+  ['Reitsitzsteiger rw. R.', 4.5, [], [0, 0, 1]],
+  ['Kehrreitsitzst. rw. frh. R.', 5.2, [], [1]],
+  ['Damensitzsteiger rw. R.', 6.2, [0, 0, 1], [1]],
+  ['Sattellenkerhandstand S', 8.6, [0, 1], [1]],
+  ['Kehrlenkerdoppelstützw. S', 4.6, [], [2]],
+  ['Kehrlenkerstand R.', 4.6, [1], [1]],
+  ['Sattellenkerstand rw. R.', 6.9, [], []],
+  ['Dornstandsteiger R.', 3.2, [1], []],
+  ['Reitsitzsteiger R.', 2.6, [], [0, 1]],
+];
+const zahl = (n, stellen = 2) => n.toFixed(stellen).replace('.', ',');
+const abzug = kg => BOGEN.reduce((s, z) => s + z[kg].reduce((t, n, i) => t + n * [.2, .5, 1, 2][i], 0), 0);
+
+function Bogen() {
+  const KG = [196, 280], SP = 20, zeile = i => 116 + i * 20;
+  const aufgestellt = BOGEN.reduce((s, z) => s + z[1], 0), ab = [abzug(2), abzug(3)], ende = aufgestellt - (ab[0] + ab[1]) / 2;
+  const zeichen = (i, x, y, k = .56) => <path key={`${i}/${x}/${y}`} d={ZEICHEN[i].d} transform={`translate(${x - 12 * k} ${y - 12 * k}) scale(${k})`} />;
+  return (
+    <svg className="lp-bogen" viewBox="0 0 376 660" role="img" aria-label="Wertungsbogen mit Beispieldaten: 24 Übungen, daneben die Zeichen beider Kampfgerichte">
+      <rect width="376" height="660" rx="5" className="lp-bogen-papier" />
+      <text x="16" y="34" className="lp-bogen-titel">Wertungsbogen</text>
+      <text x="16" y="53">Vereinspokal, 28.11.2026</text>
+      <text x="360" y="34" textAnchor="end">Startnummer 7</text>
+      <text x="360" y="53" textAnchor="end">Anna Muster</text>
+      <g className="lp-bogen-klein"><text x="16" y="96">Übung</text><text x="186" y="96" textAnchor="end">Punkte</text>
+        {KG.map((x, k) => <text key={x} x={x + 40} y="82" textAnchor="middle">Kampfgericht {k + 1}</text>)}</g>
+      <g fill="none" stroke="#5C6880" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">{KG.flatMap(x => ZEICHEN.map((_, i) => zeichen(i, x + 10 + i * SP, 93, .5)))}</g>
+      <path fill="none" stroke="#D3D8E2" d={BOGEN.map((_, i) => `M16 ${zeile(i) - 14}H360`).join('') + `M16 ${zeile(24) - 14}H360` + KG.map(x => `M${x} 102V${zeile(24) - 14}`).join('')} />
+      {BOGEN.map(([name, punkte], i) => <g key={name}><text x="16" y={zeile(i)}>{name}</text><text x="186" y={zeile(i)} textAnchor="end">{zahl(punkte, 1)}</text></g>)}
+      <g className="lp-bogen-tinte">{BOGEN.flatMap((z, i) => KG.flatMap((x, k) => z[k + 2].flatMap((n, a) => Array.from({ length: n }, (_, m) => zeichen(a, x + 10 + a * SP + (n > 1 ? m * 7 - 3.5 : 0), zeile(i) - 4)))))}</g>
+      <g className="lp-bogen-fett"><text x="16" y={zeile(24) + 6}>Abzug</text>{KG.map((x, k) => <text key={x} x={x + 80} y={zeile(24) + 6} textAnchor="end">{zahl(ab[k])}</text>)}
+        <text x="16" y={zeile(25) + 8}>Endergebnis</text><text x="360" y={zeile(25) + 8} textAnchor="end">{zahl(ende)}</text></g>
+    </svg>
+  );
+}
+
 const KACHELN = [
-  { icon: ClipboardList, titel: 'Trainingsplan', text: 'Schreib auf, was du immer machst. Verknüpfte Übungen erfasst du direkt aus dem Plan.' },
-  { icon: ListOrdered, titel: 'Programme', text: 'Stell deine Kür zusammen. Die aufgestellte Punktzahl rechnet die App mit.' },
+  { icon: ListOrdered, titel: 'Programme', text: 'Stell deine Kür zusammen, die Punkte rechnet die App mit. Im Training wertest du sie wie im Wettkampf.' },
   { icon: WifiOff, titel: 'Auch ohne Netz', text: 'Kein Empfang in der Halle? Du erfasst einfach weiter, übertragen wird später.' },
   { icon: FileSpreadsheet, titel: 'Excel und CSV', text: 'Deine Wettkämpfe als Wettkampfstatistik in der Excel-Vorlage oder als einfache Tabelle.' },
-  { icon: MessageCircleQuestion, titel: 'KI-Coach', text: 'Frag deine eigenen Daten, zum Beispiel was zuletzt besser wurde. Zurzeit in der Web-App.' },
-  { icon: Undo2, titel: 'Papierkorb', text: 'Aus Versehen gelöscht? 30 Tage lang holst du es zurück.' },
+  { icon: MessageCircleQuestion, titel: 'KI-Coach', text: 'Frag deine eigenen Daten, zum Beispiel was zuletzt besser wurde. Zurzeit in der Web-App am Rechner.' },
 ];
 
 const FRAGEN = [
   { q: 'Was kostet ArtCyc?', a: <p>Im App Store lädst du ArtCyc kostenlos. Im Browser kostet es auch nichts.</p> },
-  { q: 'Brauche ich ein iPhone?', a: <p>Nein. Unter <a href="/web">artcyc.app/web</a> läuft ArtCyc im Browser, am Rechner genauso wie auf dem Android-Handy. Mit demselben Konto siehst du überall dieselben Daten. Nur Wertungsbögen vom Foto lesen kann allein die App für iPhone und iPad. Sie braucht iOS 18 oder neuer.</p> },
-  { q: 'Geht das auch ohne Internet?', a: <p>Das meiste ja. Training erfassen, Wettkämpfe werten und Programme bearbeiten gehen offline. Übertragen wird, sobald du wieder Netz hast. Für die Anmeldung, den Foto-Scan und den KI-Coach brauchst du Internet.</p> },
+  { q: 'Brauche ich ein iPhone?', a: <p>Nein. Unter <a href="/web">artcyc.app/web</a> läuft ArtCyc im Browser, am Rechner und auf dem Android-Handy. Mit demselben Konto siehst du überall dieselben Daten. Nur die Widgets und die Erinnerung am Abend gibt es allein in der App für iPhone und iPad. Sie braucht iOS 18 oder neuer.</p> },
+  { q: 'Geht das auch ohne Internet?', a: <p>Das meiste ja. Training erfassen, Wettkämpfe werten und Programme bearbeiten gehen offline. Übertragen wird, sobald du wieder Netz hast. Für die Anmeldung und den KI-Coach brauchst du Internet. Einen Bogen als PDF liest du am besten auch mit Netz ein, dann ist das Ergebnis genauer.</p> },
   { q: 'Wie bekommt mein Trainer Zugriff?', a: <p>Du lädst ihn in den Einstellungen mit einem Code ein. Er sieht dann deine Trainings, Wettkämpfe und Ziele. Für jeden Trainer legst du einzeln fest, ob er nur eintragen oder auch ändern und löschen darf.</p> },
   { q: 'Wozu sind Gruppen da?', a: <p>Für Lehrgang, Kader oder Verein. In einer Gruppe geht es nur um Feedback. Deine Trainings sieht die Leitung dort nicht. Wer alles sehen soll, den lädst du als Trainer ein.</p> },
-  { q: 'Wie genau ist der Foto-Scan?', a: <p>Die App rechnet das Ergebnis nach und vergleicht es mit dem Bogen. Was sie unsicher gelesen hat, markiert sie. Schau vor dem Speichern trotzdem kurz drüber.</p> },
+  { q: 'Wie genau liest ArtCyc den Bogen?', a: <p>Die App zählt die Abzüge zusammen und vergleicht sie mit den Summen auf dem Bogen. Passt etwas nicht, sagt sie es dir. Schau vor dem Speichern trotzdem kurz drüber.</p> },
+  { q: 'Ich habe etwas gelöscht. Ist es weg?', a: <p>Nein. In den Einstellungen steht es 30 Tage lang unter „Zuletzt gelöscht“. Von dort holst du es zurück.</p> },
   { q: 'Wer sieht meine Daten?', a: <p>Andere Nutzer sehen deine Trainings nur, wenn du sie als Trainer einlädst. Gespeichert wird in einem Rechenzentrum in der EU. Mehr steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p> },
   { q: 'Welche Sprachen gibt es?', a: <p>Deutsch, Englisch, Französisch, Italienisch, Spanisch, Tschechisch, Ungarisch und Japanisch.</p> },
 ];
@@ -150,7 +204,8 @@ function KontaktKarte() {
 function Start() {
   return (
     <>
-      <header className="lp-kopf">
+      <header className="lp-kopf lp-kopf-start">
+        <Rad />
         <div className="lp-wrap">
           <Leiste />
           <div className="lp-kopf-raster">
@@ -158,16 +213,13 @@ function Start() {
               <p className="lp-vorzeile">Die App für Kunstradsport</p>
               <h1>Wissen,<br />was sitzt.</h1>
               <p className="lp-lead">ArtCyc zählt jeden Versuch im Training und jeden Abzug im Wettkampf. So siehst du für jede Übung, wie sicher sie ist.</p>
+            </div>
+            <div className="lp-kopf-tun">
               <Knoepfe />
               <p className="lp-notiz">Kostenlos auf iPhone, iPad und im Browser</p>
             </div>
-            <div className="lp-szene">
-              <div className="lp-szene-hinten" aria-hidden="true">
-                <Rad />
-                <div className="lp-fahrer" />
-              </div>
-              <Handy sofort bild="uebersicht" alt="Übersicht in ArtCyc: letztes Training mit Maute-Sprung 7 von 7, Sattelstand 6 von 6 und Lenkerhandstand 3 von 4, darunter letzter Wettkampf und Bestleistung" />
-            </div>
+            <div className="lp-fahrer" aria-hidden="true" />
+            <Handy sofort bild="uebersicht" alt="Übersicht in ArtCyc: letztes Training mit Maute-Sprung 7 von 7, Kopfstand 10 von 10 und Lenkerhandstand 3 von 4, darunter letzter Wettkampf und Bestleistung" />
           </div>
         </div>
       </header>
@@ -177,9 +229,12 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Training</p>
-              <h2>Geklappt oder nicht? Ein Tipp.</h2>
-              <p>Übung wählen, fahren, antippen. Nach dem Training weißt du genau, wie oft der Lenkerhandstand stand. Nach ein paar Wochen siehst du, ob es mehr wird.</p>
-              <Haken>{['Mit Seil und ohne Seil getrennt gezählt', 'Auf Wunsch drei Stufen statt zwei', 'Direkt aus deinem Trainingsplan']}</Haken>
+              <h2>Geklappt oder nicht?<br />Ein Tipp.</h2>
+              <p>Übung wählen oder direkt aus deinem Trainingsplan öffnen, fahren, antippen. Nach dem Training weißt du genau, wie oft der Lenkerhandstand stand. Nach ein paar Wochen siehst du, ob es mehr wird.</p>
+              <div className="lp-versuche" role="img" aria-label="Sechs Versuche: fünf geklappt, der dritte nicht">
+                {[1, 1, 0, 1, 1, 1].map((ok, i) => <span key={i} className={ok ? undefined : 'lp-daneben'}>{i + 1}</span>)}
+              </div>
+              <p className="lp-dazu">Mit Seil und ohne Seil getrennt gezählt</p>
             </div>
             <Handy bild="erfassen" alt="Training erfassen in ArtCyc: Lenkerhandstand S, 5 Versuche geklappt, 1 nicht geklappt" />
           </div>
@@ -189,8 +244,8 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Wettkampf</p>
-              <h2>Bogen fotografieren. Abzüge sehen.</h2>
-              <p>Die iPhone-App liest den Wertungsbogen vom Foto: Übungen, Abzüge, Endergebnis. Du schaust drüber und speicherst. Hast du den Bogen als PDF, geht das auch im Browser.</p>
+              <h2>Bogen einlesen.<br />Abzüge sehen.</h2>
+              <p>Hast du den Wertungsbogen als PDF? ArtCyc liest Übungen, Abzüge und Endergebnis heraus. Du schaust drüber und speicherst. Das geht auf dem iPhone und im Browser.</p>
               <p>Oder du tippst die Zeichen selbst ein, für jedes Kampfgericht einzeln.</p>
               <ul className="lp-zeichen">
                 {ZEICHEN.map(z => (
@@ -201,7 +256,10 @@ function Start() {
                 ))}
               </ul>
             </div>
-            <Handy bild="wettkampf" alt="Ausgewerteter Wettkampf in ArtCyc: Endergebnis 123,70 von 128,90 aufgestellten Punkten, dazu beide Kampfgerichte und die Abzüge je Übung" />
+            <div className="lp-paar">
+              <Bogen />
+              <Handy bild="wettkampf" alt="Derselbe Wettkampf in ArtCyc: Endergebnis 123,70 von 128,90 aufgestellten Punkten, dazu beide Kampfgerichte und die Abzüge je Übung" />
+            </div>
           </div>
         </section>
 
@@ -209,9 +267,9 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Statistik</p>
-              <h2>Was wird besser? Was kostet Punkte?</h2>
+              <h2>Was wird besser?<br />Was kostet Punkte?</h2>
               <p>Jede Übung hat ihre eigene Seite: Erfolgsquote im Training, Abzug im Wettkampf, Verlauf über Wochen und Monate.</p>
-              <Haken>{['Die Übungen mit dem höchsten Abzug stehen oben', 'Setz dir ein Ziel mit Quote und Datum', 'Ganze Programme im Training werten wie im Wettkampf']}</Haken>
+              <p>Setz dir ein Ziel mit Quote und Datum. ArtCyc zeigt dir, ob du vor oder hinter deinem Plan liegst.</p>
             </div>
             <Handy bild="uebung" alt="Seite einer Übung in ArtCyc: Lenkerhandstand S mit 83 Prozent, Ziel 85 Prozent, noch 58 Tage, darunter die Erfolgsquote aus allen Trainings" />
           </div>
@@ -221,12 +279,12 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Trainer und Gruppen</p>
-              <h2>Was die Trainerin sagt, steht an der Übung.</h2>
+              <h2 className="lp-lang">Was die Trainerin sagt,<br />steht an der Übung.</h2>
               <p>Feedback landet in ArtCyc direkt bei der Übung. Beim nächsten Training liest du nach, worauf du achten wolltest.</p>
               <p>Für Lehrgang oder Kader legst du eine Gruppe an. Alle treten per Code oder <span className="lp-nb">E-Mail</span> bei.</p>
               <Haken>{['Trainer betreuen mehrere Sportler in einem Konto', 'Wer als Trainer eingeladen ist, sieht deine Trainings und Wettkämpfe', 'Du bestimmst, wer ändern und löschen darf']}</Haken>
             </div>
-            <Handy bild="feedback" alt="Feedback in ArtCyc: zum Drehsprung steht, was auffiel und was beim nächsten Mal zu tun ist" />
+            <Handy bild="feedback" alt="Feedback zum Lenkerhandstand S in ArtCyc: drei Einträge vom Lehrgang, jeweils was auffiel und was beim nächsten Mal zu tun ist" />
           </div>
         </section>
 
@@ -234,7 +292,7 @@ function Start() {
           <div className="lp-wrap lp-raster">
             <div className="lp-text">
               <p className="lp-oben">Reglement</p>
-              <h2>Über 2.000 Übungen, alle mit Nummer und Punkten.</h2>
+              <h2>Über 2.000 Übungen.<br />Alle schon drin.</h2>
               <p>Du legst nichts von Hand an. Such nach dem Namen oder der Übungsnummer und tippe an. Vom 1er bis zum 6er ist alles aus dem offiziellen Reglement hinterlegt.</p>
             </div>
             <table className="lp-tafel">
@@ -260,7 +318,6 @@ function Start() {
                 </div>
               ))}
             </div>
-            <Knoepfe />
           </div>
         </section>
 
@@ -268,6 +325,7 @@ function Start() {
           <div className="lp-wrap">
             <h2 className="lp-titel">Häufige Fragen</h2>
             <Fragen />
+            <Knoepfe />
           </div>
         </section>
 
@@ -438,7 +496,7 @@ function Fuss({ mitBildern }) {
           <a href="/datenschutz">Datenschutz</a>
           <a href="/konto-loeschen">Konto löschen</a>
         </nav>
-        <p>© {new Date().getFullYear()} ArtCyc{mitBildern && '. Die App-Bilder zeigen die Web-App auf dem iPhone mit Beispieldaten.'}</p>
+        <p>© {new Date().getFullYear()} ArtCyc{mitBildern && '. Die App-Bilder zeigen die Web-App auf dem iPhone mit Beispieldaten, teils gekürzt.'}</p>
       </div>
     </footer>
   );
@@ -468,10 +526,12 @@ export default function Landing() {
     const html = document.documentElement;
     html.classList.add('lp-html');
     document.title = seite.titel;
+    // Die App sperrt das Vergrößern mit zwei Fingern, auf der Webseite soll es gehen.
+    document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
     // Der Kopf ist immer nachtblau, also auch die Browserleiste darüber.
     for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
       m.removeAttribute('media');
-      m.setAttribute('content', '#0B0F17');
+      m.setAttribute('content', '#0E1830');
     }
     const dunkel = window.matchMedia?.('(prefers-color-scheme: dark)');
     const setze = () => html.setAttribute('data-theme', dunkel?.matches ? 'dark' : 'light');
