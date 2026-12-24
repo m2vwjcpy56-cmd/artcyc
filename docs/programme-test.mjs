@@ -20,6 +20,12 @@ const block = (id, mehr) => ({ id, name: id, idx: [0], codes: ['1001a'], ...mehr
   t('ein gefahrenes bleibt vor einem ohne Lauf', plan([alt, kuer('lauf', ['1001a', '1002a'])], [], [{ program_id: 'lauf' }])[0], ['alt']);
   t('zwei gleiche freie Blöcke bleiben beide', plan([frei('x'), frei('y')]), [[], []]);
   t('fremde bleiben unberührt', plan([alt, kuer('fremd', ['1001a', '1002a'], { owner_id: 'du' })]), [[], []]);
+  // Dieselbe Regel wie beim Anlegen: 1202f und 1226f sind verschiedene Übungen.
+  const [m, w] = [kuer('m', ['1202f', '1001a']), kuer('w', ['1226f', '1001a'])];
+  t('andere Nummer bei gleichen Punkten: beide bleiben, benutzt oder nicht', [plan([m, w]), plan([m, w], [comp('c', 'm')]), plan([m, w], [comp('c', 'm'), comp('d', 'w')])], Array(3).fill([[], []]));
+  t('andere Übungen, gleiche Summe: beide bleiben', plan([m, { ...kuer('x', ['1300a', '1301a']), exercises: [ue('1300a', 6), ue('1301a', 5)] }], [comp('c', 'm')]), [[], []]);
+  t('je zwei davon: von jedem bleibt eines, und die Wettkämpfe hängen am richtigen', plan([m, w, kuer('m2', ['1202F', '1001a']), kuer('w2', ['1226f', '1001a'])], ['m', 'm', 'w', 'w', 'm2', 'w2'].map((x, i) => comp('c' + i, x))), [['m2', 'w2'], [['m2', 'm'], ['w2', 'w']]]);
+  t('Nummer nicht gelesen: gleicher Name und gleiche Punkte genügen', plan([m, kuer('ohne', ['', '1001a'])], [comp('c', 'm'), comp('d', 'm'), comp('e', 'ohne')]), [['ohne'], [['ohne', 'm']]]);
 
   const zeile = (exerciseId) => [{ exerciseId, cross: 1 }, null];
   const c = bogenUmhaengen({ id: 'w', table1: zeile('alt'), table2: zeile('alt'), table3: zeile('alt'), table4: zeile('alt') }, new Map([['alt', 'neu']]));

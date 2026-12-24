@@ -22,13 +22,6 @@ export function programGroupKey(p) {
   return 's|' + disc + '|' + parts.join('>');
 }
 
-// Sicheres Umhängen eines BENUTZTEN Programms auf einen Survivor ist erlaubt,
-// wenn ENTWEDER die Punktfolge ODER die Code-Folge identisch ist — beides
-// garantiert je für sich Korrektheit:
-//  • gleiche Punktfolge → calcTableResult ist positionsweise identisch (nutzt
-//    Punkte je Index) → Ergebnisse ändern sich GAR NICHT, egal welche Codes.
-//  • gleiche Code-Folge → exakt dieselben Übungen in gleicher Reihenfolge
-//    (immun gegen Punkt-Leserauschen).
 export function programPointSeq(p) {
   return (p.exercises || []).map(e => Number(e.points || 0).toFixed(2)).join('>');
 }
@@ -38,17 +31,20 @@ export function programCodeSeq(p) {
   const codes = ex.map(e => (e && e.code ? String(e.code).trim() : ''));
   return codes.some(c => !c) ? null : codes.join('>');
 }
-function programMergeSafe(a, b) {
-  if (programPointSeq(a) === programPointSeq(b)) return true;
+/** Dieselben Übungen in derselben Reihenfolge? Haben beide lückenlose Nummern, entscheidet allein
+ *  die Nummernfolge: 1202f und 1226f sind verschiedene Übungen, auch bei gleichen Punkten. Fehlt
+ *  auf einer Seite eine, gilt die Punktfolge. */
+function dieselbenUebungen(a, b) {
   const ca = programCodeSeq(a), cb = programCodeSeq(b);
-  return !!ca && ca === cb;
+  return ca && cb ? ca.toLowerCase() === cb.toLowerCase() : programPointSeq(a) === programPointSeq(b);
 }
 
 // Plant das Entdoppeln der EIGENEN Programme:
-//  • unbenutzte Duplikate (kein Wettkampf hängt dran) → sicher entfernen.
-//  • benutzte Duplikate → nur umhängen, wenn die Punktfolge zum Survivor passt
-//    (sonst würden historische Ergebnisse verfälscht → bleiben unangetastet).
-//  • mit eigenen Blöcken oder gefahrenen Blöcken → bleibt immer und wird der Survivor.
+//  • gleicher Name und gleiche Summe reichen nicht: Es müssen dieselben Übungen sein. Bis
+//    24.12.2026 verschwand sonst ein eigenes Programm, das nur ähnlich war.
+//  • von mehreren gleichen bleibt eines (mit Blöcken vor benutzt vor unbenutzt), Wettkämpfe
+//    der anderen hängen danach an ihm.
+//  • mit eigenen Blöcken oder gefahrenen Blöcken → bleibt immer.
 //    Bis 24.12.2026 verschwanden die Blöcke mit dem Programm. Frei gebaute Blöcke sind
 //    keine Programme und kommen hier nicht vor.
 // Liefert { idMap (entfernt→Survivor, nur umzuhängende), removeIds }.
@@ -70,14 +66,13 @@ export function planProgramDedup(programs, competitions, blockRuns, myUserId) {
   const removeIds = new Set();
   for (const g of groups.values()) {
     if (g.length < 2) continue;
-    const survivor = g.slice().sort((a, b) =>
-      (mitBloecken(b) - mitBloecken(a)) || ((compCount.get(b.id) || 0) - (compCount.get(a.id) || 0)) || (ph(a) - ph(b)))[0];
-    for (const p of g) {
-      if (p.id === survivor.id || mitBloecken(p)) continue;
-      const used = (compCount.get(p.id) || 0) > 0;
-      if (!used) removeIds.add(p.id);
-      else if (programMergeSafe(p, survivor)) { idMap.set(p.id, survivor.id); removeIds.add(p.id); }
-      // benutzt + andere Übungsfolge (Punkte UND Codes verschieden) → NICHT anfassen
+    const bleiben = [];
+    for (const p of g.slice().sort((a, b) =>
+      (mitBloecken(b) - mitBloecken(a)) || ((compCount.get(b.id) || 0) - (compCount.get(a.id) || 0)) || (ph(a) - ph(b)))) {
+      const gleiches = !mitBloecken(p) && bleiben.find(q => dieselbenUebungen(p, q));
+      if (!gleiches) { bleiben.push(p); continue; }
+      removeIds.add(p.id);
+      if (compCount.get(p.id)) idMap.set(p.id, gleiches.id);
     }
   }
   return { idMap, removeIds };
@@ -93,20 +88,17 @@ export function ownsProgramForWrite(p, myUserId) {
 }
 
 /**
- * Gibt es dieses neue Programm beim selben Sportler schon? Haben beide lückenlose Nummern,
- * entscheidet allein die Nummernfolge: 1202f und 1226f sind verschiedene Übungen, auch bei
- * gleichen Punkten. Fehlt auf einer Seite eine, gelten gleicher Name und gleiche Punktfolge.
+ * Gibt es dieses neue Programm beim selben Sportler schon? Dieselben Übungen genügen; fehlt auf
+ * einer Seite eine Nummer, muss auch der Name gleich sein.
  * Ein frei gebauter Block ist kein Programm und fängt keines ein.
  */
 export function gleichesProgramm(programs, neu, myUserId) {
   const klein = (x) => (x || '').trim().toLowerCase();
   const laenge = (p) => (p.exercises || []).length;
   if (istBlockHuelle(neu) || !laenge(neu)) return null;
-  const nummern = klein(programCodeSeq(neu));
   return (programs || []).find(p => p.id !== neu.id && ownsProgramForWrite(p, myUserId) && !istBlockHuelle(p)
     && (p.athlete_id || null) === (neu.athlete_id || null) && laenge(p) === laenge(neu)
-    && (nummern && programCodeSeq(p) ? klein(programCodeSeq(p)) === nummern
-      : klein(p.name) === klein(neu.name) && programPointSeq(p) === programPointSeq(neu))) || null;
+    && dieselbenUebungen(p, neu) && ((programCodeSeq(neu) && programCodeSeq(p)) || klein(p.name) === klein(neu.name))) || null;
 }
 
 /** Ein Bogen, nachdem Übungen zusammengelegt wurden: alle vier Tabellen. Eine fehlende bleibt null.
