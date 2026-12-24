@@ -16,6 +16,10 @@ const nach = (f, anfaenge, sonst) => {
 // P0001 = in der Datenbank selbst formuliert („Bitte den eigenen Namen eintragen.“)
 const eigenerSatz = (f, ersatz) => (text) => (f.code === 'P0001' && text ? text : ersatz);
 
+/** Der Grund im Blatt „Nicht gespeichert“, je Eintrag aus der Warteschlange. */
+export const abgelehntGrund = ({ entity, abgelehnt: { code } }) => (code === 'P0002' ? 'sync.notThere'
+  : entity === 'exercise' && code === '23505' ? 'exercise.exists' : code);
+
 /** Rolle, Entfernen, Verschieben, Umbenennen, Löschen, Link anlegen und zurückziehen. */
 export const gruppenFehler = (f) => nach(f, [], () => 'group.changeFailed');
 /** Einen fehlenden Nachnamen nachtragen. */

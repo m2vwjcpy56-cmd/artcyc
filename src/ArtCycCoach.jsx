@@ -35,7 +35,7 @@ import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
-import { anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, nachnameFehler } from './lib/meldungen.js';
+import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, nachnameFehler } from './lib/meldungen.js';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
@@ -30207,7 +30207,7 @@ function Abgelehnte({ liste, exercises, athletes, onClose, onNochmal, onVerwerfe
       || (exercises || []).find(e => e.id === von.exercise_id)?.name || '—';
     return { name, unten: [von.date && formatDateShort(von.date), a && [a.name, a.last_name].filter(Boolean).join(' '),
       o.action === 'delete' && t('offline.rejectedDelete'),
-      o.entity === 'exercise' && o.abgelehnt.code === '23505' ? t('exercise.exists') : o.abgelehnt.code].filter(Boolean).join(' · ') };
+      t(abgelehntGrund(o))].filter(Boolean).join(' · ') };
   };
   return (
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/40" onClick={onClose}>

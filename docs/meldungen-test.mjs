@@ -1,7 +1,7 @@
 // node docs/meldungen-test.mjs — was dasteht, wenn etwas nicht ging, und wohin die Links zeigen. Ohne Browser.
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, nachnameFehler } from '../src/lib/meldungen.js';
+import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, nachnameFehler } from '../src/lib/meldungen.js';
 let ok = 0, n = 0; const t = (name, a, b = true) => { n++; if (JSON.stringify(a) === JSON.stringify(b)) ok++; else console.log('FALSCH', name, JSON.stringify(a), 'statt', JSON.stringify(b)); };
 const pfad = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 const lade = async (datei, rest = {}) => {
@@ -21,6 +21,8 @@ t('Einladung: anderer Satz der Datenbank bleibt lesbar', de(einladungFehler(sagt
 t('QR-Formular', ['Dieser Link ist nicht (mehr) gültig.', 'Zu viele Versuche. Bitte später erneut probieren.', 'Bitte den eigenen Namen eintragen.'].map(m => linkFehler(sagt(m))),
   ['fblink.invalidTitle', 'group.linkBlocked', 'Bitte den eigenen Namen eintragen.']);
 t('technischer Fehler: nie der Rohtext', [linkFehler, gruppenFehler, einladungFehler].map(f => f({ code: '42501', message: 'permission denied' })), ['fb.saveFailed', 'group.changeFailed', 'group.changeFailed']);
+t('Nicht gespeichert: ein Satz statt P0002', ['session', 'exercise'].map(entity => de(abgelehntGrund({ entity, abgelehnt: { code: 'P0002' } }))), Array(2).fill('Gibt es am Server nicht mehr, oder es gehört jemand anderem.'));
+t('… die Übung gibt es schon, sonst der Fehlercode', [['exercise', '23505'], ['session', '23505'], ['session', '22P02']].map(([entity, code]) => de(abgelehntGrund({ entity, abgelehnt: { code } }))), ['Diese Übung gibt es schon', '23505', '22P02']);
 t('Gruppe: keine Zeile getroffen', gruppenFehler({ code: 'keine-zeile' }), 'group.changeFailed');
 
 // „Erneut senden“ und der erste Versand sagen dasselbe
