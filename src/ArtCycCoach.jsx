@@ -29,13 +29,13 @@ import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, li
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, laufenderDurchgang, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
+import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
-import { beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, nachnameFehler } from './lib/meldungen.js';
+import { anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, nachnameFehler } from './lib/meldungen.js';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, mitEntwurf, mitWartendem } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
@@ -7905,7 +7905,7 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
         setConfirmOpen(true);
         setErr(t('auth.notConfirmedHint'));
       } else {
-        setErr(msg || t('validation.genericError'));
+        setErr(t(anmeldeFehler(e)));
       }
     } finally {
       setBusy(false);
@@ -7925,7 +7925,7 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
       setInfo(t('login.confirmDone'));
       setConfirmOpen(false); setCode('');
     } catch (e) {
-      setErr(t(/fetch|network|load failed/i.test(e.message || '') ? 'offline.kept' : 'auth.codeWrong'));
+      setErr(t(anmeldeFehler(e)));
     } finally { setBusy(false); }
   };
 
@@ -7942,7 +7942,7 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
       setInfo(t('auth.mailSent'));
       setConfirmOpen(true);
     } catch (e) {
-      setErr(t('auth.mailFailed') + (e.message ? ' ' + e.message : ''));
+      setErr(t(anmeldeFehler(e, 'auth.mailFailed')));
     } finally { setBusy(false); }
   };
 
@@ -7991,11 +7991,12 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
       } catch { /* Probe nicht möglich — dann eben normal weiterleiten */ }
       if (blocked !== null) {
         console.warn('Apple-Anmeldung nicht verfügbar:', blocked);
-        throw new Error(t('auth.appleUnavailable'));
+        setErr(t('auth.appleUnavailable')); setBusy(false);
+        return;
       }
       window.location.assign(data.url);
     } catch (e) {
-      setErr(e.message || t('validation.genericError'));
+      setErr(t(anmeldeFehler(e)));
       setBusy(false);
     }
   };
@@ -8011,7 +8012,7 @@ function AuthScreen({ linkError = null, onClearLinkError, einladung = null } = {
       if (error) throw error;
       setInfo(t('validation.resetSent'));
     } catch (e) {
-      setErr(e.message || t('validation.resetError'));
+      setErr(t(anmeldeFehler(e, 'login.resetFailed')));
     } finally { setBusy(false); }
   };
 
@@ -8324,7 +8325,7 @@ function SetNewPasswordScreen({ onDone }) {
       const noSession = /session|auth|jwt|token|not.*authenticated|missing|unauthor/i.test(String(lastErr.message || ''));
       setErr(noSession
         ? t('pw.linkFailed')
-        : (lastErr.message || t('validation.genericError')));
+        : t(anmeldeFehler(lastErr)));
       setBusy(false);
       return;
     }
@@ -12455,7 +12456,7 @@ function ChangePasswordRow() {
       await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
     }
     setBusy(false);
-    if (lastErr) { setErr(lastErr.message || t('pw.failed')); return; }
+    if (lastErr) { setErr(t(anmeldeFehler(lastErr, 'pw.failed'))); return; }
     setMsg(t('pw.changed')); setP1(''); setP2('');
     setTimeout(() => { setOpen(false); setMsg(null); }, 1800);
   };
@@ -26823,6 +26824,13 @@ function AdminUserPanel({ open, user, onClose, onMutated }) {
     } finally { setBusy(false); }
   };
 
+  // Diese beiden verschickt die Anmeldung selbst. Die Server-Funktion erzeugt nur Links, und
+  // „gesendet“ stimmte nie (B13).
+  const mail = async (senden, sonst) => {
+    const { error } = await senden(user.email || '');
+    return { error: error && { message: t(anmeldeFehler(error, sonst)) } };
+  };
+
   const copyLink = async () => {
     if (!actionLink) return;
     try {
@@ -26967,9 +26975,9 @@ function AdminUserPanel({ open, user, onClose, onMutated }) {
           </IOSList>
 
           {/* Mail-Aktionen */}
-          <IOSList header="Mail-Aktionen" footer={'„Action-Link" ist auch ohne Mail-Empfang nutzbar — kannst du direkt an Simon weitergeben.'}>
+          <IOSList header="Mail-Aktionen" footer="Der Magic-Link geht nicht als Mail hinaus. Kopiere ihn und schick ihn selbst.">
             {!isConfirmed && (
-              <button onClick={() => run('Bestätigungs-Mail erneut verschickt', () => adminResendConfirmation({ user_id: user.id }))}
+              <button onClick={() => run('Bestätigungs-Mail gesendet', () => mail(email => supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: window.location.origin } }), 'auth.mailFailed'))}
                 disabled={busy}
                 className="w-full px-4 py-3 flex items-center gap-3 text-left active:bg-[#D1D1D6]/40 disabled:opacity-50">
                 <MailCheck size={18} className="text-[#FF9500]" />
@@ -26984,13 +26992,13 @@ function AdminUserPanel({ open, user, onClose, onMutated }) {
                 <span className="text-[15px]">E-Mail manuell als bestätigt markieren</span>
               </button>
             )}
-            <button onClick={() => run('Magic-Link erzeugt', () => adminSendMagicLink({ user_id: user.id }))}
+            <button onClick={() => run('Link erzeugt, bitte selbst schicken', () => adminSendMagicLink({ user_id: user.id }))}
               disabled={busy}
               className="w-full px-4 py-3 flex items-center gap-3 text-left active:bg-[#D1D1D6]/40 disabled:opacity-50">
               <KeyRound size={18} className="text-[#007AFF]" />
               <span className="text-[15px]">{t('admin.magicLink')}</span>
             </button>
-            <button onClick={() => run('Passwort-Reset-Mail erzeugt', () => adminSendPasswordReset({ user_id: user.id }))}
+            <button onClick={() => run('Passwort-Reset gesendet', () => mail(email => supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/?type=recovery' }), 'login.resetFailed'))}
               disabled={busy}
               className="w-full px-4 py-3 flex items-center gap-3 text-left active:bg-[#D1D1D6]/40 disabled:opacity-50">
               <RefreshCw size={18} className="text-[#007AFF]" />

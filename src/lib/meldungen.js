@@ -33,6 +33,18 @@ export const linkFehler = (f) => nach(f, [
   ['Zu viele Versuche', 'group.linkBlocked'], ['Dieser Link ist nicht', 'fblink.invalidTitle'],
 ], eigenerSatz(f, 'fb.saveFailed'));
 
+/** Anmelden, Registrieren, Code, Bestätigungs-Mail, Passwort. „Nicht bestätigt“ behandelt die
+ *  Anmeldeseite selbst. `sonst`: was bei Unbekanntem dasteht. */
+export function anmeldeFehler(f, sonst = 'auth.failed') {
+  if (f?.name === 'AuthRetryableFetchError' || globalThis.navigator?.onLine === false) return 'fb.offline';
+  return ANMELDUNG[f?.code] || sonst;
+}
+const ANMELDUNG = {
+  invalid_credentials: 'auth.wrongLogin', user_already_exists: 'auth.userExists', email_exists: 'auth.userExists',
+  weak_password: 'auth.weakPassword', otp_expired: 'auth.codeInvalid',
+  over_email_send_rate_limit: 'auth.tooMany', over_request_rate_limit: 'auth.tooMany',
+};
+
 /** Was die Einladung per Mail ergeben hat. `gut` nur, wenn überhaupt eine Mail hinausging. Eine
  *  Adresse, deren Domain es nicht gibt, wird beim Namen genannt: so springt der Tippfehler ins Auge. */
 export function einladungsMeldung({ data, error }, t) {

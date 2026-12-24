@@ -1740,14 +1740,8 @@ export async function adminListUsers() {
 export async function adminGetUser({ user_id, email } = {}) {
   return callAdminFn('get_user', { user_id, email });
 }
-export async function adminResendConfirmation({ user_id, email } = {}) {
-  return callAdminFn('resend_confirmation', { user_id, email });
-}
 export async function adminSendMagicLink({ user_id, email } = {}) {
   return callAdminFn('send_magic_link', { user_id, email });
-}
-export async function adminSendPasswordReset({ user_id, email } = {}) {
-  return callAdminFn('send_password_reset', { user_id, email });
 }
 export async function adminConfirmEmail(user_id) {
   return callAdminFn('confirm_email', { user_id });

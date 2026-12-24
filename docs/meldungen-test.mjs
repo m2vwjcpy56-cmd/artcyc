@@ -1,7 +1,7 @@
 // node docs/meldungen-test.mjs — was dasteht, wenn etwas nicht ging, und wohin die Links zeigen. Ohne Browser.
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, nachnameFehler } from '../src/lib/meldungen.js';
+import { anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, nachnameFehler } from '../src/lib/meldungen.js';
 let ok = 0, n = 0; const t = (name, a, b = true) => { n++; if (JSON.stringify(a) === JSON.stringify(b)) ok++; else console.log('FALSCH', name, JSON.stringify(a), 'statt', JSON.stringify(b)); };
 const pfad = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 const lade = async (datei, rest = {}) => {
@@ -55,4 +55,15 @@ t('das vorhandene Profil bleibt eins', [(await sb.createMyAthleteProfile('Lena',
 antworten.push({ error: netz }); t('kein Netz bei der Einladung', (await sb.groupInviteInfo('t')).data.status, 'ohne_netz');
 antworten.push({ data: [] }); t('0 Zeilen heißt nicht gelungen', gruppenFehler((await sb.setGroupMemberRole('m', 'leiter')).error), 'group.changeFailed');
 antworten.push({ data: [{ id: 'm' }] }); t('getroffen heißt gelungen', (await sb.removeGroupMember('m')).error, null);
+
+// Anmelden (B14)
+const auth = (code, name = 'AuthApiError') => anmeldeFehler({ name, code, message: 'Invalid login credentials' });
+t('falsches Passwort', de(auth('invalid_credentials')), 'E-Mail oder Passwort stimmt nicht.');
+t('gibt es schon', [auth('user_already_exists'), auth('email_exists')], ['auth.userExists', 'auth.userExists']);
+t('zu einfach, zu oft, Code', [auth('weak_password'), auth('over_email_send_rate_limit'), auth('over_request_rate_limit'), auth('otp_expired')], ['auth.weakPassword', 'auth.tooMany', 'auth.tooMany', 'auth.codeInvalid']);
+t('kein Netz am Namen des Fehlers', de(auth(undefined, 'AuthRetryableFetchError')), 'Keine Verbindung. Versuch es gleich nochmal.');
+t('Unbekanntes nie im Rohtext', [auth('irgendwas'), auth(undefined), anmeldeFehler(new Error('x')), anmeldeFehler({ code: 'x' }, 'login.resetFailed')], ['auth.failed', 'auth.failed', 'auth.failed', 'login.resetFailed']);
+t('auf Französisch', translate('fr', auth('invalid_credentials')), 'L’e-mail ou le mot de passe est incorrect.');
+Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+t('Browser ist offline', auth('invalid_credentials'), 'fb.offline');
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);
