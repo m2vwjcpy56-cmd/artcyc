@@ -42,7 +42,7 @@ import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
-         istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
+         istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, programmBei, haengtAn } from './lib/bloecke.js';
 import { chatUebung, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
@@ -3836,7 +3836,7 @@ function coachExerciseStats(exercises, sessions) {
         abzug: abzug != null ? Math.round(abzug * 100) / 100 : null,
       };
     }),
-    programs: (appData?.programs || []).map(p => ({
+    programs: (appData?.programs || []).filter(p => programmBei(p, appData._viewingAthleteId)).map(p => ({
       id: p.id, name: p.name, discipline: p.discipline, athlete_id: p.athlete_id,
       exercises: (p.exercises || []).map(x => ({ name: x.name, points: x.points, code: x.code })),
     })),
@@ -6249,7 +6249,7 @@ export default function App() {
     exercises: p.exercises || [],
     blocks: p.blocks || [],             // benannte Ausschnitte zum Üben am Stück
     owner_id: p.owner_id,
-    athlete_id: p.athlete_id || null,   // Sportler-Zuordnung (null = für alle)
+    athlete_id: p.athlete_id || null,   // Sportler-Zuordnung (null = zu keinem, siehe programmBei)
     ageClass: p.age_class || null,
     created: p.created_at
   }), []);
@@ -7011,7 +7011,7 @@ export default function App() {
       setWahlUebung(e.zielId); setWahlBlock(null); setView('erfassen'); return;
     }
     if (e && e.art === 'block') {
-      const programm = (effectiveData.programs || []).find(x => (x.blocks || []).some(b => b.id === e.zielId));
+      const programm = (effectiveData.programs || []).find(x => programmBei(x, selectedAthleteId) && (x.blocks || []).some(b => b.id === e.zielId));
       if (programm) {
         setWahlBlock({ programm, block: programm.blocks.find(b => b.id === e.zielId) });
         setWahlUebung(null); setView('blockfahren'); return;
@@ -10321,7 +10321,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
       competition={editingRun}
       kind="training"
       initialPdf={editingRun ? null : runPdf}
-      programs={(data.programs || []).filter(p => p.owner_id != null && !istBlockHuelle(p))}
+      programs={programmeFuerBogen((data.programs || []).filter(p => p.owner_id != null), editingRun, data._viewingAthleteId)}
       athletes={[]}
       defaultAthleteId={data._viewingAthleteId || null}
       existingExercises={data.exercises || []}
@@ -20086,7 +20086,7 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
     const gesehen = new Set();
     const raus = [];
     for (const p of (programs || [])) {
-      if (p.athlete_id && athleteId && p.athlete_id !== athleteId) continue;
+      if (!programmBei(p, athleteId)) continue;
       for (const e of (p.exercises || [])) {
         const c = String(e.code || '').trim();
         const n = String(e.name || '').trim();
@@ -20568,8 +20568,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
 
   // Programme, aus denen sich ein Ausschnitt schneiden laesst — Huellen zaehlen nicht.
   const programme = (data.programs || []).filter(p =>
-    !istBlockHuelle(p) && (p.exercises || []).length > 0
-    && (!p.athlete_id || !athleteId || p.athlete_id === athleteId));
+    !istBlockHuelle(p) && (p.exercises || []).length > 0 && programmBei(p, athleteId));
   const programm = programme.find(p => p.id === progId) || null;
   const zeilen = (programm && programm.exercises) || [];
   const titel = (name || '').trim() || t('block.new');
@@ -20888,7 +20887,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
     if (preselect) return { ...preselect, e: ladeEntwurf(preselect.block.id) };
     const id = neuesterEntwurf(myUserId, athleteId, 'block')?.zielId;
     const programm = id && (data.programs || []).find(p =>
-      (!p.athlete_id || !athleteId || p.athlete_id === athleteId) && (p.blocks || []).some(b => b.id === id));
+      programmBei(p, athleteId) && (p.blocks || []).some(b => b.id === id));
     const e = programm ? ladeEntwurf(id) : null;
     return e ? { programm, block: programm.blocks.find(b => b.id === id), e } : { e: null };
   });
@@ -20931,7 +20930,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   const verfuegbar = useMemo(() => {
     const raus = [];
     for (const p of (data.programs || [])) {
-      if (p.athlete_id && athleteId && p.athlete_id !== athleteId) continue;
+      if (!programmBei(p, athleteId)) continue;
       for (const b of (p.blocks || [])) raus.push({ programm: p, block: b });
     }
     return raus;
@@ -22091,7 +22090,7 @@ function TrainingWahl({ data, setData, selectedAthleteId = null, onUebung, onBlo
   const bloecke = useMemo(() => {
     const raus = [];
     for (const p of (data.programs || [])) {
-      if (p.athlete_id && selectedAthleteId && p.athlete_id !== selectedAthleteId) continue;
+      if (!programmBei(p, selectedAthleteId)) continue;
       for (const b of (p.blocks || [])) raus.push({ programm: p, block: b });
     }
     return raus;
@@ -22791,7 +22790,9 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
   // erscheinen aber nicht in dieser Verwaltungs-Liste.
   // Huellen frei gebauter Bloecke sind keine Programme — sie stehen nur in
   // „Block fahren" (istBlockHuelle, 21.12.2026).
-  const programs = (data.programs || []).filter(p => p.owner_id != null && !istBlockHuelle(p));
+  // Programme ohne Sportler (übrig von einem gelöschten) stehen nur unter „Alle Programme“.
+  const alleProgramme = (data.programs || []).filter(p => p.owner_id != null && !istBlockHuelle(p));
+  const programs = alleProgramme.filter(p => programmBei(p, data._viewingAthleteId));
   const competitions = data.competitions || [];
 
   // Doppelte Programme/Übungen erkennen → „Bereinigen"-Hinweis anbieten.
@@ -22816,11 +22817,8 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
     ? [...competitions].sort((a, b) => aelter(b, a))[0]
     : null;
   const currentProgram = lastCompetition
-    ? programs.find(p => p.id === lastCompetition.program_id) || null
+    ? alleProgramme.find(p => p.id === lastCompetition.program_id) || null
     : null;
-  const otherPrograms = currentProgram
-    ? programs.filter(p => p.id !== currentProgram.id)
-    : programs;
 
   // Übungs-Liste unter den Programmen:
   // 1) zuerst die Übungen des aktuellen Programms (mit/ohne Daten)
@@ -22843,13 +22841,13 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
         const ex = findMatch(refEx);
         if (!ex || seen.has(ex.id)) return;
         seen.add(ex.id);
-        const stats = calcExerciseCompetitionStats(ex, programs, competitions);
+        const stats = calcExerciseCompetitionStats(ex, alleProgramme, competitions);
         rows.push({ ex, stats, inCurrent: true });
       });
     }
     for (const ex of allExercises) {
       if (seen.has(ex.id)) continue;
-      const stats = calcExerciseCompetitionStats(ex, programs, competitions);
+      const stats = calcExerciseCompetitionStats(ex, alleProgramme, competitions);
       if (stats.wettkaempfe > 0) {
         seen.add(ex.id);
         rows.push({ ex, stats, inCurrent: false });
@@ -22913,30 +22911,24 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
         </button>
       </header>
 
-      {programs.length === 0 ? (
+      {currentProgram ? (
+        <IOSList header={t('programs.current')} footer={t('programs.fromComp', { date: formatDateShort(lastCompetition.date) || '—' })}>
+          {renderProgramRow(currentProgram)}
+        </IOSList>
+      ) : programs.length === 0 ? (
         <EmptyState title={t('programs.none')} hint={t('programs.createFirst')} />
       ) : (
-        <>
-          {currentProgram ? (
-            <>
-              <IOSList header={t('programs.current')} footer={lastCompetition ? t('programs.fromComp', { date: formatDateShort(lastCompetition.date) || '—' }) : null}>
-                {renderProgramRow(currentProgram)}
-              </IOSList>
-              {otherPrograms.length > 0 && (
-                <div className="px-1 -mt-2">
-                  <button
-                    onClick={() => setShowAllProgramsSheet(true)}
-                    className="text-[14px] text-[#007AFF] font-medium active:opacity-50 inline-flex items-center gap-1">
-                    {t('programs.manageAll', { n: programs.length })}
-                    <ChevronRight size={14} strokeWidth={2.4} />
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <IOSList>{programs.map(renderProgramRow)}</IOSList>
-          )}
-        </>
+        <IOSList>{programs.map(renderProgramRow)}</IOSList>
+      )}
+      {alleProgramme.length > (currentProgram ? 1 : programs.length) && (
+        <div className="px-1 -mt-2">
+          <button
+            onClick={() => setShowAllProgramsSheet(true)}
+            className="text-[14px] text-[#007AFF] font-medium active:opacity-50 inline-flex items-center gap-1">
+            {t('programs.manageAll', { n: alleProgramme.length })}
+            <ChevronRight size={14} strokeWidth={2.4} />
+          </button>
+        </div>
       )}
 
       {dupInfo.hasWork && (
@@ -23007,7 +22999,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
             </div>
             <div className="overflow-y-auto px-4 pb-3 space-y-3 flex-1">
               <IOSList>
-                {[...programs].sort((a, b) => (lastUsedByProgram.get(b.id) || '').localeCompare(lastUsedByProgram.get(a.id) || '')).map(p => {
+                {[...alleProgramme].sort((a, b) => (lastUsedByProgram.get(b.id) || '').localeCompare(lastUsedByProgram.get(a.id) || '')).map(p => {
                   const total = (p.exercises || []).reduce((s, ex) => s + Number(ex.points || 0), 0);
                   return (
                     <IOSListRow
@@ -23026,7 +23018,9 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
                       <div className="text-[13px] text-[#8E8E93] mt-0.5">
                         {p.discipline || '—'} · {t('n.exercises', { n: (p.exercises || []).length })} · {zahlText(total)} {t('common.pts')}
                       </div>
-                      <div className="text-[12px] text-[#8E8E93] mt-0.5">{lastUsedLine(p.id)}</div>
+                      <div className="text-[12px] text-[#8E8E93] mt-0.5">
+                        {programmBei(p, data._viewingAthleteId) ? '' : t('programs.noAthlete') + ' · '}{lastUsedLine(p.id)}
+                      </div>
                     </IOSListRow>
                   );
                 })}
@@ -24082,7 +24076,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
     );
     return <WettkampfEditor key={editId || 'neu'}
       competition={editing}
-      programs={programs}
+      programs={programmeFuerBogen(programs, editing, data._viewingAthleteId)}
       athletes={athletes}
       defaultAthleteId={data._viewingAthleteId || null}
       existingExercises={data.exercises || []}
@@ -24956,6 +24950,10 @@ const mitBogen = (data, { competition, newProgram, newExercises }) => {
     programs: newProgram ? ersetze(data.programs, newProgram) : data.programs,
     exercises: newExercises?.length ? [...(data.exercises || []), ...newExercises] : data.exercises };
 };
+
+// Programme zur Wahl im Wertungsbogen: die des Sportlers, dazu das, an dem dieser Bogen schon hängt.
+const programmeFuerBogen = (programme, bogen, athleteId) => programme.filter(p => !istBlockHuelle(p)
+  && (programmBei(p, athleteId) || p.id === bogen?.program_id));
 
 // Klärt VOR dem Bogen, ob ein Entwurf dazu gehört. Passt er nicht mehr zum
 // gesicherten Stand, entscheidet der Nutzer — nicht der Speicher.

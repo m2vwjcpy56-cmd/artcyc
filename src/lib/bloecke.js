@@ -32,6 +32,13 @@ export function istBlockHuelle(p) {
   return b.length === 1 && b[0] && b[0].standalone === true;
 }
 
+/** Gehört das Programm diesem Sportler oder Team? Eines ohne Sportler gehört zu keinem: Wird ein
+ *  Sportler gelöscht, bleibt seines so übrig, und es stand bis 24.12.2026 samt Blöcken bei allen
+ *  anderen. Zu finden ist es nur noch unter „Alle Programme“. Fehlt auch der Besitzer, war es nie
+ *  in der Cloud, und dort gibt es nur das eigene Profil. */
+export const programmBei = (p, athleteId) => !athleteId || p.athlete_id === athleteId
+  || (!p.athlete_id && p.owner_id === undefined);
+
 /**
  * Sieht man die Blöcke überhaupt? Vorerst nur, wer schon welche hat, und die Verwaltung.
  * Das gilt NUR für die Anzeige: Speichern, Kopieren, Papierkorb und Warteschlange fragen nie danach.
@@ -42,7 +49,7 @@ export function bloeckeFrei({ rolle, ich = null, sportler = null, programme, lae
   const wer = sportler || ich;
   const seins = (x) => !wer || !x.athlete_id || x.athlete_id === wer;
   return rolle === 'admin' || (laeufe || []).some(seins)
-    || (programme || []).some(p => (p.blocks || []).length > 0 && seins(p));
+    || (programme || []).some(p => (p.blocks || []).length > 0 && programmBei(p, wer));
 }
 
 /**

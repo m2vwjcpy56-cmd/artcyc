@@ -1,6 +1,6 @@
 // Prüft die Block-Logik gegen das, was die native App rechnet.
 // Aufruf:  node docs/bloecke-test.mjs
-import { bloeckeFrei, haengtAn, bloeckeOhne, sollText, zeitUnlesbar,
+import { bloeckeFrei, programmBei, haengtAn, bloeckeOhne, sollText, zeitUnlesbar,
   zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt, blockPunkte, eintragUebung,
   blockUebungGelungen, blockZaehltEinzeln, laufAbzug,
 } from '../src/lib/bloecke.js';
@@ -124,6 +124,11 @@ pruefe('unlesbar oder leer', ['1:2x', 'eins', '0', '-5', '', '  ', '45', '1:23,5
   pruefe('Sportler mit eigenen Läufen', frei({ laeufe: [{ athlete_id: 'a' }] }), true);
   pruefe('ein Programm mit Blöcken', [frei({ programme: [ohneB, mit] }), frei({ programme: [{ blocks: [{}] }] })], [true, true]);
   pruefe('sonst nicht: neu, ohne Daten, nur bei einem anderen Sportler', [frei({}), bloeckeFrei({}), frei({ sportler: 'x', programme: [mit], laeufe: [{ athlete_id: 'a' }] })], [false, false, false]);
+  // Vom gelöschten Sportler bleibt das Programm ohne Sportler übrig: Es gehört zu keinem anderen (R1).
+  pruefe('Blöcke eines gelöschten Sportlers zählen nicht', frei({ programme: [{ ...mit, athlete_id: null, owner_id: 'ich' }] }), false);
+  const bei = (p, wer = 'a') => programmBei(p, wer);
+  pruefe('Programm bei seinem Sportler, seinem Team, sonst bei keinem', [bei({ athlete_id: 'a', owner_id: 'du' }), bei({ athlete_id: 'team', owner_id: 'ich' }, 'team'), bei({ athlete_id: 'b', owner_id: 'ich' }), bei({ athlete_id: null, owner_id: 'ich' }), bei({ athlete_id: null, owner_id: null })], [true, true, false, false, false]);
+  pruefe('noch nie in der Cloud, oder niemand gewählt: das eigene', [bei({}), bei({ athlete_id: null, owner_id: 'ich' }, null)], [true, true]);
   pruefe('niemand gewählt: das eigene Profil', [bloeckeFrei({ ich: 'a', programme: [mit] }), bloeckeFrei({ ich: 'x', programme: [mit] })], [true, false]);
 }
 
