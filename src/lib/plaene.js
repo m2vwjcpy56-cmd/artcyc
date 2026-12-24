@@ -71,9 +71,27 @@ export function planAbgleich(neu, alt, basis) {
   return neu;
 }
 
+/**
+ * Tipps von heute aus der Fassung vor dem 24.12.2026: Dort steht die Übung ohne Seil-Wahl. Es zählt
+ * das Training, das sie geschrieben hat, sonst die Zeile in irgendeinem Plan. Falsch zugeordnet,
+ * entstünde dasselbe Training ein zweites Mal.
+ */
+export const pufferMitSeil = (roh, trainingsHeute, plaene) => Object.fromEntries(Object.entries(roh || {}).map(([k, v]) => {
+  if (k.includes('|')) return [k, v];
+  const seil = trainingsHeute.find(s => s.exerciseId === k)?.withRope
+    ?? plaene.flatMap(p => p?.items || []).find(i => i.exerciseId === k)?.hasRope;
+  return [`${k}|${seil ? 1 : 0}`, v];
+}));
+
 /** Modus eines Eintrags: 'check' (abhaken), '2' oder '3'. Alte Einträge tragen nur `loggable`.
  *  Wie `effectiveMode` am iPhone. */
 export const modusVon = (it) => it.logMode || (it.loggable ? '2' : 'check');
+
+/** Der Name der dritten Kategorie in einer Plan-Zeile, null bei zwei Knöpfen, '' für die Vorgabe.
+ *  Was im Eintrag steht, geht vor, wie am iPhone. Bis 24.12.2026 zählte im Web nur die Übung:
+ *  Wer im Plan „3 Kategorien“ oder einen Namen eintrug, sah davon nichts. */
+export const dritteImPlan = (it, ex) => (modusVon(it) === '3' || ex?.category_mode === 3
+  ? (it.thirdLabel || '').trim() || ex?.third_label || '' : null);
 
 /**
  * Den Entwurf aus dem Plan-Editor auf den jetzigen Stand legen: Durchgänge, Haken und Einträge

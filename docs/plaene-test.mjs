@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, erledigt, fremderLauf, istLeer, istMarkeVon, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, erledigt, fremderLauf, istLeer, istMarkeVon, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
 import { fremdesKonto, gehoertZu, mitNummer, planUebung, uebungenFuer } from '../src/lib/uebungen.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
@@ -279,5 +279,21 @@ t('nur Abgehaktes, alte Zeile ohne baseline', !nurEineUebung(uebungenIm(lauf({ '
   t('eigener Sportler oder Durchgang mit Sportler: der gespeicherte Abzug', laufZiehtAb(alt, null, 10, []) === 10 && laufZiehtAb({ ...alt, athleteId: 'paul' }, 'paul', 10, []) === 10 && laufZiehtAb(undefined, 'paul', 0, []) === 0);
   t('nur der fremde ist fremd', [[alt, 'paul'], [alt, null], [{ ...alt, athleteId: 'paul' }, 'paul'], [undefined, 'paul']].map(x => fremderLauf(...x)).join() === 'true,false,false,false');
   t('auch bei betreuten Sportlern', abzugSenken(plan, 'r3', ['ex|maute|0'], 0).runsBetreut[0].baseline['ex|maute|0'] === 0);
+}
+// ── Dritte Kategorie in der Plan-Zeile: der Eintrag geht vor, wie am iPhone.
+{
+  const zwei = { category_mode: 2, third_label: null }, drei = { category_mode: 3, third_label: 'Getroffen' };
+  t('Name aus dem Eintrag geht vor', dritteImPlan({ logMode: '3', loggable: true, thirdLabel: ' Gestreift ' }, drei) === 'Gestreift');
+  t('leerer oder fehlender Name: der der Übung', dritteImPlan({ logMode: '3', loggable: true, thirdLabel: ' ' }, drei) === 'Getroffen' && dritteImPlan({ logMode: '2', loggable: true }, drei) === 'Getroffen');
+  t('„3 Kategorien“ im Plan gilt auch bei einer Übung mit zweien', dritteImPlan({ logMode: '3', loggable: true }, zwei) === '');
+  t('sonst zwei Knöpfe', dritteImPlan({ logMode: '2', loggable: true, thirdLabel: 'alt' }, zwei) === null && dritteImPlan({ loggable: true }, zwei) === null);
+}
+// ── Übernahme: Tipps von heute aus der alten Fassung, ohne Seil-Teil im Schlüssel.
+{
+  const plaene = [{ items: [{ exerciseId: 'a' }] }, { items: [{ exerciseId: 'maute', hasRope: true }] }], v = ['success', 'fail'];
+  t('Zeile steht im zweiten Plan: mit Seil', j(pufferMitSeil({ maute: v, a: v }, [], plaene)) === j({ 'maute|1': v, 'a|0': v }));
+  t('das geschriebene Training entscheidet vor dem Plan', j(pufferMitSeil({ maute: v }, [{ exerciseId: 'maute', withRope: false }], plaene)) === j({ 'maute|0': v }));
+  t('Training ohne Seil-Angabe: dann der Plan', j(pufferMitSeil({ maute: v }, [{ exerciseId: 'maute', withRope: null }], plaene)) === j({ 'maute|1': v }));
+  t('neue Schlüssel und Leeres bleiben', j(pufferMitSeil({ 'maute|0': v }, [], plaene)) === j({ 'maute|0': v }) && j(pufferMitSeil(null, [], [null])) === '{}');
 }
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

@@ -28,7 +28,7 @@ import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup
 import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
-import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
@@ -11604,9 +11604,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   const pufferLesen = () => {
     let roh = {};
     try { roh = JSON.parse(localStorage.getItem(bufKey) || '{}') || {}; } catch { /* egal */ }
-    // Heutige Tipps der alten Fassung stehen noch ohne Seil-Teil da.
-    return Object.fromEntries(Object.entries(roh).map(([k, v]) =>
-      [k.includes('|') ? k : logKey(k, (plan?.items || []).find(i => i.exerciseId === k)?.hasRope), v]));
+    return pufferMitSeil(roh, (data.sessions || []).filter(s => s.date === today && !s.blockRunId), [plan, ...plans]);
   };
   const optimisticRef = useRef(null); // logKey -> entries[]
   if (optimisticRef.current === null) optimisticRef.current = pufferLesen();
@@ -12045,7 +12043,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                       {it.logMode === '3' && (
                         <div className="space-y-1">
                           <span className="text-[12px] text-slate-500">{t('exercises.thirdCategoryName')}</span>
-                          <input value={it.thirdLabel ?? t('exercise.thirdDefault')} onChange={e => patchItem(it.id, { thirdLabel: e.target.value })}
+                          <input value={it.thirdLabel ?? ((data.exercises || []).find(e => e.id === it.exerciseId)?.third_label || t('exercise.thirdDefault'))} onChange={e => patchItem(it.id, { thirdLabel: e.target.value })}
                             placeholder={t('exercises.thirdLabelExample')}
                             className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-[14px] bg-white outline-none" />
                           <span className="text-[11px] text-slate-400">{t('exercises.thirdCategoryHint')}</span>
@@ -12106,8 +12104,8 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                   const succ = entries.filter(e => e === 'success').length;
                   const fail = entries.filter(e => e === 'fail').length;
                   const third = entries.filter(e => e === 'third').length;
-                  const use3 = zeigt && zeigt.category_mode === 3;
-                  const thirdLbl = (zeigt && zeigt.third_label) || t('exercise.thirdDefault');
+                  const dritte = zeigt ? dritteImPlan(it, zeigt) : null, use3 = dritte !== null;
+                  const thirdLbl = dritte || t('exercise.thirdDefault');
                   const ropeOn = zeigt && zeigt.has_rope_variant ? !!it.hasRope : null;
                   const reps = Number(it.reps || 0);
                   const complete = ex && reps > 0 && entries.length >= reps;
