@@ -45,6 +45,17 @@ export function bloeckeFrei({ rolle, ich = null, sportler = null, programme, lae
     || (programme || []).some(p => (p.blocks || []).length > 0 && seins(p));
 }
 
+/**
+ * Was mit einem Sportler oder Team verloren geht, für die Rückfrage vor dem Löschen. Die Versuche
+ * eines Block-Laufs zählen nicht einzeln, ein gewerteter Durchlauf im Training zählt als Training.
+ */
+export function haengtAn(id, { trainings, laeufe, boegen }) {
+  const seins = (liste) => (liste || []).filter(x => x.athlete_id === id);
+  const b = seins(boegen), geuebt = b.filter(c => c.kind === 'training').length;
+  return { trainings: seins(trainings).filter(s => !s.block_run_id).length + seins(laeufe).length + geuebt,
+    wettkaempfe: b.length - geuebt };
+}
+
 // === Zeit ===
 
 /** Sekunden → „m:ss", mit `zehntel` → „m:ss,z" (Komma oder Punkt nach der Sprache). */

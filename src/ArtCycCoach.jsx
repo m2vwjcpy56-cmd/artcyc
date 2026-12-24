@@ -25,11 +25,11 @@ import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup, programmZeile } from './lib/programme.js';
-import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
+import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, laufenderDurchgang, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
+import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
@@ -41,7 +41,7 @@ import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
-         istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei } from './lib/bloecke.js';
+         istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
 import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile } from './lib/ziele.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
@@ -6913,7 +6913,7 @@ export default function App() {
   else if (view === 'uebungen') viewEl = <UebungenView betreut={availableAthletes} data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} onResetAll={resetAll} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
-  else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
+  else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions })} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
     onZusammengefuehrt={(von, nach) => {
       const neu = schreibeUm(readOutbox(), von, nach);
       writeOutbox(neu); zeigeVorab(neu); flushOutbox(true);
@@ -19656,7 +19656,7 @@ function RollenAbschnitt({ profile, setProfile, hatEigenes, refreshAthletes }) {
         const antwort = await sportlerprofilEntfernen();
         if (String(antwort).startsWith('nicht_leer:')) {
           setFahreSelbst(true);
-          setFehler(t('role.notEmpty').replace('%d', String(antwort).slice('nicht_leer:'.length)));
+          setFehler(t('role.notEmpty', { n: String(antwort).slice('nicht_leer:'.length) }));
         } else if (antwort !== 'ok' && antwort !== 'keins') {
           setFahreSelbst(true); setFehler(t('role.failed'));
         }
@@ -26996,7 +26996,7 @@ function AdminAccountsView({ open, onClose, initialFilter = '', autoOpenUserId =
   );
 }
 
-function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt, planUmhaengen }) {
+function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt, planUmhaengen, anhang }) {
   const { t } = useI18n();
   // ALLE Hooks MÜSSEN vor dem ersten conditional return aufgerufen werden
   // (Rules-of-Hooks). Nach dem viewingAthlete-Early-Return waren ehemals
@@ -27233,11 +27233,19 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     } finally { setBusy(false); }
   };
 
+  // Mit dem Sportler geht alles, was an ihm hängt, endgültig (CASCADE). Bis 24.12.2026 stand hier,
+  // die Trainings blieben.
+  const loeschFrage = (key, a) => {
+    const n = anhang(a.id);
+    return t(key, { name: vollerName(a) }) + '\n\n' + t('athletes.deleteLoses', { trainings: n.trainings, competitions: n.wettkaempfe });
+  };
+  const loeschFehler = (error) => setErr(t(istAblehnung(error) ? 'trash.purgeFailed' : 'fb.offline'));
+
   const onDeleteAthlete = async (a) => {
-    if (!confirm(t('athletes.deleteAsk', { name: a.name }))) return;
+    if (!confirm(loeschFrage('athletes.deleteAsk', a))) return;
     setBusy(true); setErr('');
     const { error } = await deleteAthlete(a.id);
-    if (error) setErr(error.message);
+    if (error) loeschFehler(error);
     await refreshAthletes();
     setBusy(false);
   };
@@ -27266,10 +27274,10 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   };
 
   const onDeleteTeam = async (team) => {
-    if (!confirm(t('teams.deleteAsk', { name: team.name }))) return;
+    if (!confirm(loeschFrage('teams.deleteAsk', team))) return;
     setBusy(true); setErr('');
-    const { error } = await deleteTeam(team.id);
-    if (error) setErr(error.message);
+    const { error } = await deleteAthlete(team.id);   // ein Team ist auch eine Zeile in athletes
+    if (error) loeschFehler(error);
     else { setTeamDetail(null); }
     await refreshAthletes();
     await refreshTeamMembers();

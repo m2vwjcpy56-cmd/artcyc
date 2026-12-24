@@ -482,8 +482,9 @@ export async function updateAthlete(id, fields) {
 }
 
 export async function deleteAthlete(id) {
-  const { error } = await supabase.from('athletes').delete().eq('id', id);
-  return { error };
+  const { data, error } = await supabase.from('athletes').delete().eq('id', id).select('id');
+  // Wer nicht löschen darf, trifft keine Zeile, und das ohne Fehler.
+  return { error: error || (data.length ? null : NICHT_GEFUNDEN) };
 }
 
 // Athleten zusammenführen: hängt alle Daten des Quell-Athleten (Platzhalter)
@@ -1244,12 +1245,6 @@ export async function updateTeam(id, fields) {
   const { data, error } = await supabase
     .from('athletes').update(fields).eq('id', id).select().single();
   return { data, error };
-}
-
-export async function deleteTeam(id) {
-  // team_members werden per ON DELETE CASCADE mit entfernt.
-  const { error } = await supabase.from('athletes').delete().eq('id', id);
-  return { error };
 }
 
 export async function addTeamMember(teamId, athleteId, role = 'member') {

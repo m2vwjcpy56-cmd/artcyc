@@ -1,6 +1,6 @@
 // Prüft die Block-Logik gegen das, was die native App rechnet.
 // Aufruf:  node docs/bloecke-test.mjs
-import { bloeckeFrei, bloeckeOhne, sollText, zeitUnlesbar,
+import { bloeckeFrei, haengtAn, bloeckeOhne, sollText, zeitUnlesbar,
   zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt, blockPunkte, eintragUebung,
   blockUebungGelungen, blockZaehltEinzeln, laufAbzug,
 } from '../src/lib/bloecke.js';
@@ -125,6 +125,15 @@ pruefe('unlesbar oder leer', ['1:2x', 'eins', '0', '-5', '', '  ', '45', '1:23,5
   pruefe('ein Programm mit Blöcken', [frei({ programme: [ohneB, mit] }), frei({ programme: [{ blocks: [{}] }] })], [true, true]);
   pruefe('sonst nicht: neu, ohne Daten, nur bei einem anderen Sportler', [frei({}), bloeckeFrei({}), frei({ sportler: 'x', programme: [mit], laeufe: [{ athlete_id: 'a' }] })], [false, false, false]);
   pruefe('niemand gewählt: das eigene Profil', [bloeckeFrei({ ich: 'a', programme: [mit] }), bloeckeFrei({ ich: 'x', programme: [mit] })], [true, false]);
+}
+
+// --- Was hängt an einem Sportler? ---
+{
+  const a = (mehr) => ({ athlete_id: 'a', ...mehr }), b = { athlete_id: 'b' };
+  pruefe('Versuche eines Block-Laufs zählen nicht extra, Durchläufe im Training als Training',
+    haengtAn('a', { trainings: [a(), a(), a({ block_run_id: 'l' }), b], laeufe: [a(), b], boegen: [a({ kind: 'training' }), a({ kind: 'wettkampf' }), a(), b] }),
+    { trainings: 4, wettkaempfe: 2 });
+  pruefe('nichts da', haengtAn('a', {}), { trainings: 0, wettkaempfe: 0 });
 }
 
 console.log(`\n${ok}/${ok + fehler} bestanden`);
