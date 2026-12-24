@@ -16182,6 +16182,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   // dann fehlt der Knopf, statt kurz aufzublitzen.
   const ohneLeute = !myAthleteId && istTrainer && !(meineSportler || []).length && (werSteht || heim);
   const [leitetEine, setLeitetEine] = useState(null);
+  const heimGruppe = useRef(null);   // wo seine Leute stehen
 
   const laden = useCallback(async () => {
     const suche = suchtRef.current, mitLeuten = suche || ohneLeute;
@@ -16191,7 +16192,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     if (gs) setGruppen(gs);
     setLadeFehler(!gs || !ms || !fb);
     const g = gs && ms && gefuehrteGruppe(gs, ms, myUserId);
-    if (gs && ms && mitLeuten) setLeitetEine(!!g);
+    if (gs && ms && mitLeuten) { setLeitetEine(!!g); heimGruppe.current = g?.id || null; }
     // Nur was wirklich leer ankam, ist leer.
     if (suche && suchtRef.current && gs && ms && fb && !fb.length && werSteht) {
       if (g) setWahl(g.id);
@@ -16204,6 +16205,14 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     if (n) setOffeneNamen(n.length);
   }, [athleteId, werSteht, myUserId, ohneLeute]);
   useEffect(() => { laden(); }, [laden, zuordnen]);
+  // Ein Tipp auf das leuchtende „Dashboard“ führt auch aus dem Verwalten zu den Namen. Dort kann
+  // eine Gruppe dazugekommen oder weggefallen sein, also neu laden. Den Rest macht GruppenView.
+  useEffect(() => {
+    if (!heimTipp || wahl !== 'verwalten') return;
+    setWahl(heimGruppe.current || 'eigene');
+    laden();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heimTipp]);
   // Geht an die Ansicht darunter: ihr Hinweis steht dann für beides.
   const nachladen = ladeFehler ? laden : null;
 
