@@ -14326,6 +14326,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercis
   const [uebungWahl, setUebungWahl] = useState(false);
   const [ratings, setRatings] = useState({});
   const [notenOffen, setNotenOffen] = useState(false);
+  const [mehrOffen, setMehrOffen] = useState(false);
   const [gruppen, setGruppen] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -14380,7 +14381,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercis
     setFehlerbild(f.fehlerbild); setHandlung(f.handlung); setDatum(f.datum); setGruppe(f.gruppe);
     setFremd(f.fremd); setGeberName(f.geberName); setDartfish(f.dartfish); setUebung(f.uebung);
     setRatings(f.ratings); setNotenOffen(Object.values(f.ratings).some(n => n > 0));
-    setErr(''); setUebungWahl(false);
+    setErr(''); setUebungWahl(false); setMehrOffen(false);
     neueId.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry, open, exercise?.id, exercise?.name, group?.id]);
@@ -14403,6 +14404,14 @@ function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercis
     ? (fbUebung(entry, exercises || [])?.name || (entry.exercise_code && `${t('prog.noShort')} ${entry.exercise_code}`)
       || (entry.base_code && grunduebungName(entry.base_code)) || t('fb.noExercise'))
     : (uebung ? localizedExerciseName(uebung) : t('fb.noExercise'));
+
+  // Was hinter „Weitere Angaben“ steht: Tag, Gruppe und wer es gesagt hat, wie gespeichert wird.
+  const angaben = [
+    datum === heuteIso() ? t('date.today') : formatDateShort(datum),
+    [...gruppen, group].find(g => g && g.id === gruppe)?.name,
+    fremd && (geberName.trim() || t('fb.fromOther')),
+    t('feedback.video'), t('fb.assessment'),
+  ].filter(Boolean).join(' · ');
 
   const save = async () => {
     if (!canSave) return;
@@ -14497,13 +14506,28 @@ function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercis
             </div>
           </IOSList>
 
+          {/* Freiwillig und richtig vorausgefüllt. Beim Ändern steht alles gleich da. */}
+          {!entry && (
+            <IOSList>
+              <button onClick={() => setMehrOffen(o => !o)} aria-expanded={mehrOffen}
+                className="w-full px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[15px]">{t('fb.more')}</span>
+                  {!mehrOffen && <span className="block truncate text-[12px] text-[#8E8E93] mt-0.5">{angaben}</span>}
+                </span>
+                <ChevronRight size={16} className={'text-[#C7C7CC] shrink-0 transition ' + (mehrOffen ? 'rotate-90' : '')} />
+              </button>
+            </IOSList>
+          )}
+          {(entry || mehrOffen) && <>
           <IOSList footer={t('fb.videoFooter')}>
             <div className="px-4 py-3 flex items-center gap-3">
               <label className="text-[15px] w-32 shrink-0">{t('fb.when')}</label>
               <input type="date" value={datum} onChange={e => setDatum(e.target.value)}
                 className="flex-1 bg-transparent text-[15px] outline-none text-right" />
             </div>
-            {gruppen.length > 0 && (
+            {/* Aus einer Gruppe heraus und ohne zweite steht sie fest. */}
+            {gruppen.length > (!entry && group ? 1 : 0) && (
               <div className="px-4 py-3 flex items-center gap-3">
                 <label className="text-[15px] w-32 shrink-0">{t('fb.where')}</label>
                 <select value={gruppe} onChange={e => setGruppe(e.target.value)}
@@ -14549,6 +14573,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercis
               </div>
             ))}
           </IOSList>
+          </>}
         </div>
       </div>
 
