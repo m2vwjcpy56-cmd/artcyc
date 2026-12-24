@@ -15223,8 +15223,9 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       <div className="space-y-5">
         <header className="pt-2 px-1">
           <button onClick={() => setUebungOffen(null)}
-            className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
-            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {andererName || t('fb.title')}
+            className="max-w-full text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500] shrink-0" />
+            <span className="truncate">{andererName || t('fb.title')}</span>
           </button>
           {/* So breit wie das längste Wort: Nur wenn das nicht neben den Knopf passt, rutscht
               der Knopf darunter. Vorher schoben lange Namen ihn aus dem Bild. */}
@@ -16843,8 +16844,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     return (
       <div className="space-y-5">
         <header className="pt-2 px-1">
-          <button onClick={() => setZeigeFeed(false)} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
-            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {g ? g.name : t('group.title')}
+          <button onClick={() => setZeigeFeed(false)} className="max-w-full text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
+            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500] shrink-0" />
+            <span className="truncate">{g ? g.name : t('group.title')}</span>
           </button>
           <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('group.feedTitle')}</h1>
         </header>
