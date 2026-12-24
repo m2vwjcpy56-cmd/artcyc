@@ -164,12 +164,12 @@ const KACHELN = [
 
 const FRAGEN = [
   { q: 'Was kostet ArtCyc?', a: <p>Im App Store lädst du ArtCyc kostenlos. Im Browser kostet es auch nichts.</p> },
-  { q: 'Brauche ich ein iPhone?', a: <p>Nein. Unter <a href="/web">artcyc.app/web</a> läuft ArtCyc im Browser, am Rechner und auf dem Android-Handy. Mit demselben Konto siehst du überall dieselben Daten. Nur die Widgets und die Erinnerung am Abend gibt es allein in der App für iPhone und iPad. Sie braucht iOS 18 oder neuer.</p> },
+  { q: 'Brauche ich ein iPhone?', a: <p>Nein. Unter <a href="/web">artcyc.app/web</a> läuft ArtCyc im Browser, am Rechner und auf dem Android-Handy. Mit demselben Konto siehst du überall dieselben Daten. Nur die Widgets und den Trainings-Rückblick am Abend gibt es allein in der App für iPhone und iPad. Sie braucht iOS 18 oder neuer.</p> },
   { q: 'Geht das auch ohne Internet?', a: <p>Das meiste ja. Training erfassen, Wettkämpfe werten und Programme bearbeiten gehen offline. Übertragen wird, sobald du wieder Netz hast. Für die Anmeldung und den KI-Coach brauchst du Internet. Einen Bogen als PDF liest du am besten auch mit Netz ein, dann ist das Ergebnis genauer.</p> },
   { q: 'Wie bekommt mein Trainer Zugriff?', a: <p>Du lädst ihn in den Einstellungen mit einem Code ein. Er sieht dann deine Trainings, Wettkämpfe und Ziele. Für jeden Trainer legst du einzeln fest, ob er nur eintragen oder auch ändern und löschen darf.</p> },
   { q: 'Wozu sind Gruppen da?', a: <p>Für Lehrgang, Kader oder Verein. In einer Gruppe geht es nur um Feedback. Deine Trainings sieht die Leitung dort nicht. Wer alles sehen soll, den lädst du als Trainer ein.</p> },
   { q: 'Wie genau liest ArtCyc den Bogen?', a: <p>Die App zählt die Abzüge zusammen und vergleicht sie mit den Summen auf dem Bogen. Passt etwas nicht, sagt sie es dir. Schau vor dem Speichern trotzdem kurz drüber.</p> },
-  { q: 'Ich habe etwas gelöscht. Ist es weg?', a: <p>Meistens nicht. Trainings, Wettkämpfe, Übungen, Programme und Feedback stehen 30 Tage lang in den Einstellungen unter „Zuletzt gelöscht“. Von dort holst du sie zurück. Nur ein gelöschtes Sportlerprofil ist sofort weg.</p> },
+  { q: 'Ich habe etwas gelöscht. Ist es weg?', a: <p>Meistens nicht. Trainings, Wettkämpfe, Übungen, Programme und Feedback holst du 30 Tage lang zurück: in den Einstellungen unter „Zuletzt gelöscht“, in der iPhone-App unter „Papierkorb“. Nur ein gelöschtes Sportlerprofil ist sofort weg.</p> },
   { q: 'Wer sieht meine Daten?', a: <p>Andere Nutzer sehen deine Trainings nur, wenn du sie als Trainer einlädst. Gespeichert wird in einem Rechenzentrum in der EU. Mehr steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p> },
   { q: 'Welche Sprachen gibt es?', a: <p>Deutsch, Englisch, Französisch, Italienisch, Spanisch, Tschechisch, Ungarisch und Japanisch.</p> },
 ];
