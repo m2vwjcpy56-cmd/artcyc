@@ -43,7 +43,7 @@ import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, programmBei, haengtAn } from './lib/bloecke.js';
-import { chatUebung, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, seineUebung, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
+import { archivierteZu, chatUebung, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, seineUebung, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
@@ -2973,13 +2973,21 @@ const alsVorlage = (g, fremd) => {
 };
 /**
  * Neue Übung aus dem Formular. Gibt es die Nummer bei diesem Sportler schon, ist DIE das
- * Ergebnis; die des ganzen Kontos zählt nicht, wenn sie „für ihn“ angelegt wird.
+ * Ergebnis, die archivierte wieder aktiv; die des ganzen Kontos zählt nicht, wenn sie „für ihn“
+ * angelegt wird.
  * → { ex } zum Öffnen, { hinweis } und nichts entstand, oder {} und `anlegen` lief.
  */
 async function neueAusFormular(ex, data, setData, anlegen) {
-  if (fremdesKonto(werIst(ex.athlete_id))) return holeUebung(ex, ex.athlete_id, data, setData);
-  const da = mitNummer(data.exercises, ex.uci_code, werIst(ex.athlete_id));
+  const wer = werIst(ex.athlete_id);
+  if (fremdesKonto(wer)) return holeUebung(ex, ex.athlete_id, data, setData);
+  const da = mitNummer(data.exercises, ex.uci_code, wer);
   if (da && (da.athlete_id || null) === (ex.athlete_id || null)) return { ex: da };
+  const alt = archivierteZu(data.exercises, ex, wer);
+  if (alt && darfAendern(alt, data._istAdmin)) {
+    const wieder = { ...alt, active: true };
+    anlegen(wieder);
+    return { ex: wieder };
+  }
   anlegen(ex);
   return {};
 }
@@ -20077,7 +20085,9 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
   const mine = (exercises || [])
     .filter(e => e.active !== false)
     .filter(e => !q || exerciseMatches(q, e.name, e.uci_code));
-  const myCodes = new Set((exercises || []).map(e => (e.uci_code || '').toLowerCase()).filter(Boolean));
+  // Eine archivierte ist aus dem Reglement zu haben und kommt dann zurück (holeUebung). Bis
+  // 24.12.2026 stand sie in keiner der Listen.
+  const myCodes = new Set((exercises || []).filter(e => e.active !== false).map(e => (e.uci_code || '').toLowerCase()).filter(Boolean));
   // Übungen aus den Programmen des Sportlers, die noch keine eigene Übung
   // sind. Ruben am 18.12.2026: „Warum war die Steuerung nicht in meinen
   // Übungen, obwohl ich die ja im Programm habe?" — nachgezählt waren es

@@ -1,5 +1,5 @@
 // node docs/uebungen-test.mjs — Übung ändern: nur Geändertes hinaus, die dritte Kategorie behält ihren Namen.
-import { chatUebung, kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa, trainierteUebungen } from '../src/lib/uebungen.js';
+import { archivierteZu, chatUebung, kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa, trainierteUebungen } from '../src/lib/uebungen.js';
 import { unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify;
@@ -63,6 +63,20 @@ const j = JSON.stringify;
   t('mit Nummer oder Grundübung: kein Hinweis', da('Mautesprung', [], { ex: { uci_code: '1186a' } }) === null && da('Mautesprung', [], { ex: { base_code: 'mautesprung' } }) === null);
   t('umbenannt: nur ein neuer Name, nie die Übung selbst', da('Maute Sprung', [], { war: 'Mautesprung' }) === null && da('Mautesprung', [ub('neu', 'Mautesprung')], { war: 'Sprung', reglement: [] }) === null && da('Mautesprung', [], { war: 'Sprung' }) === '1186a');
   t('leer oder nur Zeichen: kein Hinweis', da(' - ') === null);
+}
+
+// ── Reglement-Nummer gewählt, die er schon hat, aber archiviert (A): die alte kommt zurück.
+{
+  const wer = { id: 'mia', konto: null, ich: 'trainer' };
+  const ub = (id, mehr = {}) => ({ id, name: 'Übung ' + id, uci_code: '1124c', owner_id: 'trainer', athlete_id: 'mia', active: false, ...mehr });
+  const alt = (liste, gemeint = { uci_code: '1124C ' }, w = wer) => archivierteZu(liste, gemeint, w)?.id || null;
+  t('archiviert: die alte', alt([ub('alt')]) === 'alt');
+  t('es gibt schon eine aktive: die archivierte bleibt', alt([ub('alt'), ub('neu', { active: true })]) === null);
+  t('gelöscht, anderer Sportler, anderes Konto: keine', alt([ub('weg', { deleted_at: '2026-12-01' }), ub('paul', { athlete_id: 'paul' }), ub('fremd', { athlete_id: null, owner_id: 'jemand' })]) === null);
+  t('seine vor der des Kontos; nur die des Kontos: die', alt([ub('alle', { athlete_id: null }), ub('alt')]) === 'alt' && alt([ub('alle', { athlete_id: null })]) === 'alle');
+  t('die des Kontos nicht, wenn dort schon eine aktive steht', alt([ub('alle', { athlete_id: null }), ub('neu', { athlete_id: null, active: true })]) === null);
+  t('seine archivierte trotz einer aktiven des Kontos', alt([ub('alt'), ub('alle', { athlete_id: null, active: true })]) === 'alt');
+  t('Grundübung ebenso, ein gleicher Name allein nie', alt([ub('g', { uci_code: null, base_code: 'steiger' })], { base_code: 'steiger' }) === 'g' && alt([ub('n', { uci_code: null, name: 'Kehre' })], { name: 'Kehre' }) === null);
 }
 
 // ── Dritte Kategorie

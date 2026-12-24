@@ -44,6 +44,16 @@ export function seineUebung(exercises, gemeint, wer, archiviert = false) {
   return wahl.find(e => e.id === gemeint.id) || wahl[0] || null;
 }
 
+/** Seine archivierte mit derselben Nummer, ohne Nummer mit derselben Grundübung: Wer sie noch
+ *  einmal wählt, bekommt sie wieder, statt eine zweite daneben. Bis 24.12.2026 blieben die alten
+ *  Trainings sonst bei der archivierten. Steht dort schon eine aktive, bleibt sie archiviert. */
+export function archivierteZu(exercises, gemeint, wer) {
+  const feld = ['uci_code', 'base_code'].find(f => klein(gemeint[f]));
+  const alt = feld && seineUebung(exercises, gemeint, wer, true);
+  return alt && !exercises.some(e => aktiv(e) && klein(e[feld]) === klein(gemeint[feld])
+    && (e.athlete_id || null) === (alt.athlete_id || null) && gehoertZu(e, wer)) ? alt : null;
+}
+
 /** Seine aktive Übung mit dieser Nummer. */
 export const mitNummer = (exercises, code, wer) => (klein(code) ? seineUebung(exercises, { uci_code: code }, wer) : null);
 
