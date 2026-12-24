@@ -259,7 +259,7 @@ function Start() {
             </div>
             <div className="lp-paar">
               <Bogen />
-              <Handy bild="wettkampf" alt="Derselbe Wettkampf in ArtCyc: Endergebnis 123,70 von 128,90 aufgestellten Punkten, dazu beide Kampfgerichte und die Abzüge je Übung" />
+              <Handy bild="wettkampf" alt="Derselbe Wettkampf in ArtCyc: die Übungen der Reihe nach, jeweils mit Punkten, Zeichen und Abzug von beiden Kampfgerichten" />
             </div>
           </div>
         </section>
@@ -497,7 +497,7 @@ function Fuss({ mitBildern }) {
           <a href="/datenschutz">Datenschutz</a>
           <a href="/konto-loeschen">Konto löschen</a>
         </nav>
-        <p>© {new Date().getFullYear()} ArtCyc{mitBildern && '. Die Bilder zeigen ArtCyc im Browser auf dem iPhone mit Beispieldaten und sind teils gekürzt.'}</p>
+        <p>© {new Date().getFullYear()} ArtCyc{mitBildern && '. Die Bilder zeigen die iPhone-App mit Beispieldaten.'}</p>
       </div>
     </footer>
   );
