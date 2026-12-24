@@ -1,5 +1,5 @@
 // node docs/feedbackeintrag-test.mjs — Feedback ändern sendet nur, was angefasst wurde. Ohne Browser.
-import { GESPEICHERT, entwurfAus, formularAus, geaendertesFeedback, istNeu, mitEntwurf, mitWartendem, neuesFeedback, uebungFuer } from '../src/lib/feedbackeintrag.js';
+import { GESPEICHERT, entwurfAus, formularAus, geaendertesFeedback, istNeu, mitEntwurf, mitWartendem, neuesFeedback, uebungFuer, videoUndNoten } from '../src/lib/feedbackeintrag.js';
 import { abarbeiten, einreihen } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w, mehr) => { n++; if (w) ok++; else console.log('FALSCH', name, mehr === undefined ? '' : JSON.stringify(mehr)); };
 const gleich = (name, a, b) => t(name, JSON.stringify(a) === JSON.stringify(b), a);
@@ -75,6 +75,13 @@ t('die Übung geht vor dem Feedback', q[0].entity === 'exercise', q);
 const gesandt = []; await abarbeiten({ lies: () => q, schreib: (l) => { q = l; }, sende: async (p) => { gesandt.push(...p); return null; } });
 gleich('die Änderung geht nur mit ihrem Feld hinaus', gesandt.find(o => o.action === 'update').row, { id: '1', given_on: '2026-12-01' });
 t('danach ist nichts mehr offen', q.length === 0 && gesandt.length === 3);
+
+// Zugeklappte Zeile „Weitere Angaben“
+const zeile = (dartfish, noten = {}) => videoUndNoten({ dartfish, noten }, [{ key: 'r_technik', label: 'Technik' }, { key: 'r_programm', label: 'Programm' }], (k) => k);
+gleich('leer: nur die Wörter', zeile(' ', { r_technik: 0 }), ['feedback.video', 'fb.assessment']);
+gleich('ausgefüllt: der Link und die Noten', zeile('https://www.dartfish.tv/v/12', { r_technik: 3, r_programm: 1 }), ['dartfish.tv/v/12', 'Technik 3/4 · Programm 1/4']);
+gleich('nur eins davon: das andere bleibt das Wort', [zeile('vimeo.com/7')[1], zeile('', { r_programm: 4 })[0]], ['fb.assessment', 'feedback.video']);
+t('langer Link gekürzt', zeile('https://example.org/' + 'x'.repeat(80))[0].length === 30);
 
 // Neu (E6)
 const am = (created_at, created_by, given_by_user = created_by) => istNeu({ created_at, created_by, given_by_user }, '2026-12-20T10:00:00Z', ICH);

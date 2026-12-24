@@ -36,7 +36,7 @@ import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureTo
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
 import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
-import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem } from './lib/feedbackeintrag.js';
+import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem, videoUndNoten } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
@@ -14643,8 +14643,9 @@ function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercis
     datum === heuteIso() ? t('date.today') : formatDateShort(datum),
     [...gruppen, group].find(g => g && g.id === gruppe)?.name,
     geber === 'other' && (geberName.trim() || t('fb.fromOther')),
-    t('feedback.video'), t('fb.assessment'),
+    ...videoUndNoten(formular, FB_RATINGS, t),
   ].filter(Boolean).join(' · ');
+  const ausgefuellt = !!dartfish.trim() || Object.values(formular.noten).some(n => n > 0);
 
   const save = async () => {
     if (!canSave) return;
@@ -14748,7 +14749,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercis
                 className="w-full px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
                 <span className="flex-1 min-w-0">
                   <span className="block text-[15px]">{t('fb.more')}</span>
-                  {!mehrOffen && <span className="block truncate text-[12px] text-[#8E8E93] mt-0.5">{angaben}</span>}
+                  {!mehrOffen && <span className={'block text-[12px] text-[#8E8E93] mt-0.5 ' + (ausgefuellt ? 'break-words' : 'truncate')}>{angaben}</span>}
                 </span>
                 <ChevronRight size={16} className={'text-[#C7C7CC] shrink-0 transition ' + (mehrOffen ? 'rotate-90' : '')} />
               </button>

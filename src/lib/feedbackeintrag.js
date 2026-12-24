@@ -68,6 +68,18 @@ export function geaendertesFeedback(entry, war, ist, { uebung, ich }) {
   return neu;
 }
 
+/**
+ * Für die zugeklappte Zeile „Weitere Angaben“: Video und Einschätzung, ausgefüllt mit ihrem Wert
+ * (Link ohne https://, Noten wie am fertigen Feedback), sonst nur als Wort. Vor dem 24.12.2026
+ * sah ein ausgefülltes Formular zugeklappt aus wie ein leeres.
+ * @param noten FB_RATINGS
+ */
+export function videoUndNoten(f, noten, t) {
+  const link = text(f.dartfish).replace(/^https?:\/\/(www\.)?/i, '');
+  return [link.length > 30 ? link.slice(0, 29) + '…' : link || t('feedback.video'),
+    noten.filter(r => f.noten[r.key] > 0).map(r => `${t(r.label)} ${f.noten[r.key]}/4`).join(' · ') || t('fb.assessment')];
+}
+
 // ── Ohne Netz (E3): das Feedback steht in der Warteschlange, bis der Server es hat.
 
 /** Was vom Formular in den Entwurf gehört, oder null. Beim Ändern nur, was abweicht: Der Rest
