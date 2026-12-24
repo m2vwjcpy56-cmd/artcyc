@@ -5499,7 +5499,7 @@ function useAnsichtAdresse() {
 
   useEffect(() => {
     const zurueck = () => {
-      if (overlayVerwaist.has(obersteMarke())) { window.history.back(); return; }
+      if (toterEintrag(obersteMarke())) { window.history.back(); return; }
       ausHistorie.current = true; setOrtRoh(ortAusAdresse());
     };
     window.addEventListener('popstate', zurueck);
@@ -5537,12 +5537,19 @@ let offeneOverlays = 0;
  * `imAbbau`: der Eintrag liegt noch obenauf und wird gleich weggeräumt. Geht im
  * selben Moment das nächste Blatt auf (Mitglied antippen → Rolle wählen), nimmt
  * es sich diesen Platz, statt einen zweiten daneben zu legen.
- * `verwaist`: der Eintrag liegt unter anderen und lässt sich nicht einzeln
- * entfernen. Kommt man beim Zurückgehen darauf, wird er übersprungen — sonst
- * täte ein Druck auf Zurück scheinbar nichts.
  */
 const overlayImAbbau = new Set();
-const overlayVerwaist = new Set();
+/**
+ * Die Einträge der offenen Blätter, das unterste zuerst. Zurück schließt nur, was
+ * über dem erreichten Eintrag liegt: Bei drei Ebenen (Sportler, Übung, Formular)
+ * risse das Formular sonst die Sportlerseite mit.
+ *
+ * Steht hier zu einem Eintrag kein Blatt, ist er tot: Er liegt unter anderen und ließ
+ * sich nicht entfernen, oder man kommt mit Vorwärts darauf. Er wird übersprungen,
+ * sonst täte ein Druck auf Zurück scheinbar nichts.
+ */
+const overlayOffen = [];
+const toterEintrag = (marke) => !!marke && !overlayOffen.includes(marke);
 const obersteMarke = () => window.history.state?.artcycOverlay || null;
 
 /** Seite hinter einem Overlay festhalten — und wieder freigeben. */
@@ -5630,12 +5637,12 @@ function useZurueckSchliesst(offen, schliessen, ganzeSeite = false) {
         else window.history.pushState(eintrag, '', window.location.href);
       } catch { eigenerEintrag = false; }
     }
+    overlayOffen.push(marke);
     const zurueck = () => {
-      // Liegt UNSER Eintrag jetzt obenauf, wurde nur ein Blatt über uns
-      // geschlossen. Dann bleiben wir stehen — sonst risse das obere das
-      // untere mit.
+      // Liegt unser Eintrag jetzt obenauf oder der eines Blatts über uns, wurde
+      // nur weiter oben geschlossen. Dann bleiben wir stehen.
       const oben = obersteMarke();
-      if (oben === marke || overlayVerwaist.has(oben)) return;
+      if (toterEintrag(oben) || overlayOffen.indexOf(oben) >= overlayOffen.indexOf(marke)) return;
       eigenerEintrag = false;
       if (zuRef.current() !== false) return;
       // Bleibt offen: Der Eintrag ist verbraucht, das nächste Zurück braucht wieder einen.
@@ -5647,6 +5654,7 @@ function useZurueckSchliesst(offen, schliessen, ganzeSeite = false) {
     window.addEventListener('popstate', zurueck);
     return () => {
       window.removeEventListener('popstate', zurueck);
+      overlayOffen.splice(overlayOffen.indexOf(marke), 1);
       if (!eigenerEintrag) return;
       // ⚠️ NICHT sofort abräumen, sondern einen Takt später.
       //
@@ -5665,7 +5673,6 @@ function useZurueckSchliesst(offen, schliessen, ganzeSeite = false) {
         overlayImAbbau.delete(alteMarke);
         try {
           if (obersteMarke() === alteMarke) window.history.back();
-          else overlayVerwaist.add(alteMarke);
         } catch { /* egal */ }
       }, 0);
       abbau.current = { marke: alteMarke, timer };
@@ -14946,8 +14953,6 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     if (setOffeneId) setOffeneId(wert ? wert.replace(/^(nr|nm):/, '$1-') : null);
     else setLokalOffen(wert ?? null);
   }, [setOffeneId, uebungOffen]);
-  // Mit eigener Adresse steht die Übung schon im Verlauf, in der Gruppe nicht.
-  useZurueckSchliesst(!setOffeneId && !!lokalOffen, () => setLokalOffen(null), true);
 
   const athletRef = useRef(athleteId);
   athletRef.current = athleteId;
@@ -15117,6 +15122,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // sofort richtig da, ohne dass irgendwo ein zweiter Stand nachgezogen
   // werden muss.
   const offeneUebung = uebungOffen ? bloecke.find(b => b.key === uebungOffen) : null;
+  // Mit eigener Adresse steht die Übung schon im Verlauf, in der Gruppe nicht.
+  useZurueckSchliesst(!setOffeneId && !!offeneUebung, () => setLokalOffen(null), true);
 
   // Die Grundübung der offenen Übung, und ihr Feedback. `nummer` trägt in der
   // Anzeige ein Präfix („Nr. 1175b") — zum Nachschlagen taugt nur der Code.
