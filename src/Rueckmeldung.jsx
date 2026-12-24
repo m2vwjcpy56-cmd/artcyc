@@ -48,7 +48,8 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
   const { t } = useI18n();
 
   const [laden, setLaden] = useState(true);
-  const [fehler, setFehler] = useState('');
+  const [fehler, setFehler] = useState('');         // Textschlüssel
+  const [versuch, setVersuch] = useState(0);
   const [info, setInfo] = useState(null);           // { art, titel, athleten }
   const [sportler, setSportler] = useState('');
   const [sportlerOffen, setSportlerOffen] = useState(false);
@@ -80,6 +81,7 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
   // --- Link öffnen -------------------------------------------------------
   useEffect(() => {
     let weg = false;
+    setLaden(true); setFehler('');
     (async () => {
       const r = await feedbackLinkOpen(code);
       if (weg) return;
@@ -90,7 +92,7 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
       setLaden(false);
     })();
     return () => { weg = true; };
-  }, [code]);
+  }, [code, versuch]);
 
   // --- Übungsvorschläge je Sportler --------------------------------------
   useEffect(() => {
@@ -174,9 +176,15 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
       <Rahmen>
         <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200
                         dark:border-amber-900/40 text-amber-900 dark:text-amber-300 p-4 text-[14px]">
-          <div className="font-semibold mb-1">{t('fblink.invalidTitle')}</div>
-          <div className="opacity-90">{t('fblink.invalidHint')}</div>
+          <div className="font-semibold">{t(fehler)}</div>
+          {fehler === 'fblink.invalidTitle' && <div className="opacity-90 mt-1">{t('fblink.invalidHint')}</div>}
         </div>
+        {fehler !== 'fblink.invalidTitle' && (
+          <button onClick={() => setVersuch(v => v + 1)}
+            className="mt-5 w-full py-3 rounded-2xl bg-[#FF9500] text-white font-semibold text-[15px] active:opacity-80">
+            {t('feedback.retry')}
+          </button>
+        )}
         {onClose && (
           <button onClick={onClose}
             className="mt-5 w-full py-3 rounded-2xl bg-[#E5E5EA] dark:bg-white/10 font-semibold text-[15px] active:opacity-70">
@@ -309,7 +317,7 @@ export default function RueckmeldungAbgeben({ code, onClose = null }) {
         {sendFehler && (
           <div className="rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200
                           dark:border-red-900/40 text-red-700 dark:text-red-300 p-3 text-[13px]">
-            {sendFehler}
+            {t(sendFehler)}
           </div>
         )}
 

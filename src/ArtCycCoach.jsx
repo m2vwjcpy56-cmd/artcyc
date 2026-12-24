@@ -35,6 +35,7 @@ import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
+import { beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, nachnameFehler } from './lib/meldungen.js';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
@@ -5333,6 +5334,7 @@ export default function App() {
       clearAthleteLinkCode();
       if (weg) return;
       setSportlerLink(null);
+      setView('dashboard');   // der Link selbst zeigt auf die Gruppenseite
       setSportlerLinkInfo(error
         ? { ok: false, text: error.message }
         : { ok: true, text: data?.athlete_name || '' });
@@ -6805,7 +6807,7 @@ export default function App() {
     };
     return <EinladungAnnehmen
       token={inviteToken} gruppenCode={inviteToken ? null : gruppenLink} session={session}
-      onFertig={() => { aufraeumen(); setView('gruppen'); }}
+      onFertig={() => { aufraeumen(); setView('gruppen'); refreshAthletes(); }}
       onAbbruch={aufraeumen} />;
   }
 
@@ -7532,7 +7534,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
         ({ data, error } = await groupInviteInfo(token));
       }
       if (abgebrochen) return;
-      if (error) { setFehler(error.message); setInfo({ status: 'unbekannt' }); return; }
+      if (error) { setInfo({ status: 'unbekannt' }); return; }
       setInfo(data);
 
       const eigene = await fetchMyAthleteProfiles();
@@ -7543,7 +7545,8 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
       // Nur vorbelegen, wenn es nichts zu entscheiden gibt. Bei mehreren
       // Profilen (eigener Eintrag, Zweier-Paar …) soll die Wahl bewusst fallen
       // — sonst tritt man mit dem erstbesten bei und merkt es nicht.
-      setGewaehlt(eigene.length === 1 ? eigene[0].id : (eigene.length ? '' : '__neu'));
+      // Eine Leitung kommt ohne Profil, solange sie keins wählt.
+      setGewaehlt(data.role === 'leiter' ? '__ohne' : eigene.length === 1 ? eigene[0].id : (eigene.length ? '' : '__neu'));
 
       // Namensvorschlag aus dem Konto — wer neu dazukommt, soll nicht tippen,
       // was die App schon weiß.
@@ -7565,23 +7568,25 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
     if (info && erledigt.includes(info.status)) { clearInviteToken(); clearGroupLinkCode(); }
   }, [info]);
 
+  // Trainer und Leitung kommen ohne eigenes Sportlerprofil in die Gruppe, nur wer als Sportler
+  // kommt, braucht eins. Eine Leitung darf eins dazu wählen.
+  const brauchtProfil = !['trainer', 'leiter'].includes(info?.role);
+  // Ein neues nur für den, der keins hat. Ein zweites „ich“ stünde sonst in jeder Liste.
+  const ohneEigenes = !!profile && !profile.some(p => p.auth_user_id === session?.user?.id);
+
   const annehmen = async () => {
     setBusy(true); setFehler('');
-    let athleteId = null;
-    if (info?.role !== 'trainer') {
-      if (gewaehlt === '__neu') {
-        const { data, error } = await createMyAthleteProfile(vorname, nachname);
-        if (error) { setFehler(error.message); setBusy(false); return; }
-        athleteId = data.id;
-      } else {
-        athleteId = gewaehlt;
-      }
+    let athleteId = profile?.some(p => p.id === gewaehlt) ? gewaehlt : null;
+    if (brauchtProfil && gewaehlt === '__neu') {
+      const { data, error } = await createMyAthleteProfile(vorname, nachname);
+      if (error) { setFehler(gruppenFehler(error)); setBusy(false); return; }
+      athleteId = data.id;
     }
     const { error } = gruppenCode
       ? await joinGroupByCode(gruppenCode, athleteId)
       : await acceptGroupInvite(token, athleteId);
     setBusy(false);
-    if (error) { setFehler(error.message); return; }
+    if (error) { setFehler(einladungFehler(error)); return; }
     setFertig(true);
   };
 
@@ -7603,6 +7608,23 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
         <button onClick={onFertig}
           className="w-full py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px]">
           {t('invite.toGroup')}
+        </button>
+      </EinladungRahmen>
+    );
+  }
+
+  // Ließ sich gerade nicht nachsehen. Das ist nicht dasselbe wie „kennen wir nicht“: der Link gilt weiter.
+  if (info.status === 'ohne_netz') {
+    return (
+      <EinladungRahmen>
+        <h1 className="text-[20px] font-bold leading-tight">{t('fb.offline')}</h1>
+        <button onClick={() => { setInfo(null); setVersuch(v => v + 1); }}
+          className="w-full py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px]">
+          {t('feedback.retry')}
+        </button>
+        <button onClick={onAbbruch}
+          className="w-full py-3 rounded-xl bg-[#78788014] font-medium text-[15px]">
+          {t('invite.toApp')}
         </button>
       </EinladungRahmen>
     );
@@ -7635,7 +7657,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
     );
   }
 
-  const alsWas = t(info.role === 'trainer' ? 'invite.asCoach' : 'invite.asAthlete');
+  const alsWas = t(info.role === 'trainer' ? 'invite.asCoach' : info.role === 'leiter' ? 'invite.asLeader' : 'invite.asAthlete');
   const andereAdresse = session?.user?.email && info.email
     && session.user.email.toLowerCase() !== info.email.toLowerCase();
 
@@ -7672,6 +7694,8 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
 
       {info.role === 'trainer' ? (
         <p className="text-[13px] text-[#8E8E93] leading-snug">{t('invite.coachNoProfile')}</p>
+      ) : info.role === 'leiter' && !profile?.length ? (
+        <p className="text-[13px] text-[#8E8E93] leading-snug">{t('invite.leaderNoProfile')}</p>
       ) : (
         <div className="space-y-2">
           <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">
@@ -7684,13 +7708,14 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
             <>
               <select value={gewaehlt} onChange={e => setGewaehlt(e.target.value)}
                 className="w-full bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none">
-                {profile.length > 1 && <option value="">{t('invite.pickOne')}</option>}
+                {!brauchtProfil ? <option value="__ohne">{t('invite.withoutProfile')}</option>
+                  : profile.length > 1 && <option value="">{t('invite.pickOne')}</option>}
                 {profile.map(p => (
                   <option key={p.id} value={p.id}>
                     {[p.name, p.last_name].filter(Boolean).join(' ')}
                   </option>
                 ))}
-                <option value="__neu">{t('invite.newProfile')}</option>
+                {brauchtProfil && ohneEigenes && <option value="__neu">{t('invite.newProfile')}</option>}
               </select>
               {gewaehlt === '__neu' && (
                 <div className="flex gap-2">
@@ -7702,13 +7727,13 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
                     className="flex-1 min-w-0 bg-[#78788014] rounded-xl px-3 py-2.5 text-[15px] outline-none" />
                 </div>
               )}
-              <p className="text-[12px] text-[#8E8E93] leading-snug">{t('invite.chooseProfileHint')}</p>
+              <p className="text-[12px] text-[#8E8E93] leading-snug">{t(brauchtProfil ? 'invite.chooseProfileHint' : 'invite.leaderNoProfile')}</p>
             </>
           )}
         </div>
       )}
 
-      {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {fehler}</p>}
+      {fehler && <p className="text-[13px] text-[#FF3B30]">✗ {t(fehler)}</p>}
 
       <div className="flex gap-2">
         <button onClick={onAbbruch} disabled={busy}
@@ -7717,8 +7742,7 @@ function EinladungAnnehmen({ token, gruppenCode, session, onFertig, onAbbruch })
         </button>
         <button onClick={annehmen}
           disabled={busy
-            || (info.role !== 'trainer' && !gewaehlt)
-            || (info.role !== 'trainer' && gewaehlt === '__neu' && !vorname.trim())}
+            || (brauchtProfil && (!gewaehlt || (gewaehlt === '__neu' && !vorname.trim())))}
           className="flex-1 py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
           {busy ? '…' : t('invite.accept')}
         </button>
@@ -16370,7 +16394,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     // nur REIN Anzeige!"
     <GruppenView myUserId={myUserId} myAthleteId={myAthleteId} exercises={exercises}
       startGroupId={wahl === 'verwalten' ? null : wahl} kopf={streifen} onBack={onBack}
-      onGeladen={setGruppen} nurAnzeige={wahl !== 'verwalten'} nachladen={nachladen}
+      onGeladen={setGruppen} nurAnzeige={wahl !== 'verwalten'} nachladen={nachladen} onAngelegt={onAngelegt}
       darfAendern={f => istAdmin || f.created_by === myUserId || (meineSportler || []).some(a => a.id === f.athlete_id)} />
   );
 }
@@ -16481,7 +16505,7 @@ function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@
 /// tritt. Ohne die beiden verhält sich die Ansicht wie vorher — der eigene
 /// Einstieg über die Gruppenliste bleibt also erhalten.
 function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
-                       startGroupId = null, kopf = null, onGeladen = null, nurAnzeige = false, nachladen = null,
+                       startGroupId = null, kopf = null, onGeladen = null, nurAnzeige = false, nachladen = null, onAngelegt = null,
                        darfAendern = () => false }) {
   const { t } = useI18n();
   // Erst wenn Gruppen und Mitglieder einmal da waren, darf hier „keine Gruppe“ stehen.
@@ -16590,10 +16614,10 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     const vorhanden = fbLinks.find(l => !l.revoked_at);
     if (vorhanden) return feedbackLinkUrl(vorhanden.code);
     const r = await createFeedbackLink({ groupId: g.id });
-    if (r.error) { setFehler(r.error.message); return null; }
+    if (!r.code) { setFehler(t(gruppenFehler(r.error || { code: 'leer' }))); return null; }
     setFbLinks(await fetchFeedbackLinks({ groupId: g.id }));
-    return r.code ? feedbackLinkUrl(r.code) : null;
-  }, [gruppen, offen, fbLinks]);
+    return feedbackLinkUrl(r.code);
+  }, [gruppen, offen, fbLinks, t]);
   const [qrOffen, setQrOffen] = useState(null);     // { url, titel }
   useZurueckSchliesst(!!qrOffen, () => setQrOffen(null));
   const [aushang, setAushang] = useState(null);     // { url, titel } — A4 zum Aufhängen
@@ -16633,6 +16657,14 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   useEffect(() => { ladeNamen(offen); }, [offen, ladeNamen]);
   // Nach jeder Änderung beides: sonst steht ein nachgetragener Nachname nicht da.
   const load = () => Promise.all([ladeGruppen(), ladeNamen(offen)]);
+  // Eine Änderung an der Gruppe. Was nicht ging, steht da; angezeigt wird, was am Server gilt.
+  const tue = async (vorgang) => {
+    setFehler('');
+    const { error } = await vorgang;
+    if (error) setFehler(t(gruppenFehler(error)));
+    if (!keineVerbindung(error)) await load();
+    return !error;
+  };
 
   const ladeProfile = useCallback(async () => {
     const p = await fetchMyAthleteProfiles();
@@ -16744,17 +16776,17 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     setBusy(true); setFehler('');
     const res = await createGroup({ name });
     setBusy(false);
-    if (res.error) { setFehler(res.error.message); return; }
+    if (res.error) { setFehler(t(gruppenFehler(res.error))); return; }
     setNeuOffen(false); setName(''); await load();
   };
   const beitreten = async () => {
     setBusy(true); setFehler('');
-    // Das Profil geht ausdrücklich mit. Vorher hat die Datenbank geraten — und
-    // wer keins hatte, wurde stilles Mitglied ohne Profil.
+    // Das Profil geht ausdrücklich mit. Wer keins hat, bekommt vorher eins.
     const res = await joinGroupByCode(code, profilWahl || null);
     setBusy(false);
-    if (res.error) { setFehler(t('group.joinFailed')); return; }
+    if (res.error) { setFehler(t(beitrittFehler(res.error))); return; }
     setBeitrittOffen(false); setCode(''); await load();
+    if (!meineProfile?.length) { ladeProfile(); onAngelegt?.(); }   // das Profil ist gerade entstanden
   };
 
   const ladeEinladungen = useCallback(async (gid) => {
@@ -16779,24 +16811,12 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const einladen = async () => {
     if (!adressen.length || adressenFalsch.length) return;
     setBusy(true); setFehler(''); setEinladeInfo('');
-    const { data, error } = await sendGroupInvites(offen, adressen, einladeRolle);
+    const r = await sendGroupInvites(offen, adressen, einladeRolle);
     setBusy(false);
-    if (error) { setFehler(error.message); return; }
-    const n = data?.sent ?? 0;
-    const gescheitert = data?.failed || [];
-    // Adressen, deren Domain es gar nicht gibt, werden NAMENTLICH genannt.
-    // Ruben hat sich am 15.12.2026 zweimal an „info@artcyc.de" eingeladen und
-    // gesucht, wo die Mail bleibt — die Domain existiert nicht. Eine Zahl
-    // hätte ihm nichts gesagt, der Tippfehler springt so ins Auge.
-    const unbekannt = gescheitert.filter(f => f.reason === 'unbekannte-domain').map(f => f.email);
-    const sonstige = gescheitert.length - unbekannt.length;
-    const teile = [];
-    if (n > 0) teile.push(t(n === 1 ? 'group.inviteSentOne' : 'group.inviteSent').replace('{n}', n));
-    if (unbekannt.length) teile.push(t('group.inviteBadDomain').replace('{list}', unbekannt.join(', ')));
-    if (sonstige) teile.push(t(sonstige === 1 ? 'group.inviteFailedOne' : 'group.inviteFailed').replace('{n}', sonstige));
+    const m = einladungsMeldung(r, t);
     // Scheitert ALLES, gehört das in die Fehlerzeile und nicht in die grüne.
-    if (n === 0 && teile.length) { setFehler(teile.join(' · ')); setEinladeInfo(''); }
-    else setEinladeInfo(teile.join(' · '));
+    setFehler(m.gut ? '' : m.text); setEinladeInfo(m.gut ? m.text : '');
+    if (r.error) return;   // gar nichts angekommen: die Adressen bleiben stehen
     setAdressen([]);
     await ladeEinladungen(offen);
   };
@@ -16897,6 +16917,14 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     });
     return (
       <div className="space-y-5">
+        {/* Was nicht ging. Fest am oberen Rand: Die Aktion kann weit unten in der Liste gewesen sein. */}
+        {fehler && !(nachnameFuer || verschiebe || verschiebeZiel || wegOffen) && (
+          <div role="alert" className="fixed top-0 inset-x-0 z-50 px-3 py-2 flex items-center gap-2 text-white text-[13px] font-semibold bg-[#FF3B30]"
+            style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.5rem)' }}>
+            <span className="flex-1 leading-snug">{fehler}</span>
+            <button onClick={() => setFehler('')} aria-label={t('common.close')} className="p-1 shrink-0 active:opacity-60"><X size={15} /></button>
+          </div>
+        )}
         {kopf}
         <header className="pt-2 px-1">
           {/* Im Feedback-Punkt ist der Streifen die Navigation — ein zweiter
@@ -16909,10 +16937,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h1 className="text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
-              {/* Hier stand bis 10.12.2026 die Gruppen-Art („Lehrgang"). Die
-                  Zahl der Mitglieder sagt mehr über die Gruppe als ihre Sorte. */}
               <p className="text-[#8E8E93] text-[15px] mt-1">
-                {t(ms.length === 1 ? 'group.countOne' : 'group.count').replace('{n}', ms.length)}
+                {[t('group.count', { n: ms.length }), ...(leitet(detail) && rueckDa && rueck.length ? [
+                  t('group.fbCount', { n: rueck.length }),
+                  t('group.lastFeedback').replace('%@', tagText(juengsterTag(rueck, fbTag))),
+                ] : [])].join(' · ')}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0 mt-1">
@@ -16929,7 +16958,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
               )}
               {/* Alles, was man mit der Gruppe TUN kann, an einer Stelle — und
                   oben, nicht nach zwei Bildschirmen Scrollen. */}
-              {(leitet(detail) || verwaltet(detail)) && (
+              {verwaltet(detail) && (
                 <button onClick={() => setAktionenOffen(true)}
                   aria-label={t('group.actions')}
                   className="w-10 h-10 rounded-full card-surface flex items-center justify-center active:opacity-60">
@@ -16942,58 +16971,26 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
 
         {hinweis}
 
-        {leitet(detail) && (() => {
-          // Reihenfolge nach dem, was ein Lehrgangsleiter zuerst braucht:
-          // erst der Weg in den ganzen Verlauf, dann die Zahlen, dann
-          // die Namen. Bis 11.12.2026 stand hier ein fünf Einträge langer
-          // Rückmeldungs-Strom VOR der Mitgliederliste — die Namen, also das
-          // eigentliche Arbeitsmittel, lagen weit unterhalb des Bildrands.
-          const mitProfil = ms.filter(m => m.athlete_id);
-          const ohne = mitProfil.filter(m => !fuehrt(m) && standVon(m).anzahl === 0).length;
-          const uebungen = new Set(
-            rueck.map(f => f.exercise_id || f.uci_code || f.exercise_name).filter(Boolean)
-          ).size;
-          const kacheln = [
-            [String(ms.length), t('group.members')],
-            [String(mitProfil.length), t('group.statAthletes')],
-            // Mehrzahl, wenn es mehrere sind. „167 Feedback" las sich falsch
-            // (Ruben, 15.12.2026). In manchen Sprachen ist beides gleich —
-            // Englisch kennt kein „feedbacks" —, dafür sind es zwei Schlüssel.
-            [rueckDa ? String(rueck.length) : '…', t(rueck.length === 1 ? 'fb.countLabelOne' : 'fb.countLabel')],
-            [rueckDa ? String(uebungen) : '…', ohneZahl(t, 'n.exercises', uebungen)],
-            [rueckDa ? String(ohne) : '…', t('group.statWithout')],
-            [!rueckDa ? '…' : rueck.length ? formatDateShort(juengsterTag(rueck, fbTag)) : '—', t('group.statLatest')],
-          ];
-          return (
-            <>
-              {rueck.length > 0 && (
-                // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
-                // damit sie nicht erst auffällt, wenn man schon drin ist.
-                <button onClick={() => {
-                    setFeedQ(''); setZeigeFeed(true);
-                    markFeedbackSeen('group:' + detail.id);
-                  }}
-                  className="w-full card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
-                  <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
-                  {t('fb.showAll').replace('{n}', rueck.length)}
-                  {neuInGruppe > 0 && (
-                    <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
-                      +{neuInGruppe}
-                    </span>
-                  )}
-                </button>
-              )}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {kacheln.map(([wert, label]) => (
-                  <div key={label} className="card-surface rounded-2xl px-4 py-4">
-                    <div className="text-[28px] font-bold leading-none">{wert}</div>
-                    <div className="text-[13px] text-[#8E8E93] mt-1.5">{label}</div>
-                  </div>
-                ))}
-              </div>
-            </>
-          );
-        })()}
+        {/* Erst der Weg in den ganzen Verlauf, dann sofort die Namen: Sie sind das Arbeitsmittel
+            des Lehrgangsleiters. Bis 24.12.2026 lagen sechs Kacheln dazwischen, und der erste
+            Name begann unter dem Bildrand. */}
+        {leitet(detail) && rueck.length > 0 && (
+          // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
+          // damit sie nicht erst auffällt, wenn man schon drin ist.
+          <button onClick={() => {
+              setFeedQ(''); setZeigeFeed(true);
+              markFeedbackSeen('group:' + detail.id);
+            }}
+            className="w-full card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
+            <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
+            {t('fb.showAll').replace('{n}', rueck.length)}
+            {neuInGruppe > 0 && (
+              <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
+                +{neuInGruppe}
+              </span>
+            )}
+          </button>
+        )}
 
         {leitet(detail) ? (
           <IOSList header={t('group.members')} footer={t('group.membersFooter')}>
@@ -17006,7 +17003,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                   <div className="text-[15px]">{mitgliedName(m)}</div>
                   <div className="text-[12px] text-[#8E8E93]">
                     {fuehrt(m) && (
-                      <span className="text-[#FF9500] font-semibold">{t(groupRoleKey(m.role))}{ohneAlles(m) ? '' : ' · '}</span>
+                      <span className="font-semibold">{t(groupRoleKey(m.role))}{ohneAlles(m) ? '' : ' · '}</span>
                     )}
                     {ohneAlles(m) ? null : !m.athlete_id ? t('group.noAthlete') : (() => {
                       // Steht VOR dem Rückmeldungs-Stand: ein Name, der sich
@@ -17100,7 +17097,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                   <span className="flex-1 min-w-0">
                     <span className="text-[15px] block truncate">{e.email}</span>
                     <span className="text-[12px] text-[#8E8E93]">
-                      {t(e.role === 'trainer' ? 'group.roleTrainer' : 'group.roleSportler')}
+                      {t(groupRoleKey(e.role))}
                       {' · '}
                       {abgelaufen
                         ? t('group.inviteExpired')
@@ -17108,15 +17105,15 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                     </span>
                   </span>
                   <button onClick={async () => {
-                    await sendGroupInvites(detail.id, [e.email], e.role);
-                    setEinladeInfo(t('group.inviteSentOne').replace('{n}', 1));
+                    const m = einladungsMeldung(await sendGroupInvites(detail.id, [e.email], e.role), t);
+                    setFehler(m.gut ? '' : m.text); setEinladeInfo(m.gut ? m.text : '');
                     await ladeEinladungen(detail.id);
                   }} className="text-[13px] text-[#007AFF] px-2 py-1 active:opacity-60 shrink-0">
                     {t('group.inviteResend')}
                   </button>
                   <button onClick={async () => {
                     if (!confirm(t('group.inviteRevokeConfirm').replace('{email}', e.email))) return;
-                    await revokeGroupInvite(e.id); await ladeEinladungen(detail.id);
+                    if (await tue(revokeGroupInvite(e.id))) await ladeEinladungen(detail.id);
                   }} className="p-1.5 text-[#FF3B30] active:opacity-60 shrink-0"><X size={15} /></button>
                 </div>
               );
@@ -17137,9 +17134,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           <IOSList footer={t('group.newCodeMessage')}>
             <button onClick={async () => {
               if (!confirm(t('group.newCodeTitle') + '\n' + t('group.newCodeMessage'))) return;
-              const r = await regenerateGroupCode(detail.id);
-              setJoinCode(r.data || null);
-              await load();
+              const neu = regenerateGroupCode(detail.id);
+              if (await tue(neu)) setJoinCode((await neu).data || null);
             }} className="w-full px-4 py-3 text-left text-[15px] text-[#8E8E93] active:opacity-60">
               {t('group.newCode')}
             </button>
@@ -17156,11 +17152,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             Halle, und wer ihn braucht, sucht ihn bei SEINER Gruppe. Ruben am
             15.12.2026, nachdem ich ihn mit weggesperrt hatte: „wo ist diese
             QR-Code-Funktion integriert? Das muss ja der Lehrgangsleiter auch
-            sehen." */}
+            sehen." Nur er: Einem Trainer gibt die Datenbank keinen Link. */}
         {/* Nur noch die LISTE schon erzeugter Links — ansehen, widerrufen.
             Erzeugt wird über den Aktionen-Knopf oben; ohne Link gibt es
             hier nichts zu verwalten. */}
-        {leitet(detail) && fbLinks.some(l => !l.revoked_at) && (
+        {verwaltet(detail) && fbLinks.some(l => !l.revoked_at) && (
           <IOSList header={t('fblink.manage')} footer={t('fblink.manageHint')}>
             {fbLinks.length === 0 && (
               <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('fblink.none')}</div>
@@ -17184,18 +17180,17 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                       className="text-[#007AFF] active:opacity-60">{t('fblink.showQr')}</button>
                     <button onClick={async () => {
                       if (!confirm(t('fblink.revokeConfirm'))) return;
-                      await revokeFeedbackLink(l.id);
-                      setFbLinks(await fetchFeedbackLinks({ groupId: detail.id }));
+                      if (await tue(revokeFeedbackLink(l.id))) setFbLinks(await fetchFeedbackLinks({ groupId: detail.id }));
                     }} className="text-[#FF3B30] active:opacity-60">{t('fblink.revoke')}</button>
                   </div>
                 </div>
               );
             })}
             <button onClick={async () => {
-              const r = await createFeedbackLink({ groupId: detail.id });
-              if (r.error) { setFehler(r.error.message); return; }
-              const frisch = await fetchFeedbackLinks({ groupId: detail.id });
-              setFbLinks(frisch);
+              const neu = createFeedbackLink({ groupId: detail.id });
+              if (!await tue(neu)) return;
+              const r = await neu;
+              setFbLinks(await fetchFeedbackLinks({ groupId: detail.id }));
               // Direkt den QR zeigen: der Knopf wird fast immer gedrückt, weil
               // gleich jemand davorsteht, der scannen soll.
               if (r.code) setQrOffen({ url: feedbackLinkUrl(r.code), titel: detail.name });
@@ -17210,19 +17205,19 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             <button onClick={async () => {
               const n = prompt(t('group.namePlaceholder'), detail.name);
               if (n === null) return;
-              await updateGroup(detail.id, { name: n.trim() || detail.name }); await load();
+              await tue(updateGroup(detail.id, { name: n.trim() || detail.name }));
             }} className="w-full px-4 py-3 text-left text-[15px] active:opacity-60">{t('group.rename')}</button>
           ) : null}
           {!nurAnzeige && verwaltet(detail) ? (
             <button onClick={async () => {
               if (!confirm(t('group.deleteTitle') + '\n' + t('group.deleteMessage'))) return;
-              await deleteGroup(detail.id); setOffen(null); await load();
+              if (await tue(deleteGroup(detail.id))) setOffen(null);
             }} className="w-full px-4 py-3 text-left text-[15px] text-[#FF3B30] active:opacity-60">{t('group.delete')}</button>
           ) : null}
           {!verwaltet(detail) && meine(detail) ? (
             <button onClick={async () => {
               if (!confirm(t('group.leaveTitle') + '\n' + t('group.leaveMessage'))) return;
-              await removeGroupMember(meine(detail).id); setOffen(null); await load();
+              if (await tue(removeGroupMember(meine(detail).id))) setOffen(null);
             }} className="w-full px-4 py-3 text-left text-[15px] text-[#FF3B30] active:opacity-60">{t('group.leave')}</button>
           ) : null}
         </IOSList>
@@ -17320,7 +17315,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                   onClick={async () => {
                     const { error } = await setMemberLastName(
                       nachnameFuer.mitglied.athlete_id, nachnameFuer.eingabe.trim());
-                    if (error) { setFehler(error.message); return; }
+                    if (error) { setFehler(t(nachnameFehler(error))); return; }
                     setNachnameFuer(null);
                     await load();
                   }}
@@ -17354,7 +17349,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           actions={[
             // Der QR-Code steht OBEN: Er ist das Werkzeug, das in der Halle
             // gebraucht wird, während jemand daneben steht und scannen will.
-            ...(leitet(detail) ? [{
+            // Nur für die Leitung: Einem Trainer gibt die Datenbank keinen Link.
+            ...(verwaltet(detail) ? [{
               label: t('fblink.qrAction'),
               sublabel: t('fblink.qrActionHint'),
               icon: QrIcon,
@@ -17394,14 +17390,13 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                   if (n === null) return;
                   const name = n.trim();
                   if (!name || name === detail.name) return;
-                  await updateGroup(detail.id, { name });
-                  await load();
+                  await tue(updateGroup(detail.id, { name }));
                 } },
               { label: t('group.delete'), icon: Trash2, destructive: true,
                 onClick: async () => {
                   setAktionenOffen(false);
                   if (!confirm(t('group.deleteTitle') + '\n' + t('group.deleteMessage'))) return;
-                  await deleteGroup(detail.id); setOffen(null); await load();
+                  if (await tue(deleteGroup(detail.id))) setOffen(null);
                 } },
             ] : []),
           ]} />
@@ -17436,7 +17431,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                 const m = mitgliedMenu;
                 setMitgliedMenu(null);
                 if (!confirm(t('group.removeTitle').replace('{name}', mitgliedName(m)) + '\n' + t('group.removeMessage'))) return;
-                await removeGroupMember(m.id); await load();
+                await tue(removeGroupMember(m.id));
               } },
           ] : []} />
 
@@ -17455,8 +17450,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
               const m = rollenMenu;
               setRollenMenu(null);
               if (m.role === r) return;
-              await setGroupMemberRole(m.id, r);
-              await load();
+              await tue(setGroupMemberRole(m.id, r));
             },
           })) : []} />
 
@@ -17489,7 +17483,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                     setBusy(true); setFehler('');
                     const { error } = await moveGroupMember(verschiebeZiel.mitglied.id, verschiebeZiel.gruppe.id);
                     setBusy(false);
-                    if (error) { setFehler(error.message); return; }
+                    if (error) { setFehler(t(gruppenFehler(error))); return; }
                     setVerschiebeZiel(null);
                     setVerschiebe(null);
                     await load();

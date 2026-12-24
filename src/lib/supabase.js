@@ -4,6 +4,7 @@ import { ZIEL_MERKMALE } from './ziele.js';
 import { aufsetzen, gleicherWert, grundlage, istVersuche, versucheVon } from './warteschlange.js';
 import { alsPaar } from './bogenkopie.js';
 import { meineGruppen } from './gruppen.js';
+import { keineVerbindung, linkFehler } from './meldungen.js';
 import { createDemoClient, demoRequested } from './demoBackend.js';
 
 // Anon-Key ist explizit als public gedacht und durch Row Level Security
@@ -86,9 +87,16 @@ function codeHolen(schluessel) {
   } catch { return null; }
 }
 
-function codeVergessen(schluessel) {
+function codeVergessen(schluessel, param) {
   try { localStorage.removeItem(schluessel); } catch { /* egal */ }
   try { sessionStorage.removeItem(schluessel); } catch { /* egal */ }
+  // Auch aus der Adresse, sonst löst das nächste Neuladen ihn noch einmal ein.
+  try {
+    const u = new URL(window.location.href);
+    if (!param || !u.searchParams.has(param)) return;
+    u.searchParams.delete(param);
+    window.history.replaceState(window.history.state, '', u.pathname + (u.search || '') + u.hash);
+  } catch { /* egal */ }
 }
 
 function codeAusAdresse(param, schluessel) {
@@ -131,9 +139,7 @@ export const GROUP_LINK_CODE = codeAusAdresse('gruppe', 'artcyc:gruppenlink');
 // Link bekommt, hat oft noch kein Konto.
 export const ATHLETE_LINK_CODE = codeAusAdresse('sportler', 'artcyc:sportlerlink');
 
-export function clearAthleteLinkCode() {
-  codeVergessen('artcyc:sportlerlink');
-}
+export const clearAthleteLinkCode = () => codeVergessen('artcyc:sportlerlink', 'sportler');
 
 // Code aus einer Trainer-Einladung (?trainer=…). Gibt VOLLEN Zugriff auf
 // einen Sportler — Trainings, Quoten, Ziele, Wettkämpfe —, nicht nur die
@@ -145,16 +151,7 @@ export function clearAthleteLinkCode() {
 // coach_invites kennt.
 export const COACH_LINK_CODE = codeAusAdresse('trainer', 'artcyc:trainerlink');
 
-export function clearCoachLinkCode() {
-  codeVergessen('artcyc:trainerlink');
-  try {
-    const u = new URL(window.location.href);
-    if (u.searchParams.has('trainer')) {
-      u.searchParams.delete('trainer');
-      window.history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
-    }
-  } catch { /* egal */ }
-}
+export const clearCoachLinkCode = () => codeVergessen('artcyc:trainerlink', 'trainer');
 
 /// Worum geht es — schon VOR der Anmeldung. Gibt nur den Namen des Sportlers
 /// und den des Einladenden heraus, keine Daten.
@@ -185,13 +182,12 @@ export async function sendCoachInvite(athleteId, email, { label = null, dry = fa
   }
 }
 
-/// Der Link, den der Trainer weitergibt. Zeigt auf dieselbe Adresse wie die
-/// App selbst — ein Universal Link, der die iPhone-App öffnet, wenn sie da ist.
-export function athleteLinkUrl(code) {
-  const basis = (typeof window !== 'undefined' && window.location?.origin)
-    ? window.location.origin : 'https://artcyc.app';
-  return `${basis}/web?sportler=${encodeURIComponent(code)}`;
-}
+// Sportler- und Rückmelde-Links zeigen auf /web/gruppen, am iPhone genauso. Die Fassung 1.3.8 aus
+// dem Store reißt /web?sportler= und /web?rueckmeldung= an sich und zeigt dann nichts. So gehen
+// sie im Browser auf. Gelesen werden beide Formen; hier zählt nur, was hinter dem „?“ steht.
+const linkUrl = (param, code) => `${import.meta.env.DEV && typeof window !== 'undefined' ? window.location.origin : 'https://artcyc.app'}/web/gruppen?${param}=${encodeURIComponent(code)}`;
+/// Der Link, den der Trainer weitergibt.
+export const athleteLinkUrl = (code) => linkUrl('sportler', code);
 
 // Code aus einem Rückmelde-Link (?rueckmeldung=…). ANDERS als die beiden
 // oben: der wandert bewusst NICHT in den sessionStorage. Hier liegt keine
@@ -205,27 +201,9 @@ export const FEEDBACK_LINK_CODE = (() => {
   } catch { return null; }
 })();
 
-export function clearGroupLinkCode() {
-  codeVergessen('artcyc:gruppenlink');
-  try {
-    const u = new URL(window.location.href);
-    if (u.searchParams.has('gruppe')) {
-      u.searchParams.delete('gruppe');
-      window.history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
-    }
-  } catch { /* egal */ }
-}
+export const clearGroupLinkCode = () => codeVergessen('artcyc:gruppenlink', 'gruppe');
 
-export function clearInviteToken() {
-  codeVergessen('artcyc:einladung');
-  try {
-    const u = new URL(window.location.href);
-    if (u.searchParams.has('einladung')) {
-      u.searchParams.delete('einladung');
-      window.history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
-    }
-  } catch { /* egal */ }
-}
+export const clearInviteToken = () => codeVergessen('artcyc:einladung', 'einladung');
 
 // Demo-Modus NUR in der lokalen Entwicklung (`npm run dev`, /web?demo): ein Speicher im
 // Browser statt der echten Datenbank, damit sich alles ohne Login testen lässt.
@@ -604,12 +582,14 @@ export async function addFeedback(entry) {
   return { data, error };
 }
 
-// Verbietet die Datenbank eine Änderung, kommt kein Fehler, sondern es trifft keine Zeile.
-export async function updateFeedback(id, fields) {
-  const { data, error } = await supabase
-    .from('feedback_entries').update(fields).eq('id', id).select('id');
+// Verbietet die Datenbank etwas, kommt kein Fehler, sondern es trifft keine Zeile. Bis
+// 24.12.2026 sah das bei Gruppen, Mitgliedern und Einladungen aus wie gelungen.
+const getroffen = async (abfrage) => {
+  const { data, error } = await abfrage.select('id');
   return { error: error || (data?.length ? null : { code: 'keine-zeile' }) };
-}
+};
+
+export const updateFeedback = (id, fields) => getroffen(supabase.from('feedback_entries').update(fields).eq('id', id));
 
 export const deleteFeedback = (id) => updateFeedback(id, { deleted_at: new Date().toISOString() });
 
@@ -788,9 +768,9 @@ export async function fetchGroupMembers() {
 // Legt die Gruppe an, trägt den Gründer als Leitung ein und erzeugt den Code.
 export async function createGroup({ name, kind = 'lehrgang' }) {
   const { data: { user } } = await angemeldet();
-  if (!user) return { error: { message: 'Nicht angemeldet' } };
+  if (!user) return { error: { code: 'eingabe', message: 'Nicht angemeldet' } };
   const sauber = (name || '').trim();
-  if (!sauber) return { error: { message: 'Name fehlt' } };
+  if (!sauber) return { error: { code: 'eingabe', message: 'Name fehlt' } };
   const { data: g, error } = await supabase
     .from('groups').insert({ name: sauber, kind, created_by: user.id }).select(GROUP_COLS).single();
   if (error) return { error };
@@ -805,18 +785,10 @@ export async function createGroup({ name, kind = 'lehrgang' }) {
   return { data: { ...g, join_code: code.data || null } };
 }
 
-export async function updateGroup(id, fields) {
-  const { data, error } = await supabase
-    .from('groups').update(fields).eq('id', id).select(GROUP_COLS).single();
-  return { data, error };
-}
+export const updateGroup = (id, fields) => getroffen(supabase.from('groups').update(fields).eq('id', id));
 
 // Papierkorb statt endgültig — wie überall sonst (30 Tage).
-export async function deleteGroup(id) {
-  const { error } = await supabase
-    .from('groups').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-  return { error };
-}
+export const deleteGroup = (id) => updateGroup(id, { deleted_at: new Date().toISOString() });
 
 export async function regenerateGroupCode(groupId) {
   const { data, error } = await supabase.rpc('regenerate_group_code', { gid: groupId });
@@ -828,11 +800,21 @@ export async function regenerateGroupCode(groupId) {
 // erscheint. Bis 10.12.2026 hat die Datenbank das selbst geraten („limit 1"),
 // und wer keins hatte, wurde stilles Mitglied ohne Profil — und bekam nie eine
 // Rückmeldung. Die App fragt jetzt vorher.
+// Ohne Profil entsteht deshalb vorher eins (`group.joinNoProfile` verspricht es), aber erst,
+// wenn feststeht, dass es die Gruppe gibt.
 export async function joinGroupByCode(code, chosenAthlete = null) {
   const normalized = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const { data, error } = await supabase.rpc('join_group', {
-    input_code: normalized, chosen_athlete: chosenAthlete,
-  });
+  let athlet = chosenAthlete;
+  if (!athlet) {
+    const g = await groupByCode(normalized);
+    if (g.status === 'ohne_netz') return { error: { message: '' } };
+    if (g.status === 'gesperrt') return { error: { code: 'P0001', message: 'Zu viele falsche Versuche' } };
+    if (!['offen', 'schon_dabei'].includes(g.status)) return { error: { code: 'P0001', message: 'Code unbekannt' } };
+    const neu = await createMyAthleteProfile();
+    if (neu.error) return neu;
+    athlet = neu.data.id;
+  }
+  const { data, error } = await supabase.rpc('join_group', { input_code: normalized, chosen_athlete: athlet });
   return { data, error };
 }
 
@@ -852,7 +834,8 @@ export async function sendGroupInvites(groupId, emails, role = 'sportler') {
     // Die Function antwortet bei fehlenden Rechten mit 403 und einem Grund im
     // Rumpf; ohne das Auslesen stünde dort nur „Edge Function returned a
     // non-2xx status code".
-    let grund = error.message;
+    if (error.name === 'FunctionsFetchError') return { error: { message: 'fb.offline' } };
+    let grund = 'group.changeFailed';
     try { grund = (await error.context?.json())?.error || grund; } catch { /* egal */ }
     return { error: { message: grund } };
   }
@@ -871,17 +854,16 @@ export async function fetchGroupInvites(groupId) {
 }
 
 /// Zurückziehen statt löschen: die Zeile bleibt als Spur, der Token wird tot.
-export async function revokeGroupInvite(id) {
-  const { error } = await supabase
-    .from('group_invites').update({ revoked_at: new Date().toISOString() }).eq('id', id);
-  return { error };
-}
+export const revokeGroupInvite = (id) =>
+  getroffen(supabase.from('group_invites').update({ revoked_at: new Date().toISOString() }).eq('id', id));
 
 /// Was auf der Annahme-Seite stehen darf — auch ohne Anmeldung abrufbar, weil
 /// die Seite schon etwas zeigen soll, bevor man sich anmeldet. Der Token ist
 /// die Berechtigung, nicht die Adresse.
 export async function groupInviteInfo(token) {
   const { data, error } = await supabase.rpc('group_invite_info', { tok: token });
+  // Ließ sich gerade nicht nachsehen: das ist nicht dasselbe wie „kennen wir nicht“.
+  if (keineVerbindung(error)) return { data: { status: 'ohne_netz' } };
   if (error) return { error };
   const r = Array.isArray(data) ? data[0] : data;
   if (!r) return { data: { status: 'unbekannt' } };
@@ -898,7 +880,7 @@ export async function groupInviteInfo(token) {
 /// sich anmeldet.
 export async function groupByCode(code) {
   const { data, error } = await supabase.rpc('group_by_code', { input_code: code });
-  if (error) return { status: 'unbekannt' };
+  if (error) return { status: keineVerbindung(error) ? 'ohne_netz' : 'unbekannt' };
   const r = Array.isArray(data) ? data[0] : data;
   if (!r) return { status: 'unbekannt' };
   return { group: r.out_name, members: r.out_members, status: r.out_status };
@@ -947,33 +929,28 @@ export async function fetchMyAthleteProfiles() {
   return [...(data || []), ...teams];
 }
 
-/// Legt ein eigenes Sportlerprofil an und verknüpft es mit dem Konto.
-/// Gebraucht beim Annehmen einer Einladung durch jemanden, der sich als
-/// Trainer registriert hat: `handle_new_user` legt dort keins an.
-export async function createMyAthleteProfile(firstName, lastName = '') {
+/// Mein eigenes Sportlerprofil für den Gruppen-Beitritt: das vorhandene, sonst ein neues. Angelegt
+/// wird über die Datenbank-Funktion, die gibt zweimal dasselbe zurück; ein direktes Einfügen lehnt
+/// die Datenbank bei der Rolle Sportler ab. Der Name kommt aus dem Konto. Der hier getippte ersetzt
+/// ihn nur, wenn das Profil gerade erst entstanden ist.
+export async function createMyAthleteProfile(firstName = '', lastName = '') {
   const { data: { user } } = await angemeldet();
-  if (!user) return { error: { message: 'Nicht angemeldet' } };
-  const vorname = (firstName || '').trim();
-  if (!vorname) return { error: { message: 'Name fehlt' } };
-  const { data, error } = await supabase
-    .from('athletes')
-    .insert({
-      name: vorname, last_name: (lastName || '').trim(),
-      type: 'athlete', auth_user_id: user.id, created_by_coach_id: user.id,
-    })
-    .select('id, name, last_name').single();
-  return { data, error };
+  if (!user) return { error: { code: 'abgemeldet', message: 'Nicht angemeldet' } };
+  const { data: da, error: e1 } = await supabase.from('athletes').select('id').eq('auth_user_id', user.id).limit(1);
+  if (e1) return { error: e1 };
+  if (da.length) return { data: da[0] };
+  const { id, error } = await sportlerprofilAnlegen();
+  if (error) return { error };
+  const namen = Object.fromEntries(Object.entries({ name: firstName, last_name: lastName })
+    .map(([k, v]) => [k, (v || '').trim()]).filter(([, v]) => v));
+  // Scheitert das, steht das Profil trotzdem da, mit dem Namen aus dem Konto.
+  if (Object.keys(namen).length) await supabase.from('athletes').update(namen).eq('id', id);
+  return { data: { id } };
 }
 
-export async function removeGroupMember(memberId) {
-  const { error } = await supabase.from('group_members').delete().eq('id', memberId);
-  return { error };
-}
+export const removeGroupMember = (memberId) => getroffen(supabase.from('group_members').delete().eq('id', memberId));
 
-export async function setGroupMemberRole(memberId, role) {
-  const { error } = await supabase.from('group_members').update({ role }).eq('id', memberId);
-  return { error };
-}
+export const setGroupMemberRole = (memberId, role) => getroffen(supabase.from('group_members').update({ role }).eq('id', memberId));
 
 // Ein Mitglied in eine andere Gruppe verschieben — der Aufstieg in den Kader.
 //
@@ -986,11 +963,8 @@ export async function setGroupMemberRole(memberId, role) {
 // `group_members_update` verlangt manages_group für die alte Gruppe (USING)
 // und für die neue (WITH CHECK). Wer nur eine von beiden leitet, kommt nicht
 // durch — hier nichts nachbauen.
-export async function moveGroupMember(memberId, targetGroupId) {
-  const { error } = await supabase.from('group_members')
-    .update({ group_id: targetGroupId }).eq('id', memberId);
-  return { error };
-}
+export const moveGroupMember = (memberId, targetGroupId) =>
+  getroffen(supabase.from('group_members').update({ group_id: targetGroupId }).eq('id', memberId));
 
 // Namen der Mitglieder: RLS gibt Leitung/Trainern genau diese Zeilen frei. null bei Fehler.
 export async function fetchAthleteNames(ids) {
@@ -1034,7 +1008,7 @@ export async function setMemberLastName(athleteId, lastName) {
   const { error } = await supabase.rpc('set_member_last_name', {
     aid: athleteId, nachname: lastName,
   });
-  return error ? { error: { message: error.message } } : {};
+  return { error };
 }
 
 // =============================================================
@@ -1851,19 +1825,14 @@ export async function fetchFeedbackLinks({ groupId = null, athleteId = null } = 
 }
 
 /** Die Adresse, die hinter dem QR-Code steckt. */
-export function feedbackLinkUrl(code) {
-  const basis = (typeof window !== 'undefined' && window.location)
-    ? `${window.location.origin}${window.location.pathname.replace(/\/$/, '')}`
-    : 'https://artcyc.app/web';
-  return `${basis}?rueckmeldung=${encodeURIComponent(code)}`;
-}
+export const feedbackLinkUrl = (code) => linkUrl('rueckmeldung', code);
 
-/** Link öffnen — gibt Titel und die Sportler zur Auswahl. Ohne Anmeldung. */
+/** Link öffnen — gibt Titel und die Sportler zur Auswahl. Ohne Anmeldung. `error`: Textschlüssel. */
 export async function feedbackLinkOpen(code) {
   const { data, error } = await supabase.rpc('feedback_link_open', { input_code: code });
-  if (error) return { error: error.message };
+  if (error) return { error: linkFehler(error) };
   const r = Array.isArray(data) ? data[0] : data;
-  if (!r) return { error: 'Dieser Link ist nicht (mehr) gültig.' };
+  if (!r) return { error: 'fblink.invalidTitle' };
   return { art: r.art, titel: r.titel, athleten: r.athleten || [] };
 }
 
@@ -1876,7 +1845,7 @@ export async function feedbackLinkExercises(code, athleteId) {
   return data || [];
 }
 
-/** Rückmeldung abgeben. Ohne Anmeldung. */
+/** Rückmeldung abgeben. Ohne Anmeldung. `error`: Textschlüssel oder Satz aus der Datenbank. */
 export async function feedbackLinkSubmit({
   code, athleteId, author, fehlerbild, handlungsanweisung,
   uebungCode = null, uebungName = null, wo = null, datum = null, video = null,
@@ -1890,7 +1859,7 @@ export async function feedbackLinkSubmit({
     // schreibt jemand ohne Konto, und angeklickt wird er später von anderen.
     video: video || null,
   });
-  if (error) return { error: error.message };
+  if (error) return { error: linkFehler(error) };
   return { id: data };
 }
 

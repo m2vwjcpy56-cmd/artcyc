@@ -467,9 +467,12 @@ html[data-theme="dark"] select.border-slate-300 {
   }
   .wb-page { break-after: page; page-break-after: always; margin: 0 !important; }
   .wb-page:last-child { break-after: auto; page-break-after: auto; }
-  /* Der Aushang ist genau eine Seite und soll keine zweite, leere nach
-     sich ziehen. */
-  .ah-page { break-after: auto; page-break-after: auto; margin: 0 !important; }
+  /* Der Aushang ist genau eine Seite. Nur unsichtbar gemacht, hält die Gruppenseite dahinter
+     ihre Höhe und zieht drei leere Blätter nach; deshalb nimmt ihn hier alles andere aus dem Fluss. */
+  .ah-page { margin: 0 !important; }
+  body:has(.ah-page) :not(:has(.ah-page), .ah-page, .ah-page *) { display: none !important; }
+  :is(html, body, body *):has(.ah-page) { position: static !important; display: block !important; transform: none !important;
+    width: auto !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
 }
 
 /* ---------------------------------------------------------------
