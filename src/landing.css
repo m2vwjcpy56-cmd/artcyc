@@ -46,7 +46,13 @@
   }
 }
 html.lp-html { scroll-behavior: smooth; overscroll-behavior: auto; background: #0E1830; }
-html.lp-html body { background: #0E1830; overscroll-behavior: auto; }
+/* Safari färbt die Leisten oben und unten nach dem Grund von <body>. Solange der Kopf oben
+   steht, ist er nachtblau, danach wie die Seite (Klasse lp-unten aus Landing.jsx), sonst läge
+   oben ein heller Streifen bzw. weiter unten ein dunkler Schleier. „lp-html“ steht doppelt,
+   damit es gegen das gleich starke, aber später geladene index.css gewinnt. */
+html.lp-html.lp-html body { background: #0E1830; overscroll-behavior: auto; }
+html.lp-html.lp-unten, html.lp-html.lp-unten body { background: #E6ECF6; }
+@media (prefers-color-scheme: dark) { html.lp-html.lp-unten, html.lp-html.lp-unten body { background: #0E1420; } }
 
 .lp *, .lp *::before, .lp *::after { box-sizing: border-box; }
 .lp h1, .lp h2, .lp h3, .lp p, .lp ul, .lp figure { margin: 0; padding: 0; }
@@ -108,9 +114,9 @@ html.lp-html body { background: #0E1830; overscroll-behavior: auto; }
   -webkit-mask: url(/webseite/fahrer.svg) center / contain no-repeat; mask: url(/webseite/fahrer.svg) center / contain no-repeat;
 }
 .lp-kopf .lp-handy { grid-area: 1 / 3 / -1 / 4; align-self: end; width: var(--handy); margin-bottom: calc(-1 * var(--haengt)); }
-.lp-kopf .lp-handy img { filter: drop-shadow(0 34px 44px rgba(3, 8, 22, .55)); }
+.lp-kopf .lp-handy { --handyschatten: 0 34px 80px rgba(3, 8, 22, .55); }
 /* Das große Rad liegt hinter beidem und endet an der Unterkante. */
-.lp-hinten { position: absolute; inset: 0; overflow: hidden; }
+.lp-hinten { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; } /* sonst liegt es über den Knöpfen und schluckt jeden Tipp */
 .lp-radhalter {
   position: absolute; left: calc(50% + 250px); top: 380px; width: 1040px; height: 1040px; margin: -520px 0 0 -520px;
   color: #A9C4FF; opacity: .22;
@@ -134,16 +140,19 @@ html.lp-html body { background: #0E1830; overscroll-behavior: auto; }
 .lp .lp-text h2 { margin-bottom: 20px; }
 .lp .lp-text .lp-lang { font-size: clamp(30px, 3.9vw, 48px); }
 .lp .lp-text p { color: var(--leise); font-size: 18px; max-width: 29em; margin-bottom: 14px; }
-.lp-handy { position: relative; justify-self: center; width: min(100%, 344px); }
-.lp-handy img { position: relative; width: 100%; filter: drop-shadow(0 30px 42px var(--schatten)); }
+.lp-handy { position: relative; isolation: isolate; justify-self: center; width: min(100%, 344px); --handyschatten: 0 30px 78px var(--schatten); }
+.lp-handy img { position: relative; z-index: 1; width: 100%; }
+/* Der Schatten hängt an einer eigenen Fläche hinter dem Bild: drop-shadow auf dem Bild selbst
+   schneidet Safari am Bildrand ab, bis neu gezeichnet wird. Die Maße sind die des Gehäuses. */
+.lp-handy::after { content: ""; position: absolute; inset: 1% 3%; border-radius: 16% / 7.8%; box-shadow: var(--handyschatten); }
 /* Schwarzes Handy auf dunklem Grund: ein weiches blaues Licht dahinter hebt es ab. */
 .lp-band .lp-handy::before { content: ""; position: absolute; inset: -12% -42%; background: radial-gradient(closest-side, rgba(74, 140, 255, .34), transparent); }
 @media (prefers-color-scheme: dark) {
   .lp main .lp-handy::before { content: ""; position: absolute; inset: -12% -42%; background: radial-gradient(closest-side, rgba(74, 140, 255, .3), transparent); }
-  .lp main .lp-handy img { filter: none; }
+  .lp main .lp-handy { --handyschatten: none; }
   .lp .lp-bogen-papier { fill: #DEE5F1; }
 }
-.lp-band .lp-handy img { filter: none; }
+.lp-band .lp-handy { --handyschatten: none; }
 
 /* Training: die sechs Versuche aus dem App-Bild, groß */
 .lp-versuche { display: flex; gap: 8px; margin: 26px 0 14px; }

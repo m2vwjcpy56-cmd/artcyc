@@ -547,5 +547,14 @@ export default function Landing() {
     if (ziel) document.getElementById(ziel)?.scrollIntoView({ behavior: 'instant' });
   }, []);
 
+  // Steht der Kopf noch oben im Bild? Danach richtet sich die Farbe von Safaris Leisten (landing.css).
+  useEffect(() => {
+    const kopf = document.querySelector('.lp-kopf');
+    if (!kopf || !window.IntersectionObserver) return undefined;
+    const waechter = new IntersectionObserver(([e]) => document.documentElement.classList.toggle('lp-unten', !e.isIntersecting), { rootMargin: '0px 0px -90% 0px' });
+    waechter.observe(kopf);
+    return () => waechter.disconnect();
+  }, []);
+
   return <div className="lp"><seite.zeige /><Fuss mitBildern={seite.zeige === Start} /></div>;
 }
