@@ -14777,9 +14777,11 @@ function NamenWahl({ titel, leute, gewaehlt, tastatur = true, onWahl, onZu }) {
   // Jedes getippte Wort muss irgendwo im Namen stehen, in beliebiger Reihenfolge.
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const woerter = norm(suche).split(/\s+/).filter(Boolean);
+  // „…“: Der Name lädt noch. So jemanden wählt man nicht aus.
+  const da = leute.filter(p => p.name !== '…');
   const liste = woerter.length
-    ? leute.filter(p => { const n = norm(p.name); return woerter.every(w => n.includes(w)); })
-    : leute;
+    ? da.filter(p => { const n = norm(p.name); return woerter.every(w => n.includes(w)); })
+    : da;
   const mitSuche = leute.length > 6;
 
   return (
@@ -14810,15 +14812,18 @@ function NamenWahl({ titel, leute, gewaehlt, tastatur = true, onWahl, onZu }) {
         )}
 
         <div className="flex-1 overflow-y-auto px-2 pb-4">
-          {liste.length ? liste.map(p => (
+          {liste.map(p => (
             <button key={p.id} onClick={() => onWahl(p.id)}
               className={'w-full text-left px-4 py-3 rounded-xl flex items-center gap-3 active:bg-[#D1D1D6]/40 '
                 + (p.id === gewaehlt ? 'bg-[#FF9500]/10' : '')}>
               <span className="flex-1 text-[15px] truncate">{p.name}</span>
               {p.id === gewaehlt && <Check size={18} className="text-[#FF9500] shrink-0" />}
             </button>
-          )) : (
-            <div className="text-center text-[14px] text-[#8E8E93] py-8">{t('fb.forWhomNoHits')}</div>
+          ))}
+          {(da.length < leute.length || !liste.length) && (
+            <div className="text-center text-[14px] text-[#8E8E93] py-8">
+              {t(da.length < leute.length ? 'common.loadingShort' : 'fb.forWhomNoHits')}
+            </div>
           )}
         </div>
       </div>
