@@ -283,7 +283,9 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
   }
 
   const exByKey = new Map();
-  (exercises || []).forEach(e => {
+  // Bei gleicher Nummer die aktive vor der archivierten, wie bei der Auswahl und am iPhone.
+  const archiviert = e => (e.active === false ? 1 : 0);
+  [...(exercises || [])].sort((a, b) => archiviert(a) - archiviert(b)).forEach(e => {
     const key = uebungsNr(e.uci_code) || uebungsName(e.name);
     if (key && !exByKey.has(key)) exByKey.set(key, e);
   });

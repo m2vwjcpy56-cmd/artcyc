@@ -87,6 +87,10 @@ t('Nummer nur, wenn beide eine haben', [istUebung({ name: 'x', uci_code: '1a' },
 // 5. Höchste Abzüge
 const rang = calcDeductionRanking([p], [bogen(3, [leer, leer, k(3, 6)], { program_id: 'p1', date: '2026-01-02' }), { ...nur([leer, leer]), program_id: 'p1' }], [{ id: 'x', uci_code: '1002A' }], [{ exerciseId: 'x', entries: ['success', 'fail'] }]);
 t('nur KG 3, geteilt durch drei; „nur Endergebnis" zählt nicht mit', rang.map(s => [s.key, +s.avgDeduction.toFixed(3), s.competitions, s.trainingRate]), [['1002a', 0.4, 1, 50], ['1001a', 0.2, 1, null]]);
+// Zwei Übungen mit derselben Nummer: die Quote der aktiven, wie am iPhone, egal in welcher Reihenfolge.
+const alteUndNeue = [{ id: 'alt', uci_code: '1002a', active: false }, { id: 'neu', uci_code: '1002a', active: true }];
+t('Rangliste: aktive vor archivierter', [alteUndNeue, [...alteUndNeue].reverse()].map(ex => calcDeductionRanking([p], [bogen(3, [leer, leer, k(3, 6)], { program_id: 'p1', date: '2026-01-02' })], ex,
+  [{ exerciseId: 'alt', entries: ['success'] }, { exerciseId: 'neu', entries: ['success', 'fail'] }]).find(r => r.key === '1002a')?.trainingRate), [50, 50]);
 const mitSchw = calcDeductionRanking([p], [bogen(1, [[{ cross: 1, schwPct: 50 }, { cross: 5 }]], { program_id: 'p1' })], [], [])[0];
 t('Schwierigkeit zählt mit und entscheidet die Reihenfolge', [mitSchw.key, +mitSchw.avgDeduction.toFixed(3), +mitSchw.series[0].ded.toFixed(3)], ['1001a', 2.7, 2.7]);
 
