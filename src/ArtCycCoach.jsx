@@ -16837,8 +16837,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const detail = gruppen.find(g => g.id === offen);
   if (detail) {
     const ms = [...mitgliederVon(detail.id)].sort((a, b) => {
+      // Die Leitung steht am Ende: Gesucht werden die Sportler.
       const al = fuehrt(a), bl = fuehrt(b);
-      if (al !== bl) return al ? -1 : 1;
+      if (al !== bl) return al ? 1 : -1;
       return mitgliedName(a).localeCompare(mitgliedName(b));
     });
     return (
@@ -16853,14 +16854,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             </button>
           )}
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
-              {/* Hier stand bis 10.12.2026 die Gruppen-Art („Lehrgang"). Die
-                  Zahl der Mitglieder sagt mehr über die Gruppe als ihre Sorte. */}
-              <p className="text-[#8E8E93] text-[15px] mt-1">
-                {t(ms.length === 1 ? 'group.countOne' : 'group.count').replace('{n}', ms.length)}
-              </p>
-            </div>
+            <h1 className="min-w-0 text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
             <div className="flex items-center gap-2 shrink-0 mt-1">
               {/* Rückmeldung für ein Mitglied eintragen. Ruben am 16.12.2026:
                   „Wenn der Lehrgangsleiter jetzt Optimierte Förderung aufruft,
@@ -16884,92 +16878,75 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
               )}
             </div>
           </div>
+          {/* Hier stand bis 10.12.2026 die Gruppen-Art („Lehrgang"). Die
+              Zahl der Mitglieder sagt mehr über die Gruppe als ihre Sorte.
+              Bis 24.12.2026 folgten für die Leitung sechs Zahlenkästen, und der erste
+              Sportler stand unter dem Bildrand. Was davon zählt, steht jetzt hier. */}
+          <p className="text-[#8E8E93] text-[15px] mt-1">
+            {[
+              t(ms.length === 1 ? 'group.countOne' : 'group.count').replace('{n}', ms.length),
+              ...(leitet(detail) && rueck.length > 0 ? [
+                t(rueck.length === 1 ? 'group.fbCountOne' : 'group.fbCount').replace('{n}', rueck.length),
+                t('group.lastFeedback').replace('%@', tagText(fbTag(rueck[0]))),
+              ] : []),
+            ].join(' · ')}
+          </p>
         </header>
 
         {hinweis}
 
-        {leitet(detail) && (() => {
-          // Reihenfolge nach dem, was ein Lehrgangsleiter zuerst braucht:
-          // erst der Weg in den ganzen Verlauf, dann die Zahlen, dann
-          // die Namen. Bis 11.12.2026 stand hier ein fünf Einträge langer
-          // Rückmeldungs-Strom VOR der Mitgliederliste — die Namen, also das
-          // eigentliche Arbeitsmittel, lagen weit unterhalb des Bildrands.
-          const mitProfil = ms.filter(m => m.athlete_id);
-          const ohne = mitProfil.filter(m => !fuehrt(m) && standVon(m).anzahl === 0).length;
-          const uebungen = new Set(
-            rueck.map(f => f.exercise_id || f.uci_code || f.exercise_name).filter(Boolean)
-          ).size;
-          const kacheln = [
-            [String(ms.length), t('group.members')],
-            [String(mitProfil.length), t('group.statAthletes')],
-            // Mehrzahl, wenn es mehrere sind. „167 Feedback" las sich falsch
-            // (Ruben, 15.12.2026). In manchen Sprachen ist beides gleich —
-            // Englisch kennt kein „feedbacks" —, dafür sind es zwei Schlüssel.
-            [rueckDa ? String(rueck.length) : '…', t(rueck.length === 1 ? 'fb.countLabelOne' : 'fb.countLabel')],
-            [rueckDa ? String(uebungen) : '…', t('group.statExercises')],
-            [rueckDa ? String(ohne) : '…', t('group.statWithout')],
-            [!rueckDa ? '…' : rueck[0] ? formatDateShort(fbTag(rueck[0])) : '—', t('group.statLatest')],
-          ];
-          return (
-            <>
-              {rueck.length > 0 && (
-                // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
-                // damit sie nicht erst auffällt, wenn man schon drin ist.
-                <button onClick={() => {
-                    setFeedQ(''); setZeigeFeed(true);
-                    markFeedbackSeen('group:' + detail.id);
-                  }}
-                  className="w-full card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
-                  <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
-                  {t('fb.showAll').replace('{n}', rueck.length)}
-                  {neuInGruppe > 0 && (
-                    <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
-                      +{neuInGruppe}
-                    </span>
-                  )}
-                </button>
-              )}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {kacheln.map(([wert, label]) => (
-                  <div key={label} className="card-surface rounded-2xl px-4 py-4">
-                    <div className="text-[28px] font-bold leading-none">{wert}</div>
-                    <div className="text-[13px] text-[#8E8E93] mt-1.5">{label}</div>
-                  </div>
-                ))}
-              </div>
-            </>
-          );
-        })()}
+        {/* Beim Laden hält der Knopf seinen Platz: Sonst rutschen die Namen darunter
+            genau dann weg, wenn man einen antippt. */}
+        {leitet(detail) && (rueck.length > 0 || (!rueckDa && !fehlt.rueck)) && (
+          // Öffnen heißt gesehen. Die Zahl steht als Punkt am Knopf,
+          // damit sie nicht erst auffällt, wenn man schon drin ist.
+          <button disabled={!rueckDa} onClick={() => {
+              setFeedQ(''); setZeigeFeed(true);
+              markFeedbackSeen('group:' + detail.id);
+            }}
+            className="w-full card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
+            <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
+            {rueckDa ? t('fb.showAll').replace('{n}', rueck.length) : t('common.loadingShort')}
+            {neuInGruppe > 0 && (
+              <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
+                +{neuInGruppe}
+              </span>
+            )}
+          </button>
+        )}
 
         {leitet(detail) ? (
           <IOSList header={t('group.members')} footer={t('group.membersFooter')}>
             {ms.length === 0 ? <div className="px-4 py-3 text-[13px] text-[#8E8E93]">{t('group.noMembers')}</div> : null}
             {ms.map(m => (
-              <div key={m.id} className="px-4 py-3 flex items-center gap-3">
+              <div key={m.id} className="flex items-center">
                 <button disabled={!m.athlete_id}
                   onClick={() => setZeigeSportler({ athleteId: m.athlete_id, name: mitgliedName(m) })}
-                  className="flex-1 text-left active:opacity-60 disabled:opacity-100">
-                  <div className="text-[15px]">{mitgliedName(m)}</div>
-                  <div className="text-[12px] text-[#8E8E93]">
-                    {fuehrt(m) && (
-                      <span className="text-[#FF9500] font-semibold">{t(groupRoleKey(m.role))}{ohneAlles(m) ? '' : ' · '}</span>
-                    )}
-                    {ohneAlles(m) ? null : !m.athlete_id ? t('group.noAthlete') : (() => {
-                      // Steht VOR dem Rückmeldungs-Stand: ein Name, der sich
-                      // nicht zuordnen lässt, wiegt schwerer als die Frage, ob
-                      // schon jemand eine Rückmeldung bekommen hat.
-                      if (brauchtNachname(m)) {
-                        return <span className="text-[#FF9500] font-medium">{t('group.lastNameMissing')}</span>;
-                      }
-                      if (!rueckDa) return '…';
-                      const s = standVon(m);
-                      // Orange, weil hier etwas zu TUN ist (jemand hat noch
-                      // nichts bekommen) — nicht, weil eine Zahl schlecht wäre.
-                      if (s.anzahl === 0) return <span className="text-[#FF9500] font-medium">{t('group.noFeedbackYet')}</span>;
-                      const zahl = t(s.anzahl === 1 ? 'group.fbCountOne' : 'group.fbCount').replace('{n}', s.anzahl);
-                      return s.letzter ? `${zahl} · ${t('group.lastFeedback').replace('%@', tagText(s.letzter))}` : zahl;
-                    })()}
+                  className="flex-1 min-w-0 px-4 py-3 flex items-center gap-3 text-left active:opacity-60 disabled:opacity-100">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[15px]">{mitgliedName(m)}</div>
+                    <div className="text-[12px] text-[#8E8E93]">
+                      {fuehrt(m) && (
+                        <span className="text-[#FF9500] font-semibold">{t(groupRoleKey(m.role))}{ohneAlles(m) ? '' : ' · '}</span>
+                      )}
+                      {ohneAlles(m) ? null : !m.athlete_id ? t('group.noAthlete') : (() => {
+                        // Steht VOR dem Rückmeldungs-Stand: ein Name, der sich
+                        // nicht zuordnen lässt, wiegt schwerer als die Frage, ob
+                        // schon jemand eine Rückmeldung bekommen hat.
+                        if (brauchtNachname(m)) {
+                          return <span className="text-[#FF9500] font-medium">{t('group.lastNameMissing')}</span>;
+                        }
+                        if (!rueckDa) return '…';
+                        const s = standVon(m);
+                        // Orange, weil hier etwas zu TUN ist (jemand hat noch
+                        // nichts bekommen) — nicht, weil eine Zahl schlecht wäre.
+                        if (s.anzahl === 0) return <span className="text-[#FF9500] font-medium">{t('group.noFeedbackYet')}</span>;
+                        const zahl = t(s.anzahl === 1 ? 'group.fbCountOne' : 'group.fbCount').replace('{n}', s.anzahl);
+                        return s.letzter ? `${zahl} · ${t('group.lastFeedback').replace('%@', tagText(s.letzter))}` : zahl;
+                      })()}
+                    </div>
                   </div>
+                  {nurAnzeige && m.athlete_id && <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />}
                 </button>
                 {/* EIN Knopf statt vier Steuerelementen — und nur, wenn man
                     wirklich verwaltet. Über einen Gruppen-Chip geöffnet ist
@@ -16982,7 +16959,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                     nur sah der Knopf nicht danach aus. */}
                 {!nurAnzeige && verwaltet(detail) && m.user_id !== myUserId && (
                   <button onClick={() => { setFehler(''); setMitgliedMenu(m); }}
-                    className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center
+                    className="w-9 h-9 mr-3 rounded-full flex items-center justify-center
                                text-[#FF9500] active:bg-[#FF9500]/15 shrink-0"
                     aria-label={t('group.manageMember')}>
                     <MoreHorizontal size={20} />
