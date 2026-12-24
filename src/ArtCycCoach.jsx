@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
 import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
-import { loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
+import { IMPORT_FEHLER, loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
@@ -29014,7 +29014,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
       setChosen(new Set(found.filter(c => !existingIn(found, c, d, data)).map(c => c.id)));
     } catch (e) {
       setComps([]); setChosen(new Set());
-      setErr(e && e.message ? e.message : t('import.unreadable'));
+      setErr(IMPORT_FEHLER[e?.code] ? t(IMPORT_FEHLER[e.code]) : e?.message || t('import.unreadable'));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';

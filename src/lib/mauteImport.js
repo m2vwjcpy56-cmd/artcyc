@@ -337,6 +337,11 @@ export const ImportError = {
   offline: 'Diese Datei kann nur online gelesen werden (altes Excel-Format oder Numbers).',
 };
 
+/// `code` → Text in der Sprache der App. Übersetzt wird erst bei der Anzeige.
+export const IMPORT_FEHLER = {
+  notReadable: 'import.errUnreadable', noSheet: 'import.errNoSheet', noCompetitions: 'import.errNoComps', offline: 'import.errOnline',
+};
+
 /// Erst lokal (ZIP), dann Server — der eine Weg für Ansicht und Prüfung.
 export async function loadCompetitions(file, { supabaseUrl, anonKey, isOnline = true } = {}) {
   const buf = await file.arrayBuffer();

@@ -1,5 +1,5 @@
 // node docs/mauteimport-test.mjs — was der Import aus einem ausgefüllten Statistik-Blatt liest.
-import { competitionsFromCells } from '../src/lib/mauteImport.js';
+import { IMPORT_FEHLER, ImportError, competitionsFromCells, loadCompetitions } from '../src/lib/mauteImport.js';
 let ok = 0, n = 0; const t = (name, ist, soll) => { n++; const a = JSON.stringify(ist), b = JSON.stringify(soll); if (a === b) ok++; else console.log('FALSCH', name, '→', a, 'statt', b); };
 
 // Eine Position hat zwei Zeilen: oben die Übung, darunter die Ersatzübung. C ist i.P. des ersten
@@ -30,4 +30,16 @@ t('alles gefahren: kein Hinweis', competitionsFromCells(blatt(dreissig))[0].luec
 t('hinten nicht gefahren: kein Hinweis', competitionsFromCells(blatt(dreissig.map((x, i) => (i > 24 ? [u(i + 1, 0)] : x))))[0].luecken, []);
 t('leere Position dazwischen: kein Hinweis', competitionsFromCells(blatt(dreissig.map((x, i) => (i === 6 ? [null, null] : x))))[0].luecken, []);
 t('je Wettkampf für sich', competitionsFromCells(blatt(dreissig.map((x, i) => [u(i + 1, 1, i === 2 ? 0 : 1)]), { N1: 'Cup 01.04.2026' })).map(w => w.luecken), [[], [3]]);
+
+// Was nicht geht, sagt der Import in der Sprache der App (K4): Jeder Fehler trägt einen Code mit Text.
+t('zu jedem Fehler ein Text', Object.keys(IMPORT_FEHLER).sort(), Object.keys(ImportError).sort());
+const datei = { arrayBuffer: async () => new TextEncoder().encode('keine Tabelle').buffer };
+const fehler = async (cells, isOnline = true) => {
+  globalThis.fetch = async () => ({ ok: !!cells, json: async () => ({ cells }) });
+  try { await loadCompetitions(datei, { supabaseUrl: 'http://x', anonKey: 'x', isOnline }); return null; } catch (e) { return IMPORT_FEHLER[e.code] || e.message; }
+};
+t('altes Format ohne Netz', await fehler(null, false), 'import.errOnline');
+t('nicht zu lesen', await fehler(null), 'import.errUnreadable');
+t('anderes Blatt', await fehler({ A1: 'Einkauf' }), 'import.errNoSheet');
+t('Vorlage ohne Wettkampf', await fehler({ C2: 'Pkt.', C3: 'i.P.' }), 'import.errNoComps');
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);
