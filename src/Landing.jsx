@@ -106,7 +106,7 @@ function Section({ children, className }) {
 // ---- Start ---------------------------------------------------------------
 const FEATURES = [
   { icon: ClipboardList, title: 'Training protokollieren', text: 'Übungen mit Geklappt/Nicht erfassen, Versuche zählen, mit/ohne Seil — schnell direkt aus dem Trainingsplan.' },
-  { icon: ScanLine, title: 'Wertungsbögen scannen', text: 'Wettkampf-Wertungsbogen abfotografieren — die KI liest Übungen, Abzüge und Endergebnis automatisch aus.' },
+  { icon: ScanLine, title: 'Wertungsbögen einlesen', text: 'Wertungsbogen vom Wettkampf als PDF auswählen — Übungen, Abzüge und Endergebnis werden übernommen.' },
   { icon: Zap, title: 'Wertungsbögen manuell erfassen', text: 'Übung für Übung durchtippen: große Flächen für die Fehlerzeichen, beide Kampfgerichte, Schwierigkeit — schnell und ohne Papier.' },
   { icon: BarChart3, title: 'Statistiken', text: 'Alles an einem Ort: Ø Ergebnis und Bestleistung, Verlauf über die Saison, Ø Abzug je Programm und je Übung — Übungen nach Abzug sortiert, damit die Baustellen oben stehen.' },
   { icon: ListChecks, title: 'Trainingspläne', text: 'Stehende Pläne mit verknüpften Übungen — direkt protokollieren, mit Verlaufs-Protokoll je Plan.' },
@@ -150,7 +150,7 @@ function Home() {
           Dein Training.<br /><span style={{ color: ACCENT }}>Sauber im Blick.</span>
         </h1>
         <p className="mt-5 text-[17px] sm:text-[19px] text-slate-600 max-w-2xl mx-auto">
-          {APP_NAME} ist das Coaching-Tool für Kunstradsport: Training protokollieren, Wertungsbögen scannen,
+          {APP_NAME} ist das Coaching-Tool für Kunstradsport: Training protokollieren, Wertungsbögen einlesen,
           Fortschritt sehen — auf iOS und im Web.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -361,14 +361,14 @@ function Funktionen() {
 // ---- FAQ -----------------------------------------------------------------
 const FAQS = [
   { q: 'Was ist ArtCyc?', a: 'Ein Coaching-Tool speziell für Kunstradsport: Training protokollieren, Wettkampf-Wertungsbögen auswerten und den Fortschritt von Sportlern verfolgen.' },
-  { q: 'Brauche ich die App oder reicht der Browser?', a: 'Beides geht. Die Web-App läuft im Browser unter artcyc.app/web. Die iOS-App bietet zusätzlich Foto-Scan und Push-Erinnerungen.' },
+  { q: 'Brauche ich die App oder reicht der Browser?', a: 'Beides geht. Die Web-App läuft im Browser unter artcyc.app/web. Wertungsbögen als PDF einlesen können beide. Die iOS-App bietet zusätzlich Push-Erinnerungen.' },
   { q: 'Was kostet ArtCyc?', a: 'Aktuell befindet sich ArtCyc im Aufbau. Details zu Preisen folgen.' },
   { q: 'Wie lade ich Sportler oder Co-Trainer ein?', a: 'In der App über einen Einlade-Code: Du erstellst pro Sportler bzw. Trainer einen Code, der einmalig eingelöst wird.' },
   { q: 'Können mehrere Trainer denselben Sportler betreuen?', a: 'Ja. Ein Sportler kann mehrere (Co-)Trainer freischalten — alle sehen dieselben Daten in Echtzeit. Jeder Sportler legt dabei pro Trainer fest, ob dieser nur eintragen oder auch bearbeiten und löschen darf.' },
   { q: 'Gibt es eine Team-/Vereinsfunktion?', a: 'Ja. Sportler und Trainer lassen sich in Teams bündeln; neue Mitglieder treten per Beitritts-Code bei. So behält ein Verein alle Aktiven an einem Ort im Blick.' },
-  { q: 'Funktioniert die App ohne Internet?', a: 'Zum größten Teil ja. Training erfassen, Wettkämpfe und Trainingsdurchläufe werten sowie Programme bearbeiten gehen offline; die Änderungen werden übertragen, sobald wieder Verbindung besteht. Nur der Foto-Scan und die Anmeldung brauchen Netz.' },
+  { q: 'Funktioniert die App ohne Internet?', a: 'Zum größten Teil ja. Training erfassen, Wettkämpfe und Trainingsdurchläufe werten sowie Programme bearbeiten gehen offline; die Änderungen werden übertragen, sobald wieder Verbindung besteht. Nur die Anmeldung, die KI-Funktionen und das Einlesen von Wertungsbögen als PDF brauchen Netz.' },
   { q: 'Sind meine Daten sicher?', a: 'Die Daten liegen verschlüsselt in der Cloud. Nur du und die von dir freigegebenen Trainer haben Zugriff.' },
-  { q: 'Funktioniert der Wertungsbogen-Scan zuverlässig?', a: 'Die Erkennung prüft sich selbst gegen die Prüfsumme des Bogens und liest bei Bedarf nach, um Abzüge und Endergebnis korrekt zu übernehmen.' },
+  { q: 'Wie zuverlässig ist das Einlesen von Wertungsbögen?', a: 'Die App liest den Text direkt aus der PDF, ohne KI. Vor dem Übernehmen siehst du, was erkannt wurde, und kannst es ändern.' },
 ];
 
 function FAQItem({ q, a }) {
@@ -440,7 +440,7 @@ function Datenschutz() {
         <div><div className="font-semibold">1. Verantwortlicher</div><p>Ruben Geyer, Borsigstr. 26, 73249 Wernau. Kontakt: info@artcyc.app (weitere Angaben im Impressum).</p></div>
         <div><div className="font-semibold">2. Welche Daten wir verarbeiten</div><p>Konto-Daten (Name, E-Mail) sowie die von dir eingegebenen Trainings-, Wettkampf- und Sportlerdaten. Diese sind nötig, um die App-Funktionen bereitzustellen. Rückmeldungen zur App speichern wir mit App-Version, Gerät sowie Name und E-Mail aus deinem Konto; ohne Anmeldung nur mit der E-Mail, die du freiwillig angibst. Zugestellt werden sie uns per E-Mail über den Versanddienst Resend.</p></div>
         <div><div className="font-semibold">3. Hosting & Speicherung</div><p>Die App wird über Vercel ausgeliefert; Daten werden bei Supabase (Rechenzentrum EU) gespeichert. Mit diesen Anbietern bestehen Verträge zur Auftragsverarbeitung.</p></div>
-        <div><div className="font-semibold">4. KI-Funktionen (Scan und KI-Coach)</div><p>Zwei Funktionen der App arbeiten mit einem KI-Dienst. Beim <b>Wertungsbogen-Scan</b> wird das aufgenommene Foto zur automatischen Texterkennung übertragen. Beim <b>KI-Coach</b> werden deine Übungen, Trainings, Wettkämpfe und Programme sowie dein Name übertragen, damit sich die Antwort auf deine Daten beziehen kann; Namen anderer Sportlerinnen und Sportler werden dabei nicht übertragen. Die Übertragung läuft in beiden Fällen über OpenRouter (OpenRouter, Inc., USA) an Google Gemini (Google, auch USA). Die Fotos und Anfragen werden dort nur zur Beantwortung verarbeitet und nicht dauerhaft bei uns gespeichert. Beide Funktionen sind freiwillig; Rechtsgrundlage ist deine Einwilligung bzw. die Vertragserfüllung (Art. 6 Abs. 1 lit. a/b DSGVO). Nutzt du sie nicht, findet diese Übermittlung nicht statt.</p></div>
+        <div><div className="font-semibold">4. KI-Funktionen (KI-Coach und Zusammenfassung von Feedback)</div><p>Zwei Funktionen der App arbeiten mit einem KI-Dienst, und nur, wenn du es erlaubt hast. Der <b>KI-Coach</b> überträgt mit deiner Frage die Übungen, Trainings samt Notizen, Programme, Wettkämpfe, Ziele und das Feedback des gewählten Sportlers. Dazu gehören Namen: deiner, der des Sportlers und die der Personen, die Feedback gegeben haben. Die <b>automatische Zusammenfassung von Feedback</b> überträgt den Namen der Übung und den Text des Feedbacks dazu, auch Namen, die jemand hineingeschrieben hat. Trägst du einen neuen Verein ein, wird mit deiner Erlaubnis auch dessen Name abgeglichen. Die Übertragung läuft über OpenRouter (OpenRouter, Inc., USA) an Google (Google LLC, USA) oder Anthropic (Anthropic PBC, USA). Die Anfragen werden dort nur zur Beantwortung verarbeitet und nicht dauerhaft bei uns gespeichert. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Die App fragt danach, bevor du den KI-Coach zum ersten Mal benutzt; zurücknehmen kannst du sie jederzeit in den Einstellungen unter „KI-Funktionen“. Ohne deine Erlaubnis findet keine Übermittlung statt. Das Einlesen von Wertungsbögen als PDF kommt ohne KI aus.</p></div>
         <div><div className="font-semibold">5. Zweck & Rechtsgrundlage</div><p>Die Verarbeitung erfolgt zur Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO) bzw. auf Grundlage deiner Einwilligung.</p></div>
         <div><div className="font-semibold">6. Deine Rechte</div><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung und Datenübertragbarkeit. Konto und Daten kannst du jederzeit in der App löschen (Einstellungen → Konto löschen). Wie das geht und was dabei gelöscht wird, steht auf <a href="/konto-loeschen" className="underline">Konto und Daten löschen</a>.</p></div>
         <div><div className="font-semibold">7. Kontakt</div><p>Bei Datenschutz-Fragen: info@artcyc.app.</p></div>

@@ -2,7 +2,7 @@ import { aelter, heuteISO, tagISO } from './lib/datum.js';
 import { anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
 import { entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
          uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
-import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Fragment, createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Trophy, Dumbbell, Plus, ChevronLeft, ChevronRight, Save, Check, X, Edit2, Trash2,
@@ -29,7 +29,7 @@ import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, li
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, laufenderDurchgang, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
+import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
@@ -45,6 +45,7 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
 import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen } from './lib/ziele.js';
+import { hatErlaubt, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL, REGEL_TEXT } from './lib/uciRules.js';
 
@@ -3842,33 +3843,6 @@ function coachExerciseStats(exercises, sessions) {
   };
 }
 
-async function callChatApi(messages, appData, userName, lang, extra = {}) {
-  const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token;
-  if (!token) throw new Error('Nicht angemeldet');
-  const SUPABASE_URL = 'https://cpxsfctijcsezkspjlxy.supabase.co';
-  const res = await fetch(SUPABASE_URL + '/functions/v1/chat', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + token,
-    },
-    body: JSON.stringify({
-      messages: sanitizeMessagesForApi(messages),
-      app_data: buildChatAppData(appData, extra),
-      user_name: userName || null,
-      lang: lang || 'de',
-    }),
-  });
-  if (!res.ok) {
-    const txt = await res.text();
-    let detail = txt;
-    try { const j = JSON.parse(txt); detail = j.error || txt; } catch {}
-    throw new Error(tJetzt('chat.unreachable') + ' (' + res.status + ') ' + detail);
-  }
-  return await res.json();
-}
-
 // Anthropic's Messages API erlaubt nur 'user' und 'assistant' als Rolle.
 // Wir nutzen intern 'system' für Audit-Einträge nach ausgeführten Aktionen
 // („✓ Session aktualisiert"). Vor dem Senden mappen wir die auf 'assistant'
@@ -3905,6 +3879,7 @@ async function callChatApiStream(messages, appData, userName, lang, callbacks, e
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
   if (!token) throw new Error('Nicht angemeldet');
+  if (!kiErlaubt()) throw new Error(tJetzt('ki.title'));
   const SUPABASE_URL = 'https://cpxsfctijcsezkspjlxy.supabase.co';
   const res = await fetch(SUPABASE_URL + '/functions/v1/chat?stream=1', {
     method: 'POST',
@@ -4313,8 +4288,31 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
   return '⚠ ' + t('chat.notYet');
 }
 
+// { ja, da, setze(ja), nochmal() } — `da`: der Snapshot ist vom Server geladen
+const KiErlaubnis = createContext({ ja: false, da: false, setze() {}, nochmal() {} });
+
+/** Statt des Gesprächs, solange das Konto die KI nicht erlaubt hat. */
+function KiFrage({ onNein }) {
+  const { t } = useI18n();
+  const ki = useContext(KiErlaubnis);
+  if (!ki.da) return <LadeHinweis onNochmal={ki.nochmal} />;
+  return (
+    <div className="card-surface rounded-2xl p-5 space-y-4">
+      <h3 className="font-semibold text-[17px]">{t('ki.title')}</h3>
+      <p className="text-[14px] text-[#8E8E93] leading-snug">{t('ki.text')}</p>
+      <div className="flex gap-2">
+        <button onClick={() => { ki.setze(false); onNein(); }}
+          className="flex-1 py-2.5 rounded-xl bg-[#78788014] font-medium text-[15px] active:opacity-60">{t('ki.deny')}</button>
+        <button onClick={() => ki.setze(true)}
+          className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] active:opacity-80">{t('ki.allow')}</button>
+      </div>
+    </div>
+  );
+}
+
 function FloatingChat({ data, setData, profile, open, onClose, athleteId, athleteName, athleteDiscipline }) {
   const { t, lang } = useI18n();
+  const ki = useContext(KiErlaubnis);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -4516,7 +4514,8 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
             {/* Messages — `overscroll-contain`: am Ende der Liste scrollte sonst
                 die Seite hinter dem Sheet weiter (Scroll-Chaining). */}
             <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3">
-              {messages.length === 0 && !busy && (
+              {!ki.ja && <KiFrage onNein={onClose} />}
+              {ki.ja && messages.length === 0 && !busy && (
                 <div className="text-center py-12 px-4">
                   <div className="inline-block w-14 h-14 rounded-full bg-gradient-to-br from-amber-100 to-orange-100 flex items-center justify-center mb-3">
                     <Sparkles size={26} className="text-amber-600" />
@@ -4651,7 +4650,7 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
             </div>
 
             {/* Input */}
-            <div className="bg-white/90 backdrop-blur-xl border-t border-slate-200/60 p-3 flex items-end gap-2"
+            {ki.ja && <div className="bg-white/90 backdrop-blur-xl border-t border-slate-200/60 p-3 flex items-end gap-2"
               style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
               <textarea
                 value={input}
@@ -4670,7 +4669,7 @@ function FloatingChat({ data, setData, profile, open, onClose, athleteId, athlet
                 className="w-10 h-10 rounded-full bg-[#FF9500] text-white flex items-center justify-center disabled:opacity-30 active:scale-95 transition shrink-0">
                 <Send size={16} />
               </button>
-            </div>
+            </div>}
           </div>
         </div>
       )}
@@ -5998,7 +5997,7 @@ export default function App() {
       }).catch(error => ({ error }));
       if (outboxKeyJetzt.current !== outboxKey) return { error: { message: 'Konto gewechselt' } };
       setCloudStatus(r.error && !istLeer(lies()) ? 'error' : 'idle');
-      if (!r.error) setGeladen(g => (g.snapshot ? g : { ...g, snapshot: true }));
+      if (!r.error) setGeladen(g => (g.snapshot === snapshotKey ? g : { ...g, snapshot: snapshotKey }));
       if (!r.stand) return r;
       const stand = zeige(r.stand);
       try { await storage.set(userDataKey, JSON.stringify(ohneTabellen(stand))); } catch { /* nur der Vorrat für ohne Netz */ }
@@ -6015,6 +6014,16 @@ export default function App() {
     clearTimeout(snapshotUhr.current);
     snapshotUhr.current = setTimeout(snapshotAbgleich, document.hidden ? 0 : 2000);
   }, [snapshotKey, snapshotAbgleich, t]);
+  // KI nur mit Erlaubnis des Kontos, und nur, wenn sie vom Server kommt (lib/kierlaubnis.js).
+  const kiDa = !!snapshotKey && geladen.snapshot === snapshotKey, kiJa = kiDa && hatErlaubt(data);
+  setzeKiErlaubt(kiJa);   // vor den Effekten der Ansichten, die gleich senden wollen
+  const ki = useMemo(() => ({ ja: kiJa, da: kiDa, nochmal: snapshotAbgleich, setze: (ja) => {
+    if (!dataJetzt.current) return;
+    const felder = { kiErlaubnis: neueAntwort(ja) };
+    setzeKiErlaubt(ja);
+    setzeData({ ...dataJetzt.current, ...felder });
+    snapshotAendern({ felder });
+  } }), [kiJa, kiDa, snapshotAbgleich, setzeData, snapshotAendern]);
   // Der EINE Weg, Trainingspläne zu ändern: fn bekommt den neuesten Stand.
   const planAendern = useCallback((fn) => {
     if (!dataJetzt.current) return;   // abgemeldet: der offene Editor gehört zu keinem Konto mehr
@@ -7004,7 +7013,7 @@ export default function App() {
     );
   }
 
-  return (<>
+  return (<KiErlaubnis.Provider value={ki}>
     <div
       className="min-h-screen bg-[#F2F2F7] text-slate-900 flex flex-col sm:flex-row antialiased"
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif' }}>
@@ -7295,7 +7304,7 @@ export default function App() {
       )}
     </div>
     {rueckmeldeBlatt}
-  </>);
+  </KiErlaubnis.Provider>);
 }
 
 // =============================================================
@@ -12548,6 +12557,7 @@ function SettingsView({ data, setData, planAendern, onResetAll, profile, setProf
   const { t } = useI18n();
   const roleLabel = profile?.role === 'admin' ? t('role.admin') : profile?.role === 'coach' ? t('role.coach') : t('role.athlete');
   const syncLabel = wartet ? t('settings.cloudWaiting', { n: wartet }) : cloudStatus === 'syncing' ? t('settings.cloudSyncing') : cloudStatus === 'error' ? t('settings.cloudSyncError') : t('settings.cloudSynced');
+  const ki = useContext(KiErlaubnis);
   const syncTagColor = wartet ? 'gray' : cloudStatus === 'syncing' ? 'orange' : cloudStatus === 'error' ? 'red' : 'green';
 
   // Eigene Athleten-Einträge — von MyCoachesSection (unten) als Source für
@@ -12751,6 +12761,18 @@ function SettingsView({ data, setData, planAendern, onResetAll, profile, setProf
             ]} />
         )}
       </IOSList>
+
+      {session && (
+        <IOSList footer={t('ki.text')}>
+          <div className="px-4 py-2.5 flex items-center justify-between gap-3">
+            <span className="flex items-center gap-3">
+              <Sparkles size={18} className="text-[#8E8E93] shrink-0" />
+              <span className="text-[15px]">{t('ki.setting')}</span>
+            </span>
+            <IOSToggle checked={ki.ja} onChange={ki.setze} />
+          </div>
+        </IOSList>
+      )}
 
       {/* Cloud-Migration — nur solange sie noch aussteht (oder direkt danach,
           damit die Erfolgsmeldung nicht sofort wieder verschwindet). Für alle
@@ -17853,8 +17875,9 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
   // KI-Zusammenfassung (ab 2 Feedbacks), pro Session gecacht (kein Doppel-Call).
   const [summary, setSummary] = useState('');
   const [summaryBusy, setSummaryBusy] = useState(false);
+  const { ja: kiJa } = useContext(KiErlaubnis);
   useEffect(() => {
-    if (entries.length < 2) { setSummary(''); return undefined; }
+    if (entries.length < 2 || !kiJa) { setSummary(''); return undefined; }
     const latest = entries[0]?.created_at || '';
     const key = 'fbsum:' + KI_FASSUNG + ':' + (athleteId || '') + ':' + exerciseBaseKey(exercise.name) + ':' + entries.length + ':' + latest;
     let cached = null;
@@ -17871,7 +17894,7 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
       })
       .finally(() => { if (!cancelled) setSummaryBusy(false); });
     return () => { cancelled = true; };
-  }, [entries, athleteId, exercise.name]);
+  }, [entries, athleteId, exercise.name, kiJa]);
 
   const del = async (id) => {
     if (await feedbackLoeschen(id, t)) load();

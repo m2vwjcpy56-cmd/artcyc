@@ -6,6 +6,8 @@
 // 23.12.2026 schickte ein offener Tab den Stand vom Morgen zurück und nahm dem
 // iPhone Pläne, Durchgänge und Abhak-Zähler wieder weg.
 
+import { juengereAntwort } from './kierlaubnis.js';
+
 /** Änderungen { id: Objekt | null } auf eine Liste legen: ersetzen, anhängen, streichen. */
 export function einarbeiten(liste, aenderungen) {
   const rest = new Map(Object.entries(aenderungen || {}));
@@ -223,7 +225,8 @@ export function anwenden(stand, offen) {
     if (offen.gesendet?.[id] && gleich(dort, offen.gesendet[id])) return [id, planAbgleich(plan, dort, dort)];
     return [id, id in (offen.basis || {}) ? planAbgleich(plan, dort, offen.basis[id]) : plan];
   });
-  return { ...stand, ...offen?.felder,
+  const { kiErlaubnis, ...felder } = offen?.felder || {}, ki = juengereAntwort(kiErlaubnis, stand?.kiErlaubnis);
+  return { ...stand, ...felder, ...(ki && { kiErlaubnis: ki }),
     ...(plaene.length ? { trainingPlans: einarbeiten(stand?.trainingPlans, Object.fromEntries(plaene)) } : {}) };
 }
 

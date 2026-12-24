@@ -4,6 +4,7 @@ import { ZIEL_MERKMALE } from './ziele.js';
 import { aufsetzen, gleicherWert, grundlage, istVersuche, versucheVon } from './warteschlange.js';
 import { alsPaar } from './bogenkopie.js';
 import { meineGruppen } from './gruppen.js';
+import { kiErlaubt } from './kierlaubnis.js';
 import { keineVerbindung, linkFehler } from './meldungen.js';
 import { createDemoClient, demoRequested } from './demoBackend.js';
 
@@ -1157,6 +1158,7 @@ export async function markGoalAchieved(goal, am) {
 // „du musst deine Schultern …" — gemeint war aber das Mitglied, nicht der
 // Leser. Die beiden Sichten gehen auseinander.
 export async function summarizeFeedback(exercise, items, scope = 'uebung', perspektive = 'selbst') {
+  if (!kiErlaubt()) return null;
   try {
     const { data, error } = await supabase.functions.invoke('summarize-feedback', {
       body: { exercise, items, scope, perspektive }
@@ -1252,7 +1254,8 @@ export async function fetchClubs(minCount = 2) {
 // KI-Abgleich eines neuen Vereinsnamens (Tippfehler/Dublette/Schreibweise).
 // candidates = kleine Liste bekannter Namen zur Dubletten-Erkennung.
 // Gibt { canonical, country, isClub, duplicateOf } oder null bei Fehler.
-export async function normalizeClub(name, candidates = []) {
+async function normalizeClub(name, candidates = []) {
+  if (!kiErlaubt()) return null;
   try {
     const { data, error } = await supabase.functions.invoke('normalize-club', {
       body: { name, candidates }
