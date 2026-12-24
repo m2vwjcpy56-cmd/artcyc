@@ -9,6 +9,9 @@
 // Abwertungen. Die Aufteilung auf einzelne Kampfgerichte kennt das Blatt nicht mehr —
 // deshalb entstehen Wettkämpfe im Gesamt-Modus (Abzüge einmal erfasst, ÷ Kampfgerichte).
 // Das ist exakt Mautes Formel: (SUM(X)*0,2)/Anz.
+//
+// Ausnahme: unser eigener Export „Tabelle“ hat je Kampfgericht einen Block, „Pokal (KG1)“ und
+// „Pokal (KG2)“. Die werden wieder ein Wettkampf mit einem Bogen je Kampfgericht.
 import { unzipSync, strFromU8 } from 'fflate';
 
 const MAX_EXERCISES = 30;   // 30 Positionen × 2 Zeilen
@@ -152,15 +155,17 @@ export function competitionsFromCells(cells) {
 
   const position = (row) => Math.floor((row.row - 4) / 2) + 1;   // zwei Zeilen je Position
   const out = [];
-  for (let k = 0; k < MAX_COMPS; k++) {
+  for (let k = 0; ; k++) {
     const base = 3 + 9 * k;   // i.P.; +1 T, +2 X, +3 ~, +4 |, +5 ○, +6/7/8 = 10/50/100 %
-    const rawName = s(base + 2, 1);
-    if (!rawName || /^Wettkampf \d+$/.test(rawName)) continue;
+    const roh = s(base + 2, 1), [, stamm, kgText] = /^(.*) \((KG[1-4]|alle KG)\)$/.exec(roh) || [];
+    const rawName = stamm ?? roh, kgNr = Number(kgText?.slice(2)) || 0;
+    if (k >= MAX_COMPS && !kgText) break;   // nur unsere Tabelle hat mehr Blöcke als die Vorlage
+    if (!rawName || /^Wettkampf \d+$/.test(roh)) continue;
     // Das Datum steht als Excel-Zahl DIREKT UNTER dem Namen (Zeile 2, gleiche Spalte);
     // zur Sicherheit auch die Zelle rechts daneben ansehen.
     const { name, iso } = splitDate(rawName, s(base + 2, 2), s(base + 3, 2));
     const anz = Math.round(n(base + 1, 2));
-    const kg = Math.max(1, Math.min(4, anz === 0 ? 2 : anz));
+    const kg = kgNr ? 1 : Math.max(1, Math.min(4, anz === 0 ? 2 : anz));
     // Je Position zählt die Zeile mit i.P. = 1, Haupt- oder Ersatzübung. Steht in keiner eine 1,
     // obwohl danach noch gefahren wurde, nennt die Vorschau die Position. Geraten wird nichts.
     const exercises = [], gefahren = new Set();
@@ -178,9 +183,15 @@ export function competitionsFromCells(cells) {
       });
     }
     if (!exercises.length) continue;
+    // Der nächste Bogen desselben Wettkampfs
+    const davor = out[out.length - 1];
+    if (kgNr > 1 && davor?.boegen?.length === kgNr - 1 && davor.block === k - 1 && davor.name === name && davor.dateISO === iso) {
+      davor.boegen.push(exercises); davor.kampfgerichte = kgNr; davor.block = k;
+      continue;
+    }
     const letzte = Math.max(...gefahren);
     const luecken = [...new Set(rows.map(position))].filter(p => p < letzte && !gefahren.has(p));
-    out.push({ id: 'blk' + k, name, dateISO: iso, kampfgerichte: kg, exercises, luecken, column: k + 1 });
+    out.push({ id: 'blk' + k, name, dateISO: iso, kampfgerichte: kg, exercises, luecken, column: k + 1, block: k, ...(kgNr ? { boegen: [exercises] } : {}) });
   }
   return out;
 }
@@ -194,7 +205,7 @@ export function isTraining(c) {
 /// Ein Block ohne ein einziges Fehlerzeichen, ohne Abwertung und ohne Zuschlag ist eine
 /// unbenutzte Spalte — die i.P.-Formeln schleppen nur die 1er mit.
 export function hasMarks(c) {
-  return (c.exercises || []).some(e =>
+  return (c.boegen || [c.exercises || []]).flat().some(e =>
     e.cross + e.wave + e.bar + e.circle > 0 || e.p10 + e.p50 + e.p100 > 0 || e.t > 0);
 }
 
@@ -222,6 +233,13 @@ export function scoreEntries(c) {
       code: e.code || undefined,
     };
   });
+}
+
+/// Die Bögen, wie der Wettkampf sie speichert: je Kampfgericht einer, sonst einer für alle.
+export function wertungAus(c) {
+  const mehrere = c.boegen?.length > 1;
+  const [table1, table2 = [], ...rest] = (mehrere ? c.boegen : [c.exercises]).map(exercises => scoreEntries({ exercises }));
+  return { table1, table2, ...(rest[0] && { table3: rest[0] }), ...(rest[1] && { table4: rest[1] }), kampfgerichte: c.kampfgerichte, abzug_gesamt: !mehrere };
 }
 
 /// Übungen als Programm-Schnappschuss — damit die Wertung auch ohne verknüpftes

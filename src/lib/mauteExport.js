@@ -19,7 +19,7 @@
 // =============================================================
 
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
-import { kgZahl, schwStufen, zaehlendeBoegen, zeileZu } from './wertung.js';
+import { calcTableResult, compFinalScore, kgZahl, ohneBogen, schwStufen, zaehlendeBoegen, zeileZu } from './wertung.js';
 
 const VORLAGE_URL = ((typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/') + 'wettkampfstatistik-vorlage.xlsm';
 const MAX_EXERCISES = 30;
@@ -75,8 +75,8 @@ const secondaryRow = (i) => 5 + 2 * i;
 
 // Chronologisch, ältester zuerst — so liest Maute das Blatt. Erst kappen, dann
 // sortieren, sonst fielen bei >15 gewählten die neuesten heraus.
-function orderedSelection(comps) {
-  return (comps || []).slice(0, MAX_COMPS).slice().sort((a, b) => {
+function orderedSelection(comps, max) {
+  return (comps || []).slice(0, max).sort((a, b) => {
     const da = a.date || '9999', db = b.date || '9999';
     if (da !== db) return da < db ? -1 : 1;
     return String(a.created_at || a.createdAt || '') < String(b.created_at || b.createdAt || '') ? -1 : 1;
@@ -84,8 +84,8 @@ function orderedSelection(comps) {
 }
 const compLabel = (c) => (String(c.name || '').trim() || c.date || '?');
 
-export function layoutMaute(comps) {
-  const selected = orderedSelection(comps);
+export function layoutMaute(comps, max = MAX_COMPS) {
+  const selected = orderedSelection(comps, max);
   const slots = Array.from({ length: MAX_EXERCISES }, () => ({ primary: null, secondary: null }));
   const placed = new Map();
   const compsOf = new Map();
@@ -126,12 +126,9 @@ export function layoutMaute(comps) {
   return { selected, rows, replaced, displaced, dropped, total: placed.size };
 }
 
-function buildCellMap(comps) {
-  const map = new Map();
-  const L = layoutMaute(comps);
-  const selected = L.selected;
-
-  // 2) Stammdaten je Zeile: Name (A) + Punkte (B) — Haupt- UND Zweitzeilen. Die Punkte
+// Zeilen und Spalten A, B: welche Übungen im Blatt stehen.
+function stammZellen(map, L) {
+  // Stammdaten je Zeile: Name (A) + Punkte (B) — Haupt- UND Zweitzeilen. Die Punkte
   //    der Zweitzeile zählen in der Vorlage über i.P. in „Aufgestellt" und im
   //    Schwierigkeitsblock; sie müssen da sein.
   L.rows.forEach(({ row: r, ex: u }) => {
@@ -140,91 +137,127 @@ function buildCellMap(comps) {
     map.set('A' + r, { kind: 's', val: nr + (u.name || ('Übung ' + pos)) });
     map.set('B' + r, { kind: 'n', val: u.points });
   });
+}
 
-  // 3) Pro Wettkampf: i.P. (1/0) je Übung + Abzüge, wenn im Programm.
-  selected.forEach((c, k) => {
-    const base = 3 + 9 * k;                 // 1-basierte Spalte von i.P.
-    const iPcol = colLetter(base);          // Spalte „i.P." (C, L, …) — wird jetzt gesetzt
-    const nameCol = colLetter(base + 2);    // E, N, …
-    const anzCol = colLetter(base + 1);     // D, M, …
-    const n = kgZahl(c);
-    // Name in Zeile 1, Datum als Excel-Seriennummer in die Datumszelle darunter (Zeile 2,
-    // Datumsformat der Vorlage) — so führen es die echten Maute-Dateien. Parität zu iOS.
-    map.set(nameCol + '1', { kind: 's', val: c.name || 'Wettkampf' });
-    const serial = excelSerial(c.date);
-    if (serial != null) map.set(nameCol + '2', { kind: 'n', val: serial });
-    map.set(anzCol + '2', { kind: 'n', val: n });
+// Ein Block: i.P. (1/0) je Übung und die Abzüge der übergebenen Bögen. Die Vorlage bekommt alle
+// Bögen eines Wettkampfs in einen Block, die Tabelle je Bogen einen eigenen (`zusatz` = „ (KG1)“).
+function blockZellen(map, L, k, c, boegen, n, zusatz = '') {
+  const base = 3 + 9 * k;                 // 1-basierte Spalte von i.P.
+  const iPcol = colLetter(base);          // Spalte „i.P." (C, L, …) — wird jetzt gesetzt
+  const nameCol = colLetter(base + 2);    // E, N, …
+  const anzCol = colLetter(base + 1);     // D, M, …
+  // Name in Zeile 1, Datum als Excel-Seriennummer in die Datumszelle darunter (Zeile 2,
+  // Datumsformat der Vorlage) — so führen es die echten Maute-Dateien. Parität zu iOS.
+  map.set(nameCol + '1', { kind: 's', val: (c.name || 'Wettkampf') + zusatz });
+  const serial = excelSerial(c.date);
+  if (serial != null) map.set(nameCol + '2', { kind: 'n', val: serial });
+  map.set(anzCol + '2', { kind: 'n', val: n });
 
-    const boegen = zaehlendeBoegen(c);
+  const D = colLetter(base + 1), E = colLetter(base + 2), F = colLetter(base + 3),
+    G = colLetter(base + 4), H = colLetter(base + 5), I = colLetter(base + 6),
+    J = colLetter(base + 7), K = colLetter(base + 8);
 
-    const D = colLetter(base + 1), E = colLetter(base + 2), F = colLetter(base + 3),
-      G = colLetter(base + 4), H = colLetter(base + 5), I = colLetter(base + 6),
-      J = colLetter(base + 7), K = colLetter(base + 8);
-
-    // Übungen DIESES Wettkampfs: Schlüssel → { ex, j } (j = Index in table1..4).
-    const idxByKey = new Map();
-    (c.exercises || []).forEach((ex, j) => {
-      const kk = exKey(ex);
-      if (kk && !idxByKey.has(kk)) idxByKey.set(kk, { ex, j });
-    });
-
-    // Randabzüge (vor der ersten / nach der letzten Übung) haben in der offiziellen
-    // Statistik KEINE eigene Zeile. Sie werden auf die erste bzw. letzte Übung DIESES
-    // Wettkampfs angerechnet — sonst fehlten sie im Blatt und die Summe läge unter dem
-    // Ergebnis in der App. Randeinträge tragen nur Fehlerzeichen, keine Schwierigkeit
-    // und keine Aufwertung; die %-Spalten bleiben also unberührt.
-    const extra = new Map();                       // Übungs-Schlüssel → { cross, wave, bar, circle }
-    const edgeRow = (t, kind) => (t || []).find(e => e && e.edge === kind) || null;
-    const addEdge = (kind, ex) => {
-      const kk = ex ? exKey(ex) : '';
-      if (!kk) return;
-      const acc = extra.get(kk) || { cross: 0, wave: 0, bar: 0, circle: 0 };
-      boegen.forEach((b) => {
-        const e = edgeRow(b.zeilen, kind);
-        if (!e) return;
-        acc.cross += Number(e.cross || 0); acc.wave += Number(e.wave || 0);
-        acc.bar += Number(e.bar || 0); acc.circle += Number(e.circle || 0);
-      });
-      extra.set(kk, acc);
-    };
-    const own = c.exercises || [];
-    addEdge('pre', own[0]);
-    addEdge('post', own[own.length - 1]);
-
-    // Jede belegte Zeile bekommt pro Wettkampf ihre 1 oder 0 — auch die Zweitzeile.
-    L.rows.forEach(({ row: r, ex: u }) => {
-      const hit = idxByKey.get(u.key);
-      if (!hit) { map.set(iPcol + r, { kind: 'n', val: 0 }); return; } // nicht im Programm → i.P.=0
-      map.set(iPcol + r, { kind: 'n', val: 1 });                       // im Programm → i.P.=1
-      const ex = hit.ex, idx = hit.j;
-      // Nur über die ID zuordnen, wenn die Übung eine HAT — sonst ist
-      // `undefined === undefined` wahr und jede Zeile bekäme die Abzüge der
-      // ersten Zeile (so bei gescannten Wettkämpfen ohne Übungs-IDs).
-      const entries = boegen.map(b => {
-        const platz = ex.id ? b.zeilen.findIndex(e => e && e.exerciseId === ex.id) : -1;
-        return zeileZu(b, platz >= 0 ? platz : idx) || {};
-      });
-      const sum = (kp) => entries.reduce((acc, e) => acc + Number(kp(e) || 0), 0);
-      const bonus = (e) => {
-        const tp = Number(e.taktischePunkte || 0);
-        return (tp > 0 && tp !== Number(ex.points || 0)) ? (tp - Number(ex.points || 0)) : 0;
-      };
-      const stufen = entries.flatMap(schwStufen);
-      const pctCount = (p) => stufen.filter(v => v === p).length;
-      const setN = (col, v) => { if (v) map.set(col + r, { kind: 'n', val: Math.round(v * 1000) / 1000 }); };
-      setN(D, Math.max(0, ...entries.map(bonus)));
-      const add = extra.get(u.key) || { cross: 0, wave: 0, bar: 0, circle: 0 };
-      setN(E, sum(e => e.cross) + add.cross); // X (inkl. Randabzug)
-      setN(F, sum(e => e.wave) + add.wave);   // ~
-      setN(G, sum(e => e.bar) + add.bar);     // |
-      setN(H, sum(e => e.circle) + add.circle); // ○
-      setN(I, pctCount(10));      // 10%
-      setN(J, pctCount(50));      // 50%
-      setN(K, pctCount(100));     // 100%
-    });
+  // Übungen DIESES Wettkampfs: Schlüssel → { ex, j } (j = Index in table1..4).
+  const idxByKey = new Map();
+  (c.exercises || []).forEach((ex, j) => {
+    const kk = exKey(ex);
+    if (kk && !idxByKey.has(kk)) idxByKey.set(kk, { ex, j });
   });
-  addCachedResults(map, selected.length);
+
+  // Randabzüge (vor der ersten / nach der letzten Übung) haben in der offiziellen
+  // Statistik KEINE eigene Zeile. Sie werden auf die erste bzw. letzte Übung DIESES
+  // Wettkampfs angerechnet — sonst fehlten sie im Blatt und die Summe läge unter dem
+  // Ergebnis in der App. Randeinträge tragen nur Fehlerzeichen, keine Schwierigkeit
+  // und keine Aufwertung; die %-Spalten bleiben also unberührt.
+  const extra = new Map();                       // Übungs-Schlüssel → { cross, wave, bar, circle }
+  const edgeRow = (t, kind) => (t || []).find(e => e && e.edge === kind) || null;
+  const addEdge = (kind, ex) => {
+    const kk = ex ? exKey(ex) : '';
+    if (!kk) return;
+    const acc = extra.get(kk) || { cross: 0, wave: 0, bar: 0, circle: 0 };
+    boegen.forEach((b) => {
+      const e = edgeRow(b.zeilen, kind);
+      if (!e) return;
+      acc.cross += Number(e.cross || 0); acc.wave += Number(e.wave || 0);
+      acc.bar += Number(e.bar || 0); acc.circle += Number(e.circle || 0);
+    });
+    extra.set(kk, acc);
+  };
+  const own = c.exercises || [];
+  addEdge('pre', own[0]);
+  addEdge('post', own[own.length - 1]);
+
+  // Jede belegte Zeile bekommt pro Wettkampf ihre 1 oder 0 — auch die Zweitzeile.
+  L.rows.forEach(({ row: r, ex: u }) => {
+    const hit = idxByKey.get(u.key);
+    if (!hit) { map.set(iPcol + r, { kind: 'n', val: 0 }); return; } // nicht im Programm → i.P.=0
+    map.set(iPcol + r, { kind: 'n', val: 1 });                       // im Programm → i.P.=1
+    const ex = hit.ex, idx = hit.j;
+    // Nur über die ID zuordnen, wenn die Übung eine HAT — sonst ist
+    // `undefined === undefined` wahr und jede Zeile bekäme die Abzüge der
+    // ersten Zeile (so bei gescannten Wettkämpfen ohne Übungs-IDs).
+    const entries = boegen.map(b => {
+      const platz = ex.id ? b.zeilen.findIndex(e => e && e.exerciseId === ex.id) : -1;
+      return zeileZu(b, platz >= 0 ? platz : idx) || {};
+    });
+    const sum = (kp) => entries.reduce((acc, e) => acc + Number(kp(e) || 0), 0);
+    const bonus = (e) => {
+      const tp = Number(e.taktischePunkte || 0);
+      return (tp > 0 && tp !== Number(ex.points || 0)) ? (tp - Number(ex.points || 0)) : 0;
+    };
+    const stufen = entries.flatMap(schwStufen);
+    const pctCount = (p) => stufen.filter(v => v === p).length;
+    const setN = (col, v) => { if (v) map.set(col + r, { kind: 'n', val: Math.round(v * 1000) / 1000 }); };
+    setN(D, Math.max(0, ...entries.map(bonus)));
+    const add = extra.get(u.key) || { cross: 0, wave: 0, bar: 0, circle: 0 };
+    setN(E, sum(e => e.cross) + add.cross); // X (inkl. Randabzug)
+    setN(F, sum(e => e.wave) + add.wave);   // ~
+    setN(G, sum(e => e.bar) + add.bar);     // |
+    setN(H, sum(e => e.circle) + add.circle); // ○
+    setN(I, pctCount(10));      // 10%
+    setN(J, pctCount(50));      // 50%
+    setN(K, pctCount(100));     // 100%
+  });
+}
+
+function buildCellMap(comps) {
+  const map = new Map(), L = layoutMaute(comps);
+  stammZellen(map, L);
+  L.selected.forEach((c, k) => blockZellen(map, L, k, c, zaehlendeBoegen(c), kgZahl(c)));
+  addCachedResults(map, L.selected.length);
   return map;
+}
+
+/// „Tabelle“ und „CSV“: dieselben Zellen an denselben Plätzen wie in der Vorlage, nur je Bogen
+/// ein Block. So liest der Import beider Apps sie zurück, ohne dass etwas verrutscht.
+export function tabellenZeilen(comps, { titel = 'ArtCyc Coach', punkte = 'Pkt.' } = {}) {
+  const map = new Map(), L = layoutMaute(comps, Infinity);
+  stammZellen(map, L);
+  const bloecke = L.selected.flatMap(c => zaehlendeBoegen(c).map((b, i) => ({ c, b, erster: i === 0, n: b.kg === null ? kgZahl(c) : 1 })));
+  const text = (ref, val) => map.set(ref, { kind: 's', val });
+  text('A1', 'Name'); text('A3', titel); text('B3', punkte);
+  bloecke.forEach(({ c, b, n }, k) => {
+    blockZellen(map, L, k, c, [b], n, b.kg === null && n > 1 ? ' (alle KG)' : ` (KG${b.kg || 1})`);
+    if (c.date) text(colLetter(5 + 9 * k) + '2', c.date);
+    text(colLetter(3 + 9 * k) + '2', 'Anz.');
+    ['i.P.', 'T', 'x', '~', '|', '○', '10%', '50%', '100%'].forEach((w, i) => text(colLetter(3 + 9 * k + i) + '3', w));
+  });
+  // Summen unter der letzten Übung, über x: in der Spalte „i.P.“ hielte sie der Import für Übungen.
+  let r = Math.max(3, ...L.rows.map(x => x.row)) + 2;
+  const summe = (name, wert) => {
+    text('A' + r, name);
+    bloecke.forEach((x, k) => { const v = wert(x); if (v != null) map.set(colLetter(5 + 9 * k) + r, { kind: 'n', val: Math.round(v * 100) / 100 }); });
+    r += 1;
+  };
+  const prog = (c) => ({ exercises: c.exercises || [] });
+  const bogen = (fn) => ({ c, b, n }) => (ohneBogen(c) ? null : fn(calcTableResult(prog(c), b.zeilen, b.pauschal), n));
+  summe('Aufgestellte Punkte', bogen(e => e.anerkannt));
+  summe('Abzug Schwierigkeit', bogen((e, n) => e.abzugSchwierigkeit / n));
+  summe('Abzug Ausführung', bogen((e, n) => e.abzugAusfuehrung / n));
+  summe('Gesamtabzug', bogen((e, n) => e.abzugGesamt / n));
+  summe('Ergebnis je KG', bogen((e, n) => e.anerkannt - e.abzugGesamt / n));
+  summe('Endergebnis', ({ c, erster }) => (erster ? compFinalScore(prog(c), c) : null));
+  return Array.from({ length: r - 1 }, (_, z) => Array.from({ length: 2 + 9 * bloecke.length }, (_, sp) => map.get(colLetter(sp + 1) + (z + 1))?.val ?? null));
 }
 
 // Excel-Datumsseriennummer (Tage seit 1899-12-30) für ein ISO-Datum.

@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
 import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
-import { loadCompetitions, scoreEntries, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
+import { loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
@@ -45,7 +45,7 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
 import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen } from './lib/ziele.js';
-import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
+import { exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL, REGEL_TEXT } from './lib/uciRules.js';
 
 // =============================================================
@@ -6980,7 +6980,8 @@ export default function App() {
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
     meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} istAdmin={profile?.role === 'admin'} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
     fremd={false} startWahl="verwalten" onBack={() => setView('einstellungen')} />;
-  else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView} defaultName={[profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
+  else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView}
+    sportler={!isOwnAthlete && selectedAthlete ? vollerName(selectedAthlete) : [profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
   else if (view === 'kuer' || view === 'video') {
     viewEl = <ComingSoon viewId={view} />;
   } else {
@@ -28738,13 +28739,11 @@ function MauteImportView({ data, setData, setView, athleteId }) {
       location: '', host: '', start_nr: '',
       athlete_id: athleteId || null,
       program_id: null,
-      table1: scoreEntries(c),
-      table2: [],
+      // Mautes Blatt kennt nur Summen über alle Kampfgerichte, das ist „Gesamt“. Unser eigener
+      // Export hat je Kampfgericht einen Bogen.
+      ...wertungAus(c),
       t1_schwierigkeit: 0,
       t2_schwierigkeit: 0,
-      kampfgerichte: c.kampfgerichte,
-      // Das Blatt kennt nur Summen über alle Kampfgerichte — genau das ist „Gesamt".
-      abzug_gesamt: true,
       kind: isTraining(c) ? 'training' : 'wettkampf',
       pdf_ref: mitKopie(null, { exercises: programSnapshot(c) }),
       created: new Date().toISOString(),
@@ -28868,7 +28867,8 @@ function MauteImportView({ data, setData, setView, athleteId }) {
   );
 }
 
-function ExportView({ data, setView, defaultName = '' }) {
+// `sportler`: wessen Trainings und Wettkämpfe das sind. `data` ist schon auf ihn gefiltert.
+function ExportView({ data, setView, sportler }) {
   const { t } = useI18n();
   const [tab, setTab] = useState('wettkampf');
   return (
@@ -28903,8 +28903,8 @@ function ExportView({ data, setView, defaultName = '' }) {
       </div>
 
       {tab === 'wettkampf'
-        ? <ExportWettkampf data={data} defaultName={defaultName} />
-        : <ExportTraining data={data} />}
+        ? <ExportWettkampf data={data} sportler={sportler} />
+        : <ExportTraining data={data} sportler={sportler} />}
     </div>
   );
 }
@@ -28933,11 +28933,6 @@ function downloadCSV(rows, filename) {
 // =============================================================
 // EXPORT WETTKAMPF (Maute-Format)
 // =============================================================
-// Übungs-Schlüssel für die Vereinigung (wie statKey): Nummer/Code, sonst Name.
-function mauteExKey(ex) {
-  const c = String((ex && (ex.nr || ex.code)) || '').trim();
-  return c ? c.toLowerCase() : String((ex && ex.name) || '').toLowerCase().replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim();
-}
 // Schieberegler mit ZWEI Griffen (Minimum + Maximum). Eigene Zeiger-Logik statt
 // zwei überlagerter <input type=range> — die lassen sich auf Touch kaum sauber
 // treffen. Griff am Anschlag = keine Grenze (null).
@@ -28992,125 +28987,45 @@ const EXPORT_FORMATS = [
   { id: 'xlsx', label: 'export.table', ext: '.xlsx', hint: 'export.tableHint' },
   { id: 'csv', label: 'CSV', ext: '.csv', hint: 'export.csvHint' },
 ];
-function ExportWettkampf({ data, defaultName = '' }) {
+function ExportWettkampf({ data, sportler }) {
   const { t } = useI18n();
   const programs = data.programs || [];
   const competitions = data.competitions || [];
-  const athletes = data.athletes || [];
-  const [athleteFilter, setAthleteFilter] = useState(() => (athletes[0] && athletes[0].id) || '');
-
-  // Die Export-Zeilen sind die Vereinigung der Übungen aller gewählten Wettkämpfe.
   const programMap = new Map(programs.map(p => [p.id, p]));
   const exercisesFor = (c) => programForCompetition(c, programMap)?.exercises || [];
-  const unionOf = (comps) => {
-    const seen = new Set(); const out = [];
-    comps.forEach(c => exercisesFor(c).forEach(ex => { const k = mauteExKey(ex); if (k && !seen.has(k)) { seen.add(k); out.push(ex); } }));
-    return out;
-  };
+  const mitUebungen = (comps) => comps.map(c => ({ ...c, exercises: exercisesFor(c) }));
 
-  const filtered = useMemo(() => {
-    return competitions
-      .filter(c => !athleteFilter || c.athlete_id === athleteFilter)
-      // Neueste zuerst — die aktuellen Wettkämpfe stehen oben (Parität zu iOS).
-      .sort((a, b) => aelter(b, a));
-  }, [competitions, athleteFilter]);
+  // Neueste zuerst — die aktuellen Wettkämpfe stehen oben (Parität zu iOS).
+  const filtered = useMemo(() => [...competitions].sort((a, b) => aelter(b, a)), [competitions]);
 
-  const ath = athleteFilter ? athletes.find(a => a.id === athleteFilter) : null;
   // Auswahl, welche Wettkämpfe exportiert werden — standardmäßig ALLE ABGEWÄHLT
   // (bewusst auswählen statt abwählen). Der Effekt leert die Auswahl außerdem beim
   // Sportler-Wechsel, damit keine Wettkämpfe eines anderen Sportlers mitgehen.
   const [chosen, setChosen] = useState(() => new Set());
-  useEffect(() => { setChosen(new Set()); }, [athleteFilter, filtered.length]);
+  useEffect(() => { setChosen(new Set()); }, [sportler, filtered.length]);
   const selected = useMemo(() => filtered.filter(c => chosen.has(c.id)), [filtered, chosen]);
   const toggleChosen = (id) => setChosen(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   // Dateiname frei festlegbar (Konvention: Name_Wettkampfstatistik_Jahr).
   const exportYear = (selected[0] && (selected[0].date || '').slice(0, 4)) || new Date().getFullYear();
-  const [fileLabel, setFileLabel] = useState(defaultName || '');
-  useEffect(() => { setFileLabel(ath ? ath.name : (defaultName || '')); }, [athleteFilter, defaultName]);
+  const [fileLabel, setFileLabel] = useState(sportler);
+  useEffect(() => { setFileLabel(sportler); }, [sportler]);
   const baseFilename = () => {
     const nm = (fileLabel || '').trim().replace(/\s+/g, '_');
     return (nm ? nm + '_' : '') + 'Wettkampfstatistik_' + exportYear;
   };
 
-  // Baut die Maute-Layout-Zeilen (Programm-Sheet) für die AUSGEWÄHLTEN Wettkämpfe.
-  const buildMauteRows = () => {
-    const rows = [];
-    const r0 = ['Name', '', 'Kampfg.'];
-    const r1 = ['', '', 'Anz.'];
-    const r2 = ['ArtCyc Coach' + (ath ? ' · ' + ath.name : ''), t('common.ptsShort'), 'i.P.'];
-    // Je zählendem Bogen ein Block, mindestens zwei je Wettkampf. „Gesamt" füllt nur den ersten.
-    const bloecke = selected.map(c => {
-      const b = zaehlendeBoegen(c);
-      return b[0].kg === null ? [b[0], null] : b;
-    });
-    selected.forEach((c, ci) => {
-      bloecke[ci].forEach((b, i) => {
-        r0.push('', c.name + (b && b.kg === null && kgZahl(c) > 1 ? ' (alle KG)' : ' (KG' + (i + 1) + ')'), '', '', '', '', '', '', '');
-        r1.push('', c.date || '', '', '', '', '', '', '', '');
-        r2.push('x', '~', '|', '○', '', '', '', '', '');
-      });
-    });
-    rows.push(r0, r1, r2);
-    // Zeilen = Vereinigung aller Übungen; i.P. je Wettkampf (1, wenn in dessen Programm).
-    const U = unionOf(selected);
-    // Merkt sich neben der Übung ihre Position: die Wertungstabelle ist über die
-    // Position zugeordnet (die meisten Programme haben keine Übungs-IDs).
-    const compMeta = selected.map(c => { const m = new Map(); exercisesFor(c).forEach((ex, idx) => { const k = mauteExKey(ex); if (k && !m.has(k)) m.set(k, { ...ex, _idx: idx }); }); return m; });
-    U.forEach(u => {
-      const uk = mauteExKey(u);
-      const row = [(u.nr ? u.nr + '. ' : '') + (u.name || ''), Number(u.points || 0).toFixed(1), ''];
-      selected.forEach((c, ci) => {
-        const inProg = compMeta[ci].get(uk);
-        bloecke[ci].forEach(b => {
-          if (!inProg) { row.push(0, '', '', '', '', '', '', '', ''); return; }
-          const e = (b && zeileZu(b, inProg._idx)) || {};
-          row.push(1, e.cross || '', e.wave || '', e.bar || '', e.circle || '', '', '', '', '');
-        });
-      });
-      rows.push(row);
-    });
-    const progFor = (c) => ({ exercises: exercisesFor(c) });
-    const fAuf = ['Aufgestellte Punkte', '', ''];
-    const fSchw = ['Abzug Schwierigkeit', '', ''];
-    const fAusf = ['Abzug Ausführung', '', ''];
-    const fGes = ['Gesamtabzug', '', ''];
-    const fEnd = ['Ergebnis je KG', '', ''];
-    selected.forEach((c, ci) => {
-      const pr = progFor(c);
-      const tp = exercisesFor(c).reduce((s, e) => s + Number(e.points || 0), 0);
-      bloecke[ci].forEach(b => {
-        // Kein eigener Bogen: Spalte leer statt „voller Punktzahl".
-        if (!b || ohneBogen(c)) {
-          [fAuf, fSchw, fAusf, fGes, fEnd].forEach(row => row.push('', '', '', '', '', '', '', '', ''));
-          return;
-        }
-        const r = calcTableResult(pr, b.zeilen, b.pauschal);
-        fAuf.push(tp.toFixed(2), '', '', '', '', '', '', '', '');
-        fSchw.push(r.abzugSchwierigkeit.toFixed(2), '', '', '', '', '', '', '', '');
-        fAusf.push(r.abzugAusfuehrung.toFixed(2), '', '', '', '', '', '', '', '');
-        fGes.push(r.abzugGesamt.toFixed(2), '', '', '', '', '', '', '', '');
-        fEnd.push((b.kg === null ? compFinalScore(pr, c) : r.ergebnis).toFixed(2), '', '', '', '', '', '', '', '');
-      });
-    });
-    // Wie überall: Endergebnis nach KG-Anzahl und Modus (nicht fest Ø KG1+KG2).
-    const fFinal = ['Endergebnis', '', ''];
-    selected.forEach((c, ci) => {
-      fFinal.push(compFinalScore(progFor(c), c)?.toFixed(2) ?? '', '', '', '', '', '', '', '', '');
-      bloecke[ci].slice(1).forEach(() => fFinal.push('', '', '', '', '', '', '', '', ''));
-    });
-    rows.push([], fAuf, fSchw, fAusf, fGes, fEnd, fFinal);
-    return rows;
-  };
+  const tabelle = () => tabellenZeilen(mitUebungen(selected),
+    { titel: ['ArtCyc Coach', sportler].filter(Boolean).join(' · '), punkte: t('common.ptsShort') });
 
   const exportMauteCSV = () => {
     if (selected.length === 0) return;
-    downloadCSV(buildMauteRows(), baseFilename() + '.csv');
+    downloadCSV(tabelle(), baseFilename() + '.csv');
   };
 
   const exportMauteXLSX = async () => {
     if (selected.length === 0) return;
     const xlsx = await import('xlsx');
-    const ws = xlsx.utils.aoa_to_sheet(buildMauteRows());
+    const ws = xlsx.utils.aoa_to_sheet(tabelle());
     const wb = xlsx.utils.book_new();
     xlsx.utils.book_append_sheet(wb, ws, 'Wettkampfstatistik');
     xlsx.writeFile(wb, baseFilename() + '.xlsx');
@@ -29129,8 +29044,8 @@ function ExportWettkampf({ data, defaultName = '' }) {
   // Programmwechsel im Blatt: die Vorlage hat je Position eine zweite Zeile. Kein
   // Fehler — aber man soll vorher wissen, was drinsteht (Paritaet zur nativen App).
   const layoutReport = useMemo(() => {
-    if (exportFormat !== 'xlsm' || selected.length === 0) return null;
-    try { return layoutMaute(selected.map(c => ({ ...c, exercises: exercisesFor(c) }))); }
+    if (selected.length === 0) return null;
+    try { return layoutMaute(mitUebungen(selected), exportFormat === 'xlsm' ? undefined : Infinity); }
     catch { return null; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, exportFormat]);
@@ -29140,8 +29055,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
     if (selected.length === 0) return;
     setVorlageBusy(true); setVorlageErr('');
     try {
-      const compsWithEx = selected.map(c => ({ ...c, exercises: exercisesFor(c) }));
-      await exportMauteVorlage({ competitions: compsWithEx, athleteName: ath ? ath.name : '', filename: baseFilename() });
+      await exportMauteVorlage({ competitions: mitUebungen(selected), filename: baseFilename() });
     } catch (e) {
       setVorlageErr(e && e.message ? e.message : t('export.failed'));
     } finally {
@@ -29161,17 +29075,6 @@ function ExportWettkampf({ data, defaultName = '' }) {
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4 space-y-3">
-        {athletes.length > 0 && (
-          <div>
-            <label className="text-xs font-medium text-slate-500 block mb-1.5">{t('detail.athleteTeam')}</label>
-            <select value={athleteFilter} onChange={e => setAthleteFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500">
-              <option value="">{t('export.allAthletes')}</option>
-              {athletes.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-          </div>
-        )}
-
         {/* Format — eine Auswahl statt drei Knöpfe */}
         <div>
           <label className="text-xs font-medium text-slate-500 block mb-1.5">{t('export.format')}</label>
@@ -29213,7 +29116,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
           )}
         </div>
         {filtered.length === 0 ? (
-          <p className="text-sm text-slate-500">{t('export.noComps')}{ath ? ' ' + t('common.forName', { name: ath.name }) : ''}</p>
+          <p className="text-sm text-slate-500">{t('export.noComps')}</p>
         ) : (
           <div className="max-h-64 overflow-y-auto -mx-1 px-1 divide-y divide-slate-100">
             {filtered.map(c => {
@@ -29235,10 +29138,12 @@ function ExportWettkampf({ data, defaultName = '' }) {
         )}
       </div>
 
-      <div className="bg-slate-50 rounded-xl p-4 text-xs text-slate-600 space-y-1.5">
-        <div>{t('export.sumHint')}</div>
-        <div className="text-slate-500">{t('export.limits')}</div>
-      </div>
+      {exportFormat === 'xlsm' && (
+        <div className="bg-slate-50 rounded-xl p-4 text-xs text-slate-600 space-y-1.5">
+          <div>{t('export.sumHint')}</div>
+          <div className="text-slate-500">{t('export.limits')}</div>
+        </div>
+      )}
 
       {/* Aktionsleiste — klebt über der Tab-Bar, bleibt beim Scrollen sichtbar,
           damit man nicht ans Listenende scrollen muss. */}
@@ -29302,27 +29207,19 @@ function ExportWettkampf({ data, defaultName = '' }) {
 // =============================================================
 // EXPORT TRAINING
 // =============================================================
-function ExportTraining({ data }) {
+function ExportTraining({ data, sportler }) {
   const { t } = useI18n();
-  const [athleteFilter, setAthleteFilter] = useState('');
-  const athletes = data.athletes || [];
-
-  const sessions = useMemo(() => {
-    return [...data.sessions]
-      .filter(s => !athleteFilter || s.athleteId === athleteFilter)
-      .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  }, [data.sessions, athleteFilter]);
+  const sessions = useMemo(() => [...data.sessions].sort((a, b) => (a.date || '').localeCompare(b.date || '')), [data.sessions]);
 
   const exportTrainingCSV = () => {
     const rows = [['Datum', 'Sportler/Team', 'Übung', t('common.series'), 'Status', 'Notizen']];
     const labels = { success: 'Geklappt', fail: 'Nicht geklappt', third: 'Dritte Kategorie' };
 
     sessions.forEach(sess => {
-      const ath = athletes.find(a => a.id === sess.athleteId);
       sess.entries.forEach((status, i) => {
         rows.push([
           sess.date,
-          (ath && ath.name) || '—',
+          sportler || '—',
           sess.exerciseName || '—',
           i + 1,
           labels[status] || status,
@@ -29331,29 +29228,13 @@ function ExportTraining({ data }) {
       });
     });
 
-    const ath = athleteFilter ? athletes.find(a => a.id === athleteFilter) : null;
-    const filename = 'Training_' +
-      (ath ? ath.name.replace(/\s+/g, '_') : 'alle') +
-      '_' + heuteISO() + '.csv';
-    downloadCSV(rows, filename);
+    downloadCSV(rows, ['Training', sportler.trim().replace(/\s+/g, '_'), heuteISO()].filter(Boolean).join('_') + '.csv');
   };
 
   const totalSeries = sessions.reduce((s, sess) => s + sess.entries.length, 0);
-  const ath = athleteFilter ? athletes.find(a => a.id === athleteFilter) : null;
 
   return (
     <div className="space-y-4">
-      {athletes.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4">
-          <label className="text-xs font-medium text-slate-500 block mb-1.5">{t('detail.athleteTeam')}</label>
-          <select value={athleteFilter} onChange={e => setAthleteFilter(e.target.value)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500">
-            <option value="">{t('detail.allAthletes')}</option>
-            {athletes.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </div>
-      )}
-
       <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-5">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center">
@@ -29363,7 +29244,7 @@ function ExportTraining({ data }) {
             <div className="font-semibold">{t('export.trainingCsv')}</div>
             <div className="text-xs text-slate-500">
               {t('n.sessions', { n: sessions.length })} · {t('n.series', { n: totalSeries })}
-              {ath ? ' · ' + ath.name : ''}
+              {sportler ? ' · ' + sportler : ''}
             </div>
           </div>
         </div>
