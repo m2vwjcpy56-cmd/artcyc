@@ -7129,6 +7129,7 @@ export default function App() {
   }
 
   return (<KiErlaubnis.Provider value={ki}>
+    <AppHinweis />
     <div
       className="min-h-screen bg-[#F2F2F7] text-slate-900 flex flex-col sm:flex-row antialiased"
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif' }}>
@@ -7158,7 +7159,6 @@ export default function App() {
         <Abgelehnte liste={abgelehnte} exercises={dbExercises} athletes={dbAthletes}
           onClose={() => setZeigeAbgelehnte(false)} onNochmal={() => flushOutbox(true)} onVerwerfen={verwirf} />
       )}
-      <AppHinweis />
       {/* Ergebnis eines Sportler-Links. Steht ganz oben und bleibt, bis man
           es wegklickt: Es ist die einzige Rückmeldung darüber, ob die
           Übergabe geklappt hat — der Link selbst ist dann schon weg. */}
@@ -16196,6 +16196,9 @@ const APP_STORE_URL = 'https://apps.apple.com/de/app/artcyc/id6783066572';
 ///
 /// Der Link ist bewusst der App-Store-Link und nicht ein Universal Link:
 /// Wer die App schon hat, sieht den Hinweis gar nicht erst.
+///
+/// Er steht über der Seite und rollt mit ihr weg. Bis 24.12.2026 klebte er
+/// darüber und verdeckte Logo und Zahnrad, solange ihn niemand schloss.
 function AppHinweis() {
   const { t } = useI18n();
   const [weg, setWeg] = useState(() => {
@@ -16220,7 +16223,7 @@ function AppHinweis() {
   if (!zeigen) return null;
 
   return (
-    <div className="fixed top-0 inset-x-0 z-50 bg-[#FF9500] text-white px-3 py-1.5 flex items-center gap-2"
+    <div className="bg-[#FF9500] text-white px-3 py-1.5 flex items-center gap-2 antialiased"
          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
       <a href={APP_STORE_URL} target="_blank" rel="noreferrer"
          className="flex-1 text-[13px] font-semibold leading-snug underline-offset-2 active:opacity-70">
