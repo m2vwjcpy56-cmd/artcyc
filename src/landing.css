@@ -1,0 +1,356 @@
+/* =============================================================
+   Webseite artcyc.app (src/Landing.jsx)
+
+   Alles hängt an .lp bzw. html.lp-html. Beide Klassen gibt es nur auf der
+   Webseite, die App unter /web bekommt hiervon nichts ab.
+
+   Welt: die Halle bei Nacht. Tiefes Blau wie in der App, weiches Licht statt
+   Volltonfläche, Rad und Fahrer im Kopf. Orange heißt „hier tippen“ und steht
+   deshalb nur auf Knöpfen.
+   ============================================================= */
+@font-face { font-family: "LP Space Grotesk"; src: url(/webseite/space-grotesk.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "LP Inter"; src: url(/webseite/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+
+.lp {
+  --nacht: #0E1830;
+  --orange: #FF9500;
+  --auf-orange: #1C1204;
+  --grund: #E6ECF6;
+  --karte: #FFFFFF;
+  --text: #0F1A2E;
+  --leise: #4D5B76;
+  --linie: rgba(15, 26, 46, .11);
+  --blau: #2456B4;
+  --schatten: rgba(20, 38, 76, .26);
+  --band: #0A1122;
+  --kopfschrift: "LP Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  --textschrift: "LP Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  min-height: 100%;
+  overflow-x: clip;
+  background: var(--grund);
+  color: var(--text);
+  font: 17px/1.55 var(--textschrift);
+  -webkit-text-size-adjust: 100%;
+}
+@media (prefers-color-scheme: dark) {
+  .lp {
+    --grund: #0E1420;
+    --karte: #1A2231;
+    --text: #EAF0FA;
+    --leise: #9CA9C1;
+    --linie: rgba(214, 226, 250, .11);
+    --blau: #8FB4FF;
+    --schatten: rgba(0, 0, 0, .5);
+    --band: #13233F;
+  }
+}
+html.lp-html { scroll-behavior: smooth; overscroll-behavior: auto; background: #0E1830; }
+/* Safari färbt die Leisten oben und unten nach dem Grund von <body>. Solange der Kopf oben
+   steht, ist er nachtblau, danach wie die Seite (Klasse lp-unten aus Landing.jsx), sonst läge
+   oben ein heller Streifen bzw. weiter unten ein dunkler Schleier. „lp-html“ steht doppelt,
+   damit es gegen das gleich starke, aber später geladene index.css gewinnt. */
+html.lp-html.lp-html body { background: #0E1830; overscroll-behavior: auto; }
+html.lp-html.lp-unten, html.lp-html.lp-unten body { background: #E6ECF6; }
+@media (prefers-color-scheme: dark) { html.lp-html.lp-unten, html.lp-html.lp-unten body { background: #0E1420; } }
+
+.lp *, .lp *::before, .lp *::after { box-sizing: border-box; }
+.lp h1, .lp h2, .lp h3, .lp p, .lp ul, .lp figure { margin: 0; padding: 0; }
+.lp ul { list-style: none; }
+.lp img { display: block; max-width: 100%; height: auto; }
+.lp a { color: var(--blau); text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+.lp h1, .lp h2, .lp h3 { font-family: var(--kopfschrift); font-weight: 700; text-wrap: balance; }
+.lp p, .lp li { text-wrap: pretty; }
+.lp-wrap { max-width: 1160px; margin: 0 auto; padding: 0 max(22px, env(safe-area-inset-right)) 0 max(22px, env(safe-area-inset-left)); }
+.lp [id] { scroll-margin-top: 0; }
+
+.lp :focus-visible { outline: 3px solid var(--blau); outline-offset: 3px; border-radius: 6px; }
+.lp .lp-kopf :focus-visible, .lp .lp-band :focus-visible, .lp .lp-kontakt-karte :focus-visible { outline-color: #fff; }
+
+/* ---- Kopf ---------------------------------------------------- */
+.lp-kopf {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  background:
+    radial-gradient(min(560px, 60vw) 400px at 0% 0%, rgba(245, 140, 33, .1), transparent 70%),
+    radial-gradient(1000px 760px at 100% 100%, rgba(59, 130, 246, .30), transparent 70%),
+    var(--nacht);
+}
+.lp-leiste { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: max(18px, env(safe-area-inset-top)); position: relative; z-index: 3; }
+.lp-leiste a { color: #fff; text-decoration: none; }
+.lp-marke { display: inline-flex; align-items: center; min-height: 44px; margin: -3px 0; gap: 11px; font: 700 21px var(--kopfschrift); letter-spacing: -.01em; }
+.lp-marke img { width: 38px; height: 38px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+.lp-leiste-links { display: flex; align-items: center; gap: 26px; font-size: 15px; font-weight: 500; }
+.lp-leiste-links a { color: rgba(255, 255, 255, .84); padding: 11px 0; }
+.lp-leiste-links a:hover { color: #fff; }
+.lp-leiste .lp-leiste-app { white-space: nowrap; color: #fff; font-weight: 600; padding: 11px 17px; border-radius: 999px; background: rgba(255, 255, 255, .12); }
+.lp-leiste .lp-leiste-app:hover { background: rgba(255, 255, 255, .2); }
+
+.lp-kopf-raster {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: 1fr auto auto 1.3fr; column-gap: 26px;
+  --fahrer: 620px; --handy: 300px; --haengt: 104px;
+}
+.lp-kopf-text { grid-area: 2 / 1; }
+.lp-kopf-tun { grid-area: 3 / 1; }
+.lp-vorzeile { font-weight: 600; font-size: 15px; color: #B9CBEE; }
+.lp .lp-kopf h1 { font-size: clamp(56px, 7.4vw, 100px); line-height: .96; letter-spacing: -.035em; margin-top: 16px; }
+.lp .lp-lead { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.5; color: rgba(236, 242, 255, .86); margin-top: 26px; max-width: 23em; }
+.lp-knoepfe { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+.lp .lp-knopf { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 13px 26px; border-radius: 999px; font: 600 16.5px/1.2 var(--textschrift); text-decoration: none; transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease; }
+.lp .lp-knopf:active { transform: scale(.97); }
+.lp .lp-knopf-haupt { background: var(--orange); color: var(--auf-orange); }
+.lp .lp-knopf-haupt:hover { background: #FFA626; }
+.lp .lp-knopf-rand { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .42); }
+.lp .lp-knopf-rand:hover { box-shadow: inset 0 0 0 1.5px #fff; }
+.lp .lp-knopf:focus-visible { border-radius: 999px; }
+.lp .lp-notiz { margin-top: 18px; font-size: 14.5px; color: rgba(226, 235, 252, .72); }
+
+/* Der Fahrer steht im Handstand auf der Unterkante des Kopfs, daneben hängt das Handy
+   darüber hinaus. Beide berühren sich nicht: am ganzen Rad erkennt man den Sport. */
+.lp-fahrer {
+  grid-area: 1 / 2 / -1 / 3; align-self: end; margin: 66px 0 -1px; height: var(--fahrer); aspect-ratio: 235 / 502;
+  background: linear-gradient(180deg, #fff 0%, #F3F7FF 45%, #A9C1F2 100%);
+  -webkit-mask: url(/webseite/fahrer.svg) center / contain no-repeat; mask: url(/webseite/fahrer.svg) center / contain no-repeat;
+}
+.lp-kopf .lp-handy { grid-area: 1 / 3 / -1 / 4; align-self: end; width: var(--handy); margin-bottom: calc(-1 * var(--haengt)); }
+.lp-kopf .lp-handy { --handyschatten: 0 34px 80px rgba(3, 8, 22, .55); }
+/* Das große Rad liegt hinter beidem und endet an der Unterkante. */
+.lp-hinten { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; } /* sonst liegt es über den Knöpfen und schluckt jeden Tipp */
+.lp-radhalter {
+  position: absolute; left: calc(50% + 250px); top: 380px; width: 1040px; height: 1040px; margin: -520px 0 0 -520px;
+  color: #A9C4FF; opacity: .22;
+  /* Zum Text und zum Menü hin ausgeblendet, damit keine Speiche durch Wörter läuft. */
+  -webkit-mask: linear-gradient(100deg, transparent 20%, #000 48%), linear-gradient(180deg, rgba(0, 0, 0, .3) 18%, #000 34%);
+  mask: linear-gradient(100deg, transparent 20%, #000 48%), linear-gradient(180deg, rgba(0, 0, 0, .3) 18%, #000 34%);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.lp-rad { display: block; width: 100%; height: 100%; animation: lp-dreh 160s linear infinite; }
+@keyframes lp-dreh { to { transform: rotate(360deg); } }
+/* Nachts gehen Kopf und Grund fast ineinander über. Die feine Linie ist der Hallenboden. */
+@media (prefers-color-scheme: dark) { .lp-kopf { box-shadow: 0 1px 0 rgba(169, 196, 255, .2); } }
+
+/* ---- Abschnitte mit Handy ------------------------------------ */
+.lp-teil { padding: 60px 0 50px; }
+.lp-kopf + main > .lp-teil:first-child { padding-top: 132px; }
+.lp-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: center; }
+.lp-andersrum .lp-text { order: 2; justify-self: end; }
+.lp .lp-text .lp-oben { font-weight: 600; font-size: 15px; color: var(--blau); margin: 0 0 12px; max-width: none; }
+.lp .lp-text h2, .lp .lp-titel { font-size: clamp(33px, 4.2vw, 52px); line-height: 1.05; letter-spacing: -.026em; }
+.lp .lp-text h2 { margin-bottom: 20px; }
+.lp .lp-text .lp-lang { font-size: clamp(30px, 3.9vw, 48px); }
+.lp .lp-text p { color: var(--leise); font-size: 18px; max-width: 29em; margin-bottom: 14px; }
+.lp-handy { position: relative; isolation: isolate; justify-self: center; width: min(100%, 344px); --handyschatten: 0 30px 78px var(--schatten); }
+.lp-handy img { position: relative; z-index: 1; width: 100%; }
+/* Der Schatten hängt an einer eigenen Fläche hinter dem Bild: drop-shadow auf dem Bild selbst
+   schneidet Safari am Bildrand ab, bis neu gezeichnet wird. Die Maße sind die des Gehäuses. */
+.lp-handy::after { content: ""; position: absolute; inset: 1% 3%; border-radius: 16% / 7.8%; box-shadow: var(--handyschatten); }
+/* Schwarzes Handy auf dunklem Grund: ein weiches blaues Licht dahinter hebt es ab. */
+.lp-band .lp-handy::before { content: ""; position: absolute; inset: -12% -42%; background: radial-gradient(closest-side, rgba(74, 140, 255, .34), transparent); }
+@media (prefers-color-scheme: dark) {
+  .lp main .lp-handy::before { content: ""; position: absolute; inset: -12% -42%; background: radial-gradient(closest-side, rgba(74, 140, 255, .3), transparent); }
+  .lp main .lp-handy { --handyschatten: none; }
+  .lp .lp-bogen-papier { fill: #DEE5F1; }
+}
+.lp-band .lp-handy { --handyschatten: none; }
+
+/* Training: die sechs Versuche aus dem App-Bild, groß */
+.lp-versuche { display: flex; gap: 8px; margin: 26px 0 14px; }
+.lp-versuche span { flex: 0 1 52px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 14px; background: #047857; color: #fff; font: 700 21px var(--kopfschrift); font-variant-numeric: tabular-nums; }
+.lp-versuche .lp-daneben { background: #E11D48; }
+.lp .lp-text .lp-dazu { font-size: 16px; }
+
+/* Wettkampf: der Bogen liegt hinter dem Handy, Übungen und Zeichen schauen heraus. */
+.lp-paar { position: relative; justify-self: stretch; display: grid; }
+.lp-paar .lp-handy { justify-self: end; width: 312px; margin-right: -14px; }
+.lp-bogen { position: absolute; left: -44px; top: 34px; width: 372px; transform: rotate(-4deg); filter: drop-shadow(0 18px 30px var(--schatten)); }
+@media (min-width: 901px) { .lp-raster:has(.lp-paar) .lp-text { padding-right: 26px; } }
+.lp-bogen text { font: 500 10.6px var(--textschrift); fill: #2A3344; font-variant-numeric: tabular-nums; }
+.lp-bogen-papier { fill: #FCFCFA; }
+.lp-bogen .lp-bogen-titel { font: 700 19px var(--kopfschrift); letter-spacing: -.01em; fill: #0F1A2E; }
+.lp-bogen-klein text { fill: #5C6880; font-size: 9.6px; }
+.lp-bogen-fett text { font-weight: 700; font-size: 12.5px; fill: #0F1A2E; }
+.lp-bogen-tinte { fill: none; stroke: #1F4FB8; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.lp-haken { display: grid; gap: 11px; margin-top: 22px !important; }
+.lp-haken li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; font-size: 16.5px; line-height: 1.4; }
+.lp-haken li::before { content: ""; width: 22px; height: 22px; background: var(--blau); -webkit-mask: var(--haken) center / 100% no-repeat; mask: var(--haken) center / 100% no-repeat; --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 11.8l4.3 4.2 8.7-10'/%3E%3C/svg%3E"); }
+
+/* Die vier Zeichen vom Wertungsbogen */
+.lp-zeichen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 26px !important; max-width: 30em; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
+.lp-zeichen li { display: grid; justify-items: center; gap: 4px; padding: 18px 4px 16px; font-size: 14.5px; color: var(--leise); }
+.lp-zeichen li + li { border-left: 1px solid var(--linie); }
+.lp-zeichen svg { color: var(--text); margin-bottom: 4px; }
+.lp-zeichen b { font: 600 17px var(--kopfschrift); color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* ---- Dunkles Band -------------------------------------------- */
+.lp-band {
+  --text: #F1F5FE; --leise: #A9B7D2; --blau: #8FB4FF; --schatten: rgba(0, 0, 0, .6);
+  color: var(--text); margin-top: 70px; padding: 104px 0; overflow: hidden;
+  background: radial-gradient(900px 680px at 78% 50%, rgba(59, 130, 246, .22), transparent 70%), var(--band);
+}
+
+/* ---- Reglement ----------------------------------------------- */
+.lp-regl { padding: 120px 0 60px; }
+.lp-tafel { width: 100%; border-collapse: collapse; font-size: 17px; }
+.lp-tafel th { text-align: left; font-weight: 500; font-size: 14px; color: var(--leise); padding: 0 0 10px; }
+.lp-tafel td { border-top: 1px solid var(--linie); padding: 15px 0; vertical-align: baseline; }
+.lp-tafel td:first-child { width: 5.4em; font: 500 17px var(--kopfschrift); color: var(--leise); font-variant-numeric: tabular-nums; }
+.lp-tafel td:nth-child(2) { font-weight: 600; padding-right: 12px; }
+.lp-tafel td span { font-weight: 400; font-size: 14px; color: var(--leise); margin-left: 6px; white-space: nowrap; }
+.lp-tafel th:last-child, .lp-tafel td:last-child { text-align: right; }
+.lp-tafel td:last-child { font: 700 21px var(--kopfschrift); font-variant-numeric: tabular-nums; }
+
+/* ---- Kacheln ------------------------------------------------- */
+.lp-mehr { padding: 90px 0 40px; }
+.lp .lp-titel { text-align: center; margin-bottom: 40px; }
+.lp-kacheln { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.lp-kachel { background: var(--karte); border-radius: 22px; padding: 26px 24px 28px; }
+.lp-kachel svg { color: var(--blau); }
+.lp .lp-kachel h3 { font-size: 20px; line-height: 1.25; letter-spacing: -.012em; margin: 18px 0 6px; }
+.lp .lp-kachel p { color: var(--leise); font-size: 16px; line-height: 1.5; }
+
+.lp-faq .lp-knoepfe { justify-content: center; margin-top: 40px; }
+.lp .lp-faq .lp-knopf-rand { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--leise); }
+.lp .lp-faq .lp-knopf-rand:hover { box-shadow: inset 0 0 0 1.5px var(--text); }
+.lp-nb { white-space: nowrap; }
+
+/* ---- Fragen -------------------------------------------------- */
+.lp-faq { padding: 84px 0 30px; }
+.lp-fragen { max-width: 780px; margin: 0 auto; background: var(--karte); border-radius: 22px; overflow: hidden; }
+.lp-fragen details + details { border-top: 1px solid var(--linie); }
+.lp-fragen summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 26px; font-weight: 600; font-size: 17px; }
+.lp-fragen summary::-webkit-details-marker { display: none; }
+.lp-fragen summary::after { content: ""; flex: none; width: 10px; height: 10px; border: solid var(--leise); border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); transition: transform .2s ease; }
+.lp-fragen details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.lp .lp-fragen summary:focus-visible { outline-offset: -4px; border-radius: 20px; }
+.lp-antwort { padding: 0 26px 24px; color: var(--leise); font-size: 16.5px; max-width: 42em; }
+
+/* ---- Kontakt ------------------------------------------------- */
+.lp-kontakt { padding: 60px 0 70px; }
+.lp-kontakt-karte {
+  max-width: 780px; margin: 0 auto; border-radius: 26px; padding: 46px 36px 48px; text-align: center; color: #fff;
+  background: radial-gradient(min(380px, 60vw) 240px at 0% 0%, rgba(245, 140, 33, .1), transparent 70%), radial-gradient(620px 420px at 100% 100%, rgba(59, 130, 246, .38), transparent 72%), #13203D;
+}
+.lp .lp-kontakt-karte h2 { font-size: clamp(27px, 3vw, 34px); line-height: 1.1; letter-spacing: -.02em; }
+.lp .lp-kontakt-karte p { margin: 12px auto 26px; max-width: 27em; color: rgba(230, 238, 253, .84); }
+
+/* ---- Fuß ----------------------------------------------------- */
+.lp-fuss { font-size: 15px; color: var(--leise); }
+.lp-fuss .lp-wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-bottom: max(40px, env(safe-area-inset-bottom)); }
+.lp-fuss .lp-wrap::before { content: ""; flex: 0 0 100%; height: 1px; background: var(--linie); margin-bottom: 18px; }
+.lp-fuss nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.lp .lp-fuss a { color: var(--leise); text-decoration: none; padding: 11px 0; }
+.lp .lp-fuss a:hover { color: var(--text); }
+.lp-fuss p { flex: 0 0 100%; font-size: 14px; }
+
+/* ---- Textseiten ---------------------------------------------- */
+/* Kleinere Lichter: der Kopf ist hier flach, die großen würden ihn grau machen. */
+.lp-kopf-klein {
+  background:
+    radial-gradient(min(480px, 60vw) 220px at 0% 0%, rgba(245, 140, 33, .1), transparent 70%),
+    radial-gradient(min(760px, 95vw) 300px at 100% 100%, rgba(59, 130, 246, .30), transparent 72%),
+    var(--nacht);
+}
+.lp-kopf-klein .lp-wrap { padding-bottom: 76px; }
+.lp .lp-kopf-klein h1 { font-size: clamp(32px, 5.4vw, 58px); line-height: 1.04; letter-spacing: -.028em; max-width: 780px; margin: 62px auto 0; overflow-wrap: break-word; hyphens: manual; }
+.lp .lp-kopf-klein .lp-lead { max-width: 780px; margin: 12px auto 0; }
+.lp-kopf-klein + main { position: relative; z-index: 2; margin-top: -36px; padding-bottom: 60px; }
+.lp-doc { display: flex; flex-direction: column; gap: 14px; }
+.lp-doc section { width: 100%; max-width: 780px; margin: 0 auto; background: var(--karte); border-radius: 20px; padding: 24px 28px 26px; }
+.lp .lp-doc h2 { font-size: 20px; line-height: 1.3; letter-spacing: -.012em; margin-bottom: 8px; }
+.lp-doc p, .lp-doc li { font-size: 16.5px; color: var(--leise); }
+.lp-doc b { color: var(--text); font-weight: 600; }
+.lp .lp-doc ul { list-style: disc; padding-left: 20px; display: grid; gap: 4px; }
+
+/* ---- Schmaler ------------------------------------------------ */
+@media (max-width: 1120px) {
+  .lp-kopf-raster { --fahrer: 500px; --handy: 242px; --haengt: 84px; column-gap: 20px; }
+  .lp-radhalter { width: 860px; height: 860px; margin: -430px 0 0 -430px; left: calc(50% + 210px); top: 320px; }
+  .lp-raster { gap: 44px; }
+  .lp-paar { grid-column: 2; }
+  .lp-bogen { width: 330px; left: -30px; }
+  .lp-paar .lp-handy { width: 262px; }
+}
+/* Tablet und Handy teilen sich eine Anordnung: Text und Fahrer nebeneinander, das App-Bild darunter. */
+@media (max-width: 900px) {
+  .lp-kopf-raster { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; --fahrer: 470px; --handy: 300px; --haengt: 80px; }
+  .lp-kopf-text { grid-area: 1 / 1; align-self: end; padding-top: 56px; }
+  .lp-kopf-tun { grid-area: 2 / 1; }
+  .lp-fahrer { grid-area: 1 / 2 / 3 / 3; margin-top: 40px; }
+  /* Der Boden, auf dem er steht, läuft nach rechts aus dem Bild. */
+  .lp-kopf-raster::before { content: ""; grid-area: 1 / 2 / 3 / 3; align-self: end; height: 1px; margin: 0 -100vw 0 -46px; background: linear-gradient(90deg, transparent, rgba(169, 196, 255, .5) 46px); }
+  .lp-kopf .lp-handy { grid-area: 3 / 1 / 4 / 3; justify-self: center; margin-top: 64px; }
+  .lp-radhalter {
+    left: 50%; top: auto; bottom: -330px;
+    -webkit-mask: linear-gradient(180deg, transparent 4%, #000 40%); mask: linear-gradient(180deg, transparent 4%, #000 40%); -webkit-mask-composite: initial; mask-composite: initial;
+  }
+  .lp-kopf + main > .lp-teil:first-child { padding-top: 140px; }
+  .lp-raster { gap: 36px; }
+  .lp .lp-text h2 { font-size: clamp(30px, 4vw, 33px); }
+  .lp .lp-text .lp-lang { font-size: 30px; }
+  .lp .lp-text p { font-size: 17px; }
+  /* Ab hier liegt der Bogen oben, das Handy schiebt sich von unten darüber. */
+  .lp-paar { justify-items: center; }
+  .lp-bogen { position: relative; left: auto; top: auto; width: min(100%, 390px); transform: rotate(-2deg); margin-bottom: max(-66%, -258px); }
+  .lp-paar .lp-handy { justify-self: center; width: min(78%, 310px); margin: 0; }
+  .lp-band { padding: 80px 0; margin-top: 50px; }
+  .lp-regl { padding: 84px 0 30px; }
+  .lp-kacheln { grid-template-columns: 1fr 1fr; }
+  .lp-mehr { padding: 70px 0 20px; }
+  .lp-faq { padding: 70px 0 20px; }
+}
+@media (max-width: 720px) {
+  .lp-raster { grid-template-columns: 1fr; gap: 40px; }
+  .lp-andersrum .lp-text { order: 0; justify-self: auto; }
+  .lp-text { width: 100%; max-width: 560px; margin: 0 auto; }
+  .lp .lp-text h2 { font-size: min(33px, 8.6vw); }
+  .lp .lp-text .lp-lang { font-size: min(33px, 7.9vw); }
+  .lp-teil { padding: 56px 0 34px; }
+  .lp-handy { width: min(80%, 310px); }
+  .lp-tafel { max-width: 560px; margin: 0 auto; }
+  .lp-paar { grid-column: auto; }
+  .lp-paar .lp-handy { width: min(80%, 310px); }
+}
+@media (max-width: 560px) {
+  .lp-leiste-links { gap: 16px; }
+  .lp-leiste-links a[href="/#fragen"] { display: none; }
+  .lp-leiste .lp-leiste-app { padding: 11px 15px; }
+  /* Der Fahrer steht neben dem Text auf dem orangen Knopf. */
+  .lp-kopf-raster { --fahrer: clamp(262px, 82.5vw, 430px); --handy: min(290px, 78vw); --haengt: 64px; column-gap: 0; }
+  .lp-kopf-raster::before { content: none; }
+  .lp-kopf-text { grid-area: 1 / 1 / 2 / 3; padding: 40px 0 26px; }
+  .lp-kopf-tun { grid-area: 2 / 1 / 3 / 3; }
+  .lp-fahrer { grid-area: 1 / 2 / 2 / 3; margin: 20px -6px -1px 0; }
+  .lp .lp-kopf h1 { font-size: clamp(38px, 12vw, 68px); line-height: 1; margin-top: 14px; }
+  .lp .lp-kopf-start .lp-lead { font-size: 17px; margin-top: 20px; max-width: calc(100% - var(--fahrer) * .4681 + 2px); text-wrap: wrap; }
+  .lp .lp-kopf-klein h1 { font-size: clamp(27px, 8.2vw, 38px); margin-top: 44px; }
+  .lp-knoepfe { display: grid; }
+  .lp-kopf-tun .lp-knoepfe { margin-top: 0; }
+  .lp-kopf .lp-handy { margin-top: 46px; }
+  .lp-radhalter { width: 640px; height: 640px; margin: 0 0 0 -320px; bottom: -150px; }
+  .lp-kopf + main > .lp-teil:first-child { padding-top: 118px; }
+  .lp-kacheln { grid-template-columns: 1fr; gap: 12px; }
+  .lp-kachel { display: grid; grid-template-columns: 24px 1fr; gap: 0 16px; padding: 22px 20px; border-radius: 18px; }
+  .lp-kachel svg { grid-row: span 2; margin-top: 2px; }
+  .lp .lp-kachel h3 { margin: 0 0 4px; font-size: 18.5px; }
+  .lp-tafel td, .lp-tafel { font-size: 16px; }
+  .lp-tafel td:first-child { width: 4.4em; font-size: 16px; }
+  .lp-fragen summary { padding: 18px 20px; }
+  .lp-antwort { padding: 0 20px 22px; }
+  .lp-kontakt-karte { padding: 36px 20px 38px; }
+  .lp-doc section { padding: 20px 20px 22px; }
+}
+@media (max-width: 379px) {
+  .lp-marke { font-size: 19px; gap: 9px; }
+  .lp-leiste { gap: 10px; }
+  .lp-leiste-links { gap: 13px; font-size: 14.5px; }
+}
+@media (max-width: 345px) {
+  .lp-leiste-links a[href="/#funktionen"] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.lp-html { scroll-behavior: auto; }
+  .lp-rad { animation: none; }
+  .lp .lp-knopf, .lp-fragen summary::after { transition: none; }
+}

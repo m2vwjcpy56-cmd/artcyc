@@ -1,454 +1,416 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Trophy, ClipboardList, ScanLine, BarChart3, Users, ListChecks,
-  Check, ChevronRight, X, Menu, ShieldCheck, Globe, BookOpen,
-  User, UserCog, Zap, Timer, WifiOff,
-} from 'lucide-react';
+import React, { useEffect, useLayoutEffect } from 'react';
+import { FileSpreadsheet, ListOrdered, MessageCircleQuestion, WifiOff } from 'lucide-react';
+import './landing.css';
 
-// Apple-Logo (lucide führt keine Marken-Icons mehr) — für die „Im App Store"-Buttons.
-function AppleLogo({ size = 18 }) {
+// =============================================================
+// ArtCyc — öffentliche Webseite (artcyc.app)
+// Die Web-App liegt unter /web. Diese Seite ist die Außenwirkung:
+// Start (auch unter /funktionen), Fragen, Kontakt, Impressum, Datenschutz,
+// Konto löschen.
+//
+// Gestaltung: src/landing.css, alles unter der Klasse .lp, damit die App nichts
+// davon abbekommt. Bilder und Schriften: public/webseite (nicht im
+// Offline-Speicher der App, siehe globIgnores in vite.config.js).
+// Die App-Bilder macht scripts/webseite-bilder.mjs aus docs/webseite-aufnahmen,
+// den Fahrer im Kopf zeichnet scripts/webseite-fahrer.mjs.
+// Wenn sich die App sichtbar ändert, dort mit erneuern: alte Bilder versprechen
+// sonst Falsches.
+// =============================================================
+
+const APP_STORE = 'https://apps.apple.com/de/app/artcyc/id6783066572';
+const MAIL = 'info@artcyc.app';
+
+function Apfel() {
   return (
-    <svg width={size} height={size} viewBox="0 0 384 512" fill="currentColor" aria-hidden="true">
-      <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zM262.1 104.5c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/>
+    <svg width="17" height="21" viewBox="0 0 18 22" aria-hidden="true">
+      <path fill="currentColor" d="M14.9 11.7c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C4.4 5.9 2.8 6.9 1.9 8.5c-1.8 3.2-.5 7.9 1.3 10.5.9 1.3 1.9 2.7 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.7-1-2.7-4.3zM12.4 4c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z" />
     </svg>
   );
 }
 
-// =============================================================
-// ArtCyc — öffentliche Landingpage (artcyc.app)
-// Die Web-App liegt unter /web. Diese Seite ist die Außenwirkung:
-// Start, Funktionen, FAQ, Kontakt, Impressum, Datenschutz.
-// =============================================================
+// Das Rad vom Anmeldebild der App (AuthWheel in ArtCycCoach.jsx), hier mit
+// gekreuzten Speichen wie am Kunstrad des Fahrers.
+const SPEICHEN = Array.from({ length: 32 }, (_, i) => {
+  const a = (i * 2 * Math.PI) / 32, b = a + (i % 2 ? 1 : -1) * 1.25;
+  const p = (r, w) => `${(500 + r * Math.cos(w)).toFixed(1)} ${(500 + r * Math.sin(w)).toFixed(1)}`;
+  return `M${p(46, b)}L${p(456, a)}`;
+}).join('');
 
-const APP_NAME = 'ArtCyc Coach';
-// App-Store-Link (App-ID 6783066572) — App ist öffentlich verfügbar.
-const APP_STORE_URL = 'https://apps.apple.com/de/app/artcyc/id6783066572';
-const ACCENT = '#FF9500';
-
-const NAV = [
-  { path: '/', label: 'Start' },
-  { path: '/funktionen', label: 'Funktionen' },
-  { path: '/faq', label: 'FAQ' },
-  { path: '/kontakt', label: 'Kontakt' },
-];
-
-function cx(...a) { return a.filter(Boolean).join(' '); }
-
-// ---- App-Store-Banner (oben, schließbar) -------------------------------
-function AppBanner() {
-  const [open, setOpen] = useState(() => {
-    try { return localStorage.getItem('artcyc:banner') !== 'closed'; } catch { return true; }
-  });
-  if (!open) return null;
-  const close = () => { setOpen(false); try { localStorage.setItem('artcyc:banner', 'closed'); } catch { /* egal */ } };
+function Rad() {
   return (
-    <div className="w-full bg-slate-900 text-white">
-      <div className="max-w-6xl mx-auto px-3 py-2 flex items-center gap-3">
-        <button onClick={close} className="p-1 text-white/60 hover:text-white shrink-0" aria-label="Schließen"><X size={16} /></button>
-        <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-          <Trophy size={18} style={{ color: ACCENT }} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold leading-tight truncate">{APP_NAME}</div>
-          <div className="text-[11px] text-white/60 leading-tight truncate">Kunstrad-Coaching für iOS</div>
-        </div>
-        <a href={APP_STORE_URL} target="_blank" rel="noreferrer"
-          className="shrink-0 text-[13px] font-semibold px-4 py-1.5 rounded-full"
-          style={{ background: ACCENT, color: '#fff' }}>
-          Laden
-        </a>
+    <div className="lp-hinten" aria-hidden="true"><div className="lp-radhalter"><svg className="lp-rad" viewBox="0 0 1000 1000" focusable="false">
+      <g fill="none" stroke="currentColor">
+        <circle cx="500" cy="500" r="484" strokeWidth="15" />
+        <circle cx="500" cy="500" r="458" strokeWidth="3" />
+        <circle cx="500" cy="500" r="46" strokeWidth="5" />
+        <circle cx="500" cy="500" r="18" strokeWidth="5" />
+        <path d={SPEICHEN} strokeWidth="2.4" />
+      </g>
+    </svg></div></div>
+  );
+}
+
+function Leiste() {
+  return (
+    <nav className="lp-leiste" aria-label="Hauptmenü">
+      <a className="lp-marke" href="/"><img src="/favicon.svg" alt="" width="38" height="38" />ArtCyc</a>
+      <div className="lp-leiste-links">
+        <a href="/#funktionen">Funktionen</a>
+        <a href="/#fragen">Fragen</a>
+        <a className="lp-leiste-app" href="/web">Web-App</a>
       </div>
+    </nav>
+  );
+}
+
+function Handy({ bild, alt, sofort }) {
+  return (
+    <div className="lp-handy">
+      <img src={`/webseite/iphone-${bild}.webp`} width="952" height="1972" alt={alt} loading={sofort ? 'eager' : 'lazy'} decoding="async" />
     </div>
   );
 }
 
-// ---- Kopfzeile / Navigation --------------------------------------------
-function Header({ path }) {
-  const [menu, setMenu] = useState(false);
+const Knoepfe = () => (
+  <div className="lp-knoepfe">
+    <a className="lp-knopf lp-knopf-haupt" href={APP_STORE}><Apfel />Im App Store laden</a>
+    <a className="lp-knopf lp-knopf-rand" href="/web">Im Browser öffnen</a>
+  </div>
+);
+
+const Haken = ({ children }) => <ul className="lp-haken">{children.map(t => <li key={t}>{t}</li>)}</ul>;
+
+// ---- Start ---------------------------------------------------------------
+
+// Zeichen und Werte vom Wertungsbogen (UCI-Reglement, so rechnet auch die App).
+const ZEICHEN = [
+  { name: 'Kreuz', wert: '0,2', d: 'M6 6l12 12M18 6L6 18' },
+  { name: 'Welle', wert: '0,5', d: 'M3 14c2.6-5.4 5.6-5.4 9-2s6.4 3.4 9-2' },
+  { name: 'Strich', wert: '1,0', d: 'M12 4v16' },
+  { name: 'Sturz', wert: '2,0', d: 'M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z' },
+];
+
+// Auszug aus dem hinterlegten Reglement: Nummer, Disziplin, Bezeichnung, Punkte.
+const REGLEMENT = [
+  ['1103a', '1er', 'Sattelstand HR.', '5,7'],
+  ['1124c', '1er', 'Lenkerhandstand S', '8,8'],
+  ['1175a', '1er', 'Drehsprung 1-fach', '4,8'],
+  ['1186a', '1er', 'Maute Sprung', '7,3'],
+  ['2193a', '2er', 'Standsteiger Mühle', '2,7'],
+  ['4241a', '4er', 'Mühle', '2,0'],
+  ['6121a', '6er', 'Drei Mühlen', '0,8'],
+];
+
+// Der Beispiel-Bogen neben der Wettkampf-Aufnahme: dieselben Übungen und Zeichen, aus denen
+// das Ergebnis auf dem Handy entstanden ist. Je Kampfgericht Kreuz, Welle, Strich, Sturz.
+const BOGEN = [
+  ['Sattelstand HR.', 5.7, [1, 1], []],
+  ['Frontlenkerstand HR.', 4, [1, 1], []],
+  ['Maute Sprung', 7.3, [], []],
+  ['Lenkerhandstand S', 8.8, [], [0, 1]],
+  ['Kopfstand HR.', 4.4, [], []],
+  ['Drehsprung 2-fach T', 6.8, [0, 1], []],
+  ['Standsteiger HR.', 4, [], []],
+  ['Standsteiger rw. R.', 5.9, [1], []],
+  ['Kehrstandsteiger rw. HR.', 5.5, [1], [0, 1]],
+  ['Dornstandsteiger rw. R.', 6, [], []],
+  ['Steuerrohrst. rw. frh. HR.', 4.4, [0, 1], []],
+  ['Kehrsteuerrohrst. rw. frh. R.', 5.2, [], []],
+  ['Lenkersitzst. rw. frh. HR.', 4.4, [1], [2]],
+  ['Kehrlenkersitzst. rw. frh.', 4.8, [], []],
+  ['Überg. Reitsitzst. Steuerr.', 5.3, [0, 1], [2, 1]],
+  ['Reitsitzsteiger rw. R.', 4.5, [], [0, 0, 1]],
+  ['Kehrreitsitzst. rw. frh. R.', 5.2, [], [1]],
+  ['Damensitzsteiger rw. R.', 6.2, [0, 0, 1], [1]],
+  ['Sattellenkerhandstand S', 8.6, [0, 1], [1]],
+  ['Kehrlenkerdoppelstützw. S', 4.6, [], [2]],
+  ['Kehrlenkerstand R.', 4.6, [1], [1]],
+  ['Sattellenkerstand rw. R.', 6.9, [], []],
+  ['Dornstandsteiger R.', 3.2, [1], []],
+  ['Reitsitzsteiger R.', 2.6, [], [0, 1]],
+];
+const zahl = (n, stellen = 2) => n.toFixed(stellen).replace('.', ',');
+const abzug = kg => BOGEN.reduce((s, z) => s + z[kg].reduce((t, n, i) => t + n * [.2, .5, 1, 2][i], 0), 0);
+
+function Bogen() {
+  const KG = [196, 280], SP = 20, zeile = i => 116 + i * 20;
+  const aufgestellt = BOGEN.reduce((s, z) => s + z[1], 0), ab = [abzug(2), abzug(3)], ende = aufgestellt - (ab[0] + ab[1]) / 2;
+  const zeichen = (i, x, y, k = .56) => <path key={`${i}/${x}/${y}`} d={ZEICHEN[i].d} transform={`translate(${x - 12 * k} ${y - 12 * k}) scale(${k})`} />;
   return (
-    <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200/70">
-      <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-        <a href="/" className="flex items-center gap-2 font-bold text-[18px] tracking-tight">
-          <span className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: '#0F172A' }}>
-            <Trophy size={18} style={{ color: ACCENT }} />
-          </span>
-          ArtCyc
-        </a>
-        <nav className="hidden sm:flex items-center gap-1">
-          {NAV.map(n => (
-            <a key={n.path} href={n.path}
-              className={cx('px-3 py-2 rounded-full text-[14px] font-medium transition',
-                path === n.path ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:bg-slate-50')}>
-              {n.label}
-            </a>
-          ))}
-          <a href="/web" className="ml-2 px-4 py-2 rounded-full text-[14px] font-semibold text-white transition active:scale-95"
-            style={{ background: ACCENT }}>Zur Web-App</a>
-        </nav>
-        <button className="sm:hidden p-2 text-slate-700" onClick={() => setMenu(m => !m)} aria-label="Menü">
-          {menu ? <X size={22} /> : <Menu size={22} />}
-        </button>
-      </div>
-      {menu && (
-        <div className="sm:hidden border-t border-slate-200/70 bg-white px-4 py-2 flex flex-col gap-1">
-          {NAV.map(n => <a key={n.path} href={n.path} className="px-2 py-2.5 rounded-lg text-[15px] font-medium text-slate-700">{n.label}</a>)}
-          <a href="/web" className="mt-1 px-2 py-2.5 rounded-lg text-[15px] font-semibold text-white text-center" style={{ background: ACCENT }}>Zur Web-App</a>
-        </div>
-      )}
-    </header>
+    <svg className="lp-bogen" viewBox="0 0 376 660" role="img" aria-label="Wertungsbogen mit Beispieldaten: 24 Übungen, daneben die Zeichen beider Kampfgerichte">
+      <rect width="376" height="660" rx="5" className="lp-bogen-papier" />
+      <text x="16" y="34" className="lp-bogen-titel">Wertungsbogen</text>
+      <text x="16" y="53">Vereinspokal, 28.11.2026</text>
+      <text x="360" y="34" textAnchor="end">Startnummer 7</text>
+      <text x="360" y="53" textAnchor="end">Anna Muster</text>
+      <g className="lp-bogen-klein"><text x="16" y="96">Übung</text><text x="186" y="96" textAnchor="end">Punkte</text>
+        {KG.map((x, k) => <text key={x} x={x + 40} y="82" textAnchor="middle">Kampfgericht {k + 1}</text>)}</g>
+      <g fill="none" stroke="#5C6880" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">{KG.flatMap(x => ZEICHEN.map((_, i) => zeichen(i, x + 10 + i * SP, 93, .5)))}</g>
+      <path fill="none" stroke="#D3D8E2" d={BOGEN.map((_, i) => `M16 ${zeile(i) - 14}H360`).join('') + `M16 ${zeile(24) - 14}H360` + KG.map(x => `M${x} 102V${zeile(24) - 14}`).join('')} />
+      {BOGEN.map(([name, punkte], i) => <g key={name}><text x="16" y={zeile(i)}>{name}</text><text x="186" y={zeile(i)} textAnchor="end">{zahl(punkte, 1)}</text></g>)}
+      <g className="lp-bogen-tinte">{BOGEN.flatMap((z, i) => KG.flatMap((x, k) => z[k + 2].flatMap((n, a) => Array.from({ length: n }, (_, m) => zeichen(a, x + 10 + a * SP + (n > 1 ? m * 7 - 3.5 : 0), zeile(i) - 4)))))}</g>
+      <g className="lp-bogen-fett"><text x="16" y={zeile(24) + 6}>Abzug</text>{KG.map((x, k) => <text key={x} x={x + 80} y={zeile(24) + 6} textAnchor="end">{zahl(ab[k])}</text>)}
+        <text x="16" y={zeile(25) + 8}>Endergebnis</text><text x="360" y={zeile(25) + 8} textAnchor="end">{zahl(ende)}</text></g>
+    </svg>
   );
 }
 
-function Section({ children, className }) {
-  return <section className={cx('max-w-6xl mx-auto px-4', className)}>{children}</section>;
+const KACHELN = [
+  { icon: ListOrdered, titel: 'Programme', text: 'Stell deine Kür zusammen, die Punkte rechnet die App mit. Im Training wertest du sie wie im Wettkampf.' },
+  { icon: WifiOff, titel: 'Auch ohne Netz', text: 'Kein Empfang in der Halle? Du erfasst einfach weiter, übertragen wird später.' },
+  { icon: FileSpreadsheet, titel: 'Excel und CSV', text: 'Deine Wettkämpfe als Wettkampfstatistik in der Excel-Vorlage oder als einfache Tabelle.' },
+  { icon: MessageCircleQuestion, titel: 'KI-Coach', text: 'Frag deine eigenen Daten, zum Beispiel was zuletzt besser wurde. Zurzeit in der Web-App am Rechner.' },
+];
+
+const FRAGEN = [
+  { q: 'Was kostet ArtCyc?', a: <p>Im App Store lädst du ArtCyc kostenlos. Im Browser kostet es auch nichts.</p> },
+  { q: 'Brauche ich ein iPhone?', a: <p>Nein. Unter <a href="/web">artcyc.app/web</a> läuft ArtCyc im Browser, am Rechner und auf dem Android-Handy. Mit demselben Konto siehst du überall dieselben Daten. Nur die Widgets und den Trainings-Rückblick am Abend gibt es allein in der App für iPhone und iPad. Sie braucht iOS 18 oder neuer.</p> },
+  { q: 'Geht das auch ohne Internet?', a: <p>Das meiste ja. Training erfassen, Wettkämpfe werten und Programme bearbeiten gehen offline. Übertragen wird, sobald du wieder Netz hast. Für die Anmeldung und den KI-Coach brauchst du Internet. Einen Bogen als PDF liest du am besten auch mit Netz ein, dann ist das Ergebnis genauer.</p> },
+  { q: 'Wie bekommt mein Trainer Zugriff?', a: <p>Du lädst ihn in den Einstellungen mit einem Code ein. Er sieht dann deine Trainings, Wettkämpfe und Ziele. Für jeden Trainer legst du einzeln fest, ob er nur eintragen oder auch ändern und löschen darf.</p> },
+  { q: 'Wozu sind Gruppen da?', a: <p>Für Lehrgang, Kader oder Verein. In einer Gruppe geht es nur um Feedback. Deine Trainings sieht die Leitung dort nicht. Wer alles sehen soll, den lädst du als Trainer ein.</p> },
+  { q: 'Wie genau liest ArtCyc den Bogen?', a: <p>Die App zählt die Abzüge zusammen und vergleicht sie mit den Summen auf dem Bogen. Passt etwas nicht, sagt sie es dir. Schau vor dem Speichern trotzdem kurz drüber.</p> },
+  { q: 'Ich habe etwas gelöscht. Ist es weg?', a: <p>Meistens nicht. Trainings, Wettkämpfe, Übungen, Programme und Feedback holst du 30 Tage lang zurück: in den Einstellungen unter „Zuletzt gelöscht“, in der iPhone-App unter „Papierkorb“. Nur ein gelöschtes Sportlerprofil ist sofort weg.</p> },
+  { q: 'Wer sieht meine Daten?', a: <p>Andere Nutzer sehen deine Trainings nur, wenn du sie als Trainer einlädst. Gespeichert wird in einem Rechenzentrum in der EU. Mehr steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p> },
+  { q: 'Welche Sprachen gibt es?', a: <p>Deutsch, Englisch, Französisch, Italienisch, Spanisch, Tschechisch, Ungarisch und Japanisch.</p> },
+];
+
+function Fragen() {
+  return (
+    <div className="lp-fragen">
+      {FRAGEN.map(f => (
+        <details key={f.q}>
+          <summary>{f.q}</summary>
+          <div className="lp-antwort">{f.a}</div>
+        </details>
+      ))}
+    </div>
+  );
 }
 
-// ---- Start ---------------------------------------------------------------
-const FEATURES = [
-  { icon: ClipboardList, title: 'Training protokollieren', text: 'Übungen mit Geklappt/Nicht erfassen, Versuche zählen, mit/ohne Seil — schnell direkt aus dem Trainingsplan.' },
-  { icon: ScanLine, title: 'Wertungsbögen einlesen', text: 'Wertungsbogen vom Wettkampf als PDF auswählen — Übungen, Abzüge und Endergebnis werden übernommen.' },
-  { icon: Zap, title: 'Wertungsbögen manuell erfassen', text: 'Übung für Übung durchtippen: große Flächen für die Fehlerzeichen, beide Kampfgerichte, Schwierigkeit — schnell und ohne Papier.' },
-  { icon: BarChart3, title: 'Statistiken', text: 'Alles an einem Ort: Ø Ergebnis und Bestleistung, Verlauf über die Saison, Ø Abzug je Programm und je Übung — Übungen nach Abzug sortiert, damit die Baustellen oben stehen.' },
-  { icon: ListChecks, title: 'Trainingspläne', text: 'Stehende Pläne mit verknüpften Übungen — direkt protokollieren, mit Verlaufs-Protokoll je Plan.' },
-  { icon: Users, title: 'Mehrere Trainer & Sportler', text: 'Sportler per Code einladen, Co-Trainer verwalten — alle sehen dieselben Daten in Echtzeit.' },
-  { icon: Trophy, title: 'Wettkämpfe & Export', text: 'Wertungsbögen erfassen, taktische Aufwertungen, Abzüge auch vor der ersten und nach der letzten Übung. Ausgabe als offizielle Wettkampfstatistik, als einfache Tabelle oder CSV.' },
-  { icon: Timer, title: 'Trainingsdurchlauf werten', text: 'Ein ganzes Programm im Training wie im Wettkampf bewerten — mit Abzügen und Endergebnis. Fließt getrennt in die Statistiken ein, so lässt sich Training gegen Wettkampf halten.' },
-  { icon: WifiOff, title: 'Auch ohne Netz', text: 'In der Halle ist das Netz oft weg: Erfassen, Wettkämpfe und Programme gehen offline weiter und werden synchronisiert, sobald wieder Verbindung da ist.' },
-  { icon: BookOpen, title: 'Komplettes Reglement', text: 'Alle offiziellen Kunstrad-Übungen mit Übungsnummer und Punkten sind hinterlegt — Übung suchen, antippen, fertig.' },
-];
+function KontaktKarte() {
+  return (
+    <section className="lp-kontakt" id="kontakt">
+      <div className="lp-wrap">
+        <div className="lp-kontakt-karte">
+          <h2>Fragen, Fehler oder Wünsche?</h2>
+          <p>Schreib uns. Aus der App geht es am schnellsten: Einstellungen, dann „Idee oder Problem melden“.</p>
+          <a className="lp-knopf lp-knopf-haupt" href={`mailto:${MAIL}`}>{MAIL}</a>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-// Beispiel-Übungen aus dem hinterlegten UCI-Reglement (Nummer · Name · Punkte).
-const REGLEMENT_SAMPLE = [
-  { c: '1104a', n: 'Frontlenkerstand HR.', p: '4,0' },
-  { c: '1124c', n: 'Lenkerstand', p: '8,8' },
-  { c: '1186a', n: 'Maute-Sprung', p: '7,3' },
-  { c: '1249a', n: 'Kehrstandsteiger rw. HR.', p: '5,5' },
-  { c: '1237a', n: 'Steiger rw.', p: '4,4' },
-  { c: '1217b', n: 'Dornstandsteiger rw.', p: '6,0' },
-];
-
-// Aufnahmen aus der aktuellen Version (Simulator, Build 264). Wenn sich die App
-// sichtbar ändert, hier mit erneuern — alte Bilder versprechen sonst Falsches.
-// Seit 10.12.2026 gibt es nur noch eine Fläche: die Bilder sind dunkel, und ein
-// helles Vorschaubild wäre ein Versprechen, das die App nicht mehr einlöst.
-const PREVIEWS = [
-  { img: 'dashboard', label: 'Dashboard' },
-  { img: 'training', label: 'Training' },
-  { img: 'erfassen', label: 'Abzüge erfassen' },
-  { img: 'wettkampf', label: 'Wettkämpfe' },
-  { img: 'statistiken', label: 'Statistiken' },
-];
-
-function Home() {
+function Start() {
   return (
     <>
-      <Section className="pt-14 pb-16 sm:pt-20 sm:pb-24 text-center">
-        <div className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-500 bg-slate-100 rounded-full px-3 py-1 mb-6">
-          <span className="w-2 h-2 rounded-full" style={{ background: ACCENT }} /> Für Kunstradsport
-        </div>
-        <h1 className="text-[40px] sm:text-[56px] font-bold tracking-tight leading-[1.05]">
-          Dein Training.<br /><span style={{ color: ACCENT }}>Sauber im Blick.</span>
-        </h1>
-        <p className="mt-5 text-[17px] sm:text-[19px] text-slate-600 max-w-2xl mx-auto">
-          {APP_NAME} ist das Coaching-Tool für Kunstradsport: Training protokollieren, Wertungsbögen einlesen,
-          Fortschritt sehen — auf iOS und im Web.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <a href="/web" className="px-6 py-3 rounded-full text-white font-semibold active:scale-95 transition" style={{ background: ACCENT }}>
-            Web-App öffnen
-          </a>
-          <a href={APP_STORE_URL} target="_blank" rel="noreferrer"
-            className="px-6 py-3 rounded-full font-semibold border border-slate-300 text-slate-800 active:scale-95 transition flex items-center gap-2">
-            <AppleLogo size={17} /> Im App Store
-          </a>
-        </div>
-        <p className="mt-3 text-[12px] text-slate-400">Jetzt im App Store — oder direkt im Browser als Web-App.</p>
-      </Section>
-
-      <Section className="pb-16 sm:pb-24">
-        <h2 className="text-center text-[13px] font-semibold uppercase tracking-wider text-slate-400 mb-8">Ein Blick in die App</h2>
-        <div className="flex gap-5 overflow-x-auto snap-x snap-mandatory pb-4 -mx-4 px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-wrap sm:justify-center">
-          {PREVIEWS.map((p) => (
-            <figure key={p.img} className="snap-center shrink-0 w-[210px] sm:w-[200px]">
-              <img src={`/previews/${p.img}.jpg`} alt={`${APP_NAME} – ${p.label}`} loading="lazy" width="497" height="1080"
-                className="w-full rounded-[2rem] border border-slate-200/70 shadow-[0_12px_45px_rgba(0,0,0,0.14)]" />
-              <figcaption className="mt-3 text-center text-[13px] font-medium text-slate-500">{p.label}</figcaption>
-            </figure>
-          ))}
-        </div>
-      </Section>
-
-      <Section className="pb-16 sm:pb-24">
-        <h2 className="text-center text-[13px] font-semibold uppercase tracking-wider text-slate-400 mb-8">Einblicke, die zählen</h2>
-        <div className="grid sm:grid-cols-3 gap-4">
-
-          {/* Erfolgsquote */}
-          <div className="bg-white rounded-3xl border border-slate-200/70 p-6 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-            <div className="text-[13px] text-slate-500 font-medium mb-1">Trainings-Erfolgsquote</div>
-            <div className="text-[40px] font-bold tracking-tight leading-none">83<span className="text-[24px] text-slate-400"> %</span></div>
-            <div className="mt-4 flex h-2.5 rounded-full overflow-hidden">
-              <div style={{ width: '83%', background: '#34C759' }} />
-              <div style={{ width: '9%', background: '#FF9F0A' }} />
-              <div style={{ width: '8%', background: '#FF453A' }} />
+      <header className="lp-kopf lp-kopf-start">
+        <Rad />
+        <div className="lp-wrap">
+          <Leiste />
+          <div className="lp-kopf-raster">
+            <div className="lp-kopf-text">
+              <p className="lp-vorzeile">Die App für Kunstradsport</p>
+              <h1>Wissen,<br />was sitzt.</h1>
+              <p className="lp-lead">ArtCyc zählt jeden Versuch im Training und jeden Abzug im Wettkampf. So siehst du für jede Übung, wie sicher sie ist.</p>
             </div>
-            <div className="mt-3 flex items-center gap-3 text-[12px] text-slate-500 flex-wrap">
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#34C759' }} />Geklappt</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#FF9F0A' }} />Getroffen</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#FF453A' }} />Gefährlich</span>
+            <div className="lp-kopf-tun">
+              <Knoepfe />
+              <p className="lp-notiz">Kostenlos auf iPhone, iPad und im Browser</p>
             </div>
+            <div className="lp-fahrer" aria-hidden="true" />
+            <Handy sofort bild="uebersicht" alt="Übersicht in ArtCyc: letztes Training mit Maute-Sprung 7 von 7, Kopfstand 10 von 10 und Lenkerhandstand 3 von 4, darunter letzter Wettkampf und Bestleistung" />
           </div>
-
-          {/* Übungs-Trend */}
-          <div className="bg-white rounded-3xl border border-slate-200/70 p-6 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-            <div className="text-[13px] text-slate-500 font-medium mb-1">Übungs-Trend</div>
-            <div className="text-[22px] font-bold tracking-tight">75 % → 83 %</div>
-            <div className="text-[13px] font-semibold text-emerald-600 mt-0.5">↗ +8 % ggü. Vorzeitraum</div>
-            <svg viewBox="0 0 240 70" className="w-full mt-3" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="artcyc-trend" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#34C759" stopOpacity="0.25" />
-                  <stop offset="1" stopColor="#34C759" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d="M0,52 L60,50 L120,42 L180,30 L240,18 L240,70 L0,70 Z" fill="url(#artcyc-trend)" />
-              <path d="M0,52 L60,50 L120,42 L180,30 L240,18" fill="none" stroke="#34C759" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-
-          {/* Bestleistung */}
-          <div className="bg-white rounded-3xl border border-slate-200/70 p-6 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-            <div className="text-[13px] text-slate-500 font-medium mb-1">Wettkampf-Bestleistung</div>
-            <div className="text-[40px] font-bold tracking-tight leading-none">179,45</div>
-            <div className="text-[13px] text-slate-500 mt-0.5">Punkte · Saison-Verlauf ↑</div>
-            <svg viewBox="0 0 240 70" className="w-full mt-4" aria-hidden="true">
-              {[30, 42, 52, 64].map((h, i) => (
-                <rect key={i} x={12 + i * 58} y={70 - h} width="34" height={h} rx="6" fill={ACCENT} opacity={0.4 + i * 0.2} />
-              ))}
-            </svg>
-          </div>
-
         </div>
-      </Section>
+      </header>
 
-      <Section className="pb-20">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {FEATURES.map((f, i) => (
-            <div key={i} className="bg-white rounded-3xl border border-slate-200/70 p-6 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-              <div className="w-11 h-11 rounded-2xl flex items-center justify-center mb-4" style={{ background: ACCENT + '22' }}>
-                <f.icon size={22} style={{ color: ACCENT }} />
+      <main>
+        <section className="lp-teil lp-andersrum" id="funktionen">
+          <div className="lp-wrap lp-raster">
+            <div className="lp-text">
+              <p className="lp-oben">Training</p>
+              <h2>Geklappt oder nicht?<br />Ein Tipp.</h2>
+              <p>Übung wählen oder direkt aus deinem Trainingsplan öffnen, fahren, antippen. Nach dem Training weißt du genau, wie oft der Lenkerhandstand stand. Nach ein paar Wochen siehst du, ob es mehr wird.</p>
+              <div className="lp-versuche" role="img" aria-label="Sechs Versuche: fünf geklappt, der dritte nicht">
+                {[1, 1, 0, 1, 1, 1].map((ok, i) => <span key={i} className={ok ? undefined : 'lp-daneben'}>{i + 1}</span>)}
               </div>
-              <h3 className="font-semibold text-[17px] mb-1.5">{f.title}</h3>
-              <p className="text-[14px] text-slate-600 leading-relaxed">{f.text}</p>
+              <p className="lp-dazu">Mit Seil und ohne Seil getrennt gezählt</p>
             </div>
-          ))}
-        </div>
-      </Section>
-
-      <Section className="pb-16 sm:pb-24">
-        <div className="bg-white rounded-3xl border border-slate-200/70 p-6 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.04)] grid md:grid-cols-2 gap-8 items-center">
-          <div>
-            <div className="inline-flex items-center gap-2 text-[12px] font-semibold text-white rounded-full px-3 py-1 mb-4" style={{ background: ACCENT }}>Komplettes Reglement</div>
-            <h2 className="text-[26px] sm:text-[32px] font-bold tracking-tight leading-tight">Das komplette Reglement — schon drin.</h2>
-            <p className="mt-3 text-[15px] sm:text-[16px] text-slate-600 leading-relaxed">Alle offiziellen Kunstrad-Übungen mit Übungsnummer und Punktzahl sind hinterlegt. Übung suchen, antippen — fertig. Kein manuelles Anlegen, kein Punkte-Tabellen-Wälzen.</p>
-            {/* Großer Zähler-Effekt für die Menge der hinterlegten Übungen */}
-            <div className="mt-6 flex items-center gap-4">
-              <span className="font-black leading-none tracking-tighter text-[64px] sm:text-[80px]"
-                style={{ backgroundImage: `linear-gradient(135deg, ${ACCENT}, #FF3B30)`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
-                2.000+
-              </span>
-              <span className="text-[14px] font-semibold text-slate-500 leading-tight">offizielle<br />Übungen<br />sofort parat</span>
-            </div>
+            <Handy bild="erfassen" alt="Training erfassen in ArtCyc: Lenkerhandstand S, 5 Versuche geklappt, 1 nicht geklappt" />
           </div>
-          <div className="rounded-2xl border border-slate-200/70 overflow-hidden bg-slate-50">
-            {REGLEMENT_SAMPLE.map((f, i) => (
-              <div key={f.c} className={'flex items-center gap-3 px-4 py-3 ' + (i > 0 ? 'border-t border-slate-200/60' : '')}>
-                <span className="text-[12px] font-mono text-slate-500 tabular-nums w-14 shrink-0">{f.c}</span>
-                <span className="flex-1 text-[14px] font-medium truncate">{f.n}</span>
-                <span className="text-[13px] font-semibold tabular-nums shrink-0" style={{ color: ACCENT }}>{f.p}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
+        </section>
 
-      <Section className="pb-16 sm:pb-24">
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 text-[12px] font-semibold text-white rounded-full px-3 py-1 mb-4" style={{ background: ACCENT }}>Zusammen trainieren</div>
-          <h2 className="text-[26px] sm:text-[32px] font-bold tracking-tight leading-tight">Sportler, Trainer & Teams — ein Datenstand</h2>
-          <p className="mt-3 text-[15px] sm:text-[16px] text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            Ob Einzelsportler, Trainer mit mehreren Schützlingen oder ganzer Verein: Alle arbeiten mit
-            denselben Daten in Echtzeit — jeder mit den passenden Rechten.
-          </p>
-        </div>
-        <div className="grid sm:grid-cols-3 gap-4">
-          {[
-            { icon: User, title: 'Sportler', text: 'Protokolliere dein eigenes Training und deine Wettkämpfe. Deine Daten gehören dir — du entscheidest, welche Trainer sie sehen.',
-              points: ['Eigener Fortschritt & Trends', 'Wettkämpfe & Bestleistungen', 'Trainer per Code freischalten'] },
-            { icon: UserCog, title: 'Trainer', text: 'Betreue mehrere Sportler an einem Ort. Trage Trainings & Wettkämpfe ein und verfolge Quoten und Trends jedes Sportlers.',
-              points: ['Mehrere Sportler im Blick', 'Co-Trainer teilen sich einen Sportler', 'Platzhalter-Sportler ohne eigenen Account'] },
-            { icon: Users, title: 'Teams & Verein', text: 'Bündle Sportler und Trainer in einem Team. Neue Mitglieder treten per Beitritts-Code bei — ohne Zettelwirtschaft.',
-              points: ['Team per Code beitreten', 'Mitglieder & Rollen verwalten', 'Gemeinsamer Überblick'] },
-          ].map((r) => (
-            <div key={r.title} className="bg-white rounded-3xl border border-slate-200/70 p-6 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-              <div className="w-11 h-11 rounded-2xl flex items-center justify-center mb-4" style={{ background: ACCENT + '22' }}>
-                <r.icon size={22} style={{ color: ACCENT }} />
-              </div>
-              <h3 className="font-semibold text-[18px] mb-1.5">{r.title}</h3>
-              <p className="text-[14px] text-slate-600 leading-relaxed">{r.text}</p>
-              <ul className="mt-4 space-y-2">
-                {r.points.map((p) => (
-                  <li key={p} className="flex items-start gap-2 text-[13.5px] text-slate-700">
-                    <Check size={16} className="mt-0.5 shrink-0" style={{ color: ACCENT }} /> {p}
+        <section className="lp-teil">
+          <div className="lp-wrap lp-raster">
+            <div className="lp-text">
+              <p className="lp-oben">Wettkampf</p>
+              <h2>Bogen einlesen.<br />Abzüge sehen.</h2>
+              <p>Hast du den Wertungsbogen als PDF? ArtCyc liest Übungen, Abzüge und Endergebnis heraus. Du schaust drüber und speicherst. Das geht auf dem iPhone und im Browser.</p>
+              <p>Oder du tippst die Zeichen selbst ein, für jedes Kampfgericht einzeln.</p>
+              <ul className="lp-zeichen">
+                {ZEICHEN.map(z => (
+                  <li key={z.name}>
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={z.d} /></svg>
+                    <span>{z.name}</span><b>−{z.wert}</b>
                   </li>
                 ))}
               </ul>
             </div>
-          ))}
-        </div>
-        <div className="mt-4 bg-white rounded-3xl border border-slate-200/70 p-6 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-          <div className="w-11 h-11 rounded-2xl flex items-center justify-center mb-4" style={{ background: ACCENT + '22' }}>
-            <ShieldCheck size={22} style={{ color: ACCENT }} />
+            <div className="lp-paar">
+              <Bogen />
+              <Handy bild="wettkampf" alt="Derselbe Wettkampf in ArtCyc: Endergebnis 123,70 von 128,90 aufgestellten Punkten, dazu beide Kampfgerichte und die Abzüge je Übung" />
+            </div>
           </div>
-          <h3 className="font-semibold text-[18px] mb-1.5">Rechte und Papierkorb</h3>
-          <p className="text-[14px] text-slate-600 leading-relaxed">
-            Jeder Sportler entscheidet für jeden seiner Trainer einzeln, was dieser darf. Ein Trainer kann
-            darauf beschränkt bleiben, neue Einträge anzulegen, oder er darf vorhandene Einträge auch
-            bearbeiten und löschen. Wird einmal versehentlich etwas gelöscht, bleibt es 30 Tage im Papierkorb
-            und lässt sich jederzeit wiederherstellen.
-          </p>
-        </div>
-      </Section>
+        </section>
 
-      <div className="bg-slate-900 text-white">
-        <Section className="py-16 text-center">
-          <h2 className="text-[28px] sm:text-[34px] font-bold tracking-tight">Bereit loszulegen?</h2>
-          <p className="mt-3 text-white/70 max-w-xl mx-auto">Im Browser sofort starten oder die iOS-App holen.</p>
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <a href="/web" className="px-6 py-3 rounded-full font-semibold text-white active:scale-95 transition" style={{ background: ACCENT }}>Web-App öffnen</a>
-            <a href={APP_STORE_URL} target="_blank" rel="noreferrer" className="px-6 py-3 rounded-full font-semibold bg-white/10 hover:bg-white/15 transition flex items-center gap-2"><AppleLogo size={16} /> Im App Store</a>
+        <section className="lp-teil lp-andersrum">
+          <div className="lp-wrap lp-raster">
+            <div className="lp-text">
+              <p className="lp-oben">Statistik</p>
+              <h2>Was wird besser?<br />Was kostet Punkte?</h2>
+              <p>Jede Übung hat ihre eigene Seite: Erfolgsquote im Training, Abzug im Wettkampf, Verlauf über Wochen und Monate.</p>
+              <p>Setz dir ein Ziel mit Quote und Datum. ArtCyc zeigt dir, ob du vor oder hinter deinem Plan liegst.</p>
+            </div>
+            <Handy bild="uebung" alt="Seite einer Übung in ArtCyc: Lenkerhandstand S mit 83 Prozent, Ziel 85 Prozent, noch 58 Tage, darunter die Erfolgsquote aus allen Trainings" />
           </div>
-        </Section>
-      </div>
+        </section>
+
+        <section className="lp-band">
+          <div className="lp-wrap lp-raster">
+            <div className="lp-text">
+              <p className="lp-oben">Trainer und Gruppen</p>
+              <h2 className="lp-lang">Was die Trainerin sagt,<br />steht an der Übung.</h2>
+              <p>Feedback landet in ArtCyc direkt bei der Übung. Beim nächsten Training liest du nach, worauf du achten wolltest.</p>
+              <p>Für Lehrgang oder Kader legst du eine Gruppe an. Alle treten per Code oder <span className="lp-nb">E-Mail</span> bei.</p>
+              <Haken>{['Trainer betreuen mehrere Sportler in einem Konto', 'Wer als Trainer eingeladen ist, sieht deine Trainings und Wettkämpfe', 'Du bestimmst, wer ändern und löschen darf']}</Haken>
+            </div>
+            <Handy bild="feedback" alt="Feedback zum Lenkerhandstand S in ArtCyc: drei Einträge vom Lehrgang, jeweils was auffiel und was beim nächsten Mal zu tun ist" />
+          </div>
+        </section>
+
+        <section className="lp-regl">
+          <div className="lp-wrap lp-raster">
+            <div className="lp-text">
+              <p className="lp-oben">Reglement</p>
+              <h2>Über 2.000 Übungen.<br />Alle schon drin.</h2>
+              <p>Du legst nichts von Hand an. Such nach dem Namen oder der Übungsnummer und tippe an. Vom 1er bis zum 6er ist alles aus dem offiziellen Reglement hinterlegt.</p>
+            </div>
+            <table className="lp-tafel">
+              <thead><tr><th scope="col">Nr.</th><th scope="col">Übung</th><th scope="col">Punkte</th></tr></thead>
+              <tbody>
+                {REGLEMENT.map(([nr, art, name, punkte]) => (
+                  <tr key={nr}><td>{nr}</td><td>{name} <span>{art}</span></td><td>{punkte}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="lp-mehr">
+          <div className="lp-wrap">
+            <h2 className="lp-titel">Und das kann ArtCyc noch</h2>
+            <div className="lp-kacheln">
+              {KACHELN.map(k => (
+                <div className="lp-kachel" key={k.titel}>
+                  <k.icon size={24} strokeWidth={1.9} aria-hidden="true" />
+                  <h3>{k.titel}</h3>
+                  <p>{k.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-faq" id="fragen">
+          <div className="lp-wrap">
+            <h2 className="lp-titel">Häufige Fragen</h2>
+            <Fragen />
+            <Knoepfe />
+          </div>
+        </section>
+
+        <KontaktKarte />
+      </main>
     </>
   );
 }
 
-// ---- Funktionen ----------------------------------------------------------
-function Funktionen() {
+// ---- Textseiten ----------------------------------------------------------
+function Textseite({ titel, unter, children, nackt }) {
   return (
-    <Section className="py-14 max-w-3xl">
-      <h1 className="text-[34px] font-bold tracking-tight mb-8">Funktionen</h1>
-      <div className="space-y-7">
-        {FEATURES.map((f, i) => (
-          <div key={i} className="flex gap-4">
-            <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: ACCENT + '22' }}>
-              <f.icon size={22} style={{ color: ACCENT }} />
-            </div>
-            <div>
-              <h3 className="font-semibold text-[18px]">{f.title}</h3>
-              <p className="text-[15px] text-slate-600 leading-relaxed mt-1">{f.text}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="mt-10 flex items-center gap-3 text-[14px] text-slate-500">
-        <ShieldCheck size={18} style={{ color: ACCENT }} /> Daten sicher in der Cloud · <Globe size={16} /> Web & iOS synchron
-      </div>
-    </Section>
+    <>
+      <header className="lp-kopf lp-kopf-klein">
+        <div className="lp-wrap">
+          <Leiste />
+          <h1>{titel}</h1>
+          {unter && <p className="lp-lead">{unter}</p>}
+        </div>
+      </header>
+      <main className={nackt ? 'lp-wrap' : 'lp-wrap lp-doc'}>{children}</main>
+    </>
   );
 }
 
-// ---- FAQ -----------------------------------------------------------------
-const FAQS = [
-  { q: 'Was ist ArtCyc?', a: 'Ein Coaching-Tool speziell für Kunstradsport: Training protokollieren, Wettkampf-Wertungsbögen auswerten und den Fortschritt von Sportlern verfolgen.' },
-  { q: 'Brauche ich die App oder reicht der Browser?', a: 'Beides geht. Die Web-App läuft im Browser unter artcyc.app/web. Wertungsbögen als PDF einlesen können beide. Die iOS-App bietet zusätzlich Push-Erinnerungen.' },
-  { q: 'Was kostet ArtCyc?', a: 'Aktuell befindet sich ArtCyc im Aufbau. Details zu Preisen folgen.' },
-  { q: 'Wie lade ich Sportler oder Co-Trainer ein?', a: 'In der App über einen Einlade-Code: Du erstellst pro Sportler bzw. Trainer einen Code, der einmalig eingelöst wird.' },
-  { q: 'Können mehrere Trainer denselben Sportler betreuen?', a: 'Ja. Ein Sportler kann mehrere (Co-)Trainer freischalten — alle sehen dieselben Daten in Echtzeit. Jeder Sportler legt dabei pro Trainer fest, ob dieser nur eintragen oder auch bearbeiten und löschen darf.' },
-  { q: 'Gibt es eine Team-/Vereinsfunktion?', a: 'Ja. Sportler und Trainer lassen sich in Teams bündeln; neue Mitglieder treten per Beitritts-Code bei. So behält ein Verein alle Aktiven an einem Ort im Blick.' },
-  { q: 'Funktioniert die App ohne Internet?', a: 'Zum größten Teil ja. Training erfassen, Wettkämpfe und Trainingsdurchläufe werten sowie Programme bearbeiten gehen offline; die Änderungen werden übertragen, sobald wieder Verbindung besteht. Nur die Anmeldung, die KI-Funktionen und das Einlesen von Wertungsbögen als PDF brauchen Netz.' },
-  { q: 'Sind meine Daten sicher?', a: 'Die Daten liegen verschlüsselt in der Cloud. Nur du und die von dir freigegebenen Trainer haben Zugriff.' },
-  { q: 'Wie zuverlässig ist das Einlesen von Wertungsbögen?', a: 'Die App liest den Text direkt aus der PDF, ohne KI. Vor dem Übernehmen siehst du, was erkannt wurde, und kannst es ändern.' },
-];
-
-function FAQItem({ q, a }) {
-  const [open, setOpen] = useState(false);
+function FragenSeite() {
   return (
-    <div className="border-b border-slate-200/70">
-      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between gap-4 py-4 text-left">
-        <span className="font-medium text-[16px]">{q}</span>
-        <ChevronRight size={18} className={cx('shrink-0 text-slate-400 transition-transform', open && 'rotate-90')} />
-      </button>
-      {open && <p className="pb-4 text-[15px] text-slate-600 leading-relaxed">{a}</p>}
-    </div>
+    <>
+      <Textseite titel="Häufige Fragen" nackt><Fragen /></Textseite>
+      <KontaktKarte />
+    </>
   );
 }
 
-function FAQ() {
-  return (
-    <Section className="py-14 max-w-3xl">
-      <h1 className="text-[34px] font-bold tracking-tight mb-6">Häufige Fragen</h1>
-      <div>{FAQS.map((f, i) => <FAQItem key={i} {...f} />)}</div>
-    </Section>
-  );
-}
-
-// ---- Kontakt -------------------------------------------------------------
 function Kontakt() {
   return (
-    <Section className="py-14 max-w-3xl">
-      <h1 className="text-[34px] font-bold tracking-tight mb-4">Kontakt</h1>
-      <p className="text-[16px] text-slate-600 leading-relaxed">
-        Fragen, Feedback oder Wünsche? Am schnellsten direkt aus der App über
-        <span className="font-medium"> Einstellungen → Feedback</span> — das landet sofort beim Entwickler.
-      </p>
-      <div className="mt-6 bg-white rounded-3xl border border-slate-200/70 p-6">
-        <div className="text-[13px] uppercase tracking-wide text-slate-400 font-medium mb-2">E-Mail</div>
-        <a href="mailto:info@artcyc.app" className="text-[16px] font-medium" style={{ color: ACCENT }}>info@artcyc.app</a>
-      </div>
-    </Section>
+    <Textseite titel="Kontakt">
+      <section>
+        <h2>E-Mail</h2>
+        <p><a href={`mailto:${MAIL}`}>{MAIL}</a></p>
+      </section>
+      <section>
+        <h2>Aus der App</h2>
+        <p>Fragen, Fehler oder Wünsche meldest du am schnellsten direkt in der App: Einstellungen, dann „Idee oder Problem melden“.</p>
+      </section>
+      <section>
+        <h2>Oft gefragt</h2>
+        <p>Kosten, Android, Trainer einladen: Vieles steht schon bei den <a href="/faq">häufigen Fragen</a>.</p>
+      </section>
+    </Textseite>
   );
 }
 
 // ---- Impressum ----------------------------------------------------------
 function Impressum() {
   return (
-    <Section className="py-14 max-w-3xl">
-      <h1 className="text-[34px] font-bold tracking-tight mb-6">Impressum</h1>
-      <div className="space-y-5 text-[15px] text-slate-700 leading-relaxed">
-        <div>
-          <div className="font-semibold">Angaben gemäß § 5 DDG</div>
-          <p>Ruben Geyer<br />
-            Borsigstr. 26<br />
-            73249 Wernau</p>
-        </div>
-        <div>
-          <div className="font-semibold">Kontakt</div>
-          <p>E-Mail: info@artcyc.app<br />Telefon: +49 160 8280306</p>
-        </div>
-      </div>
-    </Section>
+    <Textseite titel="Impressum">
+      <section>
+        <h2>Angaben gemäß § 5 DDG</h2>
+        <p>Ruben Geyer<br />
+          Borsigstr. 26<br />
+          73249 Wernau</p>
+      </section>
+      <section>
+        <h2>Kontakt</h2>
+        <p>E-Mail: info@artcyc.app<br />Telefon: +49 160 8280306</p>
+      </section>
+    </Textseite>
   );
 }
 
-// ---- Datenschutz (Vorlage) ----------------------------------------------
+// ---- Datenschutz --------------------------------------------------------
 function Datenschutz() {
   return (
-    <Section className="py-14 max-w-3xl">
-      <h1 className="text-[34px] font-bold tracking-tight mb-6">Datenschutzerklärung</h1>
-      <div className="space-y-5 text-[15px] text-slate-700 leading-relaxed">
-        <div><div className="font-semibold">1. Verantwortlicher</div><p>Ruben Geyer, Borsigstr. 26, 73249 Wernau. Kontakt: info@artcyc.app (weitere Angaben im Impressum).</p></div>
-        <div><div className="font-semibold">2. Welche Daten wir verarbeiten</div><p>Konto-Daten (Name, E-Mail) sowie die von dir eingegebenen Trainings-, Wettkampf- und Sportlerdaten. Diese sind nötig, um die App-Funktionen bereitzustellen. Rückmeldungen zur App speichern wir mit App-Version, Gerät sowie Name und E-Mail aus deinem Konto; ohne Anmeldung nur mit der E-Mail, die du freiwillig angibst. Zugestellt werden sie uns per E-Mail über den Versanddienst Resend.</p></div>
-        <div><div className="font-semibold">3. Hosting & Speicherung</div><p>Die App wird über Vercel ausgeliefert; Daten werden bei Supabase (Rechenzentrum EU) gespeichert. Mit diesen Anbietern bestehen Verträge zur Auftragsverarbeitung.</p></div>
-        <div><div className="font-semibold">4. KI-Funktionen (KI-Coach und Zusammenfassung von Feedback)</div><p>Zwei Funktionen der App arbeiten mit einem KI-Dienst, und nur, wenn du es erlaubt hast. Der <b>KI-Coach</b> überträgt mit deiner Frage die Übungen, Trainings samt Notizen, Programme, Wettkämpfe, Ziele und das Feedback des gewählten Sportlers. Dazu gehören Namen: deiner, der des Sportlers und die der Personen, die Feedback gegeben haben. Die <b>automatische Zusammenfassung von Feedback</b> überträgt den Namen der Übung und den Text des Feedbacks dazu, auch Namen, die jemand hineingeschrieben hat. Trägst du einen neuen Verein ein, wird mit deiner Erlaubnis auch dessen Name abgeglichen. Die Übertragung läuft über OpenRouter (OpenRouter, Inc., USA) an Google (Google LLC, USA) oder Anthropic (Anthropic PBC, USA). Die Anfragen werden dort nur zur Beantwortung verarbeitet und nicht dauerhaft bei uns gespeichert. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Die App fragt danach, bevor du den KI-Coach zum ersten Mal benutzt; zurücknehmen kannst du sie jederzeit in den Einstellungen unter „KI-Funktionen“. Ohne deine Erlaubnis findet keine Übermittlung statt. Das Einlesen von Wertungsbögen als PDF kommt ohne KI aus.</p></div>
-        <div><div className="font-semibold">5. Zweck & Rechtsgrundlage</div><p>Die Verarbeitung erfolgt zur Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO) bzw. auf Grundlage deiner Einwilligung.</p></div>
-        <div><div className="font-semibold">6. Deine Rechte</div><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung und Datenübertragbarkeit. Konto und Daten kannst du jederzeit in der App löschen (Einstellungen → Konto löschen). Wie das geht und was dabei gelöscht wird, steht auf <a href="/konto-loeschen" className="underline">Konto und Daten löschen</a>.</p></div>
-        <div><div className="font-semibold">7. Kontakt</div><p>Bei Datenschutz-Fragen: info@artcyc.app.</p></div>
-      </div>
-    </Section>
+    <Textseite titel="Datenschutzerklärung">
+      <section><h2>1. Verantwortlicher</h2><p>Ruben Geyer, Borsigstr. 26, 73249 Wernau. Kontakt: info@artcyc.app (weitere Angaben im Impressum).</p></section>
+      <section><h2>2. Welche Daten wir verarbeiten</h2><p>Konto-Daten (Name, E-Mail) sowie die von dir eingegebenen Trainings-, Wettkampf- und Sportlerdaten. Diese sind nötig, um die App-Funktionen bereitzustellen. Rückmeldungen zur App speichern wir mit App-Version, Gerät sowie Name und E-Mail aus deinem Konto; ohne Anmeldung nur mit der E-Mail, die du freiwillig angibst. Zugestellt werden sie uns per E-Mail über den Versanddienst Resend.</p></section>
+      <section><h2>3. Hosting & Speicherung</h2><p>Die App wird über Vercel ausgeliefert; Daten werden bei Supabase (Rechenzentrum EU) gespeichert. Mit diesen Anbietern bestehen Verträge zur Auftragsverarbeitung.</p></section>
+      <section><h2>4. KI-Funktionen (KI-Coach und Zusammenfassung von Feedback)</h2><p>Zwei Funktionen der App arbeiten mit einem KI-Dienst, und nur, wenn du es erlaubt hast. Der <b>KI-Coach</b> überträgt mit deiner Frage die Übungen, Trainings samt Notizen, Programme, Wettkämpfe, Ziele und das Feedback des gewählten Sportlers. Dazu gehören Namen: deiner, der des Sportlers und die der Personen, die Feedback gegeben haben. Die <b>automatische Zusammenfassung von Feedback</b> überträgt den Namen der Übung und den Text des Feedbacks dazu, auch Namen, die jemand hineingeschrieben hat. Trägst du einen neuen Verein ein, wird mit deiner Erlaubnis auch dessen Name abgeglichen. Die Übertragung läuft über OpenRouter (OpenRouter, Inc., USA) an Google (Google LLC, USA) oder Anthropic (Anthropic PBC, USA). Die Anfragen werden dort nur zur Beantwortung verarbeitet und nicht dauerhaft bei uns gespeichert. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Die App fragt danach, bevor du den KI-Coach zum ersten Mal benutzt; zurücknehmen kannst du sie jederzeit in den Einstellungen unter „KI-Funktionen“. Ohne deine Erlaubnis findet keine Übermittlung statt. Das Einlesen von Wertungsbögen als PDF kommt ohne KI aus.</p></section>
+      <section><h2>5. Zweck & Rechtsgrundlage</h2><p>Die Verarbeitung erfolgt zur Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO) bzw. auf Grundlage deiner Einwilligung.</p></section>
+      <section><h2>6. Deine Rechte</h2><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung und Datenübertragbarkeit. Konto und Daten kannst du jederzeit in der App löschen (Einstellungen → Konto löschen). Wie das geht und was dabei gelöscht wird, steht auf <a href="/konto-loeschen">Konto und Daten löschen</a>.</p></section>
+      <section><h2>7. Kontakt</h2><p>Bei Datenschutz-Fragen: info@artcyc.app.</p></section>
+    </Textseite>
   );
 }
-
 // ---- Konto löschen -------------------------------------------------------
 // Pflichtseite für Google Play: Apps mit Konten brauchen eine eigene,
 // ohne Anmeldung erreichbare Adresse, unter der die Löschung angefordert
@@ -462,132 +424,137 @@ function Datenschutz() {
 // bleiben. Wer das in der App ändert, ändert bitte auch diese Seite.
 function KontoLoeschen() {
   return (
-    <Section className="py-14 max-w-3xl">
-      <h1 className="text-[34px] font-bold tracking-tight mb-2">Konto und Daten löschen</h1>
-      <p className="text-[15px] text-slate-500 mb-7">ArtCyc Coach · Ruben Geyer</p>
+    <Textseite titel="Konto und Daten löschen" unter="ArtCyc Coach · Ruben Geyer">
+      <section>
+        <h2>In der App (sofort)</h2>
+        <p>Öffne <b>Einstellungen → Konto löschen</b> und bestätige. Das Konto und alle
+          zugehörigen Daten werden unmittelbar gelöscht. Es gibt keine Wartezeit und
+          keine Wiederherstellung — auch nicht über den Papierkorb.</p>
+      </section>
 
-      <div className="space-y-6 text-[15px] text-slate-700 leading-relaxed">
-        <div>
-          <div className="font-semibold mb-1">In der App (sofort)</div>
-          <p>Öffne <b>Einstellungen → Konto löschen</b> und bestätige. Das Konto und alle
-            zugehörigen Daten werden unmittelbar gelöscht. Es gibt keine Wartezeit und
-            keine Wiederherstellung — auch nicht über den Papierkorb.</p>
-        </div>
+      <section>
+        <h2>Per E-Mail (wenn du dich nicht anmelden kannst)</h2>
+        <p>Schreib an <a href="mailto:info@artcyc.app?subject=Konto%20l%C3%B6schen"
+         >info@artcyc.app</a> von der Adresse, mit der das Konto
+          angelegt wurde. Die Löschung erfolgt innerhalb von 30 Tagen; du bekommst eine
+          Bestätigung.</p>
+      </section>
 
-        <div>
-          <div className="font-semibold mb-1">Per E-Mail (wenn du dich nicht anmelden kannst)</div>
-          <p>Schreib an <a href="mailto:info@artcyc.app?subject=Konto%20l%C3%B6schen"
-            className="underline">info@artcyc.app</a> von der Adresse, mit der das Konto
-            angelegt wurde. Die Löschung erfolgt innerhalb von 30 Tagen; du bekommst eine
-            Bestätigung.</p>
-        </div>
+      <section>
+        <h2>Was gelöscht wird</h2>
+        <ul>
+          <li>Konto samt Name und E-Mail-Adresse</li>
+          <li>Trainings, Wettkämpfe, Übungen und Programme</li>
+          <li>Sportlerinnen und Sportler, die du selbst angelegt hast</li>
+          <li>Inhalte im Papierkorb</li>
+        </ul>
+      </section>
 
-        <div>
-          <div className="font-semibold mb-1">Was gelöscht wird</div>
-          <ul className="list-disc pl-5 space-y-1 mt-1">
-            <li>Konto samt Name und E-Mail-Adresse</li>
-            <li>Trainings, Wettkämpfe, Übungen und Programme</li>
-            <li>Sportlerinnen und Sportler, die du selbst angelegt hast</li>
-            <li>Inhalte im Papierkorb</li>
-          </ul>
-        </div>
+      <section>
+        <h2>Was bleibt</h2>
+        <p>Sportlerinnen und Sportler, die du nur <b>betreust</b>, gehören deren eigenem
+          Konto und bleiben bestehen — du verlierst lediglich den Zugriff. Sicherungskopien
+          der Datenbank werden turnusmäßig überschrieben; bis dahin können Reste darin
+          liegen. Aus ihnen wird nichts wiederhergestellt.</p>
+      </section>
 
-        <div>
-          <div className="font-semibold mb-1">Was bleibt</div>
-          <p>Sportlerinnen und Sportler, die du nur <b>betreust</b>, gehören deren eigenem
-            Konto und bleiben bestehen — du verlierst lediglich den Zugriff. Sicherungskopien
-            der Datenbank werden turnusmäßig überschrieben; bis dahin können Reste darin
-            liegen. Aus ihnen wird nichts wiederhergestellt.</p>
-        </div>
+      <section>
+        <h2>Fragen</h2>
+        <p><a href="mailto:info@artcyc.app">info@artcyc.app</a> ·
+          weitere Angaben im <a href="/impressum">Impressum</a> und
+          in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+      </section>
 
-        <div>
-          <div className="font-semibold mb-1">Fragen</div>
-          <p><a href="mailto:info@artcyc.app" className="underline">info@artcyc.app</a> ·
-            weitere Angaben im <a href="/impressum" className="underline">Impressum</a> und
-            in der <a href="/datenschutz" className="underline">Datenschutzerklärung</a>.</p>
-        </div>
-
-        <div className="pt-5 mt-2 border-t border-slate-200 text-[14px] text-slate-600">
-          <div className="font-semibold text-slate-700 mb-1">In English</div>
-          <p>To delete your ArtCyc Coach account and all associated data, open
-            <b> Settings → Delete account</b> in the app and confirm; deletion is immediate
-            and permanent. If you cannot sign in, email <a href="mailto:info@artcyc.app"
-            className="underline">info@artcyc.app</a> from your account address — we delete
-            within 30 days. Deleted: account name and email, trainings, competitions,
-            exercises, programs, athletes you created, and anything in the trash. Kept:
-            athletes you only coach, which belong to their own accounts. Database backups
-            are rotated and overwritten; nothing is restored from them.</p>
-        </div>
-      </div>
-    </Section>
+      <section lang="en">
+        <h2>In English</h2>
+        <p>To delete your ArtCyc Coach account and all associated data, open
+          <b> Settings → Delete account</b> in the app and confirm; deletion is immediate
+          and permanent. If you cannot sign in, email <a href="mailto:info@artcyc.app"
+         >info@artcyc.app</a> from your account address — we delete
+          within 30 days. Deleted: account name and email, trainings, competitions,
+          exercises, programs, athletes you created, and anything in the trash. Kept:
+          athletes you only coach, which belong to their own accounts. Database backups
+          are rotated and overwritten; nothing is restored from them.</p>
+      </section>
+    </Textseite>
   );
 }
 
-// ---- Footer --------------------------------------------------------------
-function Footer() {
+// ---- Fuß -----------------------------------------------------------------
+function Fuss({ mitBildern }) {
   return (
-    <footer className="border-t border-slate-200/70 bg-slate-50">
-      <div className="max-w-6xl mx-auto px-4 py-10 flex flex-col sm:flex-row gap-6 justify-between">
-        <div>
-          <div className="flex items-center gap-2 font-bold text-[16px]">
-            <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: '#0F172A' }}>
-              <Trophy size={15} style={{ color: ACCENT }} />
-            </span>
-            ArtCyc
-          </div>
-          <p className="text-[13px] text-slate-500 mt-2 max-w-xs">Coaching-Tool für Kunstradsport — Web & iOS.</p>
-        </div>
-        <div className="flex flex-col gap-1.5 text-[14px]">
-          <a href="/funktionen" className="text-slate-600 hover:text-slate-900">Funktionen</a>
-          <a href="/faq" className="text-slate-600 hover:text-slate-900">FAQ</a>
-          <a href="/kontakt" className="text-slate-600 hover:text-slate-900">Kontakt</a>
-          <a href="/web" className="text-slate-600 hover:text-slate-900">Zur Web-App</a>
-        </div>
-        <div className="flex flex-col gap-1.5 text-[14px]">
-          <a href="/impressum" className="text-slate-600 hover:text-slate-900">Impressum</a>
-          <a href="/datenschutz" className="text-slate-600 hover:text-slate-900">Datenschutz</a>
-          <a href="/konto-loeschen" className="text-slate-600 hover:text-slate-900">Konto löschen</a>
-        </div>
+    <footer className="lp-fuss">
+      <div className="lp-wrap">
+        <nav aria-label="Fußzeile">
+          <a href="/#funktionen">Funktionen</a>
+          <a href="/faq">Fragen</a>
+          <a href="/kontakt">Kontakt</a>
+          <a href="/web">Web-App</a>
+        </nav>
+        <nav aria-label="Rechtliches">
+          <a href="/impressum">Impressum</a>
+          <a href="/datenschutz">Datenschutz</a>
+          <a href="/konto-loeschen">Konto löschen</a>
+        </nav>
+        <p>© {new Date().getFullYear()} ArtCyc{mitBildern && '. Die App-Bilder zeigen die Web-App auf dem iPhone mit Beispieldaten, teils gekürzt.'}</p>
       </div>
-      <div className="max-w-6xl mx-auto px-4 pb-8 text-[12px] text-slate-400">© {new Date().getFullYear()} ArtCyc</div>
     </footer>
   );
 }
 
-const PAGES = {
-  '/': Home, '/funktionen': Funktionen, '/faq': FAQ,
-  '/kontakt': Kontakt, '/impressum': Impressum, '/datenschutz': Datenschutz,
-  '/konto-loeschen': KontoLoeschen,
+const TITEL = 'ArtCyc: Training und Wettkampf im Kunstradsport';
+const SEITEN = {
+  '/': { zeige: Start, titel: TITEL },
+  // Die frühere eigene Seite „Funktionen“ ist in der Startseite aufgegangen.
+  // Alte Links landen dort, wo es um die Funktionen geht.
+  '/funktionen': { zeige: Start, titel: TITEL, ziel: 'funktionen' },
+  '/faq': { zeige: FragenSeite, titel: 'Häufige Fragen · ArtCyc' },
+  '/kontakt': { zeige: Kontakt, titel: 'Kontakt · ArtCyc' },
+  '/impressum': { zeige: Impressum, titel: 'Impressum · ArtCyc' },
+  '/datenschutz': { zeige: Datenschutz, titel: 'Datenschutz · ArtCyc' },
+  '/konto-loeschen': { zeige: KontoLoeschen, titel: 'Konto und Daten löschen · ArtCyc' },
 };
 
 export default function Landing() {
-  const path = (typeof window !== 'undefined' ? window.location.pathname : '/').replace(/\/+$/, '') || '/';
-  const Page = PAGES[path] || Home;
+  const pfad = (typeof window !== 'undefined' ? window.location.pathname : '/').replace(/\/+$/, '') || '/';
+  const seite = SEITEN[pfad] || SEITEN['/'];
 
-  // Dark Mode: Die Landingpage folgt weiter dem System — sie ist das
-  // Schaufenster, nicht die App. (Die App selbst steht seit 10.12.2026 fest auf
-  // dunkel, siehe main.jsx; den früheren Umschalter samt `artcyc:theme` im
-  // localStorage gibt es nicht mehr. Ein noch gespeicherter Alt-Wert wird hier
-  // bewusst nicht mehr gelesen: Er wäre eine Einstellung, die der Nutzer
-  // nirgends mehr ändern kann.)
-  // Die vorhandenen Dark-Regeln in index.css greifen dann automatisch.
-  useEffect(() => {
-    const apply = () => {
-      const dark = typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    };
-    apply();
-    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-    if (mq?.addEventListener) { mq.addEventListener('change', apply); return () => mq.removeEventListener('change', apply); }
-    if (mq?.addListener) { mq.addListener(apply); return () => mq.removeListener(apply); }
+  // Vor dem ersten Zeichnen, damit nichts umspringt. Hell oder dunkel regelt
+  // landing.css über prefers-color-scheme; `data-theme` braucht nur index.css,
+  // die sonst den hellen App-Grund auf <body> malt.
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    html.classList.add('lp-html');
+    document.title = seite.titel;
+    // Die App sperrt das Vergrößern mit zwei Fingern, auf der Webseite soll es gehen.
+    document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
+    // Der Kopf ist immer nachtblau, also auch die Browserleiste darüber.
+    for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
+      m.removeAttribute('media');
+      m.setAttribute('content', '#0E1830');
+    }
+    const dunkel = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const setze = () => html.setAttribute('data-theme', dunkel?.matches ? 'dark' : 'light');
+    setze();
+    dunkel?.addEventListener?.('change', setze);
+    return () => dunkel?.removeEventListener?.('change', setze);
   }, []);
-  return (
-    <div className="min-h-screen bg-white text-slate-900" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif' }}>
-      <AppBanner />
-      <Header path={path} />
-      <main><Page /></main>
-      <Footer />
-    </div>
-  );
+
+  // Sprungziele gibt es erst, wenn React gezeichnet hat. Der Browser hat den
+  // Anker aus der Adresse da schon vergeblich gesucht.
+  useEffect(() => {
+    const ziel = seite.ziel || window.location.hash.slice(1);
+    if (ziel) document.getElementById(ziel)?.scrollIntoView({ behavior: 'instant' });
+  }, []);
+
+  // Steht der Kopf noch oben im Bild? Danach richtet sich die Farbe von Safaris Leisten (landing.css).
+  useEffect(() => {
+    const kopf = document.querySelector('.lp-kopf');
+    if (!kopf || !window.IntersectionObserver) return undefined;
+    const waechter = new IntersectionObserver(([e]) => document.documentElement.classList.toggle('lp-unten', !e.isIntersecting), { rootMargin: '0px 0px -90% 0px' });
+    waechter.observe(kopf);
+    return () => waechter.disconnect();
+  }, []);
+
+  return <div className="lp"><seite.zeige /><Fuss mitBildern={seite.zeige === Start} /></div>;
 }
