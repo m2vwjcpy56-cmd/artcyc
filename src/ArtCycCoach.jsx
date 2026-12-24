@@ -12190,7 +12190,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                         </div>
                       )}
                       {it.loggable && !ex && (fehltHinweis[it.id] || !zeigt) && (
-                        <div className="text-[12px] text-amber-600 mt-1.5">{fehltHinweis[it.id] || (uebungenDa && fremd ? uebungFehlt(athleteId, true)
+                        <div className="text-[12px] text-slate-500 mt-1.5">{fehltHinweis[it.id] || (uebungenDa && fremd ? uebungFehlt(athleteId, true)
                           : t(uebungenDa ? 'plan.noExerciseLinked' : it.exerciseId ? 'plan.notLoaded' : 'plan.newNeedsNet'))}</div>
                       )}
                       {!it.loggable && (() => {
