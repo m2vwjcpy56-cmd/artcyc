@@ -1,5 +1,5 @@
 // node docs/feedbackeintrag-test.mjs — Feedback ändern sendet nur, was angefasst wurde. Ohne Browser.
-import { GESPEICHERT, entwurfAus, formularAus, geaendertesFeedback, mitEntwurf, mitWartendem, neuesFeedback, uebungFuer } from '../src/lib/feedbackeintrag.js';
+import { GESPEICHERT, entwurfAus, formularAus, geaendertesFeedback, istNeu, mitEntwurf, mitWartendem, neuesFeedback, uebungFuer } from '../src/lib/feedbackeintrag.js';
 import { abarbeiten, einreihen } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w, mehr) => { n++; if (w) ok++; else console.log('FALSCH', name, mehr === undefined ? '' : JSON.stringify(mehr)); };
 const gleich = (name, a, b) => t(name, JSON.stringify(a) === JSON.stringify(b), a);
@@ -75,4 +75,10 @@ t('die Übung geht vor dem Feedback', q[0].entity === 'exercise', q);
 const gesandt = []; await abarbeiten({ lies: () => q, schreib: (l) => { q = l; }, sende: async (p) => { gesandt.push(...p); return null; } });
 gleich('die Änderung geht nur mit ihrem Feld hinaus', gesandt.find(o => o.action === 'update').row, { id: '1', given_on: '2026-12-01' });
 t('danach ist nichts mehr offen', q.length === 0 && gesandt.length === 3);
+
+// Neu (E6)
+const am = (created_at, created_by) => istNeu({ created_at, created_by }, '2026-12-20T10:00:00Z', ICH);
+t('fremdes von danach ist neu, von davor nicht', am('2026-12-21T10:00:00Z', 'anders') && am('2026-12-21T10:00:00Z', null) && !am('2026-12-19T10:00:00Z', 'anders'));
+t('das eigene ist nie neu', !am('2026-12-21T10:00:00Z', ICH));
+t('beim ersten Besuch ist nichts neu', !istNeu({ created_at: '2026-12-21T10:00:00Z' }, null, ICH));
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);

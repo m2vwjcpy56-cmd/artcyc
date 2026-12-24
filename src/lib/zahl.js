@@ -30,3 +30,12 @@ export const zahlKurz = (v, stellen = 2) => String(runde(Number(v), stellen)).re
 
 /** Eine Anzahl, die durch das Mitteln halb sein kann: ganze Zahl ohne Komma, sonst eine Stelle. */
 export const anzahlText = (v) => zahlKurz(v, 1);
+
+/** Eine gleichmäßige Achse, die min bis max umfasst: Schritte von 0,5, 1, 2 oder 5 (bei großer
+ *  Spanne 10, 20 …), höchstens fünf Felder. → [42, 43, 44, …] */
+export function achse(min, max) {
+  const schritt = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].find(x => Math.ceil(max / x) - Math.floor(min / x) <= 5) || 500;
+  let von = Math.floor(min / schritt), bis = Math.ceil(max / schritt);
+  if (von === bis) { von = Math.max(0, von - 1); bis += 1; }
+  return Array.from({ length: bis - von + 1 }, (_, i) => (von + i) * schritt);
+}

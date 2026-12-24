@@ -99,3 +99,6 @@ export function mitWartendem(liste, ops, ids, jetzt = new Date().toISOString()) 
   const nach = (k) => (a, b) => String(b[k] || '').localeCompare(String(a[k] || ''));
   return offen.length ? alle.sort((a, b) => nach('given_on')(a, b) || nach('created_at')(a, b)) : alle;
 }
+
+/** Neu seit dem letzten Ansehen, nach dem Eintragen, nicht nach dem Tag. Das Eigene nie (E6). */
+export const istNeu = (f, gesehenBis, ich) => !!gesehenBis && (f.created_at || '') > gesehenBis && !(ich && f.created_by === ich);

@@ -95,6 +95,24 @@
           "value": "application/json"
         }
       ]
+    },
+    {
+      "source": "/neu/bloecke",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/neu/bloecke.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ]
 }

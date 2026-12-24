@@ -1,5 +1,5 @@
 import { aelter, heuteISO, tagISO } from './lib/datum.js';
-import { anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
+import { achse, anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
 import { feedbackEntwurf, sichereFeedbackEntwurf, entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
          uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
 import { Fragment, createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -18,7 +18,7 @@ import {
   CheckCircle2, Circle, Layers, Play, Square, SquarePen, Timer, WifiOff
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
-import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
+import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
 import { loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -36,7 +36,7 @@ import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureTo
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
 import { anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, nachnameFehler } from './lib/meldungen.js';
-import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, mitEntwurf, mitWartendem } from './lib/feedbackeintrag.js';
+import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
@@ -6690,13 +6690,6 @@ export default function App() {
     return () => clearTimeout(id);
   }, [outboxCount > 0]);
 
-  const resetAll = useCallback(() => {
-    if (confirm(tJetzt('settings.resetLocal'))) {
-      if (userDataKey) localStorage.removeItem(userDataKey);
-      window.location.reload();
-    }
-  }, [userDataKey]);
-
   const logout = useCallback(async () => {
     // Speicher voll: dann steht Wartendes nur hier im Fenster und überstünde kein Neuladen.
     const nurHier = istNurHier(outboxKeyJetzt.current);
@@ -7022,7 +7015,7 @@ export default function App() {
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView betreut={availableAthletes} data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
-  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} onResetAll={resetAll} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} wartet={wartetNoch()} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
+  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} wartet={wartetNoch()} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions })} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
     onZusammengefuehrt={(von, nach) => {
       const neu = schreibeUm(readOutbox(), von, nach);
@@ -8739,9 +8732,9 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
             (max. 30 %), neutral getönt, und mit einer Legende, die Größe und Obergrenze
             nennt — ohne die bleibt eine zweite Skala im selben Bild immer eine Falle. */}
         {trainMonthly.some(m => m.rate != null) && (() => {
-          const W = 100, H = 60, PADX = 6, PADY = 6;              // viewBox-Einheiten
+          const W = 100, H = 60, PADY = 6;              // viewBox-Einheiten
           const n = trainMonthly.length;
-          const x = i => n === 1 ? W / 2 : PADX + i * (W - 2 * PADX) / (n - 1);
+          const slot = W / n, x = i => (i + 0.5) * slot;   // mittig über dem Monatsnamen und in der Tippfläche
           const y = r => PADY + (H - 2 * PADY) * (1 - r / 100);
           const maxAtt = Math.max(1, ...trainMonthly.map(m => m.attempts));
           const pts = trainMonthly.map((m, i) => m.rate == null ? null : [x(i), y(m.rate)]).filter(Boolean);
@@ -8750,7 +8743,6 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
           const totalAttempts = trainMonthly.reduce((s, m) => s + m.attempts, 0);
           const totalSuccess = trainMonthly.reduce((s, m) => s + m.success, 0);
           const avg = totalAttempts > 0 ? Math.round(totalSuccess / totalAttempts * 100) : null;
-          const slot = (W - 2 * PADX) / Math.max(1, n - 1);
           const barW = Math.min(10, slot * 0.55);
           return (
             <div className="card-surface rounded-[22px] p-4 space-y-2">
@@ -9116,16 +9108,13 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
   const PL = 26, PR = 10, PT = 12, PB = 18; // links (Achsenlabels), rechts, oben, unten
   const minY = Math.min(...points.map(p => p.final));
   const maxY = Math.max(...points.map(p => p.final));
-  const yPadding = Math.max(2, (maxY - minY) * 0.1);
-  const yMin = Math.max(0, Math.floor((minY - yPadding) * 10) / 10);
-  const yMax = Math.ceil((maxY + yPadding) * 10) / 10;
-  const yRange = Math.max(1, yMax - yMin);
+  const stufen = achse(minY, maxY), yMin = stufen[0], yRange = stufen.at(-1) - yMin;
 
   const plotW = W - PL - PR, plotH = H - PT - PB;
+  const hoehe = (v) => H - PB - ((v - yMin) / yRange) * plotH;
   const svgPoints = points.map((p, i) => {
     const x = points.length === 1 ? W / 2 : PL + (i / (points.length - 1)) * plotW;
-    const y = H - PB - ((p.final - yMin) / yRange) * plotH;
-    return { ...p, x, y };
+    return { ...p, x, y: hoehe(p.final) };
   });
   const linePath = svgPoints.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
   const areaPath = linePath + ' L' + svgPoints[svgPoints.length - 1].x.toFixed(1) + ',' + (H - PB).toFixed(1) + ' L' + svgPoints[0].x.toFixed(1) + ',' + (H - PB).toFixed(1) + ' Z';
@@ -9171,20 +9160,11 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
           onPointerLeave={() => { if (pressing.current) { pressing.current = false; setScrubX(null); } }}>
           <svg viewBox={'0 0 ' + W + ' ' + H} className="w-full" preserveAspectRatio="none" style={{ height: 'auto' }}>
             {/* Y-Gridlines */}
-            {[0, 0.25, 0.5, 0.75, 1].map(r => {
-              const y = H - PB - r * plotH;
-              const val = yMin + r * yRange;
-              return (
-                <g key={r}>
-                  <line x1={PL} y1={y} x2={W - PR} y2={y}
-                    stroke="#E5E5EA" strokeWidth="1"
-                    strokeDasharray={r === 0 || r === 1 ? '' : '2 3'} />
-                  <text x={PL - 4} y={y + 3} fontSize="9" fill="#8E8E93" textAnchor="end">
-                    {val.toFixed(0)}
-                  </text>
-                </g>
-              );
-            })}
+            {stufen.map((v, i) => (
+              <line key={v} x1={PL} y1={hoehe(v)} x2={W - PR} y2={hoehe(v)}
+                stroke="#E5E5EA" strokeWidth="1"
+                strokeDasharray={i === 0 || i === stufen.length - 1 ? '' : '2 3'} />
+            ))}
             {/* Fläche unter der Linie */}
             <path d={areaPath} fill="rgba(255, 149, 0, 0.12)" />
             {/* Linie */}
@@ -9204,6 +9184,11 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
               );
             })}
           </svg>
+          {/* Die Zahlen liegen als HTML darüber: Im Bild schrumpften sie auf dem Handy auf 5 Pixel. */}
+          {stufen.map(v => (
+            <span key={v} className="absolute left-0 -translate-y-full text-[11px] leading-none text-[#8E8E93] tabular-nums pointer-events-none"
+              style={{ top: (hoehe(v) / H * 100) + '%' }}>{zahlKurz(v)}</span>
+          ))}
           {/* Crosshair + aktiver Punkt als HTML-Overlay — gleitet weich zum
               nächsten Datenpunkt (rastet ein) wie bei Scalable Capital. */}
           {activeP && (
@@ -12607,7 +12592,7 @@ function TrashSettings({ bare = false }) {
   );
 }
 
-function SettingsView({ data, setData, planAendern, onResetAll, profile, setProfile, session, onLogout, cloudStatus, wartet, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
+function SettingsView({ data, setData, planAendern, profile, setProfile, session, onLogout, cloudStatus, wartet, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
   const { t } = useI18n();
   const roleLabel = profile?.role === 'admin' ? t('role.admin') : profile?.role === 'coach' ? t('role.coach') : t('role.athlete');
   const syncLabel = wartet ? t('settings.cloudWaiting', { n: wartet }) : cloudStatus === 'syncing' ? t('settings.cloudSyncing') : cloudStatus === 'error' ? t('settings.cloudSyncError') : t('settings.cloudSynced');
@@ -13004,22 +12989,9 @@ function SettingsView({ data, setData, planAendern, onResetAll, profile, setProf
         )}
       </IOSList>
 
-      {/* Reset */}
-      <IOSList footer={t('settings.resetFooter')}>
-        <IOSListRow
-          onClick={onResetAll}
-          trailing={<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />}>
-          <span className="flex items-center gap-3">
-            <RotateCcw size={18} className="text-[#FF3B30]" />
-            <span className="text-[15px] text-[#FF3B30] font-medium">{t('settings.resetButton')}</span>
-          </span>
-        </IOSListRow>
-      </IOSList>
-
       {/* Konto löschen — Self-Service (Apple-Pflicht 5.1.1(v)): unwiderruflich.
-          Die Zeile ist bewusst RUHIG, nicht rot: direkt über ihr steht „Zurücksetzen"
-          in Rot, und zwei gleich aussehende rote Zeilen laden zum Fehlgriff ein.
-          Die Warnung steht dort, wo sie zählt — im Fenster dahinter. */}
+          Die Zeile ist bewusst RUHIG, nicht rot: Die Warnung steht dort, wo sie
+          zählt — im Fenster dahinter. */}
       <IOSList footer={t('settings.deleteAccountHint')}>
         <IOSListRow
           onClick={() => setDeleteAccountStep(1)}
@@ -15294,8 +15266,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   }, [bereich]);
 
   const neueListe = useMemo(() => {
-    if (!gesehenBis) return [];
-    return alle.filter(f => (f.created_at || '') > gesehenBis);
+    return alle.filter(f => istNeu(f, gesehenBis, currentUserId()));
   }, [alle, gesehenBis]);
 
   /// Abhaken: ab jetzt gilt alles als gesehen. Die Zahl verschwindet dadurch
@@ -15408,7 +15379,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
                 .replace('{n}', b.eintraege.length)}
             </span>
             {b.schnitt > 0 && (
-              <span className="text-[#FF9500] font-medium tabular-nums">Ø {zahlText(b.schnitt, 1)}</span>
+              <span className="font-medium tabular-nums">Ø {zahlText(b.schnitt, 1)}</span>
             )}
           </div>
         </header>
@@ -15617,7 +15588,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
                   <span className="font-semibold tabular-nums">{b.eintraege.length}×</span>
                   {b.letzter && <span>{tagText(b.letzter)}</span>}
                   {b.schnitt > 0 && (
-                    <span className="text-[#FF9500] font-medium tabular-nums">Ø {zahlText(b.schnitt, 1)}</span>
+                    <span className="font-medium tabular-nums">Ø {zahlText(b.schnitt, 1)}</span>
                   )}
                 </div>
               </div>
@@ -16826,7 +16797,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // Nach `created_at`, nicht nach `given_on`: Eine Rückmeldung von letzter
   // Woche, die heute eingetragen wurde, ist für den Leiter neu.
   const neuInGruppe = useMemo(
-    () => (gesehenBis ? rueck.filter(f => (f.created_at || '') > gesehenBis).length : 0),
+    () => rueck.filter(f => istNeu(f, gesehenBis, currentUserId())).length,
     [rueck, gesehenBis]);
 
   // Die Chronik der Gruppe — acht Einträge, „alle ansehen" klappt auf.
@@ -18186,7 +18157,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
             <EmptyState title={t('common.noDataRange')} />
           ) : (<>
             {/* 02 — HERO: eine dominante KPI (A/B: Zahl Default, Ring optional) */}
-            <HeroKPI value={rate} delta={delta} variant={kpiVariant} onVariantChange={changeKpi} eyebrow={t('exercise.successRate')}
+            <HeroKPI value={rate} delta={delta} deltaUnit={t('exercise.trendPoints')} ringCls={rateCls(rate)} variant={kpiVariant} onVariantChange={changeKpi} eyebrow={t('exercise.successRate')}
               totalLine={`${vm.totalSuccess} / ${t('n.attempts', { n: vm.totalAttempts })}${kpiVariant === 'number' ? ' · ' + periodLabel : ''}`}
               footerLeft={t('n.last', { date: formatDateShort(vm.lastSessionDate) })}
               footerRight={`${vm.lastSessionRate} %${kpiVariant === 'number' ? ' · ' + vm.lastSessionFraction : ''}`} />
@@ -18419,19 +18390,9 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                 <input type="checkbox" checked={!!exAkt.has_rope_variant}
                   onChange={e => setzeFeld('has_rope_variant', e.target.checked)}
                   className="w-[51px] h-[31px] accent-[#34C759]" />}>{t('exercise.ropeVariant')}</IOSListRow>
-              <IOSListRow trailing={
-                <input type="number" min="1" max="50" key={exAkt.default_series ?? 10} defaultValue={exAkt.default_series ?? 10}
-                  onBlur={e => {
-                    const n = Math.min(50, Math.max(1, Number(e.target.value) || 1));
-                    e.target.value = n;
-                    if (n !== (exAkt.default_series ?? 10)) setzeFeld('default_series', n);
-                  }}
-                  className="bg-transparent text-[15px] text-[#8E8E93] text-right outline-none w-16 tabular-nums" />}>
-                {t('exercise.defaultSeries')}</IOSListRow>
             </>) : (<>
               <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{is3 ? t('exercise.mode3') : t('exercise.mode2')}</span>}>{t('exercise.statusMode')}</IOSListRow>
               <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93]">{exercise.has_rope_variant ? t('common.yes') : t('common.no')}</span>}>{t('exercise.ropeVariant')}</IOSListRow>
-              <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{exercise.default_series ?? 10}</span>}>{t('exercise.defaultSeries')}</IOSListRow>
             </>)}
             <IOSListRow trailing={<span className="text-[15px] text-[#8E8E93] tabular-nums">{(data.sessions || []).filter(s => s.exerciseId === exercise.id).length}</span>}>{t('exercise.trainingSessions')}</IOSListRow>
             {exercise.active === false && <IOSListRow trailing={<span className="text-[15px] text-[#FF9500]">{t('common.archived')}</span>}>{t('common.status')}</IOSListRow>}
@@ -19300,6 +19261,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   const statStreak = trainingWeekStreak(data.sessions || []);
   const statFmt = (v) => v != null ? zahlText(v) : '—';
   const statHasData = statWk.length || statTr.length || statSessions.length;
+  const statGibtEs = (data.competitions || []).length > 0 || (data.sessions || []).length > 0;   // im ganzen Zeitraum
 
   // Wettkämpfe im Zeitraum — Grundlage für beide Verlaufs-Kurven.
   const statCompsWk = (data.competitions || [])
@@ -19341,7 +19303,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
         </header>
 
         {/* ÜBERBLICK — 6 KPIs (Parität zu iOS „Statistiken") */}
-        {statHasData ? (
+        {statGibtEs && (
           <section className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <div className="text-[12px] uppercase tracking-wide text-slate-400 font-medium">{t('stats.overview')}</div>
@@ -19353,14 +19315,14 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
                 <option value="all">{t('range.all')}</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            {!statHasData ? <EmptyState title={t('common.noDataRange')} /> : <div className="grid grid-cols-2 gap-3">
               <MetricCard accent="amber" icon={Trophy} label={t('stats.avgCompetition')} value={statFmt(statAvg(statWk))} sub={t('n.competitions', { n: statWk.length })} />
               <MetricCard accent="sky" icon={Dumbbell} label={t('stats.avgTraining')} value={statFmt(statAvg(statTr))} sub={t('n.trainings', { n: statTr.length })} />
               <MetricCard accent="violet" icon={TrendingUp} label={t('stats.avgDeduction')} value={statFmt(statAvg(statDeds))} sub={t('common.perCompetition')} />
               <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={statWk.length ? zahlText(Math.max(...statWk)) : '—'} sub={t('common.points')} />
               <MetricCard accent="sky" icon={Dumbbell} label={t('dashboard.sessions')} value={String(statSessions.length)} sub={t('common.inPeriod')} />
               <MetricCard accent="emerald" icon={Activity} label={t('common.series')} value={statStreak > 0 ? String(statStreak) : '—'} sub={t(statStreak === 1 ? 'common.week' : 'common.weeks').trim()} />
-            </div>
+            </div>}
             {/* Wettkampf vs. Training — die Zeile, die nativ unter den Kacheln steht. */}
             {statWk.length > 0 && statTr.length > 0 && (() => {
               const d = statAvg(statWk) - statAvg(statTr);
@@ -19376,7 +19338,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
               );
             })()}
           </section>
-        ) : null}
+        )}
 
         {/* VERLAUF — Ergebnis oder Abzug über die Zeit (Parität zu iOS „Verlauf") */}
         {(statWk.length >= 2) && (
@@ -26344,7 +26306,7 @@ function WertungstischEditor({ program, entries, onUpdate, onUpdateSchwHits, onU
                 )}
                 {schw > 0 && (
                   <div className="text-[10px] text-amber-700 mt-1">
-                    -{zahlText(schw)} {t('common.pts')} {gesamt ? t('editor.inResult', { n: N }) : t('editor.pctOf', { p: e.schwPct, x: zahlText(ex.points, 1) })}
+                    -{zahlText(schw)} {t('common.pts')} {gesamt ? t('editor.inResult', { n: N }) : t('editor.pctOf', { p: e.schwPct, x: zahlText(getAnerkanntePunkte(e, ex), 1) })}
                   </div>
                 )}
               </div>

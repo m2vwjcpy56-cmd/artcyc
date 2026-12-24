@@ -1,5 +1,5 @@
 // node docs/zahl-test.mjs — Runden und Schreiben von Zahlen in der Anzeige
-import { runde, fest, anzahlText, zahlText, zahlKurz, setzeZahlSprache } from '../src/lib/zahl.js';
+import { achse, runde, fest, anzahlText, zahlText, zahlKurz, setzeZahlSprache } from '../src/lib/zahl.js';
 import { zeitText, zeitAbweichung, zeitLesen } from '../src/lib/bloecke.js';
 let ok = 0, n = 0;
 const t = (name, ist, soll) => { n++; const gut = JSON.stringify(ist) === JSON.stringify(soll); if (gut) ok++; console.log((gut ? '  ✓ ' : '  ✗ ') + name + (gut ? '' : `  ist ${JSON.stringify(ist)}, soll ${JSON.stringify(soll)}`)); };
@@ -30,4 +30,13 @@ for (const l of ['en', 'ja']) { setzeZahlSprache(l); t('Punkt: ' + l, alles(), P
 t('ohne Tausenderzeichen', zahlText(1234.5), '1234.50');
 t('was angezeigt wird, lässt sich in jeder Sprache wieder lesen', ['de', 'en'].map(l => { setzeZahlSprache(l); return zeitLesen(zeitText(83.5, true)); }), [83.5, 83.5]);
 t('fest bleibt beim Punkt, für Vergleiche und Export', (setzeZahlSprache('de'), fest(1.5)), '1.50');
+
+// Achse (C54)
+t('42 bis 47', achse(42, 47), [42, 43, 44, 45, 46, 47]);
+t('enge Spanne in Halben', achse(45.2, 46.9), [45, 45.5, 46, 46.5, 47]);
+t('weite Spanne', achse(20.1, 61), [20, 30, 40, 50, 60, 70]);
+t('Fünferschritte', achse(31, 54), [30, 35, 40, 45, 50, 55]);
+t('alle gleich', achse(45, 45), [44.5, 45, 45.5]);
+t('immer umschlossen, gleiche Schritte, höchstens fünf Felder', [[0, 0], [0, 0.2], [12.3, 98.7], [47.99, 48.01], [3, 190]].every(([a, b]) => { const l = achse(a, b), d = l[1] - l[0];
+  return l[0] <= a && l.at(-1) >= b && l.length <= 6 && l.every((v, i) => !i || Math.abs(v - l[i - 1] - d) < 1e-9); }), true);
 console.log(`${ok}/${n} bestanden`); process.exit(ok === n ? 0 : 1);

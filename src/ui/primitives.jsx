@@ -216,7 +216,7 @@ export function TrendChart({ comp, is3 = false, showHit = false, showDanger = fa
 // Hero-KPI — eine dominante Kennzahl. A/B: 'number' (Default) | 'ring'.
 // Zahl bleibt in beiden Varianten primär lesbar; Ring tritt semantisch zurück.
 export function HeroKPI({
-  eyebrow, value, unit = '%', totalLine, delta,
+  eyebrow, value, unit = '%', totalLine, delta, deltaUnit = '%', ringCls = 'text-[#34C759]',
   footerLeft, footerRight, variant = 'number', onVariantChange,
 }) {
   const { t } = useI18n();
@@ -225,7 +225,7 @@ export function HeroKPI({
   const deltaChip = delta == null ? null : (
     <span className={'inline-flex items-center gap-1 text-[12px] font-semibold px-2 py-1 rounded-full tabular-nums ' +
       (delta > 0 ? 'bg-emerald-50 text-emerald-700' : delta < 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500')}>
-      {delta > 0 ? '↑' : delta < 0 ? '↓' : '·'} {delta > 0 ? '+' : delta < 0 ? '−' : ''}{Math.abs(delta)} % · {t('exercise.vsPrevPeriod')}
+      {delta > 0 ? '↑' : delta < 0 ? '↓' : '·'} {delta > 0 ? '+' : delta < 0 ? '−' : ''}{Math.abs(delta)} {deltaUnit} · {t('exercise.vsPrevPeriod')}
     </span>
   );
   const footer = (footerLeft || footerRight) && (
@@ -247,7 +247,7 @@ export function HeroKPI({
           <div className="relative shrink-0" style={{ width: 128, height: 128 }}>
             <svg viewBox="0 0 128 128" className="w-full h-full -rotate-90">
               <circle cx="64" cy="64" r={R} fill="none" stroke="currentColor" strokeOpacity="0.10" strokeWidth="8" className="text-slate-400" />
-              <circle cx="64" cy="64" r={R} fill="none" stroke={STATUS.success} strokeOpacity="0.85" strokeWidth="8" strokeLinecap="round"
+              <circle cx="64" cy="64" r={R} fill="none" stroke="currentColor" className={ringCls} strokeOpacity="0.85" strokeWidth="8" strokeLinecap="round"
                 strokeDasharray={C} strokeDashoffset={ringOffset} style={{ transition: 'stroke-dashoffset 0.6s ease' }} />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
