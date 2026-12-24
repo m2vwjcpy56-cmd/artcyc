@@ -16799,7 +16799,6 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   // auf die Gruppe tippe, dann habe ich unten wieder nicht den Zeitstrahl."
   // Stimmte — eingebaut war er nur in der eigenen Liste, die Gruppenseite
   // ist eine andere Ansicht.
-  const [gruppeAlleZeigen, setGruppeAlleZeigen] = useState(false);
   // Die Werkzeuge der Gruppe als ein Knopf oben, statt verstreut am Seitenende.
   // Ruben am 16.12.2026: „Das ist mir alles zu versteckt. Das muss weiter hoch
   // auch. Auch dieses Gruppen bearbeiten und Gruppe löschen. […] Irgendwie so
@@ -16969,13 +16968,10 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     () => rueck.filter(f => istNeu(f, gesehenBis, currentUserId())).length,
     [rueck, gesehenBis]);
 
-  // Die Chronik der Gruppe — acht Einträge, „alle ansehen" klappt auf.
-  const gruppenChronik = useMemo(() => {
-    const sortiert = rueck.slice().sort((a, b) =>
-      (fbTag(b) || '').localeCompare(fbTag(a) || '') ||
-      (b.created_at || '').localeCompare(a.created_at || ''));
-    return gruppeAlleZeigen ? sortiert : sortiert.slice(0, 8);
-  }, [rueck, gruppeAlleZeigen]);
+  // Die Chronik der Gruppe: die letzten acht. Alle zeigt der Knopf oben auf der Seite.
+  const gruppenChronik = useMemo(() => rueck.slice().sort((a, b) =>
+    (fbTag(b) || '').localeCompare(fbTag(a) || '') ||
+    (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 8), [rueck]);
 
   const gruppenChronikTage = useMemo(() => {
     const m = new Map();
@@ -17315,20 +17311,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             Zeile — sonst weiß man nicht, zu wem die Rückmeldung gehört. */}
         {gruppenChronik.length > 0 && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium pl-3">
-                {gruppeAlleZeigen ? t('fb.timelineAll') : t('fb.timelineRecent')}
-              </span>
-              {rueck.length > 8 && (
-                <button onClick={() => {
-                    setGruppeAlleZeigen(v => !v);
-                    if (!gruppeAlleZeigen) markFeedbackSeen('group:' + detail.id);
-                  }}
-                  className="text-[13px] text-[#007AFF] font-medium active:opacity-60 pr-1">
-                  {gruppeAlleZeigen ? t('common.showLess') : t('fb.showAll').replace('{n}', rueck.length)}
-                </button>
-              )}
-            </div>
+            <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium px-4">{t('fb.timelineRecent')}</div>
             {gruppenChronikTage.map(([k, liste]) => (
               <IOSList key={k} header={tagText(k)}>
                 {liste.map(f => (
