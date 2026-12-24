@@ -117,6 +117,17 @@ export function verschiebeEntwuerfe(uid, von, nach) {
   schreibe(uid, von, []);
 }
 
+/** Statt der Übung `alt` gilt `neu`: Die angefangenen Entwürfe des Kontos hängen jetzt daran. */
+export function haengeEntwuerfeUm(uid, alt, neu) {
+  try {
+    const anfang = VOR + String(uid || 'demo').toLowerCase() + ':';
+    for (const k of Object.keys(localStorage)) {
+      const text = k.startsWith(anfang) ? localStorage.getItem(k) : '';
+      if (text.includes(alt)) localStorage.setItem(k, text.replaceAll(alt, neu));
+    }
+  } catch { /* gesperrter Speicher */ }
+}
+
 /**
  * Den alten Einzelplatz einmalig übernehmen — nur wenn sein Sportler wirklich
  * zu diesem Konto gehört. Sonst wird er gelöscht: ein fremder Entwurf darf

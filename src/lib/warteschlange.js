@@ -256,6 +256,31 @@ export const schreibeUm = (liste, von, nach) => liste.map(o => {
     ...(o.info?.athlete_id === von ? { info: { ...o.info, athlete_id: nach } } : {}) };
 });
 
+/**
+ * Der Server lehnt eine neue Übung ab (23505), weil es sie bei diesem Sportler schon gibt:
+ * Welche ist es? Steht die eigene schon dort, ist es die eigene. null: keine zu finden.
+ * @param zeilen Übungen des Kontos am Server
+ */
+export function vorhandeneZu(row, zeilen) {
+  const gleich = (f) => (z) => !!klein(row[f]) && klein(z[f]) === klein(row[f]);
+  const da = (zeilen || []).filter(z => z.active !== false && !z.deleted_at
+    && (z.owner_id || null) === (row.owner_id || null) && (z.athlete_id || null) === (row.athlete_id || null));
+  return da.find(z => z.id === row.id) || da.find(gleich('uci_code')) || da.find(gleich('base_code')) || null;
+}
+const klein = (x) => String(x || '').trim().toLowerCase();
+
+/** Statt der Übung `alt` gilt `neu`. Die Kennung steckt auch in den Übungen der Programme
+ *  und in den Schlüsseln von Plänen, daher über den Text. */
+export const mitUebung = (x, alt, neu) => { const text = JSON.stringify(x); return text?.includes(alt) ? JSON.parse(text.replaceAll(alt, neu)) : x; };
+/** Die neue Übung `alt` gibt es am Server schon als `neu`: Ihr Eintrag fällt weg, alles
+ *  Wartende hängt an der vorhandenen und wird noch einmal versucht. */
+export const uebungErsetzen = (liste, alt, neu) => liste.filter(o => schluessel(o) !== 'exercise:' + alt).map(o => {
+  const um = mitUebung(o, alt, neu);
+  if (um === o) return o;
+  const { abgelehnt, ...rest } = um;
+  return rest;
+});
+
 // Browser-Speicher voll oder gesperrt: dann hält der Arbeitsspeicher den Stand,
 // solange das Fenster offen ist.
 const nurHier = new Map();

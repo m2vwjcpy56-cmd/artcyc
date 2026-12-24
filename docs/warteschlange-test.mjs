@@ -1,6 +1,6 @@
 // node docs/warteschlange-test.mjs — nachsenden ohne Verlust, ohne Browser.
 import { stufenZu, abarbeiten, allein, aufsetzen, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, schluessel,
-  grundlage, nurGeaendertes, schreibeUm, schreibSpeicher, unterschied, vermerke, versucheVon, versucheZusammen } from '../src/lib/warteschlange.js';
+  grundlage, nurGeaendertes, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, versucheZusammen, vorhandeneZu } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 console.warn = () => {};
 const op = (id, v = 1, action = 'upsert', entity = 'session') => ({ entity, action, row: { id, v } });
@@ -223,5 +223,46 @@ t('Fenster offen: das iPhone hängt an, die Stufen bleiben bei ihren Versuchen',
     { id: 't', entries: ['success', 'fail', 'success'], repCounts: [2, 0, 3] }));
 t('Stufe weg: ausdrücklich leer', nurGeaendertes(mitStufe, mitStufe, { ...mitStufe, entries: [], repCounts: null }).repCounts === null);
 t('nur eine Notiz: Stufen aus Nullen bleiben, wie sie sind', gl(nurGeaendertes({ id: 't', entries: ['fail'], repCounts: [0] }, { id: 't', entries: ['fail'], repCounts: [0] }, { id: 't', entries: ['fail'], repCounts: [0], notes: 'n' }).repCounts, [0]));
+
+// ── Dieselbe Übungsnummer entstand inzwischen an einem anderen Gerät (23505).
+{
+  const DOPPELT = { code: '23505', message: 'exercises_owner_athlete_code_uniq' }, OHNE = { code: '23503', message: 'sessions_exercise_id_fkey' };
+  const uebung = (id, mehr) => ({ id, owner_id: 'k1', athlete_id: 'a1', uci_code: '1186a', base_code: null, active: true, ...mehr });
+  let server;
+  const nr = (x) => String(x.uci_code || '').trim().toLowerCase();
+  // Wie im Betrieb: abgelehnt → nachsehen → umschreiben. Trainings brauchen ihre Übung.
+  const senden = einzeln(async (o) => {
+    if (o.entity !== 'exercise') return server.exercise.some(e => e.id === (o.row.exercise_id || o.row.exercises?.[0].exerciseId)) ? void server.rest.push(o.row) : OHNE;
+    if (!server.exercise.some(e => e.id !== o.row.id && e.athlete_id === o.row.athlete_id && nr(e) === nr(o.row))) return void server.exercise.push(o.row);
+    const da = vorhandeneZu(o.row, server.exercise);
+    if (!da) return DOPPELT;
+    schreib(uebungErsetzen(lies(), o.row.id, da.id));
+    return null;
+  });
+  const wartend = () => einreihen([], [
+    ...['t1', 't2', 't3'].map(id => ({ entity: 'session', action: 'upsert', row: { id, exercise_id: 'hier' }, basis: { entries: [] } })),
+    { entity: 'program', action: 'update', row: { id: 'p', exercises: [{ exerciseId: 'hier' }] } },
+    { entity: 'exercise', action: 'upsert', row: uebung('hier') }]);
+  server = { exercise: [uebung('dort', { uci_code: ' 1186A' })], rest: [] }; liste = wartend();
+  await abarbeiten({ lies, schreib, sende: senden });
+  t('ohne Netz angelegt, die Nummer gibt es inzwischen: eine Übung, alles hängt daran, nichts wartet', !liste.length && server.exercise.length === 1
+    && server.rest.map(r => r.exercise_id || r.exercises[0].exerciseId).join() === 'dort,dort,dort,dort');
+  server = { exercise: [uebung('dort')], rest: [] }; liste = wartend().map(o => ({ ...o, abgelehnt: o.entity === 'exercise' ? DOPPELT : OHNE }));
+  await abarbeiten({ lies, schreib, sende: senden });
+  t('schon als abgelehnt vorgemerkt: löst sich ebenso', !liste.length && server.rest.length === 4);
+  server = { exercise: [uebung('dort')], rest: [] };
+  t('… schon beim Umschreiben, damit es im Takt mitgeht', uebungErsetzen(wartend().map(o => ({ ...o, abgelehnt: OHNE })), 'hier', 'dort').every(o => !o.abgelehnt));
+  const andere = { entity: 'session', action: 'upsert', row: { id: 't9', exercise_id: 'x' }, abgelehnt: NEIN };
+  t('Fremdes bleibt unberührt', uebungErsetzen([andere], 'hier', 'dort')[0] === andere);
+  server = { exercise: [uebung('dort', { active: false }), uebung('dort2', { athlete_id: 'a2' }), uebung('dort3', { deleted_at: 'x' }), uebung('dort4', { owner_id: 'k2' })], rest: [] };
+  t('archiviert, gelöscht, anderer Sportler, anderes Konto: nicht die vorhandene', !vorhandeneZu(uebung('hier'), server.exercise));
+  t('… eine leere Nummer passt nie', !vorhandeneZu(uebung('hier', { uci_code: '' }), [uebung('dort', { uci_code: '' })]));
+  t('… gleiche Grundübung schon', vorhandeneZu(uebung('hier', { uci_code: null, base_code: 'B1' }), [uebung('dort', { base_code: 'b1' })])?.id === 'dort');
+  t('… für das ganze Konto', vorhandeneZu(uebung('hier', { athlete_id: null }), [uebung('a'), uebung('b', { athlete_id: undefined })])?.id === 'b');
+  t('… steht die eigene schon dort, ist es die eigene', vorhandeneZu(uebung('hier'), [uebung('dort'), uebung('hier')])?.id === 'hier');
+  server = { exercise: [uebung('dort', { uci_code: '1186a' })], rest: [] }; liste = wartend();
+  await abarbeiten({ lies, schreib, sende: einzeln(async (o) => (o.entity === 'exercise' ? DOPPELT : OHNE)) });
+  t('keine vorhandene zu finden: der Eintrag bleibt sichtbar stehen', liste.length === 5 && liste[0].entity === 'exercise' && liste[0].abgelehnt.code === '23505');
+}
 
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

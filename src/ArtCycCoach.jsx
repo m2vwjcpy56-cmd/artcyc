@@ -1,6 +1,6 @@
 import { heuteISO, tagISO } from './lib/datum.js';
 import { anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
-import { entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, loescheKontoEntwuerfe, verschiebeEntwuerfe,
+import { entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
          uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -24,11 +24,11 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen } from './lib/warteschlange.js';
+import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun } from './lib/supabase';
+import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
@@ -3003,6 +3003,11 @@ function findOwnExerciseByCode(exercises, code, myUserId, athleteId = null) {
       || null;
 }
 
+// Hier angelegte Übung → die, die es am Server schon gab (siehe uebungGibtEsSchon in der App).
+// Ein Formular, das noch offen ist, steht auf der alten.
+const ersetzteUebungen = new Map();
+const geltendeUebung = (id) => ersetzteUebungen.get(id) || id;
+
 /** Dieselbe Nummer oder Grundübung noch einmal beim selben Sportler? Das lehnt der Server ab.
  *  Parität zu iOS `nummerVergeben`. */
 function schonVergeben(exercises, ex) {
@@ -5850,7 +5855,7 @@ export default function App() {
   }, []);
   const sessionBlobToRow = useCallback((s) => ({
     athlete_id: s.athleteId || s.athlete_id || null,
-    exercise_id: s.exerciseId || s.exercise_id || null,
+    exercise_id: geltendeUebung(s.exerciseId || s.exercise_id || null),
     date: s.date,
     entries: s.entries || [],
     notes: s.notes || '',
@@ -5863,6 +5868,28 @@ export default function App() {
     // ließe seine Versuche in der Erfolgsquote stehen.
     block_run_id: s.blockRunId || s.block_run_id || null,
   }), []);
+  // Eine neue Übung, deren Nummer inzwischen an einem anderen Gerät entstand (23505): Dann gilt
+  // die von dort, und alles, was hier an der eigenen hängt, zieht um. Bis 24.12.2026 blieb sie
+  // liegen und mit ihr jedes Training daran.
+  // → { zeilen } für die Listen, { error }, oder {}: Es liegt an etwas anderem.
+  const uebungGibtEsSchon = useCallback(async (row, uid) => {
+    const eigene = { ...row, owner_id: row.owner_id || uid }, alt = row.id;
+    const { data: dort, error } = await aktiveUebungen(eigene.owner_id, row.athlete_id);
+    if (error) return { error };
+    const da = vorhandeneZu(eigene, dort);
+    if (!da || outboxKeyJetzt.current !== outboxKey) return {};
+    // Die eigene steht schon dort, nur die Antwort ging verloren.
+    if (da.id === alt) return await schreibeZeilen('exercise', 'upsert', [row], uid);
+    ersetzteUebungen.set(alt, da.id);
+    // Zuerst alles, was auf sie zeigt, dann ihr eigener Eintrag: Sonst hinge es an einer
+    // Übung, die es nirgends gibt.
+    planUebungErsetzen.current();
+    haengeEntwuerfeUm(uid, alt, da.id);
+    for (const setzen of [setDbSessions, setDbPrograms]) setzen(prev => mitUebung(prev, alt, da.id));
+    writeOutbox(uebungErsetzen(readOutbox(), alt, da.id));
+    return { zeilen: [{ entity: 'exercise', action: 'delete', row: { id: alt } }, { entity: 'exercise', action: 'upsert', row: da }] };
+  }, [outboxKey, readOutbox, writeOutbox]);
+  const planUebungErsetzen = useRef(() => {});   // steht weiter unten
   const nachfassen = useRef(null);
   const flushOutbox = useCallback(async (auchAbgelehnte = false) => {
     if (!outboxKey || (typeof navigator !== 'undefined' && !navigator.onLine)) return false;
@@ -5880,11 +5907,16 @@ export default function App() {
         if (s?.session?.user?.id !== uid) return { error: { message: 'nicht angemeldet' } };
         const [op] = paket;
         let geschrieben = paket;
-        const { error } = await schreibeZeilen(op.entity, op.action, paket.map(o => o.row), uid, { ...op,
+        let { error } = await schreibeZeilen(op.entity, op.action, paket.map(o => o.row), uid, { ...op,
           vermerke: (vermerk, row) => {
             writeOutbox(vermerke(readOutbox(), op, vermerk));
             geschrieben = [{ entity: op.entity, action: op.action, row }];   // fertig zusammengeführt
           } });
+        if (error?.code === '23505' && op.entity === 'exercise' && op.action === 'upsert' && paket.length === 1) {
+          const r = await uebungGibtEsSchon(op.row, uid);
+          if (r.zeilen) { geschrieben = r.zeilen; zeigeVorab(geschrieben); }
+          if (r.zeilen || 'error' in r) error = r.error || null;
+        }
         if (!error) {
           gesendet.current.push(...geschrieben); dran.add(op.entity);
           // Reißt das Netz vor dem Nachladen, fehlte es sonst beim nächsten Start.
@@ -5905,7 +5937,7 @@ export default function App() {
     const laden = { session: refreshSessions, competition: refreshCompetitions, program: refreshPrograms, exercise: refreshExercises };
     Promise.all([...dran].map(e => laden[e]()));
     return true;
-  }, [outboxKey, session, readOutbox, writeOutbox, zeigeOutbox, refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises]);
+  }, [outboxKey, session, readOutbox, writeOutbox, zeigeOutbox, zeigeVorab, uebungGibtEsSchon, refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises]);
 
   useEffect(() => {
     const on = () => { setIsOnlineWeb(true); flushOutbox(true); };
@@ -6010,6 +6042,10 @@ export default function App() {
     setzeData({ ...dataJetzt.current, trainingPlans: einarbeiten(alt, plaene) });
     snapshotAendern({ plaene, vorher: alt });
   }, [setzeData, snapshotAendern]);
+  // Zeigt ein Plan noch auf eine ersetzte Übung? Auch später, wenn er erst dann vom Server kommt.
+  const planMitGeltenden = (alle) => [...ersetzteUebungen].reduce((x, [alt, neu]) => mitUebung(x, alt, neu), alle);
+  planUebungErsetzen.current = () => planAendern(planMitGeltenden);
+  useEffect(() => { if (ersetzteUebungen.size) planUebungErsetzen.current(); }, [data?.trainingPlans]);
   // Die Trainings gehören jetzt einem anderen: die Marken im Plan müssen mit, sonst
   // findet das Protokoll sie nicht mehr.
   const planUmhaengen = (von, nach) => planAendern(alle => alle.map(p => umhaengen(p, von, nach, nach === myAthleteId)));
@@ -6021,8 +6057,7 @@ export default function App() {
     for (const [alt, neu] of paare) {
       if (!wartet.includes(alt) && !wartet.includes(neu) && !(await haengeUebungUm(alt, neu)).error) fertig.set(alt, neu);
     }
-    // Im Plan steckt die Kennung auch in den Schlüsseln von Protokoll und Durchgängen, daher über den Text.
-    if (fertig.size) planAendern(alle => JSON.parse([...fertig].reduce((text, [alt, neu]) => text.replaceAll(alt, neu), JSON.stringify(alle))));
+    if (fertig.size) planAendern(alle => [...fertig].reduce((x, [alt, neu]) => mitUebung(x, alt, neu), alle));
     return fertig;
   };
   // Nachsenden, was liegen blieb; beim Zurückkommen auf den Tab holen, was das
@@ -10099,7 +10134,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
   }
 
   if (selectedExercise) {
-    const current = (data.exercises || []).find(e => e.id === selectedExercise.id) || selectedExercise;
+    const current = (data.exercises || []).find(e => e.id === geltendeUebung(selectedExercise.id)) || selectedExercise;
     return (
       <>
         <ExerciseDetail
@@ -18832,7 +18867,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
   const offen = setOffeneId ? offeneId : lokalOffen;
   const setOffen = setOffeneId || setLokalOffen;
   const selected = useMemo(
-    () => (offen ? (data.exercises || []).find(e => e.id === offen) || null : null),
+    () => (offen ? (data.exercises || []).find(e => e.id === geltendeUebung(offen)) || null : null),
     [offen, data.exercises]
   );
   const setSelected = useCallback((ex) => setOffen(ex ? ex.id : null), [setOffen]);
@@ -21928,7 +21963,8 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
   const [entwurfId, setEntwurfId] = useState(() => start.e?.id || neueKennung());
   const [bannerTag, setBannerTag] = useState(start.e?.datum || null);
   const [date, setDate] = useState(start.e?.datum || heuteISO());
-  const [exerciseId, setExerciseId] = useState(start.id);
+  const [gewaehlteId, setExerciseId] = useState(start.id);
+  const exerciseId = geltendeUebung(gewaehlteId);
   // Sportler: der OBEN gewählte. Vorher immer der erste der Liste — wer für Lena
   // erfasste, speicherte ohne Blick aufs Feld bei sich selbst (Fehler, 02.10.2026).
   // Ist oben ein Sportler gewählt, ist er fest; sein Wechsel baut das Formular neu
@@ -22432,7 +22468,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
   }
 
   if (selectedExercise) {
-    const current = (data.exercises || []).find(e => e.id === selectedExercise.id) || selectedExercise;
+    const current = (data.exercises || []).find(e => e.id === geltendeUebung(selectedExercise.id)) || selectedExercise;
     return (
       <>
         <ExerciseDetail

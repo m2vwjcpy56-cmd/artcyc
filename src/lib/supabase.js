@@ -1514,10 +1514,16 @@ export async function deleteBlockRun(id) {
 }
 
 // === Exercises ===
+const UEBUNG_SPALTEN = 'id, owner_id, athlete_id, name, uci_code, base_code, uci_disc, points, active, category_mode, third_label, success_label, fail_label, default_series, target_rate, has_rope_variant, created_at, category_order';
+/** Die aktiven Übungen eines Kontos für einen Sportler (leer: für das ganze Konto). */
+export function aktiveUebungen(owner_id, athlete_id) {
+  const a = supabase.from('exercises').select(UEBUNG_SPALTEN).eq('owner_id', owner_id).eq('active', true).is('deleted_at', null);
+  return athlete_id ? a.eq('athlete_id', athlete_id) : a.is('athlete_id', null);
+}
 export async function fetchExercises() {
   const { data, error } = await supabase
     .from('exercises')
-    .select('id, owner_id, athlete_id, name, uci_code, base_code, uci_disc, points, active, category_mode, third_label, success_label, fail_label, default_series, target_rate, has_rope_variant, created_at, category_order')
+    .select(UEBUNG_SPALTEN)
     .is('deleted_at', null)
     .order('created_at', { ascending: true });
   if (error) { console.warn('Exercises fetch:', error.message); return null; }
