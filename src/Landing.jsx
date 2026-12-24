@@ -512,6 +512,7 @@ const SEITEN = {
   '/kontakt': { zeige: Kontakt, titel: 'Kontakt · ArtCyc' },
   '/impressum': { zeige: Impressum, titel: 'Impressum · ArtCyc' },
   '/datenschutz': { zeige: Datenschutz, titel: 'Datenschutz · ArtCyc' },
+  '/privacy': { zeige: Datenschutz, titel: 'Datenschutz · ArtCyc' },
   '/konto-loeschen': { zeige: KontoLoeschen, titel: 'Konto und Daten löschen · ArtCyc' },
 };
 
