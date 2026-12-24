@@ -45,7 +45,7 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
 import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
-import { hatErlaubt, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
+import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, regelArtikel, REGEL_TEXT } from './lib/uciRules.js';
 
@@ -6020,6 +6020,7 @@ export default function App() {
   //    Eigene Änderungen werden vorgemerkt und beim Abgleich in den FRISCHEN
   //    Serverstand eingesetzt (siehe lib/plaene.js) — nie der ganze Stand zurück.
   const snapshotKey = session ? 'artcyc:snapshot-offen:v1:' + session.user.id : null;
+  const kiKey = session ? 'artcyc:ki:' + session.user.id : null;   // die jüngste bekannte Antwort (lib/kierlaubnis.js)
   const dataJetzt = useRef(null);
   // Setzt sofort, nicht erst beim nächsten Zeichnen: zwei schnelle Tipps rechnen
   // sonst beide mit demselben alten Plan, und der zweite wirft den ersten weg.
@@ -6045,7 +6046,13 @@ export default function App() {
         lies, zeige, schreib: (o) => schreibSpeicher(snapshotKey, o),
         hole: async () => {
           const zeile = await mitZeitgrenze(leseSnapshot());
-          return outboxKeyJetzt.current === outboxKey ? zeile : { error: { message: 'Konto gewechselt' } };
+          if (outboxKeyJetzt.current !== outboxKey) return { error: { message: 'Konto gewechselt' } };
+          if (zeile.data) {
+            const { merken, nachtragen } = antwortHalten(liesSpeicher(kiKey, null), zeile.data.data?.kiErlaubnis);
+            if (merken) schreibSpeicher(kiKey, merken);
+            if (nachtragen) schreibSpeicher(snapshotKey, vormerken(lies(), { felder: { kiErlaubnis: merken } }));
+          }
+          return zeile;
         },
         aendere: async (stand, seit) => mitZeitgrenze(aendereSnapshot(stand, seit)),
         lege: async (stand) => mitZeitgrenze(legeSnapshotAn(stand)),
@@ -6061,7 +6068,7 @@ export default function App() {
     });
     snapshotKette.current = lauf.catch(() => {});
     return lauf;
-  }, [snapshotKey, outboxKey, userDataKey, setzeData]);
+  }, [snapshotKey, kiKey, outboxKey, userDataKey, setzeData]);
   abgleichRef.current = snapshotAbgleich;
   const snapshotAendern = useCallback((neu) => {
     if (!snapshotKey) return;
@@ -6075,11 +6082,12 @@ export default function App() {
   setzeKiErlaubt(kiJa);   // vor den Effekten der Ansichten, die gleich senden wollen
   const ki = useMemo(() => ({ ja: kiJa, da: kiDa, nochmal: snapshotAbgleich, setze: (ja) => {
     if (!dataJetzt.current) return;
-    const felder = { kiErlaubnis: neueAntwort(ja) };
+    const felder = { kiErlaubnis: neueAntwort(ja, juengereAntwort(liesSpeicher(kiKey, null), dataJetzt.current.kiErlaubnis)) };
+    schreibSpeicher(kiKey, felder.kiErlaubnis);
     setzeKiErlaubt(ja);
     setzeData({ ...dataJetzt.current, ...felder });
     snapshotAendern({ felder });
-  } }), [kiJa, kiDa, snapshotAbgleich, setzeData, snapshotAendern]);
+  } }), [kiJa, kiDa, kiKey, snapshotAbgleich, setzeData, snapshotAendern]);
   // Der EINE Weg, Trainingspläne zu ändern: fn bekommt den neuesten Stand.
   const planAendern = useCallback((fn) => {
     if (!dataJetzt.current) return;   // abgemeldet: der offene Editor gehört zu keinem Konto mehr
@@ -12816,7 +12824,7 @@ function SettingsView({ data, setData, planAendern, profile, setProfile, session
               <Sparkles size={18} className="text-[#8E8E93] shrink-0" />
               <span className="text-[15px]">{t('ki.setting')}</span>
             </span>
-            <IOSToggle checked={ki.ja} onChange={ki.setze} />
+            <IOSToggle checked={ki.ja} onChange={ki.setze} disabled={!ki.da} />
           </div>
         </IOSList>
       )}
@@ -19881,13 +19889,14 @@ function RollenAbschnitt({ profile, setProfile, hatEigenes, refreshAthletes }) {
 }
 
 // iOS-Style Toggle Switch
-function IOSToggle({ checked, onChange }) {
+function IOSToggle({ checked, onChange, disabled = false }) {
   return (
     <button
       role="switch"
       aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={'relative w-[51px] h-[31px] rounded-full transition-colors shrink-0 ' +
+      className={'relative w-[51px] h-[31px] rounded-full transition-colors shrink-0 disabled:opacity-40 ' +
         (checked ? 'bg-[#34C759]' : 'bg-[#E5E5EA]')}>
       <span
         className={'absolute top-[2px] left-[2px] w-[27px] h-[27px] bg-white rounded-full shadow-[0_2px_4px_rgba(0,0,0,0.2)] transition-transform ' +
