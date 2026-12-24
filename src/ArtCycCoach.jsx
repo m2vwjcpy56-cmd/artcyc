@@ -4234,13 +4234,16 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
   const p = action.params || {};
   // Gemeint sein kann nur eine Übung dieses Sportlers. Andere kennt der Coach nicht.
   const gemeint = (id) => uebungenVon({ ...data, _viewingAthleteId: athleteId }).find(e => e.id === id);
+  // Neues (Training, Ziel) hängt immer an SEINER Übung mit derselben Nummer. In der Liste
+  // stehen auch die anderer Konten, mit denen er schon trainiert hat.
+  const seine = (id) => planUebung(data.exercises, id, werIst(athleteId));
 
   // Ziel setzen. Ein Ziel hängt IMMER an einem Sportler — ohne den geht es
   // nicht, und raten wäre hier besonders schlecht (das Ziel landete beim
   // Falschen).
   if (action.tool === 'propose_set_goal') {
     if (!athleteId) return '⚠ ' + t('coach.errNoAthlete');
-    const ex = gemeint(p.exerciseId);
+    const ex = seine(p.exerciseId);
     if (!ex) return '⚠ ' + t('coach.errNoExercise');
     const quote = Number(p.targetRate);
     if (!Number.isFinite(quote) || quote < 1 || quote > 100) return '⚠ ' + t('coach.errRate');
@@ -4293,7 +4296,7 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
   }
 
   if (action.tool === 'propose_create_session') {
-    const ex = gemeint(p.exerciseId);
+    const ex = seine(p.exerciseId);
     if (!athleteId) return '⚠ ' + t('coach.errNoAthlete');
     if (!ex) return '⚠ ' + t('coach.errNoExercise');
     const entries = Array.isArray(p.entries) ? p.entries : [];
@@ -4303,8 +4306,8 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
     const newSession = {
       id: uid(),
       date: p.date || heuteISO(),
-      exerciseId: p.exerciseId,
-      exerciseName: ex ? ex.name : '',
+      exerciseId: ex.id,
+      exerciseName: ex.name,
       entries,
       notes: p.notes || null,
       withRope,
@@ -13835,8 +13838,11 @@ function GoalSection({ exercise, athleteId, sessions, readOnly }) {
     }
   }, [merkmal, readOnly]);
 
+  // Ein neues Ziel nur an einer Übung DIESES Sportlers. Nach einem Wechsel oben steht noch die
+  // des vorigen da; seine vorhandenen Ziele bleiben zu sehen.
+  const setzbar = !readOnly && gehoertZu(exercise, werIst(athleteId));
   // Ohne Sportler gibt es kein Ziel — ein Ziel hängt immer an athlete_id.
-  if (!geladen || !athleteId || (readOnly && !ziele.length)) return null;
+  if (!geladen || !athleteId || (!setzbar && !ziele.length)) return null;
 
   const platz = ziele.length ? freierSeilPlatz(ziele) : null;
   // Ein einzelnes „egal"-Ziel heisst nur „Ziel", wie bei Übungen ohne Seil.
@@ -13850,7 +13856,7 @@ function GoalSection({ exercise, athleteId, sessions, readOnly }) {
           <GoalCard key={g.id} goal={g} titel={titel(g)} exercise={exercise} sessions={sessions}
             readOnly={readOnly} onEdit={() => setBlatt({ existing: g })} />
         ))}
-        {!readOnly && (!ziele.length || (exercise.has_rope_variant && platz !== undefined)) && (
+        {setzbar && (!ziele.length || (exercise.has_rope_variant && platz !== undefined)) && (
           <div className="pt-2 space-y-2">
             {!ziele.length && <div className="text-[12px] uppercase tracking-wide text-slate-400 px-4 font-medium">{t('goal.section')}</div>}
             <IOSList>
