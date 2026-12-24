@@ -1481,6 +1481,7 @@ export function aktiveUebungen(owner_id, athlete_id) {
   const a = supabase.from('exercises').select(UEBUNG_SPALTEN).eq('owner_id', owner_id).eq('active', true).is('deleted_at', null);
   return athlete_id ? a.eq('athlete_id', athlete_id) : a.is('athlete_id', null);
 }
+export const uebungMitId = (id) => supabase.from('exercises').select(UEBUNG_SPALTEN).eq('id', id).maybeSingle();
 export async function fetchExercises() {
   const { data, error } = await supabase
     .from('exercises')

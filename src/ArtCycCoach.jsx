@@ -29,7 +29,7 @@ import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, li
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
+import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen, uebungMitId } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
@@ -5878,13 +5878,25 @@ export default function App() {
   // Eine neue Übung, deren Nummer inzwischen an einem anderen Gerät entstand (23505): Dann gilt
   // die von dort, und alles, was hier an der eigenen hängt, zieht um. Bis 24.12.2026 blieb sie
   // liegen und mit ihr jedes Training daran.
+  // Kam hier nur eine archivierte zurück, bleibt sie archiviert und behält ihre alten Trainings:
+  // Um zieht dann allein, was noch wartet. Genauso am iPhone (uebernimmVorhandene).
   // → { zeilen } für die Listen, { error }, oder {}: Es liegt an etwas anderem.
-  const uebungGibtEsSchon = useCallback(async (row, uid) => {
-    const eigene = { ...row, owner_id: row.owner_id || uid }, alt = row.id;
-    const { data: dort, error } = await aktiveUebungen(eigene.owner_id, row.athlete_id);
+  const uebungGibtEsSchon = useCallback(async ({ action, row }, uid) => {
+    const zurueck = action === 'update', { data: hier, error: nein } = zurueck ? await uebungMitId(row.id) : { data: {} };
+    if (nein) return { error: nein };
+    if (!hier) return {};
+    const eigene = { ...hier, ...row, owner_id: row.owner_id || hier.owner_id || uid }, alt = row.id;
+    const { data: dort, error } = await aktiveUebungen(eigene.owner_id, eigene.athlete_id);
     if (error) return { error };
     const da = vorhandeneZu(eigene, dort);
-    if (!da || outboxKeyJetzt.current !== outboxKey) return {};
+    if (!da || (zurueck && da.id === alt) || outboxKeyJetzt.current !== outboxKey) return {};
+    if (zurueck) {
+      haengeEntwuerfeUm(uid, alt, da.id);
+      const wartet = new Set(readOutbox().filter(o => o.entity === 'session' && o.row.exercise_id === alt).map(o => o.row.id));
+      setDbSessions(prev => prev.map(s => (wartet.has(s.id) ? mitUebung(s, alt, da.id) : s)));
+      writeOutbox(uebungErsetzen(readOutbox(), alt, da.id));
+      return { zeilen: [{ entity: 'exercise', action: 'update', row: { id: alt, active: false } }, { entity: 'exercise', action: 'upsert', row: da }] };
+    }
     // Die eigene steht schon dort, nur die Antwort ging verloren.
     if (da.id === alt) return await schreibeZeilen('exercise', 'upsert', [row], uid);
     ersetzteUebungen.set(alt, da.id);
@@ -5919,8 +5931,8 @@ export default function App() {
             writeOutbox(vermerke(readOutbox(), op, vermerk));
             geschrieben = [{ entity: op.entity, action: op.action, row }];   // fertig zusammengeführt
           } });
-        if (error?.code === '23505' && op.entity === 'exercise' && op.action === 'upsert' && paket.length === 1) {
-          const r = await uebungGibtEsSchon(op.row, uid);
+        if (error?.code === '23505' && op.entity === 'exercise' && (op.action === 'upsert' || op.row.active) && paket.length === 1) {
+          const r = await uebungGibtEsSchon(op, uid);
           if (r.zeilen) { geschrieben = r.zeilen; zeigeVorab(geschrieben); }
           if (r.zeilen || 'error' in r) error = r.error || null;
         }

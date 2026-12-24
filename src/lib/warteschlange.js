@@ -287,12 +287,17 @@ const klein = (x) => String(x || '').trim().toLowerCase();
  *  und in den Schlüsseln von Plänen, daher über den Text. */
 export const mitUebung = (x, alt, neu) => { const text = JSON.stringify(x); return text?.includes(alt) ? JSON.parse(text.replaceAll(alt, neu)) : x; };
 /** Die neue Übung `alt` gibt es am Server schon als `neu`: Ihr Eintrag fällt weg, alles
- *  Wartende hängt an der vorhandenen und wird noch einmal versucht. */
-export const uebungErsetzen = (liste, alt, neu) => liste.filter(o => schluessel(o) !== 'exercise:' + alt).map(o => {
+ *  Wartende hängt an der vorhandenen und wird noch einmal versucht. Kam `alt` hier nur aus dem
+ *  Archiv zurück, bleibt sie dort; was sonst an ihr geändert wurde, geht noch hinaus. */
+export const uebungErsetzen = (liste, alt, neu) => liste.flatMap(o => {
+  if (schluessel(o) === 'exercise:' + alt) {
+    const { active, ...rest } = o.row;
+    return o.action === 'update' && Object.keys(rest).length > 1 ? [{ ...o, row: rest }] : [];
+  }
   const um = mitUebung(o, alt, neu);
-  if (um === o) return o;
+  if (um === o) return [o];
   const { abgelehnt, ...rest } = um;
-  return rest;
+  return [rest];
 });
 
 // Browser-Speicher voll oder gesperrt: dann hält der Arbeitsspeicher den Stand,

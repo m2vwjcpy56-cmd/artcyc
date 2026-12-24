@@ -278,6 +278,12 @@ t('nur eine Notiz: Stufen aus Nullen bleiben, wie sie sind', gl(nurGeaendertes({
   t('… schon beim Umschreiben, damit es im Takt mitgeht', uebungErsetzen(wartend().map(o => ({ ...o, abgelehnt: OHNE })), 'hier', 'dort').every(o => !o.abgelehnt));
   const andere = { entity: 'session', action: 'upsert', row: { id: 't9', exercise_id: 'x' }, abgelehnt: NEIN };
   t('Fremdes bleibt unberührt', uebungErsetzen([andere], 'hier', 'dort')[0] === andere);
+  // Hier kam eine archivierte zurück, ohne Netz, und dort gibt es schon eine aktive.
+  const zurueck = (mehr) => [{ entity: 'exercise', action: 'update', row: { id: 'hier', active: true, ...mehr }, abgelehnt: DOPPELT },
+    { entity: 'session', action: 'upsert', row: { id: 't1', exercise_id: 'hier' } }, { entity: 'session', action: 'update', row: { id: 'alt', notes: 'x' } }];
+  t('archivierte zurückgeholt: sie bleibt archiviert, das neue Training zieht um, ein altes nicht', gl(uebungErsetzen(zurueck(), 'hier', 'dort'),
+    [{ entity: 'session', action: 'upsert', row: { id: 't1', exercise_id: 'dort' } }, { entity: 'session', action: 'update', row: { id: 'alt', notes: 'x' } }]));
+  t('… was sonst an ihr geändert wurde, geht noch hinaus', gl(uebungErsetzen(zurueck({ third_label: 'Halb' }), 'hier', 'dort')[0].row, { id: 'hier', third_label: 'Halb' }));
   server = { exercise: [uebung('dort', { active: false }), uebung('dort2', { athlete_id: 'a2' }), uebung('dort3', { deleted_at: 'x' }), uebung('dort4', { owner_id: 'k2' })], rest: [] };
   t('archiviert, gelöscht, anderer Sportler, anderes Konto: nicht die vorhandene', !vorhandeneZu(uebung('hier'), server.exercise));
   t('… eine leere Nummer passt nie', !vorhandeneZu(uebung('hier', { uci_code: '' }), [uebung('dort', { uci_code: '' })]));
