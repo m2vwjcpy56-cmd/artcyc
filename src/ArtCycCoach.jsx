@@ -15436,29 +15436,34 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           )}
         </div>
       ) : (
-        // Eine Zeile je Übung, zuletzt Besprochenes oben. Antippen öffnet die
-        // Übung mit ihrem eigenen Zeitstrahl.
+        // Eine Zeile je Übung, zuletzt Besprochenes oben, mit dem letzten Satz darunter.
+        // Antippen öffnet die Übung mit ihrem eigenen Zeitstrahl.
         <IOSList header={t('ov.exerciseCount').replace('{n}', bloecke.length)}>
           {bloecke.map(b => (
             <button key={b.key} onClick={() => setUebungOffen(b.key)}
               className="w-full text-left px-4 py-3 active:opacity-60 flex items-center gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[15px] font-semibold truncate">{b.titel}</span>
+                  <span className="text-[15px] font-semibold leading-snug line-clamp-2">{b.titel}</span>
                   {b.nummer && (
                     <span className="text-[11px] text-[#8E8E93] bg-slate-500/15 rounded-full px-1.5 py-0.5 shrink-0">
                       {b.nummer}
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 text-[12px] text-[#8E8E93] mt-0.5">
-                  <span className="font-semibold tabular-nums">{b.eintraege.length}×</span>
-                  {b.letzter && <span>{tagText(b.letzter)}</span>}
-                  {b.schnitt > 0 && (
-                    <span className="text-[#FF9500] font-medium tabular-nums">Ø {b.schnitt.toFixed(1)}</span>
-                  )}
+                <div className="truncate text-[12px] text-[#8E8E93] mt-0.5">
+                  {[
+                    b.letzter && tagText(b.letzter),
+                    b.schnitt > 0 && `Ø ${b.schnitt.toFixed(1)}`,
+                    b.eintraege[0].fehlerbild || b.eintraege[0].handlungsanweisung,
+                  ].filter(Boolean).join(' · ')}
                 </div>
               </div>
+              {/* „4×“ liest ein Kunstradtrainer als „4-fach“. */}
+              <span className="shrink-0 text-[13px] text-[#8E8E93] tabular-nums"
+                aria-label={t(b.eintraege.length === 1 ? 'ov.entryCountOne' : 'ov.entryCount').replace('{n}', b.eintraege.length)}>
+                {b.eintraege.length}
+              </span>
               <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />
             </button>
           ))}
