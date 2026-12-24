@@ -2710,7 +2710,7 @@ const EDGE_SLOTS = [{ kind: 'pre' }, { kind: 'post' }];
 // wie Anfahren/Abfahren sagen nicht, wo im Bogen man gerade ist.
 function edgeLabel(kind, exerciseCount) {
   const n = Math.max(1, Number(exerciseCount || 0));
-  return kind === 'pre' ? tJetzt('edge.pre') : tJetzt('edge.post', { n });
+  return kind === 'pre' ? tJetzt('edge.pre', { n: 1 }) : tJetzt('edge.post', { n });
 }
 
 // Position eines Randabzugs in der Wertungstabelle (hinter den Übungen).
