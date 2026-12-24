@@ -65,7 +65,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         // version.json MUSS immer frisch aus dem Netz kommen — sie ist der
         // Frische-Check, mit dem die App einen alten Cache überhaupt erkennt.
-        globIgnores: ['version.json'],
+        // webseite/: Bilder und Schriften der öffentlichen Seite. Wer die App
+        // nutzt, soll davon nichts herunterladen.
+        globIgnores: ['version.json', 'webseite/**'],
         // /zaehlbrett/*: statische Seiten der Zählbrett-App (Support + Datenschutz)
         // /av: Bestätigungs-Links aus den Mails (vercel.json leitet sie an Supabase
         //   weiter). Ohne die Ausnahme zeigt der Service Worker stattdessen die
