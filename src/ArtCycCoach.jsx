@@ -24,6 +24,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
+import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup, programmZeile } from './lib/programme.js';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
@@ -2882,80 +2883,7 @@ function CompMetricChart({ compList }) {
 // verfälschen. Übungs-Dubletten werden über den UCI-Code zusammengeführt.
 // =============================================================
 
-// Gruppen-Schlüssel = das, was der Nutzer als „dasselbe Programm" sieht:
-// Disziplin + Name + Übungszahl + Gesamtpunktzahl. Ohne Namen fällt es auf die
-// Code-/Punktfolge zurück. So werden auch Programme als doppelt erkannt, die
-// der Scan minimal unterschiedlich gelesen hat (z. B. 3× „1er Elite Frauen ·
-// 30 Übungen · 187.60").
-// Nur beim selben Sportler: dasselbe Programm für einen zweiten ist gewollt.
-function programGroupKey(p) {
-  const ex = p.exercises || [];
-  if (ex.length === 0) return null;
-  const disc = (p.athlete_id || '') + '|' + (p.discipline || '').toLowerCase();
-  const total = ex.reduce((s, e) => s + Number(e.points || 0), 0).toFixed(1);
-  const name = (p.name || '').trim().toLowerCase();
-  if (name) return 'n|' + disc + '|' + name + '|' + ex.length + '|' + total;
-  const parts = ex.map(e => (e && e.code ? String(e.code).trim()
-    : (Number.isFinite(Number(e && e.points)) && Number(e.points) > 0 ? 'p' + Number(e.points).toFixed(1) : '?')));
-  if (parts.some(x => x === '?')) return null;
-  return 's|' + disc + '|' + parts.join('>');
-}
-
-// Sicheres Umhängen eines BENUTZTEN Programms auf einen Survivor ist erlaubt,
-// wenn ENTWEDER die Punktfolge ODER die Code-Folge identisch ist — beides
-// garantiert je für sich Korrektheit:
-//  • gleiche Punktfolge → calcTableResult ist positionsweise identisch (nutzt
-//    Punkte je Index) → Ergebnisse ändern sich GAR NICHT, egal welche Codes.
-//  • gleiche Code-Folge → exakt dieselben Übungen in gleicher Reihenfolge
-//    (immun gegen Punkt-Leserauschen).
-function programPointSeq(p) {
-  return (p.exercises || []).map(e => Number(e.points || 0).toFixed(2)).join('>');
-}
-function programCodeSeq(p) {
-  const ex = p.exercises || [];
-  if (ex.length === 0) return null;
-  const codes = ex.map(e => (e && e.code ? String(e.code).trim() : ''));
-  return codes.some(c => !c) ? null : codes.join('>');
-}
-function programMergeSafe(a, b) {
-  if (programPointSeq(a) === programPointSeq(b)) return true;
-  const ca = programCodeSeq(a), cb = programCodeSeq(b);
-  return !!ca && ca === cb;
-}
-
-// Plant das Entdoppeln der EIGENEN Programme:
-//  • unbenutzte Duplikate (kein Wettkampf hängt dran) → sicher entfernen.
-//  • benutzte Duplikate → nur umhängen, wenn die Punktfolge zum Survivor passt
-//    (sonst würden historische Ergebnisse verfälscht → bleiben unangetastet).
-// Liefert { idMap (entfernt→Survivor, nur umzuhängende), removeIds }.
-function planProgramDedup(programs, competitions, myUserId) {
-  const compCount = new Map();
-  for (const c of (competitions || [])) if (c.program_id) compCount.set(c.program_id, (compCount.get(c.program_id) || 0) + 1);
-  const ph = (p) => (p.exercises || []).filter(e => /^Übung\s*\d+$/.test((e.name || '').trim())).length;
-  const groups = new Map();
-  for (const p of (programs || [])) {
-    if (!ownsProgramForWrite(p, myUserId)) continue;
-    const key = programGroupKey(p);
-    if (!key) continue;
-    let a = groups.get(key); if (!a) { a = []; groups.set(key, a); }
-    a.push(p);
-  }
-  const idMap = new Map();
-  const removeIds = new Set();
-  for (const g of groups.values()) {
-    if (g.length < 2) continue;
-    const survivor = g.slice().sort((a, b) =>
-      ((compCount.get(b.id) || 0) - (compCount.get(a.id) || 0)) || (ph(a) - ph(b)))[0];
-    for (const p of g) {
-      if (p.id === survivor.id) continue;
-      const used = (compCount.get(p.id) || 0) > 0;
-      if (!used) removeIds.add(p.id);
-      else if (programMergeSafe(p, survivor)) { idMap.set(p.id, survivor.id); removeIds.add(p.id); }
-      // benutzt + andere Übungsfolge (Punkte UND Codes verschieden) → NICHT anfassen
-    }
-  }
-  return { idMap, removeIds };
-}
+// Welche Programme doppelt sind, steht in lib/programme.js.
 
 // Sauberster Name einer Übungs-Gruppe: kanonischer UCI-Name (per Code), sonst
 // der kürzeste vorhandene — verstümmelte (aneinandergeklebte) Namen sind länger.
@@ -2972,13 +2900,6 @@ function cleanestExerciseName(group, code) {
 //  • Programme: owner_id fehlt (lokaler Blob) ODER null (verwaist, übernehmbar)
 //    ODER = ich.  • Übungen: owner_id fehlt (Blob) ODER = ich — explizit null
 //    ist der globale UCI-Katalog und bleibt tabu.
-function ownsProgramForWrite(p, myUserId) {
-  // undefined = lokaler Blob (noch nie in der Cloud) → gehört mir.
-  // null = verwaistes DB-Programm (Alt-Import, oft von Wettkämpfen referenziert) →
-  // NICHT als eigen behandeln, sonst löscht die Duplikat-Bereinigung ein echtes
-  // eigenes Programm zugunsten des referenzierten verwaisten „Duplikats" (Datenverlust).
-  return p.owner_id === undefined || p.owner_id === myUserId;
-}
 function ownsExerciseForWrite(e, myUserId) {
   return e.owner_id === undefined || e.owner_id === myUserId;
 }
@@ -3116,7 +3037,7 @@ function uebungsDubletten(exercises, sessions, myUserId) {
 function analyzeDuplicates(data, myUserId) {
   const programs = (data.programs || []).filter(p => ownsProgramForWrite(p, myUserId));
   const exercises = (data.exercises || []).filter(e => ownsExerciseForWrite(e, myUserId));
-  const { removeIds } = planProgramDedup(data.programs || [], data.competitions || [], myUserId);
+  const { removeIds } = planProgramDedup(data.programs || [], data.competitions || [], data.blockRuns, myUserId);
   const progDup = removeIds.size;
   const uebungen = uebungsDubletten(exercises, data.sessions, myUserId);
   const exDup = uebungen.reduce((n, g) => n + g.weg.length, 0);
@@ -3149,23 +3070,20 @@ function mergeDuplicates(data, myUserId, exIdMap) {
     .filter(e => !exIdMap.has(e.id))
     .map(e => renameEx.has(e.id) ? { ...e, name: renameEx.get(e.id) } : e);
   const sessions = sessionsIn.map(s => exIdMap.has(s.exerciseId) ? { ...s, exerciseId: exIdMap.get(s.exerciseId) } : s);
-  const remapTable = (tbl) => (tbl || []).map(row => (row && exIdMap.has(row.exerciseId)) ? { ...row, exerciseId: exIdMap.get(row.exerciseId) } : row);
 
   // 2) EIGENE Programme entdoppeln (Plan: unbenutzte entfernen, benutzte nur bei
   //    gleicher Punktfolge umhängen). Punkte/Namen bleiben unangetastet. Fremde
   //    Programme 1:1 durchgereicht.
-  const { idMap: progIdMap, removeIds: removedProg } = planProgramDedup(data.programs || [], competitionsIn, myUserId);
+  const { idMap: progIdMap, removeIds: removedProg } = planProgramDedup(data.programs || [], competitionsIn, data.blockRuns, myUserId);
   const programs = (data.programs || []).filter(p => !removedProg.has(p.id));
 
   // Der Bogen behält seine Übungen. Die Kopie geht frisch gestempelt mit, sonst schriebe
   // die Datenbank sie aus dem anderen Programm neu.
   const programMap = new Map((data.programs || []).map(p => [p.id, p]));
   const competitions = competitionsIn.map(c => ({
-    ...c,
+    ...bogenUmhaengen(c, exIdMap),
     ...(progIdMap.has(c.program_id) ? { program_id: progIdMap.get(c.program_id),
       pdf_ref: mitKopie(c.pdf_ref, programForCompetition(c, programMap)) } : {}),
-    table1: remapTable(c.table1),
-    table2: remapTable(c.table2),
   }));
 
   return { ...data, programs, exercises, sessions, competitions };
@@ -6246,19 +6164,6 @@ export default function App() {
 
   // Normalizer: Blob-Shape → DB-Shape (für upserts)
   // (normalizeCompetition steht weiter unten — es braucht selectedAthleteId/myAthleteId.)
-  const normalizeProgram = useCallback((p) => ({
-    name: p.name,
-    discipline: p.discipline,
-    exercises: p.exercises || [],
-    // Blöcke MÜSSEN mit: ohne diese Zeile hätte jedes Sichern des Programms
-    // die Blöcke weggeworfen — derselbe stille Verlust, der schon einmal die
-    // Übungsnummern gekostet hat.
-    blocks: p.blocks || [],
-    // Sportler-Zuordnung nur mitschicken, wenn der Eintrag sie kennt — sonst würde
-    // ein Upsert eine in der App gesetzte Zuordnung auf „für alle" zurücksetzen.
-    ...(('athlete_id' in p) ? { athlete_id: p.athlete_id || null } : {}),
-    ...(p.ageClass !== undefined ? { age_class: p.ageClass } : {})   // ebenso
-  }), []);
   const normalizeExercise = useCallback((e) => ({
     name: e.name,
     uci_code: e.uci_code || null,
@@ -6620,7 +6525,7 @@ export default function App() {
         ...(next.exercises ? unterschied(uebungenInSicht, next.exercises, 'exercise', normalizeExercise, { info: wer }) : [])
           // Fremde Übungen löschen wir nie.
           .filter(o => o.action !== 'delete' || !uebungenInSicht.some(e => e.id === o.row.id && e.owner_id && e.owner_id !== meinKonto)),
-        ...(next.programs ? unterschied(programme, next.programs, 'program', normalizeProgram, { info: wer }) : [])
+        ...(next.programs ? unterschied(programme, next.programs, 'program', programmZeile, { info: wer }) : [])
           .map(o => (o.action === 'upsert'
             // Ohne Besitzer fehlte es in der Liste, solange es wartet.
             ? { ...o, row: { ...o.row, owner_id: meinKonto }, basis: o.row.blocks }
@@ -6667,7 +6572,7 @@ export default function App() {
   }, [
     data, setzeData, snapshotAendern, dbSessions, dbCompetitions, dbPrograms, uebungenInSicht, meinKonto,
     dbSessionToBlob, dbCompetitionToBlob, dbProgramToBlob, sessionBlobToRow,
-    normalizeCompetition, normalizeProgram, normalizeExercise,
+    normalizeCompetition, normalizeExercise,
     selectedAthleteId, myAthleteId, isOwnAthlete, programInView,
     readOutbox, writeOutbox, zeigeVorab, flushOutbox, t
   ]);
@@ -22425,27 +22330,12 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
   const upsert = (prog) => {
     const list = data.programs || [];
     const exists = list.find(p => p.id === prog.id);
-    // VORBEUGEN gegen Duplikate: wird ein NEUES Programm angelegt, das inhaltlich
-    // identisch zu einem bestehenden eigenen ist (gleiche Codefolge ODER gleicher
-    // Name + Punktfolge), dann NICHT anlegen — das verhindert den „10× dasselbe
-    // Programm"-Wildwuchs (analog zum nativen findMatchingOwnProgram).
-    if (!exists) {
-      const norm = s => (s || '').trim().toLowerCase();
-      const sameContent = (a, b) => {
-        const ca = programCodeSeq(a), cb = programCodeSeq(b);
-        if (ca && cb && ca === cb) return true;
-        return norm(a.name) === norm(b.name) && programPointSeq(a) === programPointSeq(b)
-          && (a.exercises || []).length === (b.exercises || []).length;
-      };
-      // Nur innerhalb derselben Sportler-Zuordnung: dasselbe Programm für einen
-      // zweiten Sportler ist gewollt, kein Duplikat.
-      const sameAthlete = (a, b) => (a.athlete_id || null) === (b.athlete_id || null);
-      const dup = list.find(p => p.id !== prog.id && ownsProgramForWrite(p, myUserId) && sameAthlete(p, prog) && sameContent(p, prog));
-      if (dup) {
-        // Nicht still verwerfen — sonst wirkt „Fertig" wie kaputt.
-        alert(t('programs.sameExists', { name: dup.name || t('detail.program') }));
-        return false;   // Editor bleibt offen, nichts geht verloren
-      }
+    // Vorbeugen: Ein neues Programm, das es beim selben Sportler schon gibt, entsteht nicht noch einmal.
+    const dup = !exists && gleichesProgramm(list, prog, myUserId);
+    if (dup) {
+      // Nicht still verwerfen — sonst wirkt „Fertig" wie kaputt.
+      alert(t('programs.sameExists', { name: dup.name || t('detail.program') }));
+      return false;   // Editor bleibt offen, nichts geht verloren
     }
     // owner_id sicherstellen: vom Bestand übernehmen, sonst = ich. Ohne owner_id
     // fiele das Programm aus der owner-gefilterten Liste („weg nach Sichern").
