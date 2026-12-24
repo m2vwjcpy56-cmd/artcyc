@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, protokollTage, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
 import { fremdesKonto, gehoertZu, mitNummer, planUebung, uebungenFuer } from '../src/lib/uebungen.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
@@ -210,6 +210,26 @@ const ids = l => l.map(e => e.id);
   t('hat er keine, kommt nie die eines anderen', p('t2', 'paul') === null && p('t2', 'nele') === null && p('k4', 'paul') === null && p('t3', 'paul') === null);
   t('unbekannt', p('weg', 'nele') === null);
   const davor = j(alle); p('t2', 'paul'); t('das Anzeigen legt nichts an', j(alle) === davor);
+}
+// ── Protokoll: Marke und Training zeigen auf verschiedene Übungen, gemeint ist dieselbe.
+{
+  const uebungen = [ue('t1', 'tr', 'tessa', '1186a'), ue('p1', 'pa', null, '1186a')];
+  const aufloesen = (id) => planUebung(uebungen, id, fuer('paul'))?.id;
+  const tr = (id, exerciseId, entries, mehr) => ({ id, date: '2026-12-22', exerciseId, entries, withRope: null, ...mehr });
+  const marken = { [markeFuer('2026-12-22', 't1|0', 'paul')]: { repCount: 3 }, [markeFuer('2026-12-22', 't1|0', 'nele')]: {}, [markeFuer('2026-12-21', 't1|1')]: {} };
+  const davor = j(marken);
+  const zeig = (sessions) => protokollTage({ marken, sessions, heute: '2026-12-24', betreut: 'paul', aufloesen });
+  let tage = zeig([tr('a', 'p1', ['success', 'fail'])]);
+  t('Marke mit fremder Kennung, Training mit seiner: der Tag steht da', tage.length === 1 && tage[0].total === 2 && tage[0].succ === 1 && tage[0].items[0].repCount === 3 && j(tage[0].sessionIds) === j(['a']));
+  t('… und die Marke bleibt, wie sie ist', j(marken) === davor);
+  t('… auch andersherum', zeig([tr('a', 't1', ['success'])]).length === 1);
+  t('am iPhone erfasst, ohne Kennung des Sportlers', zeig([tr('a', 'p1', ['fail'], { date: '2026-12-21', withRope: true })]).length === 1);
+  t('anderes Seil, anderer Tag, leer, heute: nicht dabei', zeig([tr('a', 'p1', ['fail'], { withRope: true }), tr('b', 'p1', ['fail'], { date: '2026-12-20' }), tr('c', 'p1', [])]).length === 0
+    && protokollTage({ marken, sessions: [tr('a', 'p1', ['fail'])], heute: '2026-12-22', betreut: 'paul', aufloesen }).length === 0);
+  t('beim eigenen Sportler zählen die Marken der anderen nicht', protokollTage({ marken, sessions: [tr('a', 't1', ['fail'])], heute: '2026-12-24' }).length === 0);
+  tage = zeig([tr('plan', 'p1', ['success', 'success']), tr('block', 'p1', ['fail', 'fail', 'fail'], { blockRunId: 'lauf1' })]);
+  t('aus einem Block Gefahrenes zählt nicht mit und wird nicht mitgelöscht', tage[0].total === 2 && tage[0].succ === 2 && tage[0].items.length === 1 && j(tage[0].sessionIds) === j(['plan']));
+  t('nur im Block gefahren: kein Tag', zeig([tr('block', 'p1', ['fail'], { blockRunId: 'lauf1' })]).length === 0);
 }
 // Eine Quote gibt es nur für eine Übung, nie über mehrere zusammen.
 const lauf = (baseline) => ({ baseline }), L1 = lauf({ 'ex|sattel|0': 4, 'ex|maute|1': 3, 'check|i1': 2 });

@@ -27,7 +27,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { abarbeiten, allein, einblenden, einreihen, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
-import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
+import { abgleichen, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, normalizeClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
@@ -11368,8 +11368,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   const [zielFuer, setZielFuer] = useState(null);   // { exercise, existing, platz } im Editor
   useEffect(() => setZielFuer(null), [athleteId]);   // sonst wanderte das offene Ziel zum nächsten Sportler
 
-  // Protokoll-Tag löschen: entweder nur diesen Tag oder ALLE Trainingsdaten
-  // der beteiligten Einzelübungen.
+  // Protokoll-Tag löschen: seine Marken und die Trainings, die darin stehen.
   const doDeleteProtocol = (d) => {
     const ids = new Set(d.sessionIds || []);
     const sessions = (data.sessions || []).filter(s => !ids.has(s.id));
@@ -11386,29 +11385,10 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   // Protokoll baut NUR auf Trainings, die über einen Plan erfasst wurden (markiert
   // in plan.logged, Schlüssel "YYYY-MM-DD|exerciseId|0/1(Seil)"). Normales Training
   // zählt nicht. Gleiches Format/Feld wie die native App (geteilter Snapshot-Blob).
-  const logFromMarks = (marks) => {
-    if (!marks || Object.keys(marks).length === 0) return [];
-    const exName = (id) => { const ex = (data.exercises || []).find(e => e.id === id); return ex ? localizedExerciseName(ex) : t('log.exercise'); };
-    const byDate = new Map();
-    for (const s of (data.sessions || [])) {
-      if (s.date === today) continue;
-      const topf = s.exerciseId + '|' + (s.withRope ? 1 : 0);
-      // Am iPhone erfasste Tage betreuter Sportler tragen keine Kennung.
-      const mark = marks[markeFuer(s.date, topf, betreut)] || marks[markeFuer(s.date, topf)];
-      if (!mark) continue;
-      const entries = s.entries || [];
-      if (entries.length === 0) continue;
-      const succ = entries.filter(e => e === 'success').length;
-      const rec = byDate.get(s.date) || { date: s.date, total: 0, succ: 0, items: [], sessionIds: [] };
-      rec.total += entries.length; rec.succ += succ; rec.sessionIds.push(s.id);
-      // exerciseId trägt die Übung mit, damit die Protokollzeile in die
-      // Detailansicht führen kann — über den Namen wäre es falsch, sobald
-      // zwei Übungen gleich heißen.
-      rec.items.push({ name: exName(s.exerciseId), exerciseId: s.exerciseId, total: entries.length, succ, fail: entries.length - succ, repCount: mark.repCount });
-      byDate.set(s.date, rec);
-    }
-    return [...byDate.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  };
+  // exerciseId trägt die Übung mit, damit die Protokollzeile in die Detailansicht führen kann.
+  const logFromMarks = (marken) => protokollTage({ marken, sessions: data.sessions, heute: today, betreut,
+    aufloesen: (id) => planUebung(data.exercises, id, werIst(athleteId))?.id });
+  const exName = (id) => { const ex = (data.exercises || []).find(e => e.id === id); return ex ? localizedExerciseName(ex) : t('log.exercise'); };
   const planLog = useMemo(() => plan ? logFromMarks(plan.logged) : [], [plan, data.sessions, data.exercises, today]);
 
   // Protokoll über ALLE Pläne (Übersicht): vereinigt die Plan-Markierungen aller Pläne.
@@ -11453,8 +11433,8 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                 <span key={i} className="tabular-nums">
                   {it.exerciseId && onOpenExercise ? (
                     <button onClick={() => onOpenExercise(it.exerciseId)}
-                      className="underline decoration-dotted underline-offset-2 active:opacity-60">{it.name}</button>
-                  ) : it.name}
+                      className="underline decoration-dotted underline-offset-2 active:opacity-60">{exName(it.exerciseId)}</button>
+                  ) : exName(it.exerciseId)}
                   {' '}{it.succ}/{it.total}{it.repCount ? ` (${it.repCount}↻)` : ''}{i < d.items.length - 1 ? ' ·' : ''}
                 </span>
               ))}

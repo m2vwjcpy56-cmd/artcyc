@@ -77,6 +77,40 @@ export const markeFuer = (tag, topf, betreut) => tag + '|' + topf + (betreut ? '
 export const istMarkeVon = (key, tag, betreut) => key.startsWith(tag + '|')
   && (betreut ? key.endsWith('|' + betreut) : key.split('|').length < 4);
 
+/**
+ * Protokoll unter dem Plan: die vergangenen Tage mit Trainings, die über einen Plan erfasst
+ * wurden. Was aus einem gefahrenen Block stammt, gehört dem Block und zählt nicht mit.
+ *
+ * @param marken    plan.logged: „Tag|Übung|0 oder 1 (Seil)“, bei betreuten Sportlern „|Sportler“ dahinter
+ * @param aufloesen (Übungskennung) => die Übung DIESES Sportlers mit derselben Nummer. Marke und
+ *                  Training können auf verschiedene zeigen; gespeichert bleibt beides, wie es ist.
+ */
+export function protokollTage({ marken, sessions, heute, betreut = null, aufloesen = (id) => id }) {
+  const kennt = new Map();   // je Übung einmal auflösen, nicht je Training
+  const seine = (id) => { if (!kennt.has(id)) kennt.set(id, aufloesen(id) || id); return kennt.get(id); };
+  const topf = (tag, uebung, seil) => [tag, seine(uebung), seil].join('|');
+  const passt = new Map();
+  // Am iPhone erfasste Tage betreuter Sportler tragen keine Kennung. Gibt es beide, gilt seine.
+  for (const mit of [false, true]) {
+    for (const [k, marke] of Object.entries(marken || {})) {
+      const [tag, uebung, seil, wer] = k.split('|');
+      if (mit ? betreut && wer === betreut : !wer) passt.set(topf(tag, uebung, seil), marke);
+    }
+  }
+  const tage = new Map();
+  for (const s of passt.size ? sessions || [] : []) {
+    const entries = s.entries || [];
+    const marke = s.date !== heute && !s.blockRunId && entries.length && passt.get(topf(s.date, s.exerciseId, s.withRope ? 1 : 0));
+    if (!marke) continue;
+    const succ = entries.filter(e => e === 'success').length;
+    const tag = tage.get(s.date) || { date: s.date, total: 0, succ: 0, items: [], sessionIds: [] };
+    tag.total += entries.length; tag.succ += succ; tag.sessionIds.push(s.id);
+    tag.items.push({ exerciseId: s.exerciseId, total: entries.length, succ, fail: entries.length - succ, repCount: marke.repCount });
+    tage.set(s.date, tag);
+  }
+  return [...tage.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+}
+
 // Eine Trefferquote gilt nur für EINE Übung. Über mehrere hinweg steht im Plan die Zahl der Versuche.
 export const nurEineUebung = (ids) => new Set(ids).size === 1;
 
