@@ -12522,8 +12522,8 @@ function TrashSettings({ bare = false }) {
 function SettingsView({ data, setData, planAendern, onResetAll, profile, setProfile, session, onLogout, cloudStatus, wartet, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
   const { t } = useI18n();
   const roleLabel = profile?.role === 'admin' ? t('role.admin') : profile?.role === 'coach' ? t('role.coach') : t('role.athlete');
-  const syncLabel = cloudStatus === 'syncing' ? t('settings.cloudSyncing') : wartet ? t('settings.cloudWaiting', { n: wartet }) : cloudStatus === 'error' ? t('settings.cloudSyncError') : t('settings.cloudSynced');
-  const syncTagColor = cloudStatus === 'syncing' ? 'orange' : wartet ? 'gray' : cloudStatus === 'error' ? 'red' : 'green';
+  const syncLabel = wartet ? t('settings.cloudWaiting', { n: wartet }) : cloudStatus === 'syncing' ? t('settings.cloudSyncing') : cloudStatus === 'error' ? t('settings.cloudSyncError') : t('settings.cloudSynced');
+  const syncTagColor = wartet ? 'gray' : cloudStatus === 'syncing' ? 'orange' : cloudStatus === 'error' ? 'red' : 'green';
 
   // Eigene Athleten-Einträge — von MyCoachesSection (unten) als Source für
   // pro-Athlet-Multi-Coach-Verwaltung genutzt. Legacy `trainerLinks` /
