@@ -5977,7 +5977,9 @@ export default function App() {
   // Ob die Sportlerliste schon einmal da war. Ohne das lässt sich „dieser
   // Trainer betreut niemanden" nicht von „wird noch geladen" unterscheiden —
   // und die Hinweiskarte für Trainer blitzte bei jedem Start kurz auf.
-  const [athletesGeladen, setAthletesGeladen] = useState(false);
+  // Gemerkt wird, wessen Liste es war: Beim Kontowechsel gilt die vorige nicht.
+  const [athletesVon, setAthletesVon] = useState(null);
+  const athletesGeladen = !!session && athletesVon === session.user.id;
   const [athletesFehler, setAthletesFehler] = useState(false);   // das letzte Laden scheiterte
   const refreshAthletes = useCallback(async () => {
     if (!session) { setDbAthletes([]); setDbProfiles([]); setDbAthleteCoaches([]); setDbTeamMembers([]); return; }
@@ -6000,7 +6002,7 @@ export default function App() {
     setDbAthletes(list.map(a => ({ ...a, ...(codes[a.id] || {}) })));
     setDbAthleteCoaches(links);
     setDbTeamMembers(members);
-    setAthletesGeladen(true);
+    setAthletesVon(session.user.id);
   }, [session]);
   useEffect(() => {
     if (!athletesFehler) return undefined;
@@ -6614,6 +6616,18 @@ export default function App() {
     try { const uid = session?.user?.id; if (uid && id) localStorage.setItem(CHOSEN_ATHLETE_KEY + uid, id); } catch { /* egal */ }
   }, [session?.user?.id]);
 
+  // Ob dieses Konto statt des Dashboards seine Gruppe sieht (`trainerOhneSportler`), steht erst
+  // fest, wenn die Sportler geladen sind. Bis dahin gilt der Stand vom letzten Mal: Sonst stünde
+  // bei langsamem Netz erst ein leeres Dashboard da.
+  const heimMerker = 'artcyc:heimGruppe:' + (session?.user?.id || '');
+  useEffect(() => {
+    if (!athletesGeladen || !profile) return;
+    const ja = ['coach', 'admin'].includes(profile.role) && !myAthleteId && availableAthletes.length === 0;
+    try { if (ja) localStorage.setItem(heimMerker, '1'); else localStorage.removeItem(heimMerker); } catch { /* egal */ }
+  }, [athletesGeladen, profile, myAthleteId, availableAthletes, heimMerker]);
+  // Ein Tipp auf den leuchtenden Punkt „Dashboard“ führt dort zurück zu den Namen.
+  const [heimTipp, setHeimTipp] = useState(0);
+
   // Bei jedem Wechsel des aktiven Sportlers ALLE Daten neu laden — sonst
   // bleiben veraltete Cache-Daten in dbSessions/dbCompetitions/etc. stehen
   // (z. B. wenn beim ersten Login die RLS noch blockte und 0 lieferte).
@@ -7097,6 +7111,11 @@ export default function App() {
   // ein Trainer ohne Sportler aus.
   const trainerOhneSportler = istReinerTrainer
     && !selectedAthleteId && availableAthletes.length === 0;
+  // Sein Dashboard ist seine Gruppe: Leute hat er ja, nur keine einzeln betreuten.
+  const heimIstGruppe = trainerOhneSportler || (!athletesGeladen && isCoach && (() => {
+    try { return localStorage.getItem(heimMerker) === '1'; } catch { return false; }
+  })());
+  const zuPunkt = (id) => { if (heimIstGruppe && id === view) setHeimTipp(n => n + 1); setView(id); };
   // Jede Seite, die Daten EINES Sportlers zeigt. Genau hier gilt beides: ohne
   // Sportler die Hinweiskarte statt Leere, mit Sportlern der Wechsel-Streifen
   // oben. „einstellungen", „sportler", „rueckmeldungen" und „gruppen" stehen
@@ -7107,14 +7126,17 @@ export default function App() {
 
   // View dispatcher
   let viewEl;
-  if (trainerOhneSportler && sportlerSeiten.includes(view)) viewEl = (
+  if (heimIstGruppe && view === 'dashboard') viewEl = <FeedbackView myUserId={session?.user?.id || null}
+    exercises={dbExercises} setView={setView} istTrainer istAdmin={profile?.role === 'admin'}
+    onAngelegt={refreshAthletes} sportlerStand={sportlerStand} titel={t('nav.dashboard')} heim heimTipp={heimTipp} />;
+  else if (trainerOhneSportler && sportlerSeiten.includes(view)) viewEl = (
     <div className="space-y-4">
       <header className="pt-2 px-1">
         <h1 className="text-[34px] font-bold tracking-tight leading-none">
           {nav.find(n => n.id === view)?.label || ''}
         </h1>
       </header>
-      <TrainerOhneSportler onGruppen={(hat) => setView(hat ? 'rueckmeldungen' : 'gruppen')} onSportler={() => setView('sportler')}
+      <TrainerOhneSportler onGruppen={(hat) => setView(hat ? 'dashboard' : 'gruppen')} onSportler={() => setView('sportler')}
         onAngelegt={refreshAthletes} />
     </div>
   );
@@ -7134,7 +7156,7 @@ export default function App() {
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
     meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} istAdmin={profile?.role === 'admin'} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
     fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')}
-    offeneId={unterpfad} setOffeneId={setUnterpfad} />;
+    offeneId={unterpfad} setOffeneId={setUnterpfad} heim={heimIstGruppe} heimTipp={heimTipp} />;
   // 'gruppen' bleibt als Einstieg bestehen: aus den Einstellungen und aus
   // älteren Verweisen führt der Weg weiter hierher — jetzt aber in denselben
   // zusammengelegten Punkt, mit dem Streifen auf der Gruppen-Seite.
@@ -7272,7 +7294,7 @@ export default function App() {
           const Icon = n.icon;
           const active = view === n.id;
           return (
-            <button key={n.id} onClick={() => setView(n.id)}
+            <button key={n.id} onClick={() => zuPunkt(n.id)}
               className={'flex items-center justify-between px-3 py-2.5 rounded-2xl text-left transition ' +
                 (active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100')}>
               <span className="flex items-center gap-3"><Icon size={18} strokeWidth={active ? 2.4 : 1.8} /><span className="font-medium">{n.label}</span></span>
@@ -7299,7 +7321,8 @@ export default function App() {
       <SwipeableMain
         view={view}
         setView={setView}
-        visibleNav={nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}>
+        // Über die Namen wischt man auch einmal schräg. Das darf nicht auf „Training“ führen.
+        visibleNav={heimIstGruppe && view === 'dashboard' ? [] : nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}>
         <div className="max-w-5xl mx-auto p-4 sm:p-8">
           {/* `key` auf der Ansicht: React baut den Block beim Wechsel neu auf,
               dadurch läuft die Einblend-Animation jedes Mal erneut. Ohne den
@@ -7348,7 +7371,7 @@ export default function App() {
       <BottomNav
         items={nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}
         view={view}
-        setView={setView} />
+        setView={zuPunkt} />
 
       {/* KI-Coach Chat-Sheet — Trigger sitzt im Header/Sidebar */}
       <FloatingChat
@@ -16058,6 +16081,10 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
   );
 }
 
+/** Die erste Gruppe, die ich leite oder als Trainer begleite. */
+const gefuehrteGruppe = (gruppen, mitglieder, ich) => gruppen.find(g => g.created_by === ich
+  || mitglieder.some(m => m.group_id === g.id && m.user_id === ich && ['leiter', 'trainer'].includes(m.role)));
+
 /// **Feedback — ein Punkt für eigene Rückmeldungen UND Gruppen.**
 ///
 /// Bis 14.12.2026 waren das zwei Menüpunkte nebeneinander. Ruben: „Der Punkt
@@ -16070,11 +16097,14 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
 /// Rückmeldungen, daneben je Gruppe ein Knopf, rechts das Plus zum Anlegen
 /// oder Beitreten. Wer in keiner Gruppe ist, sieht den Streifen gar nicht —
 /// für den ändert sich nichts.
+///
+/// `titel`: Die Seite steht als Dashboard da, für den Trainer ohne einzeln betreute Sportler.
+/// `heim`: So einer ist es, oder war es beim letzten Mal (`heimIstGruppe`).
 function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
                         athleteId = null, fremd = false, onBack,
                         meineSportler = [], onWaehleSportler = null, setView = null,
                         istTrainer = false, onAngelegt = null, sportlerStand = 'da',
-                        istAdmin = false,
+                        istAdmin = false, titel = null, heim = false, heimTipp = 0,
                         startWahl = 'eigene', offeneId = null, setOffeneId = null }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState(null);   // null = noch nie geladen
@@ -16097,17 +16127,23 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   suchtRef.current = sucht;
   const waehle = (id) => { setSucht(false); setWahl(id); };
 
+  // Ein Trainer ohne eigenes Profil und ohne einzeln betreute Sportler. Leitet er eine Gruppe,
+  // stehen seine Leute dort, und „Meine Sportler“ bliebe leer. null: steht noch nicht fest,
+  // dann fehlt der Knopf, statt kurz aufzublitzen.
+  const ohneLeute = !myAthleteId && istTrainer && !(meineSportler || []).length && (werSteht || heim);
+  const [leitetEine, setLeitetEine] = useState(null);
+
   const laden = useCallback(async () => {
-    const suche = suchtRef.current;
+    const suche = suchtRef.current, mitLeuten = suche || ohneLeute;
     const eigenes = Promise.resolve(suche && athleteId ? fetchFeedback(athleteId) : []);
     eigenes.then(fb => { if (fb?.length) setSucht(false); });   // sofort zeigen, nicht auf die Gruppen warten
-    const [gs, ms, fb] = await Promise.all([fetchGroups(), suche ? fetchGroupMembers() : [], eigenes]);
+    const [gs, ms, fb] = await Promise.all([fetchGroups(), mitLeuten ? fetchGroupMembers() : [], eigenes]);
     if (gs) setGruppen(gs);
     setLadeFehler(!gs || !ms || !fb);
+    const g = gs && ms && gefuehrteGruppe(gs, ms, myUserId);
+    if (gs && ms && mitLeuten) setLeitetEine(!!g);
     // Nur was wirklich leer ankam, ist leer.
     if (suche && suchtRef.current && gs && ms && fb && !fb.length && werSteht) {
-      const g = gs.find(x => x.created_by === myUserId || ms.some(m => m.group_id === x.id
-        && m.user_id === myUserId && ['leiter', 'trainer'].includes(m.role)));
       if (g) setWahl(g.id);
       setSucht(false);
     }
@@ -16116,7 +16152,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     // niemand, und die 170 Altlasten blieben für immer liegen.
     const n = await fetchOpenExerciseNames();
     if (n) setOffeneNamen(n.length);
-  }, [athleteId, werSteht, myUserId]);
+  }, [athleteId, werSteht, myUserId, ohneLeute]);
   useEffect(() => { laden(); }, [laden, zuordnen]);
   // Geht an die Ansicht darunter: ihr Hinweis steht dann für beides.
   const nachladen = ladeFehler ? laden : null;
@@ -16169,9 +16205,15 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
   // deshalb auch die betreuten Leute leeren — sonst zeigt die Seite deren
   // Liste, was richtig ist, aber eben ein anderer Fall.
   const leute = leerprobe ? [] : (meineSportler || []).filter(a => a && a.id);
-  const streifen = (
+  // Hat er nur diese eine Gruppe, gibt es nichts umzuschalten. Verwaltet wird sie über
+  // Zahnrad → Gruppen, dort steht der Streifen immer.
+  const einzige = leitetEine && gruppen?.length === 1 && (sucht || wahl === gruppen[0].id);
+  // Als Dashboard ohne jede Gruppe: Den Weg dorthin nennt schon die Karte.
+  const nurKarte = !!titel && wahl === 'eigene' && !gruppen?.length;
+  const streifen = ohneLeute && startWahl === 'eigene' && (leitetEine === null || einzige || nurKarte) ? null : (
     <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-      {[{ id: 'eigene', name: nurTrainer ? t('fb.myAthletes') : t('fb.mine') }, ...(gruppen || [])].map(g => (
+      {[...(ohneLeute && leitetEine !== false ? [] : [{ id: 'eigene', name: nurTrainer ? t('fb.myAthletes') : t('fb.mine') }]),
+        ...(gruppen || [])].map(g => (
         <button key={g.id} onClick={() => waehle(g.id)}
           className={'shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-medium transition active:opacity-60 '
             + (wahl === g.id ? 'bg-[#FF9500] text-white' : 'card-surface text-[#8E8E93]')}>
@@ -16210,6 +16252,11 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
       return (
         <div className="space-y-4">
           {streifen}
+          {titel && (
+            <header className="pt-2 px-1">
+              <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel}</h1>
+            </header>
+          )}
           {gruppen === null ? (ladeFehler ? <LadeHinweis onNochmal={laden} /> : <LadeKarte />) : (
             <TrainerOhneSportler gruppen={gruppen} onGruppen={() => setWahl('verwalten')}
               onSportler={setView ? () => setView('sportler') : null} onAngelegt={onAngelegt} />
@@ -16269,7 +16316,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     // nur REIN Anzeige!"
     <GruppenView myUserId={myUserId} myAthleteId={myAthleteId} exercises={exercises}
       startGroupId={wahl === 'verwalten' ? null : wahl} kopf={streifen} onBack={onBack}
-      nurAnzeige={wahl !== 'verwalten'} nachladen={nachladen}
+      nurAnzeige={wahl !== 'verwalten'} nachladen={nachladen} heimTipp={heimTipp}
       darfAendern={f => istAdmin || f.created_by === myUserId || (meineSportler || []).some(a => a.id === f.athlete_id)} />
   );
 }
@@ -16380,7 +16427,7 @@ function AdressFelder({ werte, onChange, autoFocus = false, platzhalter = 'name@
 /// Einstieg über die Gruppenliste bleibt also erhalten.
 function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                        startGroupId = null, kopf = null, nurAnzeige = false, nachladen = null,
-                       darfAendern = () => false }) {
+                       heimTipp = 0, darfAendern = () => false }) {
   const { t } = useI18n();
   // Erst wenn Gruppen und Mitglieder einmal da waren, darf hier „keine Gruppe“ stehen.
   const [geladen, setGeladen] = useState(false);
@@ -16558,6 +16605,11 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const sportlerZu = () => { setZeigeSportler(null); ladeRueck(offen, mitglieder); };
   useZurueckSchliesst(!!zeigeSportler, sportlerZu, true);
   useZurueckSchliesst(zeigeFeed, () => setZeigeFeed(false), true);
+  useEffect(() => {
+    if (zeigeSportler) sportlerZu();
+    setZeigeFeed(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heimTipp]);
 
   // Der Stand DIESES Leiters für die geöffnete Gruppe.
   useEffect(() => {
