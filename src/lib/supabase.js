@@ -1499,7 +1499,8 @@ export async function fetchExercises() {
 export const TRASH_RETENTION_DAYS = 30;
 
 /** Alles Gelöschte der letzten 30 Tage, das Jüngste zuerst. Arten und Zeiten schreibt die
- *  Ansicht in der Sprache der App. */
+ *  Ansicht in der Sprache der App. Scheitert auch nur eine der Listen, kommt null: „leer“ hieße,
+ *  es gäbe nichts zurückzuholen. */
 export async function fetchTrash() {
   const cutoff = new Date(Date.now() - TRASH_RETENTION_DAYS * 24 * 3600 * 1000).toISOString();
   const q = (table, sel) => supabase
@@ -1507,7 +1508,7 @@ export async function fetchTrash() {
     .not('deleted_at', 'is', null)
     .gte('deleted_at', cutoff)
     .order('deleted_at', { ascending: false });
-  const [se, co, ex, pr, fb, zi, bl, gr, leite, ath, alleEx] = await Promise.all([
+  const antworten = await Promise.all([
     q('sessions', 'id, athlete_id, exercise_name, date, block_run_id, deleted_at'),
     q('competitions', 'id, athlete_id, name, date, deleted_at'),
     q('exercises', 'id, owner_id, name, uci_code, deleted_at'),
@@ -1520,6 +1521,9 @@ export async function fetchTrash() {
     supabase.from('athletes').select('id, name, last_name'),
     supabase.from('exercises').select('id, name'),
   ]);
+  const fehler = antworten.find(a => a.error)?.error;
+  if (fehler) { console.warn('Papierkorb:', fehler.message); return null; }
+  const [se, co, ex, pr, fb, zi, bl, gr, leite, ath, alleEx] = antworten;
   const exName = new Map((alleEx.data || []).map(e => [e.id, e.name]));
   // Wessen Eintrag ist das? Die Regeln lassen einen Trainer auch Gelöschtes seiner
   // Sportler sehen — ohne Namen war nicht erkennbar, zu wem ein Eintrag gehört.

@@ -36,7 +36,7 @@ const speicher = { getItem: (k) => (k.endsWith('-auth-token') ? '{"refresh_token
 Object.assign(globalThis, { localStorage: speicher, sessionStorage: speicher, window: { location: new URL('https://beispiel.test/web/feedback'), history: { replaceState() {} }, addEventListener() {} } });
 const antworten = []; const rufe = [];
 globalThis.__rpc = async (name, p) => { rufe.push([name, p]); return antworten.shift(); };
-globalThis.__von = (tabelle) => { const o = {}; for (const k of ['select', 'eq', 'update', 'delete', 'insert', 'limit']) o[k] = (...a) => { rufe.push([tabelle, k, ...a]); return o; }; o.then = (f) => f(antworten.shift()); return o; };
+globalThis.__von = (tabelle) => { const o = {}; for (const k of ['select', 'eq', 'update', 'delete', 'insert', 'limit', 'not', 'gte', 'order']) o[k] = (...a) => { rufe.push([tabelle, k, ...a]); return o; }; o.then = (f) => f(antworten.shift()); return o; };
 const sb = await lade('src/lib/supabase.js', { plugins: [{ name: 'ersatz', setup(b) {
   b.onResolve({ filter: /^@supabase\/supabase-js$/ }, () => ({ path: 'ersatz', namespace: 'ersatz' }));
   b.onLoad({ filter: /.*/, namespace: 'ersatz' }, () => ({ contents: `export const createClient = () => ({ rpc: (...a) => globalThis.__rpc(...a), from: (x) => globalThis.__von(x),
@@ -57,6 +57,13 @@ t('das vorhandene Profil bleibt eins', [(await sb.createMyAthleteProfile('Lena',
 antworten.push({ error: netz }); t('kein Netz bei der Einladung', (await sb.groupInviteInfo('t')).data.status, 'ohne_netz');
 antworten.push({ data: [] }); t('0 Zeilen heißt nicht gelungen', gruppenFehler((await sb.setGroupMemberRole('m', 'leiter')).error), 'group.changeFailed');
 antworten.push({ data: [{ id: 'm' }] }); t('getroffen heißt gelungen', (await sb.removeGroupMember('m')).error, null);
+
+// Papierkorb: elf Listen. Fehlt eine, ist er nicht geladen, nicht leer.
+const elf = (nr, was) => Array.from({ length: 11 }, (_, i) => (i === nr ? was : { data: [], error: null }));
+antworten.length = 0; antworten.push(...elf(0, { data: [{ id: 's', exercise_name: 'Steiger', date: '2026-12-01', deleted_at: '2026-12-20T10:00:00Z' }], error: null }));
+t('Papierkorb: ein gelöschtes Training', (await sb.fetchTrash()).map(x => [x.kind, x.name]), [['session', 'Steiger']]);
+antworten.push(...elf(-1)); t('… wirklich leer', await sb.fetchTrash(), []);
+antworten.push(...elf(4, { data: null, error: { message: 'Failed to fetch' } })); t('… eine Liste scheitert: nicht geladen', await sb.fetchTrash(), null);
 
 // Anmelden (B14)
 const auth = (code, name = 'AuthApiError') => anmeldeFehler({ name, code, message: 'Invalid login credentials' });

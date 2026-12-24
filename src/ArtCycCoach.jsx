@@ -12500,8 +12500,8 @@ function TrashSettings({ bare = false }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setItems(await fetchTrash()); }
-    catch (e) { console.warn('Papierkorb laden fehlgeschlagen:', e); setItems([]); }
+    const da = await fetchTrash().catch(() => null);
+    if (da) setItems(da);   // sonst bleibt null: nicht geladen ist nicht leer
     setLoading(false);
   }, []);
 
@@ -12566,9 +12566,9 @@ function TrashSettings({ bare = false }) {
           <div className="px-4 py-4 flex items-center gap-2 text-[14px] text-[#8E8E93] border-t border-[#E5E5EA]/60">
             <Loader2 size={16} className="animate-spin" /> {t('common.loading')}
           </div>
-        ) : (items && items.length === 0 ? (
+        ) : !items ? <LadeHinweis onNochmal={load} /> : (items.length === 0 ? (
           <div className="px-4 py-4 text-[14px] text-[#8E8E93] border-t border-[#E5E5EA]/60">{t('trash.empty')}</div>
-        ) : (items || []).map(it => {
+        ) : items.map(it => {
           const busy = busyId === (it.table + it.id);
           return (
             <div key={it.table + it.id} className="px-4 py-2.5 flex items-center gap-2.5 border-t border-[#E5E5EA]/60">
