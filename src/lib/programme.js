@@ -109,7 +109,7 @@ export function bogenUmhaengen(c, neu) {
 }
 
 /** Ein Programm aus einem eingelesenen Bogen gehört dem Sportler des Bogens. Ohne Angabe stünde es
- *  bei allen Sportlern des Kontos in der Liste. */
+ *  bei keinem, nur unter „Alle Programme“. */
 export const programmVon = (p, athleteId) => (p ? { ...p, athlete_id: p.athlete_id || athleteId || null } : p);
 
 /** Programm → Zeile für die Datenbank. Was der Eintrag nicht kennt, fehlt hier: Am Server bleibt es

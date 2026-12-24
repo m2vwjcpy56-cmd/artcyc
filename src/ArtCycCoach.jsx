@@ -6776,7 +6776,8 @@ export default function App() {
     //  • Coach-Sicht (fremder Athlet) → nur dessen Programme (owner = auth_user_id).
     //  • eigene Sicht → nur eigene (owner = ich) + verwaiste (owner null).
     // Dazu die Sportler-Zuordnung (Parität zur nativen App): ein Programm mit athlete_id
-    // gehört EINEM Sportler; ohne (Alt-Daten) gilt es für alle Sportler des Besitzers.
+    // gehört EINEM Sportler; eines ohne kommt mit und steht nur unter „Alle Programme“ und an
+    // Wettkämpfen, die darauf verweisen (programmBei in lib/bloecke.js).
     // Regel in programInView — dieselbe gilt beim Speichern.
     const programs = dbPrograms.filter(programInView).map(dbProgramToBlob);
     // Block-Durchläufe: wie Trainings auf den gewählten Sportler gefiltert.
