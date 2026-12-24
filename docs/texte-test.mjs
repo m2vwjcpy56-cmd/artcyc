@@ -23,6 +23,18 @@ for (const l of SPRACHEN) {
 // Das Reglement heißt auf Englisch überall gleich (R3).
 ist('en: „rulebook“, nie „regulation“', alle.filter(k => /regulation/i.test(dict.en[k])), []);
 
+// Ein ganzes Programm im Training heißt „Programm fahren“, nie „Durchlauf“ oder „Trainings-Wertung“.
+ist('de: kein „Durchlauf“', alle.filter(k => /durchl(a|ä)uf|trainings-?wertung/i.test(dict.de[k])), []);
+// Der Weg vom Erfassen bis zur Liste trägt überall denselben Namen, und Alt und Neu stehen nicht nebeneinander.
+for (const l of SPRACHEN) {
+  ist(`${l}: Programm fahren heißt im Menü wie im Editor`, dict[l]['dash.addRun'], dict[l]['training.scoreRun']);
+  ist(`${l}: Gefahrene Programme heißen überall gleich`, dict[l]['training.runs'], dict[l]['training.recordRun']);
+}
+ist('Weggefallene Texte', ['training.showAllRuns'].filter(k => k in dict.de), []);
+// Die rote Zählfläche nennt das Ergebnis aus, ein blosses „Nicht“ reicht nicht.
+ist('Rote Fläche', [dict.de['log.fail'], dict.de['block.failed']], ['Nicht geklappt', 'Nicht geklappt']);
+ist('Suchwort steht im Satz', translate('de', 'picker.notYours', { q: 'kehrhang' }), '„kehrhang“ ist noch nicht in deinen Übungen.');
+
 // Ein Text mit {n} ohne Angaben stünde so auf dem Bildschirm
 const quelle = readFileSync(pfad('src/ArtCycCoach.jsx'), 'utf8');
 ist('Platzhalter ohne Angaben', [...quelle.matchAll(/\bt(?:Jetzt)?\('([\w.]+)'\)(?!\s*\)?\s*\.replace)/g)].map(m => m[1]).filter(k => marken(dict.de[k])), []);

@@ -166,8 +166,8 @@ function seed() {
     comp('c0000000-0000-4000-8000-000000000002', 'Bezirksmeisterschaft', 150, 'wettkampf', 21, 22),
     comp('c0000000-0000-4000-8000-000000000003', 'Landesmeisterschaft BW', 90, 'wettkampf', 31, 32),
     comp('c0000000-0000-4000-8000-000000000004', 'Deutschland-Cup', 30, 'wettkampf', 41, 42),
-    comp('c0000000-0000-4000-8000-000000000005', 'Trainingsdurchlauf', 12, 'training', 51, 0, 1),
-    comp('c0000000-0000-4000-8000-000000000006', 'Trainingsdurchlauf', 3, 'training', 61, 0, 1),
+    comp('c0000000-0000-4000-8000-000000000005', 'Training', 12, 'training', 51, 0, 1),
+    comp('c0000000-0000-4000-8000-000000000006', 'Training', 3, 'training', 61, 0, 1),
   ];
   return {
     profiles: [
