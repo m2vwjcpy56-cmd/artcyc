@@ -8,7 +8,7 @@
 // jedes Ziel hat sein eigenes Fenster, innerhalb eines Ziels zählt nichts doppelt.
 //
 // Muss zu ArtCyc/Goals.swift passen, sonst zeigen die zwei Apps Verschiedenes.
-import { istAblehnung } from './warteschlange.js';
+import { gleicherWert, istAblehnung } from './warteschlange.js';
 
 export const ZIEL_PLAETZE = [null, true, false];
 export const zielPlatz = (g) => (g.rope === true ? true : g.rope === false ? false : null);
@@ -90,3 +90,21 @@ export async function erreichtNachtragen({ lies, schreib, sende }) {
   }
   return da;
 }
+
+/**
+ * Was beim Sichern eines Ziels hinausgeht: das Geänderte. Neu gesetzt (anderes created_at) gehen
+ * Quote, Anfang, Startquote und „nicht erreicht“ immer zusammen mit, auch wenn eins davon hier
+ * gleich blieb: Am Server kann inzwischen etwas anderes stehen (E19). Parität zum iPhone.
+ */
+export function zielAenderung(felder, vorher) {
+  const neu = !!felder.created_at && felder.created_at !== vorher?.created_at;
+  const alle = neu ? { ...felder, achieved_at: null } : felder;
+  return Object.fromEntries(Object.entries(alle).filter(([k, v]) => !vorher || !gleicherWert(v, vorher[k])
+    || (neu && ['target_rate', 'created_at', 'start_rate', 'achieved_at'].includes(k))));
+}
+
+/** Darf ich die Ziele dieses Sportlers setzen, ändern und als erreicht vermerken? Genau wie
+ *  `can_manage_athlete` in der Datenbank, auch bei Teams (E14). */
+export const darfZiele = ({ admin, sportler, trainer, ich }) => !!admin || !!(sportler && ich)
+  && (sportler.auth_user_id === ich || (!sportler.auth_user_id && sportler.created_by_coach_id === ich)
+    || (trainer || []).some(c => c.athlete_id === sportler.id && c.coach_id === ich && c.is_admin));

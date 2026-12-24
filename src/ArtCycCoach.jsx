@@ -44,7 +44,7 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
 import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
-import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen } from './lib/ziele.js';
+import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { hatErlaubt, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, regelArtikel, REGEL_TEXT } from './lib/uciRules.js';
@@ -4157,6 +4157,7 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
   // Falschen).
   if (action.tool === 'propose_set_goal') {
     if (!athleteId) return '⚠ ' + t('coach.errNoAthlete');
+    if (!data._darfZiele) return '⚠ ' + t('goal.readOnly');
     const ex = seine(p.exerciseId);
     if (!ex) return '⚠ ' + t('coach.errNoExercise');
     const quote = Number(p.targetRate);
@@ -6438,6 +6439,10 @@ export default function App() {
   // can_access_athlete lässt Mitglieder/Ersteller/Trainer schreiben. Daher nicht
   // als Read-Only behandeln, obwohl auth_user_id (Team) ≠ eigener User ist.
   const isReadOnlyView = !!selectedAthleteId && !canManageSelected && selectedAthlete?.type !== 'team';
+  // Ziele: ohne die Ausnahme für Teams, die Datenbank kennt dort keine. Fehlt die Liste noch, gilt
+  // der eigene wie oben.
+  const zieleFrei = darfZiele({ admin: isAppOwner(session) || profile?.role === 'admin', trainer: dbAthleteCoaches, ich: session?.user?.id,
+    sportler: selectedAthlete || (isOwnAthlete ? { auth_user_id: session?.user?.id } : null) });
   const [showAthletePicker, setShowAthletePicker] = useState(false);
   useZurueckSchliesst(showAthletePicker, () => setShowAthletePicker(false));
 
@@ -6762,11 +6767,12 @@ export default function App() {
       // verwaltet, darf schreiben und ist trotzdem nicht der Sportler.
       _isOwnAthlete: isOwnAthlete,
       _isReadOnly: isReadOnlyView,
+      _darfZiele: zieleFrei,
       _istAdmin: profile?.role === 'admin',
       _hasCoachingFeedback: hasCoachingFeedback,
       _bloecke: bloeckeFrei({ rolle: profile?.role, sportler: selectedAthleteId, ich: myAthleteId, programme: programs, laeufe: blockRuns }),
     };
-  }, [data, profile?.role, dbSessions, dbBlockRuns, dbCompetitions, dbPrograms, uebungenInSicht, dbSessionToBlob, dbBlockRunToBlob, dbCompetitionToBlob, dbProgramToBlob, selectedAthleteId, myAthleteId, isReadOnlyView, isOwnAthlete, dbAthletes, hasCoachingFeedback, programInView]);
+  }, [data, profile?.role, dbSessions, dbBlockRuns, dbCompetitions, dbPrograms, uebungenInSicht, dbSessionToBlob, dbBlockRunToBlob, dbCompetitionToBlob, dbProgramToBlob, selectedAthleteId, myAthleteId, isReadOnlyView, isOwnAthlete, zieleFrei, dbAthletes, hasCoachingFeedback, programInView]);
 
   // Wer keine Blöcke hat, landet mit einer alten Block-Adresse beim Training. Erst wenn feststeht,
   // dass er keine hat; bis dahin dreht sich die Warteanzeige. Der Eintrag im Verlauf wird ersetzt,
@@ -12127,7 +12133,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                       {it.loggable && ex && athleteId && (
                         zeilenZiel ? (
                           // Mitlesende sehen das Ziel, ändern können sie es nicht.
-                          data._isReadOnly ? (
+                          !data._darfZiele ? (
                             <div className="mt-2.5">
                               <GoalStrip goal={zeilenZiel} exercise={ex} progress={calcGoalProgress(zeilenZiel, data.sessions || [])} />
                             </div>
@@ -12136,7 +12142,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                               <GoalStrip goal={zeilenZiel} exercise={ex} progress={calcGoalProgress(zeilenZiel, data.sessions || [])} />
                             </button>
                           )
-                        ) : zieleDa && !data._isReadOnly ? (
+                        ) : zieleDa && data._darfZiele ? (
                           <button onClick={() => setZielFuer({ exercise: ex, platz: uebZiele.length && ex.has_rope_variant ? !!it.hasRope : null })}
                             className="mt-2.5 flex items-center gap-1.5 text-[13px] text-[#FF9500] active:opacity-60">
                             <Target size={14} /> {t('goal.set')}
@@ -18141,7 +18147,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
         {/* Zielkarte über der Statistik — rechnet mit denselben Daten, aber im
             eigenen Fenster (letzte 30 Versuche, keiner älter als 90 Tage). */}
         <GoalSection exercise={exercise} athleteId={data._viewingAthleteId || null}
-          sessions={data.sessions || []} readOnly={!!data._isReadOnly} />
+          sessions={data.sessions || []} readOnly={!data._darfZiele} />
 
         {!hasAnyData ? (
           <div className="card-surface rounded-[22px] p-8 text-center text-[15px] text-slate-400">{t('exercise.noTrainingData')}</div>

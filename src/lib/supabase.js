@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { normClub } from './clubs.js';
-import { ZIEL_MERKMALE } from './ziele.js';
-import { aufsetzen, gleicherWert, grundlage, istVersuche, versucheVon } from './warteschlange.js';
+import { ZIEL_MERKMALE, zielAenderung } from './ziele.js';
+import { aufsetzen, grundlage, istVersuche, versucheVon } from './warteschlange.js';
 import { alsPaar } from './bogenkopie.js';
 import { meineGruppen } from './gruppen.js';
 import { kiErlaubt } from './kierlaubnis.js';
@@ -1089,12 +1089,8 @@ export async function saveGoal(goal, vorher) {
   if (goal.created_at) felder.created_at = goal.created_at;
   if ('achieved_at' in goal) felder.achieved_at = goal.achieved_at;
   if (goal.id) {
-    // `created_at` ist neu = ein neues Ziel. Dann gilt „erreicht“ nicht mehr, auch wenn es erst
-    // inzwischen dort eingetragen wurde.
-    const neu = felder.created_at !== vorher?.created_at;
-    const anders = Object.entries(felder).filter(([k, v]) => !vorher || !gleicherWert(v, vorher[k]) || (neu && k === 'achieved_at'));
     // Woanders gelöscht und hier geändert: wer es ändert, will es behalten (wie beim Training).
-    const { data, error } = await supabase.from('goals').update({ ...Object.fromEntries(anders), deleted_at: null }).eq('id', goal.id).select().single();
+    const { data, error } = await supabase.from('goals').update({ ...zielAenderung(felder, vorher), deleted_at: null }).eq('id', goal.id).select().single();
     return { data, error };
   }
   const { data, error } = await supabase

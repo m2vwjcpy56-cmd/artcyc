@@ -1,5 +1,5 @@
 // node docs/ziele-test.mjs — zwei Ziele je Übung (mit/ohne Seil), ohne Browser.
-import { zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielPlatz, zielSessions, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen } from '../src/lib/ziele.js';
+import { zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielPlatz, zielSessions, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele, zielAenderung } from '../src/lib/ziele.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const g = (id, rope, extra = {}) => ({ id, exercise_id: 'E', stage: 'einzeln', rope, achieved_at: null, ...extra });
 const ids = (l) => l.map(x => x.id).join('');
@@ -71,5 +71,22 @@ t('Vorschlag', [null, 0, 27, 84, 89, 90, 94, 95, 99, 100].map(zielVorschlag).joi
   offen = merkeErreicht({}, z, 'T1');
   await lauf(async () => { offen = merkeErreicht(offen, { ...z, created_at: 'B' }, 'T9'); return {}; });
   t('während des Sendens neu gesetzt und erreicht: bleibt', offen.z?.achieved_at === 'T9');
+}
+// Neu gesetzt: vier Felder gehen immer zusammen hinaus (E19)
+{
+  const vor = { target_rate: 80, due_date: '2027-01-31', counting: 'strict', rope: null, note: null, start_rate: 60, created_at: 'A', achieved_at: null };
+  t('neue Frist, Quote und Startquote zufällig gleich', JSON.stringify(Object.keys(zielAenderung({ ...vor, due_date: '2027-03-31', created_at: 'B' }, vor)).sort()) === JSON.stringify(['achieved_at', 'created_at', 'due_date', 'start_rate', 'target_rate']));
+  const { achieved_at: _, ...ohne } = vor;
+  t('„erreicht“ fällt weg, auch wenn es nicht dabeistand', zielAenderung({ ...ohne, created_at: 'B' }, { ...vor, achieved_at: 'T' }).achieved_at === null);
+  t('nur die Notiz: sonst nichts', JSON.stringify(zielAenderung({ ...vor, note: 'neu' }, vor)) === '{"note":"neu"}');
+}
+// Wer Ziele setzen darf (E14): genau can_manage_athlete
+{
+  const d = (sportler, rest) => darfZiele({ sportler, ich: 'ich', ...rest });
+  t('eigenes Profil, ohne Konto selbst angelegt, Admin', d({ id: 'a', auth_user_id: 'ich' }) && d({ id: 'a', created_by_coach_id: 'ich' }) && d({ id: 'a', auth_user_id: 'x' }, { admin: true }));
+  t('Trainer: nur mit vollen Rechten', d({ id: 'a', auth_user_id: 'x' }, { trainer: [{ athlete_id: 'a', coach_id: 'ich', is_admin: true }] }) && !d({ id: 'a', auth_user_id: 'x' }, { trainer: [{ athlete_id: 'a', coach_id: 'ich', is_admin: false }, { athlete_id: 'b', coach_id: 'ich', is_admin: true }] }));
+  t('selbst angelegt, inzwischen mit eigenem Konto: nein', !d({ id: 'a', auth_user_id: 'x', created_by_coach_id: 'ich' }));
+  t('Team eines anderen: nein, auch als Mitglied', !d({ id: 't', type: 'team', created_by_coach_id: 'x' }) && d({ id: 't', type: 'team', created_by_coach_id: 'ich' }));
+  t('niemand angemeldet, kein Sportler', !darfZiele({ sportler: { id: 'a' }, ich: null }) && !d(null));
 }
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);
