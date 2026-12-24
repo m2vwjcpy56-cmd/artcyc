@@ -46,7 +46,7 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
 import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { hatErlaubt, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
-import { exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
+import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, regelArtikel, REGEL_TEXT } from './lib/uciRules.js';
 
 // =============================================================
@@ -28896,7 +28896,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
             <label className="inline-flex bg-[#FF9500] text-white px-5 py-2.5 rounded-xl text-[15px] font-semibold cursor-pointer items-center gap-2">
               <Upload size={16} strokeWidth={2.4} /> {t('programImport.button')}
               <input ref={fileRef} type="file" className="hidden"
-                accept=".xlsm,.xlsx,.xls,.numbers,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept=".xlsm,.xlsx,.xls,.numbers,.csv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 onChange={e => handleFile(e.target.files && e.target.files[0])} />
             </label>
             {busy && <div className="text-[13px] text-slate-500 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> {t('common.readingFile')}</div>}
@@ -29018,15 +29018,7 @@ function ExportView({ data, setView, sportler }) {
 
 // CSV Helper
 function downloadCSV(rows, filename) {
-  const csv = rows.map(r => r.map(v => {
-    let s = String(v == null ? '' : v);
-    // Deutsches Excel erwartet bei ;-Trennung das KOMMA als Dezimalzeichen —
-    // mit Punkt liest es „5.70" als Text (oder als Datum). Nur reine Zahlen
-    // umstellen, damit Namen mit Punkt (z. B. „1186a. Maute-Sprung") bleiben.
-    if (/^-?\d+\.\d+$/.test(s)) s = s.replace('.', ',');
-    return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }).join(';')).join('\n');
-  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

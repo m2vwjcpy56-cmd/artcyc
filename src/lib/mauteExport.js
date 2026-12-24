@@ -258,6 +258,14 @@ export function tabellenZeilen(comps, { titel = 'ArtCyc Coach', punkte = 'Pkt.' 
   return Array.from({ length: r - 1 }, (_, z) => Array.from({ length: 2 + 9 * bloecke.length }, (_, sp) => map.get(colLetter(sp + 1) + (z + 1))?.val ?? null));
 }
 
+/// Zeilen als CSV. Deutsches Excel erwartet bei Trennung mit Strichpunkt das KOMMA als Dezimalzeichen —
+/// mit Punkt liest es „5.70" als Text oder Datum. Nur reine Zahlen umstellen, damit Namen mit Punkt
+/// („1186a. Maute-Sprung") bleiben.
+export const csvText = (rows) => '\ufeff' + rows.map(r => r.map(v => {
+  const s = String(v ?? '').replace(/^(-?\d+)\.(\d+)$/, '$1,$2');
+  return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}).join(';')).join('\n');
+
 // Excel-Datumsseriennummer (Tage seit 1899-12-30) für ein ISO-Datum.
 function excelSerial(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));

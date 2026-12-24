@@ -77,11 +77,28 @@ export function looksLikeMaute(cells) {
 
 // ---- Datei → Zellen -----------------------------------------------------
 
-/// Lokal lesbar sind nur ZIP-basierte Dateien (.xlsx/.xlsm). Das ALTE Binärformat
+/// CSV mit Strichpunkten: unser Export, auch aus Excel neu gesichert. Der Server hielte das Komma
+/// für ein Tausendertrennzeichen, aus 5,7 Punkten würden 57. null = keine solche Datei.
+function csvZellen(bytes) {
+  if (bytes.includes(0)) return null;   // altes Excel, Numbers
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
+  const cells = {};
+  let zeile = 1, spalte = 1;
+  for (const [, inQuotes, roh, ende] of text.matchAll(/(?:"((?:[^"]|"")*)"|([^;\r\n]*))(;|\r?\n|\r|$)/g)) {
+    const wert = inQuotes != null ? inQuotes.replace(/""/g, '"') : roh;
+    if (wert) cells[colLetter(spalte) + zeile] = wert;
+    if (ende === ';') spalte += 1; else { zeile += 1; spalte = 1; }
+  }
+  return looksLikeMaute(cells) ? cells : null;
+}
+
+/// Lokal lesbar sind ZIP-basierte Dateien (.xlsx/.xlsm) und CSV. Das ALTE Binärformat
 /// (.xls) und Numbers kann nur der Server lesen. null = „nicht lokal lesbar".
 export function readLocalCells(arrayBuffer) {
   let files;
-  try { files = unzipSync(new Uint8Array(arrayBuffer)); } catch { return null; }
+  const bytes = new Uint8Array(arrayBuffer);
+  try { files = unzipSync(bytes); } catch { return csvZellen(bytes); }
   const sharedKey = 'xl/sharedStrings.xml';
   const shared = files[sharedKey] ? sharedStrings(strFromU8(files[sharedKey])) : [];
   // Das Blatt heißt in der Vorlage „Programm", liegt aber je nach Speicherweg unter
