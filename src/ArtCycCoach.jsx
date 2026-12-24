@@ -15273,13 +15273,10 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     // Zuletzt Besprochenes nach oben. Das ist der Ersatz für den Zeitstrahl-
     // Reiter: Wer nach dem Lehrgang nachsieht, findet die Übungen von Samstag
     // ganz oben — ohne eine zweite Ansicht dafür. Vorher war nach Übungsnummer
-    // sortiert, was nur beim Reglement-Abhaken hilft. „Ohne Übung" bleibt
-    // unten: das ist ein Rest zum Aufräumen, kein Inhalt.
-    liste.sort((a, c) => {
-      const ao = a.key === '__ohne' ? 1 : 0, co = c.key === '__ohne' ? 1 : 0;
-      if (ao !== co) return ao - co;
-      return (c.letzter || '').localeCompare(a.letzter || '');
-    });
+    // sortiert, was nur beim Reglement-Abhaken hilft. „Ohne Übung“ stand bis
+    // 24.12.2026 immer unten: Wer dort gerade etwas geschrieben hatte, fand es
+    // unter dem Bildrand. Alte Reste rutschen nach Datum von selbst hinunter.
+    liste.sort((a, c) => (c.letzter || '').localeCompare(a.letzter || ''));
     return liste;
   }, [alle, exercises, t]);
 
