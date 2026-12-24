@@ -223,6 +223,7 @@ function zeichenVon(boegen, n, ex, i) {
 // hergeleitet; Einträge ohne Nummer werden mit gleichnamigen MIT Nummer zusammengeführt
 // (sonst taucht dieselbe Übung doppelt auf).
 // Abzug heißt hier wie im Endergebnis: Ausführung und Schwierigkeit.
+const OHNE_NAMEN = 'übung';   // sammelt Zeilen ohne Namen, hinaus geht ein leerer Name
 export function calcDeductionRanking(programs, competitions, exercises, sessions) {
   const isPlaceholder = (n) => /^übung\s*\d+$/i.test((n || '').trim());
   const programMap = new Map((programs || []).map(p => [p.id, p]));
@@ -240,7 +241,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
   });
   const resolvedName = (ex, idx, sig) => {
     const n = (ex.name || '').trim();
-    if (!n || isPlaceholder(n)) return derived.get(sig + '|' + idx) || (n || 'Übung');
+    if (!n || isPlaceholder(n)) return derived.get(sig + '|' + idx) || (n || OHNE_NAMEN);
     return n;
   };
   const boegenMitProgramm = (competitions || []).map(comp => ({ comp, program: programForCompetition(comp, programMap) }))
@@ -278,7 +279,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
       dedThis.set(key, (dedThis.get(key) || 0) + abzugVon(z.avg));
       if (!seen.has(key)) { s.competitions += 1; seen.add(key); }
     });
-    for (const [key, ded] of dedThis) acc.get(key).series.push({ name: comp.name || 'Wettkampf', date: comp.date || '', created: comp.created, ded });
+    for (const [key, ded] of dedThis) acc.get(key).series.push({ name: comp.name || '', kind: comp.kind, date: comp.date || '', created: comp.created, ded });
   }
 
   const exByKey = new Map();
@@ -298,7 +299,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
       s.series.sort(aelter);
       const ex = exByKey.get(s.key);
       const tr = ex ? bySessions.get(ex.id) : null;
-      return { ...s, avgDeduction: abzugVon(s) / s.competitions,
+      return { ...s, name: s.name === OHNE_NAMEN ? '' : s.name, avgDeduction: abzugVon(s) / s.competitions,
                trainingRate: tr && tr.total > 0 ? Math.round(tr.success / tr.total * 100) : null };
     })
     .filter(s => s.avgDeduction > 0)

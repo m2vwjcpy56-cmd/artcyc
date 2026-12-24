@@ -2779,7 +2779,7 @@ function DeductionBars({ series }) {
     <div className="space-y-1.5">
       <div className="text-[11px] h-4 leading-4 truncate">
         {sel
-          ? <span className="text-[#3C3C43] font-medium">{sel.name || t('nav.wettkampf')} <span className="text-[#8E8E93] font-normal">· {formatDateShort(sel.date)} · −{zahlText(sel.ded)}</span></span>
+          ? <span className="text-[#3C3C43] font-medium">{wertungsName(sel)} <span className="text-[#8E8E93] font-normal">· {formatDateShort(sel.date)} · −{zahlText(sel.ded)}</span></span>
           : <span className="text-[#C7C7CC]">{t('chart.tapBarDeduction')}</span>}
       </div>
       {/* Maus: Drüberfahren scrubbt (wie nativ), Verlassen setzt zurück. Touch: Klick toggelt. */}
@@ -2828,7 +2828,7 @@ function CompMetricChart({ compList }) {
       default: return abzugVon(a);
     }
   };
-  const series = [...compList].reverse().map(c => ({ name: c.competition.name || t('nav.wettkampf'), date: c.competition.date, v: val(c) }));
+  const series = [...compList].reverse().map(c => ({ name: wertungsName(c.competition), date: c.competition.date, v: val(c) }));
   const realMax = Math.max(...series.map(s => s.v), 0);
   const max = Math.max(realMax, metric === 'abzug' ? 0.5 : 1);
   const fmt = (v) => metric === 'abzug' ? '−' + zahlText(v) : (metric === 'schw' ? Math.round(v) + ' %' : anzahlText(v));
@@ -2981,6 +2981,8 @@ function neueAusImport(liste, athleteId, exercises) {
   return fremdesKonto(wer) ? [] : liste.filter(e => !seineUebung(exercises, e, wer)).map(e => ({ ...e, athlete_id: wer.id }));
 }
 const freieUebung = (ex) => !(ex.uci_code || '').trim() && !(ex.base_code || '').trim();
+/** Name eines Wettkampfs oder Trainingsdurchlaufs. Fehlt er, steht die Art da, in der Sprache der App (C43). */
+const wertungsName = (c) => (c?.name || '').trim() || tJetzt(c?.kind === 'training' ? 'nav.training' : 'nav.wettkampf');
 /** „Diese Übung fehlt bei … noch.“ `frei`: Es gibt sie nicht im Reglement, Internet hülfe nicht. */
 const uebungFehlt = (athleteId, frei) => tJetzt(frei ? 'exercise.missingFree' : 'exercise.missingOnline', { name: sportlerKonten.get(athleteId)?.name || '—' });
 
@@ -8923,14 +8925,14 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
           icon={Trophy}
           label={t('dashboard.bestScore')}
           value={compStats.best ? compStats.best.final.toFixed(2) : '—'}
-          sub={compStats.best ? compStats.best.competition.name.slice(0, 24) : '—'}
+          sub={compStats.best ? wertungsName(compStats.best.competition).slice(0, 24) : '—'}
           color="amber"
         />
         <StatCard
           icon={TrendingUp}
           label={t('competition.lowestDeduction')}
           value={compStats.minDed ? compStats.minDed.ded.toFixed(2) : '—'}
-          sub={compStats.minDed ? compStats.minDed.competition.name.slice(0, 24) : '—'}
+          sub={compStats.minDed ? wertungsName(compStats.minDed.competition).slice(0, 24) : '—'}
           color="violet"
         />
         <StatCard
@@ -13064,7 +13066,7 @@ function SettingsView({ data, setData, planAendern, profile, setProfile, session
         </div>
         <div className="px-4 py-3.5 flex items-center justify-between gap-3">
           <span className="text-[15px] text-[#3C3C43]">{t('settings.aboutRulesVersion')}</span>
-          <span className="text-[15px] text-[#8E8E93]">UCI {data.uci_version || '2026'}</span>
+          <span className="text-[15px] text-[#8E8E93]">UCI {aktiverJahrgangSync()}</span>
         </div>
         <div className="px-4 py-3.5 flex items-center justify-between gap-3">
           <span className="text-[15px] text-[#3C3C43]">{t('settings.aboutUciCount')}</span>
@@ -18322,7 +18324,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                     return (
                       <div key={i} className="flex items-start justify-between gap-2 text-sm py-1">
                         <div className="flex-1 min-w-0">
-                          <div className="font-medium truncate">{c.competition.name}</div>
+                          <div className="font-medium truncate">{wertungsName(c.competition)}</div>
                           <div className="text-xs text-slate-500 tabular-nums">{formatDateShort(c.competition.date)}</div>
                         </div>
                         <div className="flex flex-wrap gap-1 text-xs justify-end shrink-0 max-w-[55%]">
@@ -18906,7 +18908,7 @@ function ExerciseDetail({ exercise, data, setData, onBack, onEdit, onArchive, on
                     return (
                       <div key={i} className="flex items-start justify-between gap-2 text-sm py-1">
                         <div className="flex-1 min-w-0">
-                          <div className="font-medium truncate">{c.competition.name}</div>
+                          <div className="font-medium truncate">{wertungsName(c.competition)}</div>
                           <div className="text-xs text-slate-500 tabular-nums">{formatDateShort(c.competition.date)}</div>
                         </div>
                         <div className="flex flex-wrap gap-1 text-xs justify-end shrink-0 max-w-[55%]">
@@ -23681,7 +23683,7 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
 
       newComps.push({
         id: uid(),
-        name: p.wettbewerb || 'Wettkampf',
+        name: p.wettbewerb || tJetzt('nav.wettkampf'),
         date: p.datum || heuteISO(),
         location: p.ort || '',
         host: p.ausrichter || '',
@@ -23994,7 +23996,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
         <IOSListRow key={c.id} onClick={() => setViewId(c.id)}
           leading={<div className="w-[42px] h-[42px] rounded-[10px] bg-[#FF9500]/15 flex items-center justify-center shrink-0"><Trophy size={20} strokeWidth={2.1} className="text-[#FF9500]" /></div>}
           trailing={<div className="flex items-center gap-2 shrink-0">{final !== null && <div className="text-right"><div className="text-[14px] font-bold text-slate-900 dark:text-white leading-none tabular-nums">{zahlText(final)}</div><div className="text-[10px] text-[#8E8E93] uppercase tracking-wide font-medium mt-0.5">{t('common.pts')}</div></div>}<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" /></div>}>
-          <div className="font-medium text-[15px] truncate">{c.name}</div>
+          <div className="font-medium text-[15px] truncate">{wertungsName(c)}</div>
           <div className="text-[13px] text-[#8E8E93] mt-0.5 truncate">
             {formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}{athlete ? ' · ' + athlete.name : ''}
             {avgDedEx != null && avgDedEx > 0 && <span className="text-slate-900 dark:text-white font-medium"> · Ø −{t('stats.perEx', { x: zahlText(avgDedEx) })}</span>}
@@ -24107,7 +24109,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
             const avg12 = recent.length ? recent.reduce((s, x) => s + x.final, 0) / recent.length : null;
             return (
               <div className="grid grid-cols-2 gap-3">
-                <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={stats.best ? zahlText(stats.best.final) : '—'} sub={stats.best ? stats.best.c.name : '—'} subLines={2} />
+                <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={stats.best ? zahlText(stats.best.final) : '—'} sub={stats.best ? wertungsName(stats.best.c) : '—'} subLines={2} />
                 <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg12 != null ? zahlText(avg12) : '—'}
                   sub={t('n.competitions', { n: recent.length })} />
                 <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={stats.last && stats.last.final != null ? zahlText(stats.last.final) : '—'}
@@ -24128,7 +24130,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                   <span className="text-[13px] text-[#8E8E93]">{t('competition.lowestDeduction')}</span>
                   <span className="text-right">
                     <span className="text-[15px] font-semibold tabular-nums">{zahlText(stats.minDed.ded)}</span>
-                    <span className="block text-[11px] text-[#8E8E93] truncate max-w-[180px]">{stats.minDed.c.name}</span>
+                    <span className="block text-[11px] text-[#8E8E93] truncate max-w-[180px]">{wertungsName(stats.minDed.c)}</span>
                   </span>
                 </div>
               )}
@@ -24166,7 +24168,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                       className="w-full flex items-center gap-3 py-2 text-left active:opacity-70">
                       <span className={'w-7 h-7 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0 tabular-nums ' + (i < 3 ? 'bg-[#FF9500]/15 text-[#FF9500]' : 'bg-[#8E8E93]/12 text-[#8E8E93]')}>{i + 1}</span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-medium truncate">{r.name}</div>
+                        <div className="text-[14px] font-medium truncate">{r.name || t('log.exercise')}</div>
                         <div className="text-[12px] text-[#8E8E93]">
                           {t(dedScope === 'training' ? 'n.inTraining' : dedScope === 'wettkampf' ? 'n.inCompetitions' : 'stats.scoredTimes', { n: r.competitions })}
                           {r.trainingRate != null && <> · {t('nav.training')} <span className={rateCls(r.trainingRate)}>{r.trainingRate}%</span></>}
@@ -24260,7 +24262,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                             <div className="space-y-1 mt-2">
                               {[...r.series].reverse().map((s, j) => (
                                 <div key={j} className="flex items-center justify-between gap-2 text-[13px]">
-                                  <span className="truncate text-[#3C3C43] dark:text-slate-300">{s.name} <span className="text-[#8E8E93]">· {formatDateShort(s.date)}</span></span>
+                                  <span className="truncate text-[#3C3C43] dark:text-slate-300">{wertungsName(s)} <span className="text-[#8E8E93]">· {formatDateShort(s.date)}</span></span>
                                   <span className={'font-semibold tabular-nums shrink-0 ' + (s.ded >= 0.6 ? 'text-rose-600' : s.ded >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{zahlText(s.ded)}</span>
                                 </div>
                               ))}
@@ -24361,7 +24363,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
               icon={Trophy}
               label={t('dashboard.bestScore')}
               value={stats.best ? stats.best.final.toFixed(2) : '—'}
-              sub={stats.best ? stats.best.c.name.slice(0, 24) : '—'}
+              sub={stats.best ? wertungsName(stats.best.c).slice(0, 24) : '—'}
               color="amber"
             />
             <StatCard
@@ -24375,14 +24377,14 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
               icon={Calendar}
               label={String(currentYear)}
               value={thisYearCount}
-              sub={thisYearCount === 1 ? 'Wettkampf' : 'Wettkämpfe'}
+              sub={t(thisYearCount === 1 ? 'nav.wettkampf' : 'dashboard.competitions')}
               color="sky"
             />
             <StatCard
               icon={TrendingUp}
               label={t('competition.lowestDeduction')}
               value={stats.minDed ? stats.minDed.ded.toFixed(2) : '—'}
-              sub={stats.minDed ? stats.minDed.c.name.slice(0, 24) : '—'}
+              sub={stats.minDed ? wertungsName(stats.minDed.c).slice(0, 24) : '—'}
               color="violet"
             />
           </div>
@@ -24407,7 +24409,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
                         <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />
                       </div>
                     }>
-                    <div className="font-medium text-[15px] text-[#000] truncate">{c.name}</div>
+                    <div className="font-medium text-[15px] text-[#000] truncate">{wertungsName(c)}</div>
                     <div className="text-[13px] text-[#8E8E93] mt-0.5 truncate">
                       {formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}{athlete ? ' · ' + athlete.name : ''}
                     </div>
@@ -26660,7 +26662,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
               icon={Trophy}
               label={t('dashboard.bestScore')}
               value={bestComp ? zahlText(bestComp.final) : t('detail.noData')}
-              sub={bestComp ? bestComp.c.name : '—'}
+              sub={bestComp ? wertungsName(bestComp.c) : '—'}
               color="amber"
             />
             <StatCard
@@ -26720,7 +26722,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
                 {compRows.map(({ c, final }) => (
                   <div key={c.id} className="px-4 py-3 flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <div className="font-medium text-[15px] truncate">{c.name}</div>
+                      <div className="font-medium text-[15px] truncate">{wertungsName(c)}</div>
                       <div className="text-[13px] text-slate-500">
                         {formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}
                       </div>
@@ -28919,7 +28921,7 @@ function MauteImportView({ data, setData, setView, athleteId }) {
                         </span>
                         <span className="flex-1 min-w-0">
                           <span className="flex items-center gap-2">
-                            <span className="text-[15px] font-medium truncate">{c.name}</span>
+                            <span className="text-[15px] font-medium truncate">{wertungsName(c)}</span>
                             {isTraining(c) && (
                               <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-[#0A84FF]/15 text-[#0A84FF] shrink-0">{t('nav.training')}</span>
                             )}
@@ -29288,7 +29290,7 @@ function ExportWettkampf({ data, sportler }) {
           {layoutReport && layoutReport.dropped.length > 0 && (
             <div className="px-1 pb-2 text-[12px] text-amber-600">
               {t('export.dropped', { n: layoutReport.dropped.length })}
-              {' ' + layoutReport.dropped.map(d => d.name).join(', ')}
+              {' ' + layoutReport.dropped.map(d => d.name || t('log.exercise')).join(', ')}
             </div>
           )}
           <button onClick={runExport}
@@ -29653,7 +29655,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
       <header className="flex items-center gap-3">
         <button onClick={onBack} className="p-2 -m-2 text-slate-500"><ChevronLeft size={22} /></button>
         <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-bold truncate">{competition.name}</h1>
+          <h1 className="text-2xl font-bold truncate">{wertungsName(competition)}</h1>
           <p className="text-slate-500 text-sm">
             {datumLang(competition.date)}{competition.location ? ' · ' + competition.location : ''}
           </p>

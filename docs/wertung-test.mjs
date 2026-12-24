@@ -98,5 +98,12 @@ t('Vorlage: nur KG 3 erfasst', [z3('E4'), z3('J64')], [5, 7.667]);
 const zg = zellen(bogen(2, [[{ schwPct: 60, schwHits: [10, 50] }, {}]], { abzug_gesamt: true }));
 t('Vorlage: 10 und 50 einzeln', [zg('I4'), zg('J4')], [1, 1]);
 
+// Ohne Namen geht ein leerer Name und die Art hinaus, übersetzt wird bei der Anzeige (C43)
+{
+  const ohneNamen = (kind, code, name) => ({ id: kind, kind, date: '2026-10-01', name: '', kampfgerichte: 1, table1: [{ cross: 1 }], pdf_ref: { program_snapshot: [{ code, name, points: 3 }] } });
+  const [a] = calcDeductionRanking([], [ohneNamen('wettkampf', '1186a', 'Maute Sprung'), ohneNamen('training', '1186a', 'Maute Sprung')], [], []);
+  t('leerer Name und die Art', a.series.map(x => x.name + '|' + x.kind).sort(), ['|training', '|wettkampf']);
+  t('auch die Übung ohne Namen und Nummer bleibt, mit leerem Namen', calcDeductionRanking([], [ohneNamen('wettkampf', '', '')], [], []).map(x => [x.name, x.competitions]), [['', 1]]);
+}
 console.log(ok + '/' + n + (ok === n ? ' gut' : ' — FEHLER'));
 process.exit(ok === n ? 0 : 1);

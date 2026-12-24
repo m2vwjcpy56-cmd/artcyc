@@ -114,7 +114,7 @@ export function layoutMaute(comps, max = MAX_COMPS) {
       if (j >= 0) { slots[j].primary = u; placed.set(k, j); displaced.push({ name: u.name, pos: j + 1, wanted: pos + 1 }); return; }
       j = slots.findIndex(s => !s.secondary);                                              // d
       if (j >= 0) { slots[j].secondary = u; placed.set(k, j); displaced.push({ name: u.name, pos: j + 1, wanted: pos + 1 }); return; }
-      placed.set(k, -1); droppedKeys.push({ key: k, name: u.name || 'Übung' });            // e
+      placed.set(k, -1); droppedKeys.push({ key: k, name: u.name || '' });            // e
     });
   });
   const rows = [];
