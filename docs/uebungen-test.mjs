@@ -29,6 +29,7 @@ const j = JSON.stringify;
   t('… lange her: seine steht da, mit dem letzten Tag beider', karte(beide, [tr('x-trainer', '2026-11-24'), tr('x-sein', '2026-11-14')]) === j([['x-sein', 30]]));
   t('hat er keine mit der Nummer: die trainierte', karte(beide.slice(0, 1), [tr('x-trainer', '2026-11-24')]) === j([['x-trainer', 30]]));
   t('hat er sie archiviert: fehlt', karte([beide[0], ub('x-sein', '1202f', 'sein', { active: false })], [tr('x-trainer', '2026-11-24')]) === '[]');
+  t('zwei fremde mit derselben Nummer: eine Zeile mit dem letzten Tag', karte([beide[0], ub('y', '1202f', 'zweiter')], [tr('x-trainer', '2026-11-20'), tr('y', '2026-11-24')]) === j([['x-trainer', 30]]) && karte([beide[0], ub('y', '1202f', 'zweiter')], [tr('x-trainer', '2026-11-20'), tr('y', '2026-12-23')]) === '[]');
   t('das Älteste zuerst, ab 14 Tagen', karte([ub('a', '1', 'sein'), ub('b', '2', 'sein'), ub('c', '3', 'sein')], [tr('a', '2026-12-10'), tr('b', '2026-11-24'), tr('c', '2026-12-11')]) === j([['b', 30], ['a', 14]]));
   t('niemand gewählt: jede für sich', karte(beide, [tr('x-trainer', '2026-11-24')], { id: null, konto: null, ich: 'trainer' }) === j([['x-trainer', 30]]));
 }
@@ -44,6 +45,12 @@ const j = JSON.stringify;
   t('eine Zeile mit allen Trainings, nicht zwei', wahl(ihre, [tr('a', 'kind', 4), tr('b', 'sein', 3), tr('c', 'andere', 5)]) === j([['sein', 7, 'ab'], ['andere', 5, 'c']]));
   t('verschiedene Nummern nie zusammen, auch bei gleichem Namen', wahl([ub('x', '1', 'mia', { name: 'Steiger' }), ub('y', '2', 'mia', { name: 'Steiger' })], [tr('a', 'x', 2), tr('b', 'y', 1)]) === j([['x', 2, 'a'], ['y', 1, 'b']]));
   t('archiviert bleibt zur Wahl; hat er keine, steht die trainierte da', wahl([ihre[0], ub('sein', '1202f', 'mia', { active: false })], [tr('a', 'kind', 1)]) === j([['sein', 1, 'a']]) && wahl(ihre.slice(0, 1), [tr('a', 'kind', 1)]) === j([['kind', 1, 'a']]));
+  // Zwei Trainer, zwei Konten, dieselbe Nummer, und das Team selbst hat keine (W8).
+  const fremde = [ub('f1', '1202f', null, { owner_id: 'k1' }), ub('f2', ' 1202F', null, { owner_id: 'k2' }), ub('f3', '1203f', null, { owner_id: 'k2' })];
+  const wieF = [tr('a', 'f2', 2), tr('b', 'f1', 3), tr('c', 'f3', 1)];
+  t('zwei fremde mit derselben Nummer: eine Zeile, eine andere Nummer für sich', wahl(fremde, wieF) === j([['f1', 5, 'ab'], ['f3', 1, 'c']]));
+  t('… die aktive steht da; nur trainierte zählen', wahl([ub('nie', '1202f', null, { owner_id: 'k3' }), { ...fremde[0], active: false }, fremde[1]], wieF.slice(0, 2)) === j([['f2', 5, 'ab']]));
+  t('… ohne Nummer jede für sich, auch bei gleichem Namen', wahl([ub('n1', null, null, { owner_id: 'k1', name: 'Kehre' }), ub('n2', '', null, { owner_id: 'k2', name: 'Kehre' })], [tr('a', 'n1', 2), tr('b', 'n2', 1)]) === j([['n1', 2, 'a'], ['n2', 1, 'b']]));
   t('ohne Versuche oder ohne Übung: nicht zur Wahl; niemand gewählt: jede für sich', wahl(ihre, [tr('a', 'sein', 0), tr('b', 'weg', 3)]) === '[]' && wahl(ihre, [tr('a', 'kind', 1), tr('b', 'sein', 2)], { id: null, konto: null, ich: 'trainer' }) === j([['sein', 2, 'b'], ['kind', 1, 'a']]));
 }
 

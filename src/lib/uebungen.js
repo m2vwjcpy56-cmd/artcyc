@@ -67,18 +67,24 @@ export function planUebung(exercises, id, wer) {
   return gemeint ? seineUebung(exercises, gemeint, wer) : null;
 }
 
+/** Er hat selbst keine, trainierte aber an denen mehrerer Konten: Alle mit derselben Nummer zählen bei
+ *  einer davon, sonst stünde sie doppelt da. Ohne Nummer jede für sich. (Am iPhone: eineFuerAlle) */
+const eineFuerAlle = (exercises, da, trainiert) => {
+  const gleiche = klein(da.uci_code) ? exercises.filter(e => trainiert.has(e.id) && klein(e.uci_code) === klein(da.uci_code)) : [];
+  return gleiche.find(aktiv) || gleiche[0] || da;
+};
 /** Bei welcher Übung zählt ein Training dieses Sportlers? Bei SEINER mit derselben Nummer, auch wenn
  *  es an der eines anderen Kontos hängt. Hat er keine, bei der trainierten. */
-const zaehltBei = (exercises, id, wer) => {
+const zaehltBei = (exercises, id, wer, trainiert) => {
   const da = (exercises || []).find(e => e.id === id);
-  return da && wer.id ? seineUebung(exercises, da, wer) || seineUebung(exercises, da, wer, true) || da : da;
+  return da && wer.id ? seineUebung(exercises, da, wer) || seineUebung(exercises, da, wer, true) || eineFuerAlle(exercises, da, trainiert) : da;
 };
 
 /** Karte „Erfolgsquote“: die trainierten Übungen mit ihren Trainings, die mit den meisten Versuchen zuerst. */
 export function trainierteUebungen(exercises, sessions, wer) {
-  const seine = new Map();
+  const seine = new Map(), trainiert = new Set((sessions || []).map(s => s.exerciseId));
   for (const s of sessions || []) {
-    const ex = zaehltBei(exercises, s.exerciseId, wer);
+    const ex = zaehltBei(exercises, s.exerciseId, wer, trainiert);
     if (!ex) continue;
     const z = seine.get(ex.id) || { ex, attempts: 0, trainings: [] };
     z.attempts += (s.entries || []).length; z.trainings.push(s);
@@ -99,7 +105,7 @@ export function langeNichtTrainiert(exercises, sessions, wer, jetzt = Date.now()
   for (const s of sessions || []) if (s.exerciseId && s.date > (letzter.get(s.exerciseId) || '')) letzter.set(s.exerciseId, s.date);
   const seine = new Map();
   for (const [id, tag] of letzter) {
-    const ex = zaehltBei(exercises, id, wer);
+    const ex = zaehltBei(exercises, id, wer, letzter);
     if (ex && aktiv(ex) && tag > (seine.get(ex.id)?.tag || '')) seine.set(ex.id, { ex, tag });
   }
   return [...seine.values()].map(({ ex, tag }) => ({ ex, days: Math.floor((jetzt - new Date(tag).getTime()) / 864e5) }))
