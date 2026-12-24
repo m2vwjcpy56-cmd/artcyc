@@ -32,6 +32,7 @@ ist('1 Session', translate('de', 'n.sessions', { n: 1 }), '1 Session');
 ist('2 Sessions', translate('de', 'n.sessions', { n: 2 }), '2 Sessions');
 ist('0 Sessions', translate('de', 'n.sessions', { n: 0 }), '0 Sessions');
 ist('1 Übung', translate('de', 'n.exercises', { n: 1 }), '1 Übung');
+ist('1 Feedback anzeigen', [1, 2].map(n => translate('de', 'fb.showAll', { n })), ['1 Feedback anzeigen', 'Alle 2 Feedbacks anzeigen']);
 ist('1 attempt', translate('en', 'n.attempts', { n: 1 }), '1 attempt');
 ist('1 Session insgesamt', translate('de', 'training.totalSessions', { n: 1 }), '1 Session insgesamt');
 ist('noch 1 Tag', translate('de', 'goal.daysLeft', { n: 1 }), 'noch 1 Tag');

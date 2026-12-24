@@ -15315,6 +15315,9 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     return liste;
   }, [alle, exercises, t]);
 
+  // „Ohne Übung“ ist keine.
+  const uebungszahl = bloecke.filter(b => b.key !== '__ohne').length;
+
   // ⚠️ HIER STAND EINE KI-ZUSAMMENFASSUNG ÜBER ALLE ÜBUNGEN HINWEG.
   // Ruben am 14.12.2026: „Das darf niemals übungsübergreifend sein. Das muss
   // immer auf die Übung bezogen sein, wenn dann. […] Aber du darfst da nicht
@@ -15659,7 +15662,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       ) : (
         // Eine Zeile je Übung, zuletzt Besprochenes oben, mit dem letzten Satz darunter.
         // Antippen öffnet die Übung mit ihrem eigenen Zeitstrahl.
-        <IOSList header={t('n.exercises', { n: bloecke.length })}>
+        <IOSList header={uebungszahl > 0 && t('n.exercises', { n: uebungszahl })}>
           {bloecke.map(b => (
             <button key={b.key} onClick={() => setUebungOffen(b.key)}
               className="w-full text-left px-4 py-3 active:opacity-60 flex items-center gap-3">
@@ -17211,7 +17214,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             }}
             className="w-full card-surface px-4 py-3 rounded-2xl text-[15px] font-medium flex items-center justify-center gap-2 active:bg-[#D1D1D6]/30 transition relative">
             <MessageCircle size={17} strokeWidth={2.2} className="text-[#FF9500]" />
-            {rueckDa ? t('fb.showAll').replace('{n}', rueck.length) : t('common.loadingShort')}
+            {rueckDa ? t('fb.showAll', { n: rueck.length }) : t('common.loadingShort')}
             {neuInGruppe > 0 && (
               <span className="ml-1 text-[12px] font-bold tabular-nums bg-[#FF9500] text-white rounded-full px-2 py-0.5">
                 +{neuInGruppe}
