@@ -1,6 +1,6 @@
 // node docs/mautetabelle-test.mjs — Export „Tabelle“ und wieder einlesen: derselbe Wettkampf, dieselben Punkte.
 import * as xlsx from 'xlsx';
-import { tabellenZeilen } from '../src/lib/mauteExport.js';
+import { layoutMaute, tabellenZeilen } from '../src/lib/mauteExport.js';
 import { competitionsFromCells, hasMarks, programSnapshot, readLocalCells, wertungAus } from '../src/lib/mauteImport.js';
 import { compFinalScore } from '../src/lib/wertung.js';
 let ok = 0, n = 0; const t = (name, ist, soll) => { n++; const a = JSON.stringify(ist), b = JSON.stringify(soll); if (a === b) ok++; else console.log('FALSCH', name, '→', a, 'statt', b); };
@@ -36,6 +36,15 @@ const c = { name: 'Kreisfinale', date: '2026-03-01', kampfgerichte: 2, exercises
   t('ein, zwei und vier Kampfgerichte, Programmwechsel', w.map(x => [x.name, x.dateISO, x.kampfgerichte, punkte(x), hasMarks(x)]), [ein, c, vier, wechsel].map(x => [x.name, x.date, x.kampfgerichte, compFinalScore({ exercises: x.exercises }, x), true]));
   t('die neue Übung steht an ihrem Platz', w[3].exercises.map(e => e.code), ['1103a', '1200a', '1124a', '1271a', '1006a', '1104a']);
   t('mehr als 15 Blöcke', datei(Array.from({ length: 9 }, (_, i) => ({ ...c, date: `2026-06-0${i + 1}` }))).map(x => x.kampfgerichte), Array(9).fill(2));
+}
+{
+  // Zwei am selben Tag: der früher eingetragene steht links, egal wie die Auswahl sortiert war (E5).
+  const am = (name, created, date = '2026-05-01') => ({ ...c, name, date, created });
+  const vor = am('Vormittag', '2026-05-01T09:00:00+00:00'), nach = am('Nachmittag', '2026-05-01T15:00:00+00:00');
+  const folge = (l) => layoutMaute(l).selected.map(x => x.name);
+  t('zwei am selben Tag, neueste zuerst gewählt', folge([nach, vor]), ['Vormittag', 'Nachmittag']);
+  t('… und umgekehrt gewählt', folge([vor, nach]), ['Vormittag', 'Nachmittag']);
+  t('ohne Datum ans Ende', folge([am('Ohne', null, null), nach, am('Früher', null, '2026-04-01')]), ['Früher', 'Nachmittag', 'Ohne']);
 }
 {
   // Reste und Lücken: allein stehende (KG2), gleicher Name am anderen Tag

@@ -19,6 +19,7 @@
 // =============================================================
 
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
+import { aelter } from './datum.js';
 import { calcTableResult, compFinalScore, kgZahl, ohneBogen, schwStufen, zaehlendeBoegen, zeileZu } from './wertung.js';
 
 const VORLAGE_URL = ((typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/') + 'wettkampfstatistik-vorlage.xlsm';
@@ -73,14 +74,11 @@ function exKey(ex) {
 const primaryRow = (i) => 4 + 2 * i;
 const secondaryRow = (i) => 5 + 2 * i;
 
-// Chronologisch, ältester zuerst — so liest Maute das Blatt. Erst kappen, dann
-// sortieren, sonst fielen bei >15 gewählten die neuesten heraus.
+// Chronologisch, ältester zuerst — so liest Maute das Blatt, ohne Datum ans Ende. Erst kappen,
+// dann sortieren, sonst fielen bei >15 gewählten die neuesten heraus.
 function orderedSelection(comps, max) {
-  return (comps || []).slice(0, max).sort((a, b) => {
-    const da = a.date || '9999', db = b.date || '9999';
-    if (da !== db) return da < db ? -1 : 1;
-    return String(a.created_at || a.createdAt || '') < String(b.created_at || b.createdAt || '') ? -1 : 1;
-  });
+  const mitTag = (c) => ({ date: c.date || '9999', created: c.created });
+  return (comps || []).slice(0, max).sort((a, b) => aelter(mitTag(a), mitTag(b)));
 }
 const compLabel = (c) => (String(c.name || '').trim() || c.date || '?');
 
