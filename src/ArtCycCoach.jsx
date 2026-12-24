@@ -7255,7 +7255,7 @@ export default function App() {
   else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onErfassen={erfassenOeffnen}
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
-  else if (view === 'training') viewEl = <TrainingView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
+  else if (view === 'training') viewEl = <TrainingView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} fremd={fremderName} />;
   // Die Übungsliste vor dem Erfassen. `da`: Übungen und Trainings sind geladen. Vorher steht der
   // Ladekreis da, sonst blitzte „noch keine Übungen“ auf, und die Abschnitte sprängen um.
   else if (view === 'trainingwahl') viewEl = <TrainingWahl key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId}
@@ -9936,7 +9936,7 @@ function groupSessionsByExercise(sessions) {
   return Array.from(byEx.values()).sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 }
 
-function TrainingView({ data, setData, setView, onErfassen, profile = null, myUserId = null, dbAthletes = [], betreut = [], selectedAthleteId = null }) {
+function TrainingView({ data, setData, setView, onErfassen, profile = null, myUserId = null, dbAthletes = [], betreut = [], selectedAthleteId = null, fremd = '' }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(null); // { session, origIdx }
@@ -10519,6 +10519,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     return <WettkampfEditor key={editingRun?.id || 'neu'}
       competition={editingRun}
       kind="training"
+      fremd={fremd}
       initialPdf={editingRun ? null : runPdf}
       programs={programmeFuerBogen((data.programs || []).filter(p => p.owner_id != null), editingRun, data._viewingAthleteId)}
       athletes={[]}
@@ -24901,7 +24902,7 @@ function WettkampfEditor(props) {
   );
 }
 
-function Wertungsbogen({ competition, programs, athletes, existingExercises, existingCompetitions, onSave, onCancel, initialPdf = null, kind = 'wettkampf', defaultAthleteId = null, lage }) {
+function Wertungsbogen({ competition, programs, athletes, existingExercises, existingCompetitions, onSave, onCancel, initialPdf = null, kind = 'wettkampf', defaultAthleteId = null, fremd = '', lage }) {
   const { t, lang } = useI18n();
   const isNew = !competition;
   // Trainingsdurchlauf statt Wettkampf: dann braucht der Bogen weder Name noch
@@ -25658,7 +25659,12 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
         <button onClick={handleCancel} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">
           {t('common.cancel')}
         </button>
-        <h1 className="font-semibold text-[17px] truncate px-2">{isNew ? (istDurchlauf ? t('training.scoreRun') : t('competition.scoreSheet')) : (istDurchlauf ? t('training.editRun') : t('competition.editTitle'))}</h1>
+        {/* Beim Programm steht „Training“ darunter: Der Bogen sieht sonst aus wie ein Wettkampf. Der
+            Kopf bleibt so hoch wie mit einer Zeile, der Punktestand klebt genau darunter. */}
+        <div className={'min-w-0 px-2 text-center ' + (istDurchlauf ? '-my-1.5' : '')}>
+          <h1 className={'font-semibold text-[17px] truncate ' + (istDurchlauf ? 'leading-[21px]' : '')}>{isNew ? (istDurchlauf ? t('training.scoreRun') : t('competition.scoreSheet')) : (istDurchlauf ? t('training.editRun') : t('competition.editTitle'))}</h1>
+          {istDurchlauf && <p className="text-[12px] leading-4 text-[#8E8E93] truncate">{[t('nav.training'), fremd].filter(Boolean).join(' · ')}</p>}
+        </div>
         <button onClick={save} disabled={!canSave}
           className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
           {t('common.save')}
@@ -25890,7 +25896,8 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
           Ausrichter hat. Der Name wird beim Sichern aus Programm und Datum
           gebildet. */}
       <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-5 space-y-3">
-        <h2 className="font-semibold mb-1">{istDurchlauf ? t('nav.training') : t('nav.wettkampf')}</h2>
+        <h2 className="font-semibold mb-1">{istDurchlauf ? t('trainingRun.dataSection') : t('nav.wettkampf')}</h2>
+        {istDurchlauf && <p className="text-[15px] leading-5 pb-3 border-b border-white/[0.17]">{t('trainingRun.note')}</p>}
         <div className="grid sm:grid-cols-2 gap-3">
           {!istDurchlauf && (
           <div>
