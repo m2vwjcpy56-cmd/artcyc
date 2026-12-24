@@ -43,7 +43,7 @@ import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
-import { fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
+import { chatUebung, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
@@ -4303,21 +4303,12 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
     return hinweis ? '⚠ ' + hinweis : '✓ ' + t('chat.exerciseMade', { name: ex.name });
   }
   if (action.tool === 'propose_update_exercise') {
-    const fields = p.fields || {};
-    const fieldList = Object.keys(fields).filter(k => fields[k] !== undefined).join(', ');
-    if (!fieldList) {
-      return '⚠ ' + t('chat.noChange');
-    }
-    let updated = 0;
-    const da = gemeint(p.exerciseId), ziel = da && darfAendern(da, data._istAdmin) ? da : null;
-    const next = (data.exercises || []).map(e => {
-      if (e.id === ziel?.id) { updated++; return { ...e, ...fields, id: e.id }; }
-      return e;
-    });
-    setData({ ...data, exercises: next });
-    return updated > 0
-      ? '✓ ' + t('chat.exerciseChanged', { name: ziel.name })
-      : '⚠ ' + t('coach.errNoExercise');
+    const ziel = gemeint(p.exerciseId);
+    if (!ziel || !darfAendern(ziel, data._istAdmin)) return '⚠ ' + t('coach.errNoExercise');
+    const fields = chatUebung(p.fields, ziel, t('exercise.thirdDefault'));
+    if (!Object.keys(fields).length) return '⚠ ' + t('chat.noChange');
+    setData({ ...data, exercises: (data.exercises || []).map(e => (e.id === ziel.id ? { ...e, ...fields } : e)) });
+    return '✓ ' + t('chat.exerciseChanged', { name: ziel.name });
   }
   return '⚠ ' + t('chat.notYet');
 }

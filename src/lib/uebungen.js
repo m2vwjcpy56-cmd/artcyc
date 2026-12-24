@@ -109,3 +109,13 @@ export const kategorien = ({ modus, name, reihe }, alt, vorgabe) => ({
   third_label: (modus === 3 && ((name || '').trim() || alt?.third_label || vorgabe)) || alt?.third_label || null,
   category_order: (modus === 3 ? reihe : alt?.category_order) || null,
 });
+
+/** Was der KI-Coach an einer Übung ändern darf: nie Nummer, Besitzer oder Sportler, und bei einer
+ *  Übung aus dem Reglement auch nicht den Namen. Eine dritte Kategorie bekommt immer einen Namen. */
+export function chatUebung(felder, alt, vorgabe) {
+  const darf = ['category_mode', 'third_label', 'success_label', 'fail_label', 'has_rope_variant', 'default_series', 'target_rate', 'active',
+    ...(alt.uci_code || !(felder?.name || '').trim() ? [] : ['name'])];
+  const f = Object.fromEntries(darf.filter(k => felder?.[k] !== undefined).map(k => [k, felder[k]]));
+  return 'category_mode' in f
+    ? { ...f, ...kategorien({ modus: Number(f.category_mode) === 3 ? 3 : 2, name: f.third_label, reihe: alt.category_order }, alt, vorgabe) } : f;
+}

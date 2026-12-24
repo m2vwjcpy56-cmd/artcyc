@@ -1,5 +1,5 @@
 // node docs/uebungen-test.mjs — Übung ändern: nur Geändertes hinaus, die dritte Kategorie behält ihren Namen.
-import { kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa } from '../src/lib/uebungen.js';
+import { chatUebung, kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa } from '../src/lib/uebungen.js';
 import { unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify;
@@ -62,5 +62,13 @@ const j = JSON.stringify;
   t('gab es keinen: der Vorgabetext', k(3, '', {}).third_label === 'Gefährlich' && k(3, undefined, null).third_label === 'Gefährlich');
   t('ohne Leerzeichen am Rand', k(3, ' Getroffen ').third_label === 'Getroffen');
   t('neue Übung mit zwei Kategorien: kein Name', k(2, 'Gefährlich', null).third_label === null);
+}
+// ── KI-Coach: nur erlaubte Felder, dritte Kategorie nie ohne Namen
+{
+  const frei = { name: 'Eigene', uci_code: null, category_mode: 2 }, regel = { ...frei, uci_code: '1103a' };
+  t('Besitzer, Sportler, Nummer und Kennung gehen nie mit', j(chatUebung({ id: 'x', owner_id: 'x', athlete_id: 'x', uci_code: '1', deleted_at: 'x', default_series: 6 }, frei, 'G')) === j({ default_series: 6 }));
+  t('Name nur bei freien Übungen, nie leer', chatUebung({ name: 'Neu' }, frei, 'G').name === 'Neu' && j([chatUebung({ name: 'Neu' }, regel, 'G'), chatUebung({ name: ' ' }, frei, 'G'), chatUebung(undefined, frei, 'G')]) === '[{},{},{}]');
+  t('drei Kategorien ohne Namen: Vorgabe', j(chatUebung({ category_mode: 3 }, regel, 'Gefährlich')) === j({ category_mode: 3, third_label: 'Gefährlich', category_order: null }));
+  t('zurück auf zwei: der Name bleibt gemerkt', chatUebung({ category_mode: 2 }, { ...regel, category_mode: 3, third_label: 'Getroffen' }, 'G').third_label === 'Getroffen');
 }
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);
