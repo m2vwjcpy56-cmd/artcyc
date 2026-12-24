@@ -374,6 +374,28 @@ html[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
   filter: invert(0.9);
 }
 
+/* Das Datum als Pille, wie am iPhone. Das Kalendersymbol des Browsers liegt unsichtbar über der
+   ganzen Pille: So öffnet ein Klick irgendwo den Kalender, und getippt wird weiter wie gewohnt. */
+.artcyc-datum {
+  position: relative;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  font-size: 17px;
+  line-height: 34px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.artcyc-datum:focus-visible { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.4); }
+.artcyc-datum::-webkit-datetime-edit, .artcyc-datum::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+.artcyc-datum::-webkit-date-and-time-value { margin: 0; text-align: center; }
+.artcyc-datum::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; margin: 0; opacity: 0; cursor: pointer; }
+
 /* =============================================================
    iOS-Style Form-Inputs
    =============================================================

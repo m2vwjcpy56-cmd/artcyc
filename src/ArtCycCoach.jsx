@@ -2,7 +2,7 @@ import { aelter, heuteISO, tagISO } from './lib/datum.js';
 import { achse, anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
 import { feedbackEntwurf, sichereFeedbackEntwurf, entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
          uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
-import { Fragment, createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Fragment, createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Trophy, Dumbbell, Plus, ChevronLeft, ChevronRight, Save, Check, X, Edit2, Trash2,
@@ -15,7 +15,7 @@ import {
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
-  CheckCircle2, Circle, Layers, Play, Square, SquarePen, Timer, Undo2, WifiOff
+  CheckCircle2, Circle, CirclePlus, Layers, Play, Square, SquarePen, Timer, Undo2, WifiOff
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
 import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
@@ -43,7 +43,7 @@ import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, programmBei, haengtAn } from './lib/bloecke.js';
-import { archivierteZu, chatUebung, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, seineUebung, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
+import { archivierteZu, chatUebung, erfassenListe, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, reglementTreffer, seineUebung, suchwortKurz, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
@@ -2208,6 +2208,10 @@ function setActiveDb(db) {
  *  eingebauten. Der aus der Datenbank ist besser und schon da, deshalb zählt nur ein gefüllter. */
 function nimmEigenenKatalog(liste) { if (liste?.length) setActiveDb(liste); }
 
+/** Der Name beim Erfassen: ohne die Punktstufen, die im Reglement in Klammern dahinter stehen
+ *  („… T (7,5 - 8,2)“). Auf der Seite stehen sie als Knöpfe, und im Kopf verdrängten sie den Namen. */
+const ohneStufen = (name) => String(name || '').replace(/\s*\(\s*\d+[.,]\d+(\s*[-–]\s*\d+[.,]\d+)*\s*\)\s*$/, '');
+
 // Lokalisierter Übungs-Name: wenn die Übung einen UCI-Code hat, ziehen wir
 // den Namen aus der aktiven UCI-DB (die schon in der gewählten Reglement-
 // Sprache geladen ist). Sonst Fallback auf den vom User gespeicherten
@@ -2911,6 +2915,9 @@ let sportlerKonten = new Map();
 /** Für lib/uebungen.js: welcher Sportler, welches Konto, wer schaut. */
 const werIst = (athleteId) => ({ id: athleteId || null, konto: sportlerKonten.get(athleteId)?.konto || null, ich: currentUserId() });
 
+// Der Entwurf, den „Erfassen“ zuletzt von selbst aufgemacht hat (Kennung und Stand).
+let gezeigterEntwurf = '';
+
 // Hier angelegte Übung → die, die es am Server schon gab (siehe uebungGibtEsSchon in der App).
 // Ein Formular, das noch offen ist, steht auf der alten.
 const ersetzteUebungen = new Map();
@@ -3427,6 +3434,66 @@ const CAT_UI = {
   fail:    { card: 'bg-rose-50 border-rose-100 text-rose-700',          chip: 'bg-rose-600',    press: 'error',   icon: X,             flaeche: 'bg-[#FF453A]/[0.16] border-[#FF453A]/25 text-[#FF453A]', kasten: 'bg-[#FF453A]', pill: 'bg-rose-50 text-rose-700',       glyph: '\u2717' },
 };
 const catUi = (rolle) => CAT_UI[rolle] || CAT_UI.third;
+
+/**
+ * Der Kopf beim Erfassen (Liste, Übung, Block). Er klebt oben; links Schließen oder Pfeil, rechts die
+ * eine Aktion, dazwischen der Name mit einer kleinen Zeile darunter. Wird es eng, schrumpft der Name
+ * bis auf 60 Prozent, die Knöpfe nie. Hintergrund erst beim Rollen, sonst läge ein dunkler Balken da.
+ * `children` klebt mit fest, etwa das Suchfeld. Spiegel von `scalingNavTitle(_:unter:)` am iPhone.
+ */
+function ErfassenKopf({ links, titel, unter = '', rechts = null, children = null }) {
+  const [gerollt, setGerollt] = useState(false);
+  useEffect(() => {
+    const neu = () => setGerollt(window.scrollY > 8);
+    neu();
+    window.addEventListener('scroll', neu, { passive: true });
+    return () => window.removeEventListener('scroll', neu);
+  }, []);
+  const name = useRef(null);
+  useLayoutEffect(() => {
+    const passe = () => {
+      const el = name.current;
+      if (!el) return;
+      // Schritt für Schritt: Kleine Schrift läuft weiter, die Breite wächst nicht genau mit der Größe.
+      let px = 17;
+      el.style.fontSize = el.style.letterSpacing = '';
+      while (el.scrollWidth > el.clientWidth && px > 10.5) { px -= 0.5; el.style.fontSize = px + 'px'; el.style.letterSpacing = '-0.02em'; }
+    };
+    passe();
+    window.addEventListener('resize', passe);
+    return () => window.removeEventListener('resize', passe);
+  }, [titel, unter]);
+  return (
+    <div className={'sticky top-[var(--kopf)] z-20 -mb-2 px-4 pt-1 pb-2 ' + (gerollt ? 'ios-header-bg backdrop-blur-xl' : '')}>
+      <header className="grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-2">
+        <div className="flex">{links}</div>
+        <div className="min-w-0 text-center">
+          <h1 ref={name} className="text-[17px] leading-[21px] font-semibold truncate">{titel}</h1>
+          {unter && <p className="text-[12px] leading-4 text-[#8E8E93] truncate">{unter}</p>}
+        </div>
+        <div className="flex justify-end">{rechts}</div>
+      </header>
+      {children}
+    </div>
+  );
+}
+/** Knöpfe im Kopf: rund oder länglich, 44 hoch. */
+const KOPF_GLAS = 'min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center whitespace-nowrap bg-white/[0.09] border border-white/[0.18] text-[17px] font-medium active:opacity-60 transition';
+const KOPF_AKTION = 'min-h-[44px] px-3.5 sm:px-4 rounded-full flex items-center justify-center whitespace-nowrap bg-[#FF9500] text-white text-[17px] font-semibold active:opacity-80 disabled:opacity-40 transition';
+/** Die Seite darunter: am Handy bis an den Rand, am Schreibtisch eine Spalte. */
+const ERFASSEN_SEITE = '-mx-4 sm:mx-auto sm:max-w-2xl min-h-[60vh] pb-8';
+
+/** Ein Abschnitt beim Erfassen: Überschrift und Karte. Zeilen tragen KARTEN_ZEILE. */
+function ErfassenKarte({ titel = '', children }) {
+  return (
+    <section className="px-4">
+      {titel && <h2 className="px-4 pt-[18px] pb-2 text-[17px] leading-[22px] font-semibold text-[#8E8E93]">{titel}</h2>}
+      <div className="bg-white rounded-[26px] overflow-hidden">{children}</div>
+    </section>
+  );
+}
+/** Eine Zeile mit eingerückter Trennlinie; unter der letzten steht keine. */
+const KARTEN_ZEILE = "relative w-full px-4 after:content-[''] after:absolute after:inset-x-4 after:bottom-0 after:h-[0.5px] after:bg-white/[0.17] last:after:hidden";
 
 /**
  * Versuche zählen: je Ergebnis eine große Fläche, darunter die Versuche als Kästchen zum Umtippen.
@@ -5129,25 +5196,42 @@ function adresseFuerOrt(v, unter) {
  *  • `setView` räumt den Unterpunkt weg. Wer eine Ansicht wechselt, will
  *    deren Liste sehen, nicht ein Detail aus einer anderen Ansicht —
  *    `setView('uebungen', id)` öffnet das Detail ausdrücklich mit.
+ *  • `mit` (dritter Wert von `setView`) begleitet den Eintrag, ohne in der Adresse zu stehen:
+ *    welche Übung erfasst wird. So öffnen Neuladen und Vorwärts genau diese.
+ *
+ * Jeder Eintrag merkt sich in `darunter`, welche Ansicht unter ihm liegt. Damit geht
+ * `geheZurueck(ziel)` eine Ebene hoch, ohne einen Eintrag dazuzulegen: Liegt das Ziel darunter,
+ * wie die Zurück-Taste, sonst wird der eigene Eintrag durch das Ziel ersetzt. Ein weiterer Eintrag
+ * führte mit der Zurück-Taste wieder in ein Formular, das längst gesichert ist.
  */
+const mitAusEintrag = (alt = null) => window.history.state?.artcycOrt?.mit ?? alt;
 function useAnsichtAdresse() {
-  const [ort, setOrtRoh] = useState(ortAusAdresse);
+  const [ort, setOrtRoh] = useState(() => ({ ...ortAusAdresse(), mit: mitAusEintrag() }));
   const ausHistorie = useRef(false);
   const erstesRendern = useRef(true);
+  const vorher = useRef(null);      // die Ansicht unter dem nächsten Eintrag
+  const ersetzt = useRef(null);     // diese Ansicht nimmt den Platz der jetzigen ein
+  const unterwegs = useRef(0);      // ein Zurück läuft: ein zweiter Tipp ginge zu weit
 
   useEffect(() => {
+    const darunter = vorher.current;
+    vorher.current = ort.view;
     if (erstesRendern.current) { erstesRendern.current = false; return; }
+    const ersetzen = ersetzt.current === ort.view;
+    if (ersetzen) { ersetzt.current = null; ausHistorie.current = false; }
     if (ausHistorie.current) { ausHistorie.current = false; return; }
     if (typeof window === 'undefined') return;
     const ziel = adresseFuerOrt(ort.view, ort.unter);
     if (window.location.pathname !== ziel) {
       try {
         const adresse = ziel + window.location.search + window.location.hash;
+        const jetzt = window.history.state;
         // Kommt der Wechsel aus einem Blatt heraus, liegt noch dessen Eintrag
         // obenauf. Der wird ersetzt statt überbaut — sonst bliebe er liegen,
         // und man müsste einmal zu oft Zurück drücken.
-        if (window.history.state?.artcycOverlay) window.history.replaceState({ artcycOrt: ort }, '', adresse);
-        else window.history.pushState({ artcycOrt: ort }, '', adresse);
+        if (ersetzen) window.history.replaceState({ artcycOrt: ort, darunter: jetzt?.darunter ?? null }, '', adresse);
+        else if (jetzt?.artcycOverlay) window.history.replaceState({ artcycOrt: ort, darunter }, '', adresse);
+        else window.history.pushState({ artcycOrt: ort, darunter }, '', adresse);
       } catch { /* z. B. about:blank — dann eben ohne Adresse */ }
     }
   }, [ort]);
@@ -5155,19 +5239,43 @@ function useAnsichtAdresse() {
   useEffect(() => {
     const zurueck = () => {
       if (toterEintrag(obersteMarke())) { window.history.back(); return; }
-      ausHistorie.current = true; setOrtRoh(ortAusAdresse());
+      unterwegs.current = 0;
+      ausHistorie.current = true;
+      // Der Eintrag eines Blatts trägt nichts bei sich: Dann gilt weiter, was darunter stand.
+      setOrtRoh(alt => { const neu = ortAusAdresse(); return { ...neu, mit: mitAusEintrag(neu.view === alt.view ? alt.mit : null) }; });
     };
     window.addEventListener('popstate', zurueck);
     return () => window.removeEventListener('popstate', zurueck);
   }, []);
 
-  const setView = useCallback((v, unter = null) => {
+  const setView = useCallback((v, unter = null, mit = null) => {
     setOrtRoh(alt => {
       const neu = typeof v === 'function' ? v(alt.view) : v;
       if (neu === alt.view && (unter ?? null) === alt.unter) return alt;
-      return { view: neu, unter: unter ?? null };
+      return { view: neu, unter: unter ?? null, mit };
     });
   }, []);
+
+  /** Eine Ebene hoch, siehe oben. Ohne `ziel` dorthin, wo man herkam; weiß das niemand
+   *  (Seite direkt aufgerufen), zu `sonst`. */
+  const geheZurueck = useCallback((ziel, sonst = ziel) => {
+    const los = () => {
+      const jetzt = window.history.state;
+      if (jetzt?.artcycOrt && jetzt.darunter && (!ziel || jetzt.darunter === ziel)) {
+        if (Date.now() - unterwegs.current < 1000) return;
+        unterwegs.current = Date.now();
+        window.history.back();
+        return;
+      }
+      if (vorher.current === sonst) return;
+      ersetzt.current = sonst;
+      setView(sonst);
+    };
+    // Schließt im selben Moment noch ein Blatt, räumt es erst seinen eigenen Eintrag ab.
+    const blatt = obersteMarke();
+    if (overlayOffen.includes(blatt) || overlayImAbbau.has(blatt)) window.addEventListener('popstate', los, { once: true });
+    else los();
+  }, [setView]);
 
   const setUnter = useCallback((u) => {
     setOrtRoh(alt => {
@@ -5176,7 +5284,7 @@ function useAnsichtAdresse() {
     });
   }, []);
 
-  return [ort.view, setView, ort.unter, setUnter];
+  return [ort.view, setView, ort.unter, setUnter, ort.mit, geheZurueck];
 }
 
 /**
@@ -5362,18 +5470,18 @@ export default function App() {
   const { t, lang, langPref, setLangPref } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [view, setView, unterpfad, setUnterpfad] = useAnsichtAdresse();
+  const [view, setView, unterpfad, setUnterpfad, mitgebracht, geheZurueck] = useAnsichtAdresse();
   // Übung, die nach einem Ansichtswechsel direkt im Detail geöffnet werden soll
   // (z. B. Tipp auf eine Übung im Trainings-Rückblick auf dem Dashboard).
   const [focusExerciseId, setFocusExerciseId] = useState(null);
-  // Was in der gemeinsamen Auswahl angetippt wurde (Konzept vom 21.12.2026).
-  const [wahlUebung, setWahlUebung] = useState(null);
+  // Der angefangene Block, den „Erfassen“ aufmacht. Er gilt nur für den einen Weg ins Formular.
+  // Blieb er stehen, öffnete der nächste Weg (Zurück-Taste, Tab-Leiste) noch die Wahl von vorhin.
   const [wahlBlock, setWahlBlock] = useState(null);
-  // Sie gilt nur für den einen Weg ins Formular. Blieb sie stehen, öffnete der
-  // nächste Weg (Zurück-Taste, Tab-Leiste) noch die Wahl von vorhin.
+  // Das Suchwort der Übungsliste. Es überlebt den Blick auf eine Übung, nach dem Sichern ist es leer.
+  const [uebungsSuche, setUebungsSuche] = useState('');
   useEffect(() => {
-    if (view !== 'erfassen') setWahlUebung(null);
     if (view !== 'blockfahren') setWahlBlock(null);
+    if (view !== 'erfassen' && view !== 'trainingwahl') setUebungsSuche('');
   }, [view]);
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -7087,11 +7195,19 @@ export default function App() {
   const sportlerSeiten = ['dashboard', 'training', 'trainingwahl', 'erfassen', 'blockfahren', 'blockdurchlaeufe', 'blockstats', 'trainingsplan',
                           'uebungen', 'wettkampf', 'mauteimport', 'export'];
 
+  // Wessen Übung ist das? Beim eigenen Sportler steht nichts, sonst sein Name, bei gleichen
+  // Vornamen der ganze.
+  const fremderName = isOwnAthlete || !selectedAthlete ? '' : (availableAthletes.some(a => a.id !== selectedAthlete.id
+    && (a.name || '').trim().toLowerCase() === (selectedAthlete.name || '').trim().toLowerCase()) ? vollerName(selectedAthlete) : (selectedAthlete.name || '').trim());
+
   // View dispatcher
   // „Erfassen": liegt ein frischer Entwurf da, geht er direkt auf — schon beim
   // ersten Tipp, ohne Auswahl dazwischen (Ruben, 23.12.2026). `sonst` ist, was
-  // ohne Entwurf geschieht. Die Weiche sitzt im Tipp, nicht in der Auswahl
-  // selbst: dort würfe die Zurück-Taste sofort wieder ins Formular.
+  // ohne Entwurf geschieht. Wer ihn so gesehen und wieder verlassen hat, will etwas
+  // anderes: Liegt er unverändert da, kommt das Menü. Spiegel von ErfassenMenu (Swift).
+  //
+  // Mit `uebungId` der direkte Einstieg, etwa aus „Lange nicht trainiert“: Er trägt
+  // „Abbrechen“ statt des Pfeils und schließt nach dem Sichern.
   const erfassenOeffnen = async (uebungId = null, sonst = null) => {
     if (uebungId) {
       // Seine Übung, nicht die, an der er früher trainiert hat: Die kennt „Erfassen“ nicht und
@@ -7100,21 +7216,23 @@ export default function App() {
       const da = !g || !wer.id ? { id: uebungId } : planUebung(effectiveData.exercises, uebungId, wer);
       const { ex, hinweis } = da ? { ex: da } : await holeUebung(alsVorlage(g, fremdesKonto(wer)), wer.id, effectiveData, save);
       if (hinweis) { alert(hinweis); return; }
-      setWahlUebung(ex.id); setWahlBlock(null); setView('erfassen'); return;
+      setView('erfassen', null, { uebung: ex.id, direkt: true }); return;
     }
-    const e = neuesterEntwurf(session?.user?.id, selectedAthleteId);
+    const e = neuesterEntwurf(session?.user?.id, selectedAthleteId), kennung = e && e.id + ':' + e.geaendert;
+    if (kennung && kennung === gezeigterEntwurf) { sonst(); return; }
+    gezeigterEntwurf = kennung || '';
     if (e && e.art === 'uebung' && exercisesForAthlete(effectiveData.exercises || [], selectedAthleteId)
       .some(x => x.id === e.zielId && x.active)) {
-      setWahlUebung(e.zielId); setWahlBlock(null); setView('erfassen'); return;
+      setView('erfassen', null, { uebung: e.zielId }); return;
     }
     if (e && e.art === 'block') {
       const programm = (effectiveData.programs || []).find(x => programmBei(x, selectedAthleteId) && (x.blocks || []).some(b => b.id === e.zielId));
       if (programm) {
         setWahlBlock({ programm, block: programm.blocks.find(b => b.id === e.zielId) });
-        setWahlUebung(null); setView('blockfahren'); return;
+        setView('blockfahren'); return;
       }
     }
-    if (sonst) sonst(); else setView('trainingwahl');
+    sonst();
   };
 
   let viewEl;
@@ -7138,12 +7256,13 @@ export default function App() {
     onNewRueckmeldung={() => setFbEditorOpen(true)}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'training') viewEl = <TrainingView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
-  // Die gemeinsame Auswahl vor dem Erfassen. Sie merkt sich nichts — was
-  // gewählt wurde, reicht sie als `preselect` an die passende Ansicht weiter.
-  else if (view === 'trainingwahl') viewEl = <TrainingWahl data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId}
-    onUebung={(ex) => { setWahlUebung(ex.id); setWahlBlock(null); setView('erfassen'); }}
-    onBlock={(paar) => { setWahlBlock(paar); setWahlUebung(null); setView('blockfahren'); }}
-    onDone={() => setView('training')} />;
+  // Die Übungsliste vor dem Erfassen. `da`: Übungen und Trainings sind geladen. Vorher steht der
+  // Ladekreis da, sonst blitzte „noch keine Übungen“ auf, und die Abschnitte sprängen um.
+  else if (view === 'trainingwahl') viewEl = <TrainingWahl key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId}
+    myUserId={session?.user?.id || null} fremd={fremderName} betreut={availableAthletes} dbAthletes={dbAthletes} suche={uebungsSuche} setSuche={setUebungsSuche}
+    da={!data.migrated_to_tables && isOwnAthlete ? true : !!(geladen.exercise && geladen.session && geladen.athletes) || (wartenVorbei && 'alt')}
+    onNochmal={() => Promise.all([refreshAthletes(), refreshExercises(), refreshSessions()])}
+    onUebung={(ex) => setView('erfassen', null, { uebung: ex.id })} onDone={() => geheZurueck(null, 'training')} />;
   // Der Trainingsplan braucht dazu die Trainings: ohne sie legte er zum Training
   // von heute Morgen ein zweites an.
   else if (ohneBloecke || ((view === 'erfassen' || view === 'blockfahren') && !erfassenBereit)
@@ -7154,10 +7273,10 @@ export default function App() {
   );
   // `key`: beim Wechsel des Sportlers wird neu aufgebaut. Vorher blieb das
   // Formular beim alten stehen, und das Gesicherte fiel still unter den Tisch.
-  else if (view === 'erfassen') viewEl = <Erfassen key={selectedAthleteId || 'ohne'} myUserId={session?.user?.id || null} data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} preselect={wahlUebung} onDone={() => { setWahlUebung(null); setView('training'); }} />;
-  // Aus der Blockliste geht es zur Auswahl: liegt ein Block-Entwurf da, öffnet
-  // „Erfassen“ immer ihn, und an eine Übung käme man sonst nicht mehr.
-  else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} onZurueck={wahlBlock ? () => setView('trainingwahl') : null} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
+  else if (view === 'erfassen') viewEl = <Erfassen key={selectedAthleteId || 'ohne'} myUserId={session?.user?.id || null} data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} preselect={mitgebracht?.uebung || null} fremd={fremderName}
+    direkt={!!mitgebracht?.direkt} onZurueck={() => (mitgebracht?.direkt ? geheZurueck(null, 'training') : geheZurueck('trainingwahl'))}
+    onListe={() => geheZurueck('trainingwahl')} onGesichert={() => setUebungsSuche('')} />;
+  else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} startBlock={unterpfad} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={(id) => setView('blockdurchlaeufe', id)} onDone={() => setView('training')} />;
   // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
@@ -8822,10 +8941,10 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
           onClose={() => setErfassenOpen(false)}
           message={t('dash.addTitle')}
           actions={[
-            // EIN Einstieg für Übungen UND Blöcke — die Auswahl stellt die
-            // Weiche (Konzept vom 21.12.2026, Variante C).
-            { icon: Dumbbell, label: t('dash.addTrainingTitle'), sublabel: t('dash.addTrainingSub'), onClick: () => onErfassen() },
-            ...(onNewRueckmeldung ? [{ icon: MessageCircle, label: t('dash.addFeedback'), sublabel: t('fb.problem') + ' · ' + t('fb.advice'), onClick: () => onNewRueckmeldung() }] : []),
+            // Übungen und Blöcke trennen sich hier, nie erst in einer gemeinsamen Liste.
+            { icon: ListChecks, label: t('log.title'), onClick: () => setView('trainingwahl') },
+            ...(data._bloecke ? [{ icon: Layers, label: t('block.ride'), onClick: () => setView('blockfahren') }] : []),
+            ...(onNewRueckmeldung ? [{ icon: MessageCircle, label: t('dash.addFeedback'), trennung: true, onClick: () => onNewRueckmeldung() }] : []),
           ]}
         />
 
@@ -10863,19 +10982,19 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           <EmptyState title={t('training.empty')} hint={t('training.emptyHint')} />
         )}
 
-        {/* „Erfassen"-Auswahl als iOS-Action-Sheet — Parität zum nativen „+"-Menü:
-            Wiederholung erfassen / Trainingsprogramm erfassen / PDF importieren. */}
+        {/* „Erfassen"-Auswahl als iOS-Action-Sheet, Reihenfolge wie im „+"-Menü am iPhone. */}
         <ActionSheet
           open={erfassenOpen}
           onClose={() => setErfassenOpen(false)}
           message={t('dash.addTitle')}
           actions={[
-            { icon: Dumbbell, label: t('dash.addTrainingTitle'), sublabel: t('dash.addTrainingSub'), onClick: () => onErfassen() },
-            { icon: FileText, label: t('dash.addRun'), sublabel: t('dash.addRunSub'), onClick: () => { setRunPdf(null); setRunEditorOpen(true); } },
+            { icon: ListChecks, label: t('log.title'), onClick: () => setView('trainingwahl') },
+            ...(data._bloecke ? [{ icon: Layers, label: t('block.ride'), onClick: () => setView('blockfahren') }] : []),
+            { icon: FileText, label: t('dash.addRun'), onClick: () => { setRunPdf(null); setRunEditorOpen(true); } },
             // PDF ist ein eigener Weg: Datei direkt hier wählen, der Editor
             // importiert sie beim Öffnen (vorher öffnete beides nur das Formular).
-            { icon: Upload, label: t('dash.addPdf'), sublabel: t('dash.addPdfSub'),
-              pickFile: true, onPick: (f) => { setRunPdf(f); setRunEditorOpen(true); } },
+            { icon: Upload, label: t('dash.addPdf'), trennung: true, pickFile: true,
+              onPick: (f) => { setRunPdf(f); setRunEditorOpen(true); } },
           ]}
         />
 
@@ -19612,14 +19731,15 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
 // =============================================================
 // ÜBUNGS-EDITOR
 // =============================================================
+// `freierName`: gleich als eigene Übung ohne Nummer öffnen, dieser Name steht schon da.
 function ExerciseEditor({ exercise, onSave, onVorhandene, onCancel, existingCodes = null, vorhandene = [],
-                          athletes = [], defaultAthleteId = null, sessions = [] }) {
+                          athletes = [], defaultAthleteId = null, sessions = [], freierName = null }) {
   const { t } = useI18n();
   // Neue Übung = aus dem Reglement wählen (Parität zu iOS `ReglementPickerView`). Der
   // freie Name ist nur der Nebenweg — vorher startete der Editor bei „Eigene Übung",
   // daher „Mautesprung"/„Maute Sprung " in mehreren Konten für dieselbe Nummer.
   const [mode, setMode] = useState(
-    exercise ? (exercise.base_code ? 'base' : exercise.uci_code ? 'uci' : 'custom') : 'uci');
+    exercise ? (exercise.base_code ? 'base' : exercise.uci_code ? 'uci' : 'custom') : freierName != null ? 'custom' : 'uci');
   // Grundübung statt Reglement-Nummer: „Drehsprung" meint alle fünfzehn
   // Varianten. Ohne Punktwert — deshalb auch nicht im Wettkampfprogramm.
   const [baseCode, setBaseCode] = useState((exercise && exercise.base_code) || '');
@@ -19631,7 +19751,7 @@ function ExerciseEditor({ exercise, onSave, onVorhandene, onCancel, existingCode
   }, [mode, baseListe.length]);
   const [uciCode, setUciCode] = useState((exercise && exercise.uci_code) || '');
   const [uciDisc, setUciDisc] = useState((exercise && exercise.uci_disc) || '1er');
-  const [name, setName] = useState((exercise && exercise.name) || '');
+  const [name, setName] = useState((exercise && exercise.name) || freierName || '');
   const [statusMode, setStatusMode] = useState((exercise && exercise.category_mode) || 2);
   const [katOffen, setKatOffen] = useState(false);
   const [catReihe, setCatReihe] = useState(catOrder(exercise && exercise.category_order, 3));
@@ -20060,17 +20180,19 @@ function RollenAbschnitt({ profile, setProfile, hatEigenes, refreshAthletes }) {
 }
 
 // iOS-Style Toggle Switch
-function IOSToggle({ checked, onChange, disabled = false }) {
+function IOSToggle({ checked, onChange, disabled = false, label, blau = false }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={'relative w-[51px] h-[31px] rounded-full transition-colors shrink-0 disabled:opacity-40 ' +
-        (checked ? 'bg-[#34C759]' : 'bg-[#E5E5EA]')}>
+        (!checked ? 'bg-[#E5E5EA]' : blau ? 'bg-[#0A84FF]' : 'bg-[#34C759]')}>
       <span
-        className={'absolute top-[2px] left-[2px] w-[27px] h-[27px] bg-white rounded-full shadow-[0_2px_4px_rgba(0,0,0,0.2)] transition-transform ' +
+        className={'absolute top-[2px] left-[2px] w-[27px] h-[27px] rounded-full ' + (blau ? 'bg-[#fff]' : 'bg-white') + ' shadow-[0_2px_4px_rgba(0,0,0,0.2)] transition-transform ' +
           (checked ? 'translate-x-[20px]' : 'translate-x-0')} />
     </button>
   );
@@ -20119,6 +20241,23 @@ function useUeberTastatur(offen) {
   return hoehe ? { alignSelf: 'flex-end', marginBottom: unten, maxHeight: hoehe - 16 } : undefined;
 }
 
+/** Übungen aus den Programmen des Sportlers, auf die das Suchwort passt und die er noch nicht hat
+ *  (`belegt`: seine Nummern, klein geschrieben). Ab zwei Zeichen. */
+function programmTreffer(programs, athleteId, q, belegt) {
+  if (q.length < 2) return [];
+  const gesehen = new Set(belegt), raus = [];
+  for (const p of (programs || [])) {
+    if (!programmBei(p, athleteId)) continue;
+    for (const e of (p.exercises || [])) {
+      const c = String(e.code || '').trim(), n = String(e.name || '').trim(), k = c.toLowerCase();
+      if (!c || !n || gesehen.has(k) || !exerciseMatches(q, n, c)) continue;
+      gesehen.add(k);
+      raus.push({ c, n, p: e.points, d: p.discipline || '1er' });
+    }
+  }
+  return raus.sort((a, b) => a.n.localeCompare(b.n));
+}
+
 function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], athleteId = null, title }) {
   const { t } = useI18n();
   const kbInset = useKeyboardInset();
@@ -20137,25 +20276,7 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
   // sind. Ruben am 18.12.2026: „Warum war die Steuerung nicht in meinen
   // Übungen, obwohl ich die ja im Programm habe?" — nachgezählt waren es
   // 143 von 229. Ein Programm ist das, was gefahren wird.
-  const ausProgramm = (() => {
-    if (q.length < 2) return [];
-    const gesehen = new Set();
-    const raus = [];
-    for (const p of (programs || [])) {
-      if (!programmBei(p, athleteId)) continue;
-      for (const e of (p.exercises || [])) {
-        const c = String(e.code || '').trim();
-        const n = String(e.name || '').trim();
-        if (!c || !n) continue;
-        const k = c.toLowerCase();
-        if (myCodes.has(k) || gesehen.has(k)) continue;
-        if (!exerciseMatches(q, n, c)) continue;
-        gesehen.add(k);
-        raus.push({ c, n, p: e.points, d: p.discipline || '1er' });
-      }
-    }
-    return raus.sort((a, b) => a.n.localeCompare(b.n));
-  })();
+  const ausProgramm = programmTreffer(programs, athleteId, q, myCodes);
   const programmCodes = new Set(ausProgramm.map(x => x.c.toLowerCase()));
   const uci = q.length >= 2
     ? getUciDb().filter(e => exerciseMatches(q, e.n, e.c)
@@ -22084,151 +22205,154 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
 }
 
 /**
- * Die gemeinsame Auswahl vor dem Erfassen: Blöcke UND Übungen in einer Liste.
+ * Die Übungsliste beim Erfassen: Heute, Zuletzt verwendet, Weitere. Die Suche sagt, was schon in den
+ * eigenen Übungen ist und was neu dazukommt; ein Tipp auf das kleine Plus legt an und zählt gleich los.
  *
- * Konzept vom 21.12.2026, Variante C — es gibt bewusst KEINEN Reiter „Übung |
- * Block". Was man wählt, entscheidet, welche Erfassung aufgeht; der häufigste
- * Fall (eine Übung, dreimal probiert) bleibt damit genauso kurz wie vorher.
- * Ruben am 22.12.: „zuletzt benutzte zuerst."
+ * Blöcke stehen hier nie, die Trennung passiert im Menü. (Ruben, 24.12.2026: „Das ist mir zu wenig
+ * sortiert, ich finde mich da schlecht zurecht.“) Spiegel von UebungErfassenView am iPhone.
  *
- * Spiegel von `ExercisePicker` in ErfassenView.swift.
+ * `da`: true = Übungen und Trainings sind geladen, 'alt' = nach fünf Sekunden noch nicht.
  */
-function TrainingWahl({ data, setData, selectedAthleteId = null, onUebung, onBlock, onDone }) {
+function TrainingWahl({ data, setData, selectedAthleteId = null, myUserId = null, fremd = '', betreut = [], dbAthletes = [],
+                        suche = '', setSuche, da = true, onNochmal, onUebung, onDone }) {
   const { t } = useI18n();
-  const [suche, setSuche] = useState('');
-  const q = suche.trim().toLowerCase();
-
   const uebungen = useMemo(() =>
     exercisesForAthlete(data.exercises || [], selectedAthleteId).filter(e => e.active),
     [data.exercises, selectedAthleteId]);
-  // Fehlt eine Übung, geht es von hier ins Reglement (C32). Bis 24.12.2026 stand beim ersten
-  // Erfassen nur ein leeres Suchfeld da.
+  // Einmal lesen, nicht je Zeile. Was schon als Training dasteht, ist nicht mehr offen.
+  const offen = useMemo(() => entwuerfe(myUserId, selectedAthleteId)
+    .filter(e => e.art === 'uebung' && !(data.sessions || []).some(x => x.id === e.id))
+    .map(e => ({ ...e, zielId: geltendeUebung(e.zielId) })), [myUserId, selectedAthleteId, data.sessions]);
+  const liste = useMemo(() => erfassenListe(uebungen, data.exercises, data.sessions, werIst(selectedAthleteId),
+    { entwuerfe: offen, heute: heuteISO(), name: localizedExerciseName }), [uebungen, data.exercises, data.sessions, selectedAthleteId, offen]);
+
+  const q = suche.trim(), wort = suchwortKurz(suche);
+  const nummern = new Set(uebungen.map(e => String(e.uci_code || '').trim().toLowerCase()).filter(Boolean));
+  const eigene = q ? liste.zeilen.filter(({ ex }) => exerciseMatches(q, localizedExerciseName(ex), ex.uci_code) || exerciseMatches(q, ex.name, ex.uci_code)) : [];
+  const programme = programmTreffer(data.programs, selectedAthleteId, q, nummern);
+  const disziplin = disciplineKey(dbAthletes.find(a => a.id === selectedAthleteId)?.discipline) || '1er';
+  const regeln = q.length < 2 ? [] : reglementTreffer(getUciDb(), u => exerciseMatches(q, u.n, u.c),
+    new Set([...nummern, ...programme.map(u => u.c.toLowerCase())]), disziplin);
+  const nirgends = q.length >= 2 && !eigene.length && !programme.length && !regeln.length;
+
+  // Anlegen und gleich zählen. Bis es steht, sind weitere Tipps gesperrt; klappt es nicht, sagt
+  // `hinweis` warum, und die Suche bleibt stehen.
   const [sucheOffen, setSucheOffen] = useState(false);
-  const existingByCode = useMemo(() => new Map(uebungen.filter(e => e.uci_code).map(e => [e.uci_code, e])), [uebungen]);
-  const ausDemReglement = async (u) => {
-    const { ex, hinweis } = await holeUebung(ausReglement(u), selectedAthleteId, data, setData);
+  const [legtAn, setLegtAn] = useState(null);
+  const riegel = useRef(false), offenHier = useRef(true);
+  useEffect(() => { offenHier.current = true; return () => { offenHier.current = false; }; }, []);
+  const nimm = async (vorlage) => {
+    if (riegel.current) return;
+    riegel.current = true; setLegtAn(vorlage.uci_code || vorlage.name);
+    const { ex, hinweis } = await holeUebung(vorlage, selectedAthleteId, data, setData);
+    riegel.current = false;
+    if (!offenHier.current) return;   // inzwischen weggegangen: nicht mehr dazwischenspringen
+    setLegtAn(null);
+    if (hinweis) { alert(hinweis); return; }
     setSucheOffen(false);
-    if (hinweis) alert(hinweis); else onUebung(ex);
+    onUebung(ex);
   };
+  const existingByCode = useMemo(() => new Map(uebungen.filter(e => e.uci_code).map(e => [e.uci_code, e])), [uebungen]);
 
-  const bloecke = useMemo(() => {
-    const raus = [];
-    for (const p of (data.programs || [])) {
-      if (!programmBei(p, selectedAthleteId)) continue;
-      for (const b of (p.blocks || [])) raus.push({ programm: p, block: b });
-    }
-    return raus;
-  }, [data.programs, selectedAthleteId]);
+  // Eine Übung, die es im Reglement nicht gibt. Hat der Sportler ein eigenes Konto, legt er sie selbst an.
+  const [frei, setFrei] = useState(null);
+  const freiErlaubt = !fremdesKonto(werIst(selectedAthleteId));
+  useZurueckSchliesst(frei != null, () => setFrei(null), true);
+  if (frei != null) return <ExerciseEditor exercise={null} freierName={frei} onCancel={() => setFrei(null)}
+    athletes={sportlerZurWahl(betreut, dbAthletes, selectedAthleteId)} vorhandene={data.exercises} defaultAthleteId={selectedAthleteId}
+    existingCodes={nummern} onVorhandene={nimm}
+    onSave={async (neu) => {
+      const { ex, hinweis } = await neueAusFormular(neu, data, setData, (x) => setData({ ...data, exercises: [...(data.exercises || []).filter(e => e.id !== x.id), x] }));
+      if (hinweis) { alert(hinweis); return; }   // das Formular bleibt offen
+      const fertig = ex || neu;
+      // Für einen anderen Sportler angelegt: Der steht hier nicht, also zurück in die Liste.
+      if (exercisesForAthlete([fertig], selectedAthleteId).length) onUebung(fertig); else setFrei(null);
+    }} />;
 
-  // Wann zuletzt benutzt — je Übung aus den Sessions, je Block aus den Läufen.
-  const zuletzt = useMemo(() => {
-    const u = new Map(), b = new Map();
-    for (const s of (data.sessions || [])) {
-      if (!s.exerciseId || !s.date) continue;
-      if ((u.get(s.exerciseId) || '') < s.date) u.set(s.exerciseId, s.date);
-    }
-    for (const r of (data.blockRuns || [])) {
-      if (!r.block_id || !r.date) continue;
-      if ((b.get(r.block_id) || '') < r.date) b.set(r.block_id, r.date);
-    }
-    return { u, b };
-  }, [data.sessions, data.blockRuns]);
-
-  // Gemischt, neueste zuerst, höchstens acht.
-  const letzte = useMemo(() => {
-    const alle = [];
-    for (const e of uebungen) {
-      const d = zuletzt.u.get(e.id);
-      if (d) alle.push({ art: 'uebung', id: e.id, datum: d, uebung: e });
-    }
-    for (const paar of bloecke) {
-      const d = zuletzt.b.get(paar.block.id);
-      if (d) alle.push({ art: 'block', id: paar.block.id, datum: d, ...paar });
-    }
-    return alle.sort((x, y) => y.datum.localeCompare(x.datum)).slice(0, 8);
-  }, [uebungen, bloecke, zuletzt]);
-
-  // ⚠️ Beim Suchen zählt NICHT, was oben in „Zuletzt verwendet" steht — der
-  // Abschnitt ist dann ausgeblendet, und ein gerade gefahrener Block wäre
-  // sonst über die Suche gar nicht mehr zu finden.
-  const obenDrin = q ? new Set() : new Set(letzte.map(x => x.art + x.id));
-  const passt = (text) => !q || String(text || '').toLowerCase().includes(q);
-  const restBloecke = bloecke.filter(p => !obenDrin.has('block' + p.block.id) && passt(p.block.name));
-  const restUebungen = uebungen
-    .filter(e => !obenDrin.has('uebung' + e.id)
-      && (passt(localizedExerciseName(e)) || passt(e.uci_code)))
-    .sort((a, b) => localizedExerciseName(a).localeCompare(localizedExerciseName(b), 'de'));
-
-  const blockZeile = (paar) => (
-    <IOSListRow key={'b' + paar.block.id} onClick={() => onBlock(paar)}
-      trailing={<ChevronRight size={16} className="text-[#C7C7CC]" />}>
-      <div className="flex items-center gap-2.5 min-w-0">
-        <Layers size={17} className="text-[#FF9500] shrink-0" />
-        <div className="min-w-0">
-          <div className="text-[15px] truncate">{paar.block.name || t('block.ofBlock')}</div>
-          <div className="text-[12px] text-[#8E8E93] truncate">
-            {[(istBlockHuelle(paar.programm) ? t('block.freeform') : (paar.programm.name || '')),
-              t('n.exercises', { n: (paar.block.codes || []).length })]
-              .filter(Boolean).join(' · ')}
-          </div>
-        </div>
-      </div>
-    </IOSListRow>
+  const heute = heuteISO(), gestern = tagISO(new Date(new Date().setDate(new Date().getDate() - 1)));
+  const tagText = (tag) => (!tag ? '' : tag === heute ? t('date.today') : tag === gestern ? t('date.yesterday') : formatDateShort(tag));
+  const zeile = (z, wert) => (
+    <button key={z.ex.id} type="button" onClick={() => onUebung(z.ex)} disabled={!!legtAn}
+      className={KARTEN_ZEILE + ' min-h-[58px] py-2 flex items-center gap-3 text-left active:bg-white/[0.06] transition-colors'}>
+      <span className="flex-1 min-w-0">
+        <span className="text-[17px] leading-[22px] line-clamp-2 [overflow-wrap:anywhere]">{ohneStufen(localizedExerciseName(z.ex))}</span>
+        {z.ex.uci_code && <span className="block text-[13px] leading-[17px] text-[#8E8E93]">{z.ex.uci_code}</span>}
+      </span>
+      {(z.offen || wert) && <span className={'shrink-0 whitespace-nowrap text-[15px] tabular-nums ' + (z.offen ? '' : 'text-[#8E8E93]')}>{z.offen ? t('draft.open') : wert}</span>}
+    </button>
   );
-  const uebungsZeile = (e) => (
-    <IOSListRow key={'u' + e.id} onClick={() => onUebung(e)}
-      trailing={e.uci_code
-        ? <span className="text-[12px] text-[#8E8E93] tabular-nums">{e.uci_code}</span>
-        : <ChevronRight size={16} className="text-[#C7C7CC]" />}>
-      <div className="flex items-center gap-2.5 min-w-0">
-        <Dumbbell size={17} className="text-[#8E8E93] shrink-0" />
-        <span className="text-[15px] truncate">{localizedExerciseName(e)}</span>
-      </div>
-    </IOSListRow>
+  const neueZeile = (u) => (
+    <button key={u.c} type="button" onClick={() => nimm(ausReglement(u))} disabled={!!legtAn} aria-label={`${u.n}, ${u.c}, ${t('programs.addExercise')}`}
+      className={KARTEN_ZEILE + ' min-h-[58px] py-2 flex items-center gap-3 text-left active:bg-white/[0.06] transition-colors'}>
+      <span className="flex-1 min-w-0">
+        <span className="text-[17px] leading-[22px] line-clamp-2 [overflow-wrap:anywhere]">{ohneStufen(u.n)}</span>
+        <span className="block text-[13px] leading-[17px] text-[#8E8E93]">{disciplineKey(u.d) && disciplineKey(u.d) !== disziplin ? `${u.c} · ${disciplineKey(u.d)}` : u.c}</span>
+      </span>
+      {legtAn === u.c ? <Loader2 size={24} className="shrink-0 animate-spin text-[#8E8E93]" />
+        : <CirclePlus size={24} strokeWidth={1.8} className="shrink-0 text-white/[0.85]" />}
+    </button>
   );
+  const satz = (text) => <p className={KARTEN_ZEILE + ' py-3.5 text-[17px] leading-[23px] [overflow-wrap:anywhere]'}>{text}</p>;
 
+  const geladen = da || (uebungen.length > 0 && (data.sessions || []).length > 0);
   return (
-    <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
-      <div className="max-w-2xl mx-auto space-y-5 pb-10">
-        <header className="flex items-center gap-1 -ml-1">
-          <button onClick={onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
-            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
-          </button>
-          <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('pick.title')}</h1>
-        </header>
+    <div className={ERFASSEN_SEITE}>
+      <ErfassenKopf titel={t('picker.exercises')} unter={fremd}
+        links={<button type="button" onClick={onDone} className={KOPF_GLAS + ' px-4'}>{t('common.close')}</button>}
+        rechts={<button type="button" onClick={() => setSucheOffen(true)} disabled={!!legtAn} aria-label={t('programs.addExercise')} className={KOPF_GLAS}><Plus size={22} strokeWidth={2.4} /></button>}>
+        <div className="relative mt-3">
+          <Search size={20} strokeWidth={2.2} className="absolute left-[18px] top-1/2 -translate-y-1/2 text-[#8E8E93] pointer-events-none" />
+          <input value={suche} onChange={e => setSuche(e.target.value)} placeholder={t('picker.search')} aria-label={t('picker.search')}
+            type="text" inputMode="search" enterKeyHint="search" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
+            onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+            className="block w-full min-h-[48px] pl-[48px] pr-12 rounded-full bg-[rgba(30,40,60,0.92)] border border-white/[0.16] text-[17px] outline-none focus:border-white/[0.32]" />
+          {suche && <button type="button" onClick={() => setSuche('')} aria-label={t('common.reset')}
+            className="absolute right-0 inset-y-0 w-12 flex items-center justify-center active:opacity-60"><X size={20} strokeWidth={2.2} /></button>}
+        </div>
+      </ErfassenKopf>
 
-        <input value={suche} onChange={e => setSuche(e.target.value)}
-          placeholder={t('picker.search')}
-          className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-[15px] outline-none
-                     focus:ring-2 focus:ring-amber-500 placeholder:text-[#C7C7CC]" />
-
-        {!q && letzte.length > 0 && (
-          <IOSList header={t('picker.recent')}>
-            {letzte.map(x => x.art === 'block' ? blockZeile(x) : uebungsZeile(x.uebung))}
-          </IOSList>
-        )}
-        {restBloecke.length > 0 && (
-          <IOSList header={t('block.section')}>{restBloecke.map(blockZeile)}</IOSList>
-        )}
-        {restUebungen.length > 0 && (
-          <IOSList header={letzte.length > 0 && !q ? t('picker.all') : t('picker.exercises')}>
-            {restUebungen.map(uebungsZeile)}
-          </IOSList>
-        )}
-        {restBloecke.length === 0 && restUebungen.length === 0 && (q || letzte.length === 0) && (
-          <div className="bg-white rounded-2xl p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-            <div className="text-[15px] text-[#8E8E93]">{t('picker.none')}</div>
-            {!data._isReadOnly && <>
-              <div className="text-[13px] text-[#8E8E93] mt-1">{t('picker.noneHint')}</div>
-              <button type="button" onClick={() => setSucheOffen(true)}
-                className="mt-4 inline-flex items-center gap-1.5 text-[15px] font-medium text-[#FF9500] active:opacity-60">
-                <Search size={16} /> {t('picker.searchRules')}
+      {!geladen ? (
+        <div className="py-20 flex justify-center" role="status"><Loader2 size={28} className="animate-spin text-[#FF9500]" /></div>
+      ) : uebungen.length === 0 && da !== true ? (
+        <div className="px-4 pt-5"><LadeHinweis onNochmal={onNochmal} /></div>
+      ) : q ? (<>
+        <ErfassenKarte titel={fremd ? t('picker.theirs', { name: fremd }) : t('picker.yours')}>
+          {eigene.length ? eigene.map(z => zeile(z, tagText(z.tag)))
+            : satz(fremd ? t('picker.notTheirs', { q: wort, name: fremd }) : t('picker.notYours', { q: wort }))}
+        </ErfassenKarte>
+        {programme.length > 0 && <ErfassenKarte titel={fremd ? t('detail.program') : t('picker.fromProgram')}>{programme.map(neueZeile)}</ErfassenKarte>}
+        {(regeln.length > 0 || nirgends) && (
+          <ErfassenKarte titel={t('picker.addFromRules')}>
+            {nirgends ? satz(t('picker.notInRules', { q: wort })) : regeln.map(neueZeile)}
+            {nirgends && freiErlaubt && (
+              <button type="button" onClick={() => setFrei(q)}
+                className={KARTEN_ZEILE + ' min-h-[52px] py-2 flex items-center gap-2 text-left text-[17px] leading-[22px] text-[#8E8E93] active:bg-white/[0.06] transition-colors'}>
+                <SquarePen size={20} strokeWidth={2} className="shrink-0" /> {t('reglement.free')}
               </button>
-            </>}
-          </div>
+            )}
+          </ErfassenKarte>
         )}
-        <ReglementSearchModal open={sucheOffen} onClose={() => setSucheOffen(false)} onPick={ausDemReglement} existingByCode={existingByCode} t={t} />
-      </div>
+      </>) : uebungen.length === 0 ? (
+        <div className="pt-5">
+          <ErfassenKarte>
+            <div className="p-4 pt-[18px]">
+              <h2 className="text-[17px] leading-[22px] font-semibold">{fremd ? t('exercises.none') : t('picker.firstTitle')}</h2>
+              {!fremd && <p className="mt-1 text-[15px] leading-5 text-[#8E8E93]">{t('picker.firstHint')}</p>}
+              <button type="button" onClick={() => setSucheOffen(true)}
+                className="mt-3.5 w-full min-h-[50px] px-4 rounded-full bg-[#FF9500] text-white text-[17px] font-semibold flex items-center justify-center gap-2.5 active:opacity-80">
+                <Plus size={20} strokeWidth={2.4} /> {t('programs.addExercise')}
+              </button>
+            </div>
+          </ErfassenKarte>
+        </div>
+      ) : (<>
+        {liste.heute.length > 0 && <ErfassenKarte titel={t('training.today')}>{liste.heute.map(z => zeile(z, t('n.attempts', { n: z.heute })))}</ErfassenKarte>}
+        {liste.zuletzt.length > 0 && <ErfassenKarte titel={t('picker.recent')}>{liste.zuletzt.map(z => zeile(z, tagText(z.tag)))}</ErfassenKarte>}
+        {liste.rest.length > 0 && (
+          <ErfassenKarte titel={liste.heute.length || liste.zuletzt.length ? t('picker.more') : t('picker.exercises')}>{liste.rest.map(z => zeile(z, ''))}</ErfassenKarte>
+        )}
+      </>)}
+      <ReglementSearchModal open={sucheOffen} onClose={() => setSucheOffen(false)} onPick={(u) => nimm(ausReglement(u))} existingByCode={existingByCode} t={t} />
     </div>
   );
 }
@@ -22241,8 +22365,8 @@ function EntwurfHinweis({ tag, onVerwerfen }) {
   const text = tag === heuteISO() ? t('editor.draftRestored')
     : t('draft.fromDay', { d: (tag || '').split('-').reverse().join('.') });
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
-      <span className="flex items-center gap-1.5 text-[14px] text-slate-500 min-w-0">
+    <div className="bg-white rounded-[26px] min-h-[52px] px-4 py-3 flex items-center justify-between gap-3">
+      <span className="flex items-center gap-1.5 text-[14px] text-[#8E8E93] min-w-0">
         <RotateCcw size={14} className="shrink-0" /> <span className="truncate">{text}</span>
       </span>
       <button type="button" onClick={onVerwerfen}
@@ -22251,43 +22375,20 @@ function EntwurfHinweis({ tag, onVerwerfen }) {
   );
 }
 
-function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null, preselect = null, myUserId = null }) {
+/**
+ * Eine Übung zählen. Was man antippt, steht oben; Datum und Notiz darunter. Welche Übung und wessen,
+ * steht im Kopf: Wer wechseln will, geht zurück, der Stand bleibt als „noch offen“ liegen.
+ *
+ * `preselect` ist die Übung aus der Liste. Ohne sie (Seite direkt aufgerufen, Sportler gewechselt)
+ * geht der jüngste Entwurf auf, sonst die Liste (`onListe`).
+ * `direkt`: ohne Liste darunter geöffnet, dann „Abbrechen“ statt des Pfeils.
+ */
+function Erfassen({ data, setData, dbAthletes, onZurueck, onListe, onGesichert, selectedAthleteId = null, preselect = null, direkt = false, fremd = '', myUserId = null }) {
   const { t } = useI18n();
-  // Nur die Übungen dieses Sportlers plus die Konto-Übungen — nicht mehr die
-  // gesamte Liste des Kontos (Ruben, 14.12.).
-  const activeExercises = exercisesForAthlete(data.exercises || [], selectedAthleteId)
-    .filter(e => e.active);
   // Athletes aus DB (Phase 9a). Fallback auf data.athletes für legacy
   const athletes = (dbAthletes && dbAthletes.length > 0) ? dbAthletes : (data.athletes || []);
 
-  // Übungen nach Trainings-Häufigkeit sortieren: bereits trainierte zuerst,
-  // dann nach Anzahl Sessions absteigend. Übrige danach alphabetisch.
-  const exerciseSort = useMemo(() => {
-    const count = new Map();
-    for (const s of (data.sessions || [])) {
-      if (s.exerciseId) count.set(s.exerciseId, (count.get(s.exerciseId) || 0) + 1);
-    }
-    const trained = activeExercises.filter(e => (count.get(e.id) || 0) > 0)
-      .sort((a, b) => (count.get(b.id) || 0) - (count.get(a.id) || 0));
-    const untrained = activeExercises.filter(e => !count.get(e.id))
-      .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
-    return { trained, untrained, count };
-  }, [activeExercises, data.sessions]);
-
-  // Zuletzt erfasste Übung — wer mehrere Serien derselben Übung nacheinander einträgt,
-  // soll nicht jedes Mal neu wählen (Parität zur nativen App: lastUsedExercise).
-  const lastUsedId = useMemo(() => {
-    let best = null;
-    for (const s of (data.sessions || [])) {
-      if (!s || !s.exerciseId || !activeExercises.some(e => e.id === s.exerciseId)) continue;
-      const key = (s.date || '') + '|' + (s.created_at || s.created || '');
-      if (!best || key > best.key) best = { key, id: s.exerciseId };
-    }
-    return best ? best.id : null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   // Entwurf: gehört zu Konto, Sportler und Übung (siehe lib/entwurf.js).
-  const gueltig = (id) => !!id && activeExercises.some(e => e.id === id);
   const ladeEntwurf = (id) => {
     const e = entwurfFuer(myUserId, selectedAthleteId, 'uebung', id);
     // Schon gesichert, nur das Aufräumen kam nicht mehr dran (Seite geschlossen).
@@ -22297,27 +22398,28 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
     }
     return e;
   };
-  // Was in der gemeinsamen Auswahl angetippt wurde, schlägt alles andere. Sonst:
-  // jüngster Entwurf → zuletzt erfasste → häufigst-trainierte → erste der Liste.
   const [start] = useState(() => {
+    // Nur die Übungen dieses Sportlers plus die Konto-Übungen (Ruben, 14.12.).
+    const seine = exercisesForAthlete(data.exercises || [], selectedAthleteId).filter(e => e.active);
+    const gueltig = (id) => !!id && seine.some(e => e.id === geltendeUebung(id));
     const juengster = gueltig(preselect) ? null : neuesterEntwurf(myUserId, selectedAthleteId, 'uebung');
-    const id = (gueltig(preselect) && preselect)
-      || (juengster && gueltig(juengster.zielId) && juengster.zielId)
-      || lastUsedId || exerciseSort.trained[0]?.id || activeExercises[0]?.id || '';
+    const id = gueltig(preselect) ? preselect : gueltig(juengster?.zielId) ? juengster.zielId : '';
     return { id, e: id ? ladeEntwurf(id) : null };
   });
+  useEffect(() => {
+    if (!start.id) onListe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [entwurfId, setEntwurfId] = useState(() => start.e?.id || neueKennung());
   const [bannerTag, setBannerTag] = useState(start.e?.datum || null);
   const [date, setDate] = useState(start.e?.datum || heuteISO());
-  const [gewaehlteId, setExerciseId] = useState(start.id);
-  const exerciseId = geltendeUebung(gewaehlteId);
+  const exerciseId = geltendeUebung(start.id);
   // Sportler: der OBEN gewählte. Vorher immer der erste der Liste — wer für Lena
   // erfasste, speicherte ohne Blick aufs Feld bei sich selbst (Fehler, 02.10.2026).
-  // Ist oben ein Sportler gewählt, ist er fest; sein Wechsel baut das Formular neu
-  // auf (`key` in der Ansichtsweiche), samt dem Entwurf des neuen Sportlers.
-  const lockedAthlete = selectedAthleteId ? (athletes.find(a => a.id === selectedAthleteId) || null) : null;
-  const [athleteId, setAthleteId] = useState(lockedAthlete ? lockedAthlete.id : (start.e?.sportler ??
-    ((athletes[0] && athletes[0].id) || '')));
+  // Sein Wechsel baut das Formular neu auf (`key` in der Ansichtsweiche), samt dem
+  // Entwurf des neuen Sportlers. Seit das Feld weg ist, gilt er auch, solange die Liste
+  // der Sportler noch fehlt: Der erste der Liste wäre sonst still der falsche.
+  const [athleteId] = useState(() => selectedAthleteId || start.e?.sportler || athletes[0]?.id || '');
   const [entries, setEntries] = useState(start.e?.versuche || []);
   const [notes, setNotes] = useState(start.e?.notiz || '');
   const [withRope, setWithRope] = useState(start.e ? !!start.e.mitSeil : true);
@@ -22333,35 +22435,20 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
     n[i] = wert;
     return n;
   });
-  // Nur gelungene Versuche werden aufgewertet.
-  const gelungene = entries.map((e, i) => (e === 'success' ? i : -1)).filter(i => i >= 0);
-  const [addOpen, setAddOpen] = useState(false);   // Reglement-Suche offen?
+  // Nur gelungene Versuche werden aufgewertet. Der neueste steht oben, gleich unter den Flächen.
+  const gelungene = entries.map((e, i) => (e === 'success' ? i : -1)).filter(i => i >= 0).reverse();
 
-  // Eine Übung öffnen — mit ihrem Entwurf oder ganz leer. Der Entwurf der
-  // bisherigen bleibt liegen. Setzt ALLE Felder: vorher wanderten die
-  // taktischen Stufen zur nächsten Übung mit.
-  const wechsleZu = (id, e = ladeEntwurf(id)) => {
-    setExerciseId(id);
-    setEntwurfId(e?.id || neueKennung());
-    setEntries(e?.versuche || []);
-    setNotes(e?.notiz || '');
-    setWithRope(e ? !!e.mitSeil : true);
-    setRepCounts(e?.stufen || []);
-    setDate(e?.datum || heuteISO());
-    setBannerTag(e?.datum || null);
-  };
+  // Alles leeren, samt neuer Kennung. Setzt ALLE Felder.
   const verwerfen = () => {
     loescheEntwurf(myUserId, selectedAthleteId, entwurfId);
-    wechsleZu(exerciseId, null);
+    setEntwurfId(neueKennung());
+    setEntries([]);
+    setNotes('');
+    setWithRope(true);
+    setRepCounts([]);
+    setDate(heuteISO());
+    setBannerTag(null);
   };
-  // Ein weiterer liegengebliebener Entwurf dieses Sportlers.
-  const anderer = useMemo(() => {
-    const e = entwuerfe(myUserId, selectedAthleteId)
-      .find(x => x.art === 'uebung' && x.zielId !== exerciseId && x.id !== entwurfId);
-    const ex = e && activeExercises.find(x => x.id === e.zielId);
-    return ex ? { ex, e } : null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exerciseId, entwurfId, myUserId, selectedAthleteId]);
 
   // Bei JEDER Änderung schreiben — nur nicht beim ersten Aufbau, da steht noch
   // nichts Neues im Formular.
@@ -22384,54 +22471,19 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
     setRepCounts(a => (a.length ? stufenZu(entries, a) || [] : a));
   }, [entries]);
 
-  const exercise = data.exercises.find(e => e.id === exerciseId);
+  // Die Notiz wächst mit dem Text, statt in einem festen Feld zu rollen.
+  const notizFeld = useRef(null);
+  useLayoutEffect(() => {
+    const el = notizFeld.current;
+    if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  }, [notes]);
+
+  const exercise = (data.exercises || []).find(e => e.id === exerciseId);
   // Taktische Aufwertung: nur bei taktischen Übungen anzeigen, Punktstufen als
   // Chips (wie im Wertungs-Tool). Gewählte Stufe = repCount 1-basiert (0 = keine).
   const taktScaleErf = taktStufen(exercise);
   const isTacticalErf = !!exercise && (taktScaleErf.length > 0
     || getTaktScale(exercise.uci_code || exercise.code) !== null || / T\s*$/.test(exercise.name || ''));
-
-  // Haken im Reglement: was DIESER Sportler schon hat. Bis 24.12.2026 zählten auch die
-  // Übungen der anderen, und das Training landete an deren Übung.
-  const existingByCode = useMemo(() => new Map(exercisesForAthlete(data.exercises, selectedAthleteId)
-    .filter(e => e.active && e.uci_code).map(e => [e.uci_code, e])), [data.exercises, selectedAthleteId]);
-
-  // Übung aus dem Reglement übernehmen und auswählen.
-  const handleAddExercise = async (uciEntry) => {
-    const { ex, hinweis } = await holeUebung(ausReglement(uciEntry), selectedAthleteId, data, setData);
-    setAddOpen(false);
-    if (hinweis) alert(hinweis);
-    else if (ex.id !== exerciseId) wechsleZu(ex.id);
-  };
-
-  if (activeExercises.length === 0) {
-    return (
-      <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
-        <div className="max-w-2xl mx-auto space-y-5">
-          <header className="flex items-center gap-3">
-            <button onClick={onDone} className="p-2 -m-2 text-slate-500"><ChevronLeft size={22} /></button>
-            <h1 className="text-2xl font-bold">{t('log.title')}</h1>
-          </header>
-          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center">
-            <Dumbbell size={32} className="mx-auto text-slate-300 mb-3" />
-            <h3 className="font-semibold mb-1">{t('log.noActiveExercises')}</h3>
-            <p className="text-sm text-slate-500 mb-4">{t('programs.addFromReglement')}</p>
-            <button onClick={() => setAddOpen(true)}
-              className="bg-[#FF9500] text-white px-5 py-2.5 rounded-xl font-medium inline-flex items-center gap-1.5 active:opacity-60">
-              <Plus size={16} strokeWidth={2.6} /> {t('programs.addExercise')}
-            </button>
-          </div>
-        </div>
-        <ReglementSearchModal open={addOpen} onClose={() => setAddOpen(false)} onPick={handleAddExercise} existingByCode={existingByCode} t={t} />
-      </div>
-    );
-  }
-
-  const success = entries.filter(e => e === 'success').length;
-  const fail = entries.filter(e => e === 'fail').length;
-  const third = entries.filter(e => e === 'third').length;
-  const use3 = exercise && exercise.category_mode === 3;
-  const thirdLabel = (exercise && exercise.third_label) || t('exercise.thirdDefault');
 
   const save = () => {
     if (entries.length === 0 || !exercise || savedRef.current) return;
@@ -22458,213 +22510,78 @@ function Erfassen({ data, setData, dbAthletes, onDone, selectedAthleteId = null,
     // Noch nicht löschen, nur beiseitelegen: weg kommt er erst, wenn das
     // Training wirklich in der Liste steht (App, `raeumeGesicherte`).
     parkeEntwurf(myUserId, selectedAthleteId, entwurfId);
-    onDone();
+    haptic('success');
+    onGesichert();
+    onZurueck();
   };
 
+  if (!start.id) return null;   // gleich steht die Liste da
+  const rund = 'min-h-[36px] rounded-full flex items-center justify-center text-[15px] font-medium tabular-nums touch-manipulation active:opacity-60 ';
   return (
-    <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
-      <div className="max-w-2xl mx-auto space-y-5">
-        <header className="flex items-center gap-1 -ml-1">
-          <button onClick={onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
-            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
-          </button>
-          <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('log.title')}</h1>
-        </header>
+    <div className={ERFASSEN_SEITE}>
+      <ErfassenKopf titel={ohneStufen(localizedExerciseName(exercise))} unter={[fremd || t('log.exercise'), exercise?.uci_code].filter(Boolean).join(' · ')}
+        links={direkt ? <button type="button" onClick={onZurueck} className={KOPF_GLAS + ' px-4'}>{t('common.cancel')}</button>
+          : <button type="button" onClick={onZurueck} aria-label={t('common.back')} className={KOPF_GLAS}><ChevronLeft size={25} strokeWidth={2.4} className="-ml-0.5" /></button>}
+        rechts={<button type="button" onClick={save} disabled={entries.length === 0} className={KOPF_AKTION}>{t('common.save')}</button>} />
 
-        {bannerTag && <EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} />}
+      <div className="space-y-4 pt-3.5">
+        {bannerTag && <div className="px-4"><EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} /></div>}
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          {/* Übung zuerst — wichtigste Auswahl, beeinflusst alle anderen Felder */}
-          <div>
-            <label className="text-sm font-medium block mb-1.5">{t('log.exercise')}</label>
-            <select value={exerciseId} onChange={e => wechsleZu(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500">
-              {exerciseSort.trained.length > 0 && (
-                <optgroup label={t('log.exerciseTrained')}>
-                  {exerciseSort.trained.map(e => (
-                    <option key={e.id} value={e.id}>{localizedExerciseName(e)}</option>
-                  ))}
-                </optgroup>
-              )}
-              {exerciseSort.untrained.length > 0 && (
-                <optgroup label={exerciseSort.trained.length > 0 ? t('log.exerciseUntrained') : t('log.exerciseAll')}>
-                  {exerciseSort.untrained.map(e => (
-                    <option key={e.id} value={e.id}>{localizedExerciseName(e)}</option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-            {anderer && (
-              <button type="button" onClick={() => wechsleZu(anderer.ex.id)}
-                className="mt-2 flex items-center gap-1.5 text-[13px] text-slate-500 active:opacity-60 min-w-0 max-w-full">
-                <RotateCcw size={13} className="shrink-0" />
-                <span className="truncate">{t('draft.otherKept', { name: localizedExerciseName(anderer.ex) })}</span>
-              </button>
-            )}
-            <button type="button" onClick={() => setAddOpen(true)}
-              className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 text-[#007AFF] text-[15px] font-medium active:opacity-60">
-              <Plus size={16} strokeWidth={2.6} /> {t('programs.addExercise')}
-            </button>
-            <ReglementSearchModal open={addOpen} onClose={() => setAddOpen(false)} onPick={handleAddExercise} existingByCode={existingByCode} t={t} />
-          </div>
-
-          {/* Mit/Ohne-Seil direkt unter der Übung — Variante gehört zur Übung */}
-          {exercise && exercise.has_rope_variant && (
-            <div>
-              <label className="text-sm font-medium block mb-1.5">{t('log.variant')}</label>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setWithRope(true)}
-                  className={'py-2.5 rounded-xl text-sm font-medium border transition active:scale-95 ' +
-                    (withRope ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300')}>
-                  {t('log.withRope')}
-                </button>
-                <button type="button" onClick={() => setWithRope(false)}
-                  className={'py-2.5 rounded-xl text-sm font-medium border transition active:scale-95 ' +
-                    (!withRope ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-700 border-slate-300')}>
-                  {t('log.withoutRope')}
-                </button>
-              </div>
+        <ErfassenKarte>
+          {exercise?.has_rope_variant && (
+            <div className={KARTEN_ZEILE + ' min-h-[52px] py-2.5 flex items-center justify-between gap-3 text-[17px]'}>
+              <span>{t('log.withRope')}</span>
+              <IOSToggle blau label={t('log.withRope')} checked={withRope} onChange={setWithRope} />
             </div>
           )}
-
-          <div>
-            <label className="text-sm font-medium block mb-1.5">{t('log.date')}</label>
-            <input type="date" value={date} onChange={e => setDate(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
+          <div className="px-4 pt-3.5 pb-4">
+            <Zaehlflaechen rollen={catFor(exercise, exercise?.category_mode === 3 ? 3 : 2)} name={(rolle) => statusLabel(exercise, rolle)}
+              versuche={entries} setVersuche={setEntries} />
           </div>
-          {athletes.length > 0 && (
-            <div>
-              <label className="text-sm font-medium block mb-1.5">{t('log.athlete')}</label>
-              {lockedAthlete ? (
-                // Fest der oben gewählte Sportler: gespeichert wird nur dessen Bestand —
-                // ein anderer Sportler hier ging beim Speichern still verloren.
-                <div className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 text-slate-700">
-                  {lockedAthlete.name}{lockedAthlete.type === 'team' ? ' ' + t('common.teamTag') : ''}
-                </div>
-              ) : (
-                <select value={athleteId} onChange={e => setAthleteId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500">
-                  <option value="">{t('log.athleteNone')}</option>
-                  {athletes.map(a => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}{a.type === 'team' ? ' ' + t('common.teamTag') : ''}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          )}
+        </ErfassenKarte>
 
-          {/* Taktische Aufwertung — NUR bei taktischen Übungen. Punktstufen als Chips
-              (wie im Wertungs-Tool); ohne hinterlegte Skala Fallback auf Zähler. */}
-          {isTacticalErf && gelungene.length > 0 && (
-            <div>
-              <label className="text-sm font-medium block mb-1.5">{t('editor.tacticalUpgradeTitle')} <span className="font-normal text-slate-400">{t('common.optionalShort')}</span></label>
-              <div className="space-y-3">
-                {gelungene.map(i => (
-                  <div key={i}>
-                    <div className="text-[12px] text-slate-500 mb-1">
-                      {t('log.attemptNo').replace('{n}', String(i + 1))}
+        {/* Taktische Aufwertung — NUR bei taktischen Übungen, je gelungenem Versuch eine Reihe. */}
+        {isTacticalErf && gelungene.length > 0 && (
+          <div className="!mt-0">
+            <ErfassenKarte titel={t('editor.tacticalUpgradeTitle')}>
+              {gelungene.map(i => (
+                <div key={i} role="group" aria-label={t('log.attemptNo', { n: i + 1 })} className={KARTEN_ZEILE + ' pt-2 pb-2.5'}>
+                  <div className="text-[12px] leading-4 text-[#8E8E93] mb-1">{t('log.attemptNo', { n: i + 1 })}</div>
+                  {taktScaleErf.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {[null, ...taktScaleErf].map((v, k) => (
+                        <button key={k} type="button" onClick={() => setzeStufe(i, k)} aria-pressed={k === Math.max(0, stufe(i))}
+                          className={rund + 'flex-1 basis-0 min-w-max px-1.5 ' + (k === Math.max(0, stufe(i)) ? 'bg-[#FF9500] text-white' : 'bg-white/[0.12]')}>
+                          {v == null ? t('stellung.none') : zahlText(v, 1)}
+                        </button>
+                      ))}
                     </div>
-                    {taktScaleErf.length > 0 ? (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onClick={() => setzeStufe(i, 0)}
-                          className={'px-3.5 py-2 rounded-full text-sm font-semibold border tabular-nums ' +
-                            (stufe(i) <= 0 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white border-slate-300 text-slate-700')}>—</button>
-                        {taktScaleErf.map((v, idx) => (
-                          <button key={idx} type="button" onClick={() => setzeStufe(i, idx + 1)}
-                            className={'px-3.5 py-2 rounded-full text-sm font-semibold border tabular-nums ' +
-                              (stufe(i) === idx + 1 ? 'bg-[#FF9500] text-white border-[#FF9500]' : 'bg-white border-slate-300 text-slate-700')}>
-                            {zahlText(v, 1)}
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-3">
-                        <button type="button" onClick={() => setzeStufe(i, Math.max(0, stufe(i) - 1))}
-                          className="w-10 h-10 rounded-xl border border-slate-300 bg-white text-[20px] font-semibold text-slate-700 active:scale-95 disabled:opacity-40"
-                          disabled={stufe(i) <= 0}>−</button>
-                        <div className="w-14 text-center text-[17px] font-semibold tabular-nums">{stufe(i) > 0 ? stufe(i) : '–'}</div>
-                        <button type="button" onClick={() => setzeStufe(i, Math.min(99, stufe(i) + 1))}
-                          className="w-10 h-10 rounded-xl border border-slate-300 bg-white text-[20px] font-semibold text-slate-700 active:scale-95">+</button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold">{t('log.series')}</h2>
-            <span className="bg-sky-100 text-sky-700 text-xs font-medium px-2 py-0.5 rounded-full">
-              {entries.length}
-            </span>
-          </div>
-
-          <div className={'grid gap-3 mb-3 ' + (use3 ? 'grid-cols-3' : 'grid-cols-2')}>
-            {catFor(exercise, use3 ? 3 : 2).map(rolle => {
-              const ui = catUi(rolle);
-              const Icon = ui.icon;
-              const n = rolle === 'success' ? success : rolle === 'fail' ? fail : third;
-              const lbl = rolle === 'third' ? thirdLabel : statusLabel(exercise, rolle);
-              return (
-                <button key={rolle} onClick={(ev) => { pressFeedback(ev, ui.press); setEntries(prev => [...prev, rolle]); }}
-                  className={ui.card + ' border py-3.5 rounded-[20px] font-semibold flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform'}>
-                  <Icon size={26} strokeWidth={2.5} />
-                  <span className="text-[13px] leading-tight text-center px-1">{lbl}</span>
-                  <span className="text-xs opacity-80">{n}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {entries.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              {entries.map((s, i) => (
-                <button key={i} onClick={() => {
-                  const order = catFor(exercise, use3 ? 3 : 2);
-                  const next = [...entries];
-                  next[i] = order[(order.indexOf(s) + 1) % order.length];
-                  setEntries(next);
-                }}
-                  className={'w-9 h-9 rounded-lg font-bold text-white text-sm flex items-center justify-center ' + catUi(s).chip}>
-                  {i + 1}
-                </button>
+                  ) : (
+                    <div className="flex items-center gap-3">
+                      <button type="button" onClick={() => setzeStufe(i, Math.max(0, stufe(i) - 1))} disabled={stufe(i) <= 0}
+                        className={rund + 'w-12 bg-white/[0.12] disabled:opacity-40'}><Minus size={18} strokeWidth={2.4} /></button>
+                      <div className="w-12 text-center text-[17px] font-semibold tabular-nums">{stufe(i) > 0 ? stufe(i) : '–'}</div>
+                      <button type="button" onClick={() => setzeStufe(i, Math.min(99, stufe(i) + 1))}
+                        className={rund + 'w-12 bg-white/[0.12]'}><Plus size={18} strokeWidth={2.4} /></button>
+                    </div>
+                  )}
+                </div>
               ))}
-            </div>
-          )}
+            </ErfassenKarte>
+          </div>
+        )}
 
-          <button onClick={() => setEntries(entries.slice(0, -1))} disabled={entries.length === 0}
-            className="text-sm text-slate-500 disabled:opacity-50 hover:text-slate-900">
-            {t('log.removeLast')}
-          </button>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <label className="text-sm font-medium block mb-1.5 flex items-center gap-2">
-            <Edit2 size={14} className="text-slate-500" /> {t('log.note')}
+        <ErfassenKarte>
+          <label className={KARTEN_ZEILE + ' min-h-[52px] py-2 flex items-center justify-between gap-3 text-[17px]'}>
+            <span>{t('log.date')}</span>
+            <input type="date" value={date} onChange={e => setDate(e.target.value)} className="artcyc-datum" />
           </label>
-          <textarea
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            placeholder={t('log.notePlaceholder')}
-            rows={3}
-            className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 text-sm resize-y" />
-        </div>
-
-        <div className="flex gap-2">
-          <button onClick={onDone}
-            className="flex-1 bg-white border border-slate-200 px-5 py-3 rounded-xl font-medium text-[15px] active:opacity-60">
-            {t('common.cancel')}
-          </button>
-          <button onClick={save} disabled={entries.length === 0}
-            className="flex-1 bg-[#FF9500] text-white px-5 py-3 rounded-xl font-semibold text-[15px] disabled:opacity-40 flex items-center justify-center gap-2 shadow-[0_2px_8px_rgba(255,149,0,0.25)] active:scale-95 transition">
-            <Save size={16} strokeWidth={2.4} /> {t('common.save')}
-          </button>
-        </div>
+          <div className={KARTEN_ZEILE + ' min-h-[52px] py-[15px]'}>
+            <textarea ref={notizFeld} value={notes} onChange={e => setNotes(e.target.value)} rows={1}
+              placeholder={t('common.note2')} aria-label={t('common.note2')}
+              className="block w-full bg-transparent text-[17px] leading-[22px] outline-none resize-none overflow-hidden" />
+          </div>
+        </ErfassenKarte>
       </div>
     </div>
   );
@@ -28305,7 +28222,8 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
 // Verein-Eingabe mit Autocomplete: schlägt aus der kuratierten Vereinsliste vor,
 // erlaubt aber jederzeit freien Text (wie eine Adress-Autovervollständigung).
 // iOS-26 Liquid-Glass Action-Sheet (durchscheinend, unten andockend).
-// actions: [{ label, sublabel?, destructive?, icon?, vorgewaehlt?, onClick }]
+// actions: [{ label, sublabel?, destructive?, icon?, vorgewaehlt?, trennung?, onClick }]
+// `trennung`: Davor beginnt eine neue Gruppe. Dann trennt nur diese Linie, wie im Menü am iPhone.
 // ⚠️ `cancelLabel`/`confirmLabel` hatten hier und in `DeleteConfirmModal` ein
 // fest deutsches „Abbrechen" / „Löschen" als Vorgabe — und nicht jeder
 // Aufrufer übergibt etwas. In einer App mit acht Sprachen hieß das: mal
@@ -28346,7 +28264,7 @@ function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel 
   useZurueckSchliesst(open, onClose);
   if (!open) return null;
   const glass = { backdropFilter: 'blur(40px) saturate(180%)', WebkitBackdropFilter: 'blur(40px) saturate(180%)' };
-  const hasIcons = actions.some(a => a.icon);
+  const hasIcons = actions.some(a => a.icon), gruppen = actions.some(a => a.trennung);
   // Am Knopf verankert — aber nur dort, wo auch Platz dafür ist. Unter 640 px
   // bleibt es das Blatt von unten, sonst stünde das Menü am Handy irgendwo
   // halb über dem Rand.
@@ -28374,7 +28292,7 @@ function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel 
           {actions.map((a, i) => {
             const Icon = a.icon;
             const cls = 'w-full px-5 py-3.5 transition active:bg-black/[0.06] dark:active:bg-white/10 '
-              + (i > 0 ? 'border-t border-black/10 dark:border-white/10 ' : '')
+              + ((gruppen ? a.trennung : i > 0) ? 'border-t border-black/10 dark:border-white/10 ' : '')
               + (hasIcons ? 'flex items-center gap-3 text-left' : 'text-center');
             // Aktion, die direkt eine Datei wählt (z. B. „PDF importieren"): als
             // <label> mit verstecktem Datei-Feld — Safari öffnet den Auswahl-Dialog
@@ -28404,9 +28322,7 @@ function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel 
             }
             return (
               <button key={i} autoFocus={!!a.vorgewaehlt} onClick={() => { onClose(); a.onClick && a.onClick(); }}
-                className={'w-full px-5 py-3.5 transition active:bg-black/[0.06] dark:active:bg-white/10 '
-                  + (i > 0 ? 'border-t border-black/10 dark:border-white/10 ' : '')
-                  + (hasIcons ? 'flex items-center gap-3 text-left' : 'text-center')}>
+                className={cls}>
                 {hasIcons && (
                   <span className={'w-9 h-9 rounded-full flex items-center justify-center shrink-0 ' + (a.destructive ? 'bg-[#FF3B30]/12' : 'bg-[#FF9500]/12')}>
                     {Icon && <Icon size={18} className={a.destructive ? 'text-[#FF3B30]' : 'text-[#FF9500]'} />}
