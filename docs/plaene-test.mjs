@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, laufenderDurchgang, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, erledigt, fremderLauf, istLeer, istMarkeVon, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
 import { fremdesKonto, gehoertZu, mitNummer, planUebung, uebungenFuer } from '../src/lib/uebungen.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
@@ -229,6 +229,13 @@ const ids = l => l.map(e => e.id);
   t('beim eigenen Sportler zählen die Marken der anderen nicht', protokollTage({ marken, sessions: [tr('a', 't1', ['fail'])], heute: '2026-12-24' }).length === 0);
   tage = zeig([tr('plan', 'p1', ['success', 'success']), tr('block', 'p1', ['fail', 'fail', 'fail'], { blockRunId: 'lauf1' })]);
   t('aus einem Block Gefahrenes zählt nicht mit und wird nicht mitgelöscht', tage[0].total === 2 && tage[0].succ === 2 && tage[0].items.length === 1 && j(tage[0].sessionIds) === j(['plan']));
+  // Der Trainer fährt selbst, die Marke ohne Kennung ist seine (iphone-speichern-2).
+  const eigene = [tr('x', 't1', ['success'], { date: '2026-12-21', withRope: true })];
+  const beim = (eigene, wann = {}) => protokollTage({ marken, sessions: [tr('a', 'p1', ['fail'], { date: '2026-12-21', withRope: true, ...wann })], heute: '2026-12-24', betreut: 'paul', aufloesen, eigene }).length;
+  t('der Trainer hat am selben Tag dieselbe Übung trainiert: nicht im Protokoll des Sportlers', beim(eigene) === 0);
+  t('… Marke mit seiner Kennung gilt trotzdem', protokollTage({ marken, sessions: [tr('a', 'p1', ['fail'])], heute: '2026-12-24', betreut: 'paul', aufloesen, eigene: [tr('x', 't1', ['success'])] }).length === 1);
+  t('… anderer Tag, anderes Seil, nur im Block, ohne Versuch: Die Marke gilt', [{ date: '2026-12-20' }, { withRope: false }, { blockRunId: 'l' }, { entries: [] }].every(x => beim([{ ...eigene[0], ...x }]) === 1));
+  t('beim eigenen Sportler ändert es nichts', protokollTage({ marken, sessions: eigene, heute: '2026-12-24', eigene }).length === 1);
   t('nur im Block gefahren: kein Tag', zeig([tr('block', 'p1', ['fail'], { blockRunId: 'lauf1' })]).length === 0);
 }
 // Eine Quote gibt es nur für eine Übung, nie über mehrere zusammen.
@@ -263,6 +270,14 @@ t('nur Abgehaktes, alte Zeile ohne baseline', !nurEineUebung(uebungenIm(lauf({ '
   const davor = j(plan), neu = abzugSenken(plan, 'r2', ['ex|maute|0', 'ex|fremd|0'], 3);
   t('Abzug sinkt auf die vorhandene Zahl, auch unter der fremden Kennung; andere Läufe und Seil bleiben', j(neu.runs.map(r => r.baseline)) === j([{ 'ex|maute|0': 10 }, { 'ex|maute|0': 3, 'ex|fremd|0': 3, 'ex|maute|1': 9 }]) && j(neu.runsBetreut) === j(plan.runsBetreut));
   t('… und steigt nie', j(abzugSenken(neu, 'r2', ['ex|maute|0'], 7)) === j(neu) && j(plan) === davor);
+  // Durchgang ohne Sportler aus 1.3.8, abgeschlossen um 9 Uhr: Beim betreuten zieht er nur ab, was der davor hatte.
+  const alt = { id: 'r0', finishedAt: '2026-12-24T09:00:00+01:00', baseline: { 'ex|maute|0': 10 } };
+  const um = (zeit, n) => ({ created: `2026-12-24T${zeit}Z`, entries: Array(n).fill('fail') });
+  t('fremder Durchgang: nichts davor, nichts abgezogen', laufZiehtAb(alt, 'paul', 10, []) === 0 && laufZiehtAb(alt, 'paul', 10, [um('08:00:01', 4), { entries: ['fail'] }]) === 0);
+  t('… drei davor, vier danach: drei', laufZiehtAb(alt, 'paul', 10, [um('07:59:00', 3), um('08:30:00', 4)]) === 3);
+  t('… nie mehr als gespeichert', laufZiehtAb(alt, 'paul', 2, [um('07:00:00', 5)]) === 2);
+  t('eigener Sportler oder Durchgang mit Sportler: der gespeicherte Abzug', laufZiehtAb(alt, null, 10, []) === 10 && laufZiehtAb({ ...alt, athleteId: 'paul' }, 'paul', 10, []) === 10 && laufZiehtAb(undefined, 'paul', 0, []) === 0);
+  t('nur der fremde ist fremd', [[alt, 'paul'], [alt, null], [{ ...alt, athleteId: 'paul' }, 'paul'], [undefined, 'paul']].map(x => fremderLauf(...x)).join() === 'true,false,false,false');
   t('auch bei betreuten Sportlern', abzugSenken(plan, 'r3', ['ex|maute|0'], 0).runsBetreut[0].baseline['ex|maute|0'] === 0);
 }
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

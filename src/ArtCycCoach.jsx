@@ -28,7 +28,7 @@ import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup
 import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
-import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, laufenderDurchgang, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
@@ -6729,6 +6729,9 @@ export default function App() {
   // in die Blob-Form gemerged. Komponenten lesen weiter wie bisher.
   // WICHTIG: Hook muss VOR allen conditional returns stehen (Rules of Hooks),
   // sonst Whitescreen-Crash sobald loading von true → false wechselt.
+  // Für das Protokoll im Plan eines betreuten Sportlers, siehe `protokollTage`.
+  const eigeneTrainings = useMemo(() => (isOwnAthlete || !myAthleteId ? []
+    : (dbSessions || []).filter(x => x.athlete_id === myAthleteId).map(dbSessionToBlob)), [dbSessions, isOwnAthlete, myAthleteId, dbSessionToBlob]);
   const effectiveData = useMemo(() => {
     if (!data) return data;
     // Wenn ein FREMDER Athlet aktiv ist (Coach-Sicht), IMMER die relationalen
@@ -7044,7 +7047,7 @@ export default function App() {
   // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
   // Und die Sportler: ohne sie weiß niemand, wer ein eigenes Konto hat.
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} uebungenDa={!!(geladen.exercise && geladen.session && geladen.athletes) || (!data.migrated_to_tables && isOwnAthlete)}
-    trainingsVon={!data.migrated_to_tables && isOwnAthlete ? Infinity : abrufe.current['von:session'] || 0} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
+    eigeneTrainings={eigeneTrainings} trainingsVon={!data.migrated_to_tables && isOwnAthlete ? Infinity : abrufe.current['von:session'] || 0} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView betreut={availableAthletes} data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
@@ -11377,7 +11380,7 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
 // Nicht alle Einträge sind protokollierbar (z. B. „letzter Block").
 // =============================================================
 /** @param trainingsVon Zeitpunkt (ms), zu dem die Trainings zuletzt geholt wurden */
-function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise, zuletztBetreut = null, uebungenDa = true, trainingsVon = Infinity }) {
+function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise, zuletztBetreut = null, uebungenDa = true, trainingsVon = Infinity, eigeneTrainings = [] }) {
   const { t } = useI18n();
   const plans = data.trainingPlans || [];
   const today = heuteISO();
@@ -11440,17 +11443,17 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   // in plan.logged, Schlüssel "YYYY-MM-DD|exerciseId|0/1(Seil)"). Normales Training
   // zählt nicht. Gleiches Format/Feld wie die native App (geteilter Snapshot-Blob).
   // exerciseId trägt die Übung mit, damit die Protokollzeile in die Detailansicht führen kann.
-  const logFromMarks = (marken) => protokollTage({ marken, sessions: data.sessions, heute: today, betreut,
+  const logFromMarks = (marken) => protokollTage({ marken, sessions: data.sessions, heute: today, betreut, eigene: eigeneTrainings,
     aufloesen: (id) => planUebung(data.exercises, id, werIst(athleteId))?.id });
   const exName = (id) => { const ex = (data.exercises || []).find(e => e.id === id); return ex ? localizedExerciseName(ex) : t('log.exercise'); };
-  const planLog = useMemo(() => plan ? logFromMarks(plan.logged) : [], [plan, data.sessions, data.exercises, today]);
+  const planLog = useMemo(() => plan ? logFromMarks(plan.logged) : [], [plan, data.sessions, data.exercises, eigeneTrainings, today]);
 
   // Protokoll über ALLE Pläne (Übersicht): vereinigt die Plan-Markierungen aller Pläne.
   const allPlansLog = useMemo(() => {
     const merged = {};
     for (const p of plans) Object.assign(merged, p.logged || {});
     return logFromMarks(merged);
-  }, [plans, data.sessions, data.exercises, today]);
+  }, [plans, data.sessions, data.exercises, eigeneTrainings, today]);
 
   // Versuche eines Tages oder Durchgangs: Quote und Treffer nur, wenn es EINE Übung war.
   const versucheText = ({ succ, total }, ids) => {
@@ -11660,9 +11663,13 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   const getEntries = (exId, rope) => optimisticRef.current[logKey(exId, rope)] || todayEntries(exId, rope);
   // Weitere Trainings derselben Übung von heute (am iPhone oder beim Erfassen angelegt) zählen
   // in der Zeile mit. Geschrieben wird immer nur das eigene, NIE die Summe.
+  const vonHeute = (exId, rope) => {
+    const unter = [exId, ...auchUnter(exId)];
+    return (dataRef.current.sessions || []).filter(s => unter.includes(s.exerciseId) && s.date === today && !s.blockRunId && !!s.withRope === !!rope);
+  };
   const andere = (exId, rope) => {
-    const unter = [exId, ...auchUnter(exId)], alle = dataRef.current.sessions || [], mein = meinTraining(alle, exId, rope);
-    return alle.filter(s => s !== mein && unter.includes(s.exerciseId) && s.date === today && !s.blockRunId && !!s.withRope === !!rope);
+    const mein = meinTraining(dataRef.current.sessions || [], exId, rope);
+    return vonHeute(exId, rope).filter(s => s !== mein);
   };
   const ausAnderen = (exId, rope) => andere(exId, rope).flatMap(s => s.entries || []);
   const alleVersuche = (exId, rope) => [...ausAnderen(exId, rope), ...getEntries(exId, rope)];
@@ -11686,13 +11693,15 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   const runKeyEx = (exId, rope) => 'ex|' + exId + '|' + (rope ? 1 : 0);
   const runKeyCheck = (itemId) => 'check|' + itemId;
   // Ein Plan gehört dem Konto, ein Durchgang dem Sportler, der ihn gefahren ist.
-  // Ohne Angabe (iPhone, ältere Fassungen) gilt er wie bisher für jeden.
+  // Ohne Angabe (iPhone bis 1.3.8) kann es der des Trainers sein: siehe `fremderLauf`.
   const runsToday = [...(plan?.runs || []), ...(plan?.runsBetreut || [])]
     .filter(r => r.date === today && (!r.athleteId || r.athleteId === athleteId))
     .sort((a, b) => String(a.finishedAt).localeCompare(String(b.finishedAt)));
   const letzterLauf = runsToday[runsToday.length - 1];
-  const runBase = (key) => Number(letzterLauf?.baseline?.[key] || 0);
-  const exAbzug = (exId, rope) => Math.max(...[exId, ...auchUnter(exId)].map(x => runBase(runKeyEx(x, rope))));
+  const laufFremd = fremderLauf(letzterLauf, betreut);
+  const runBase = (key) => (laufFremd ? 0 : Number(letzterLauf?.baseline?.[key] || 0));
+  const exAbzug = (exId, rope) => laufZiehtAb(letzterLauf, betreut,
+    Math.max(...[exId, ...auchUnter(exId)].map(x => Number(letzterLauf?.baseline?.[runKeyEx(x, rope)] || 0))), vonHeute(exId, rope));
   // Der Abzug gehört zu den Trainings, an denen abgeschlossen wurde. Beginnt das eigene erst
   // danach (das alte lag nur im Vorrat oder ist gelöscht), zählt es ab 0. Gemerkt in idRef:
   // Kennung des Trainings -> Durchgänge, die es da schon gab.
@@ -11891,7 +11900,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     const usedUp = Math.min(exBase(exId, !!it.hasRope), da);
     // Der Durchgang zieht mehr ab, als noch da ist. Erst wenn die Trainings nach ihm geladen sind:
     // Vom iPhone kommt der Plan manchmal vor den Versuchen an, dann fehlen sie nur scheinbar.
-    if (uebungenDa && da < exAbzug(exId, it.hasRope) && Date.parse(letzterLauf.finishedAt) < trainingsVon) {
+    if (uebungenDa && !laufFremd && da < exAbzug(exId, it.hasRope) && Date.parse(letzterLauf.finishedAt) < trainingsVon) {
       aenderePlan(plan.id, p => abzugSenken(p, letzterLauf.id, [exId, ...auchUnter(exId)].map(x => runKeyEx(x, it.hasRope)), da));
     }
     tippe(topf, [...getEntries(exId, it.hasRope), kind]);

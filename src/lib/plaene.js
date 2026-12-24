@@ -104,17 +104,22 @@ export const istMarkeVon = (key, tag, betreut) => key.startsWith(tag + '|')
  * @param marken    plan.logged: „Tag|Übung|0 oder 1 (Seil)“, bei betreuten Sportlern „|Sportler“ dahinter
  * @param aufloesen (Übungskennung) => die Übung DIESES Sportlers mit derselben Nummer. Marke und
  *                  Training können auf verschiedene zeigen; gespeichert bleibt beides, wie es ist.
+ * @param eigene    die Trainings des Sportlers, der zum Konto selbst gehört
  */
-export function protokollTage({ marken, sessions, heute, betreut = null, aufloesen = (id) => id }) {
+export function protokollTage({ marken, sessions, heute, betreut = null, aufloesen = (id) => id, eigene = [] }) {
   const kennt = new Map();   // je Übung einmal auflösen, nicht je Training
   const seine = (id) => { if (!kennt.has(id)) kennt.set(id, aufloesen(id) || id); return kennt.get(id); };
   const topf = (tag, uebung, seil) => [tag, seine(uebung), seil].join('|');
   const passt = new Map();
-  // Am iPhone erfasste Tage betreuter Sportler tragen keine Kennung. Gibt es beide, gilt seine.
+  // Am iPhone bis 1.3.8 erfasste Tage betreuter Sportler tragen keine Kennung. Gibt es beide, gilt
+  // seine. Hat das Konto an dem Tag selbst dieselbe Übung trainiert, ist es dessen eigene Marke:
+  // Sonst löschte „Protokoll löschen“ beim Sportler ein Training, das nie im Plan stand.
+  const selbst = new Set((betreut ? eigene : []).filter(s => !s.blockRunId && s.entries?.length).map(s => topf(s.date, s.exerciseId, s.withRope ? 1 : 0)));
   for (const mit of [false, true]) {
     for (const [k, marke] of Object.entries(marken || {})) {
       const [tag, uebung, seil, wer] = k.split('|');
-      if (mit ? betreut && wer === betreut : !wer) passt.set(topf(tag, uebung, seil), marke);
+      const zeile = topf(tag, uebung, seil);
+      if (mit ? betreut && wer === betreut : !wer && !selbst.has(zeile)) passt.set(zeile, marke);
     }
   }
   const tage = new Map();
@@ -166,6 +171,15 @@ export function laufenderDurchgang({ items, uebungVon, stand, haken, hakenBasis 
   }
   return { ...r, any: r.total > 0 || r.checks > 0 };
 }
+
+/** Ein Durchgang ohne Sportler stammt vom iPhone bis 1.3.8. Bei einem betreuten kann er der des
+ *  Trainers sein: Geändert wird er dort nie, und seine Haken zählen nicht. */
+export const fremderLauf = (lauf, betreut) => !!(betreut && lauf && !lauf.athleteId);
+
+/** Was der Durchgang bei DIESEM Sportler abzieht: ein fremder höchstens die Versuche aus
+ *  `trainings` (seine von heute, diese Übung und Seil-Wahl), die davor begonnen haben. */
+export const laufZiehtAb = (lauf, betreut, abzug, trainings) => (!fremderLauf(lauf, betreut) ? abzug
+  : Math.min(abzug, trainings.filter(s => Date.parse(s.created) <= Date.parse(lauf.finishedAt)).reduce((n, s) => n + (s.entries || []).length, 0)));
 
 /**
  * Weniger Versuche da, als der Durchgang abzieht (Training gelöscht oder gekürzt)? Dann sinkt
