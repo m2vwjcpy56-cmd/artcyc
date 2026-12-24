@@ -1,4 +1,4 @@
-import { heuteISO, tagISO } from './lib/datum.js';
+import { aelter, heuteISO, tagISO } from './lib/datum.js';
 import { anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
 import { entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
          uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
@@ -3789,7 +3789,7 @@ function coachExerciseStats(exercises, sessions) {
     // ⚠️ Je Übung, nie übergreifend (Gedächtnis „Statistik je Übung").
     exercise_stats: coachExerciseStats(uebungen, sessions),
     total_sessions: sessions.length,
-    competitions: (appData?.competitions || []).map(c => {
+    competitions: (appData?.competitions || []).slice().sort((a, b) => aelter(b, a)).map(c => {
       const program = programForCompetition(c, programMap);
       const erreicht = compFinalScore(program, c), abzug = compTotalDeduction(program, c);
       return {
@@ -6138,7 +6138,8 @@ export default function App() {
     t1_schwierigkeit: Number(c.t1_schwierigkeit || 0),
     t2_schwierigkeit: Number(c.t2_schwierigkeit || 0),
     pdf_ref: c.pdf_ref,
-    target_score: c.target_score
+    target_score: c.target_score,
+    created: c.created_at
   }), []);
   const dbProgramToBlob = useCallback((p) => ({
     id: p.id,
@@ -8381,7 +8382,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
       return { competition: c, final: compFinalScore(program, c), ded: compTotalDeduction(program, c) };
     }).filter(x => x.final != null);
     const sorted = withResult.slice().sort((a, b) => b.final - a.final);
-    const byDate = withResult.slice().sort((a, b) => (b.competition.date || '').localeCompare(a.competition.date || ''));
+    const byDate = withResult.slice().sort((a, b) => aelter(b.competition, a.competition));
     // Geringster Abzug = niedrigster Wert → bestes Performance-Indiz. 0 heißt „nicht erfasst", wie am iPhone.
     const withDed = withResult.filter(x => x.ded > 0);
     const minDed = withDed.length > 0
@@ -8712,7 +8713,7 @@ function Dashboard({ data, setView, onErfassen, onOpenFeedback, onNewRueckmeldun
             <div className="px-1 text-[12px] uppercase tracking-wide text-slate-400 font-medium">{t('dashboard.recentCompetitions')}</div>
             <div className="card-surface rounded-[22px] overflow-hidden">
               {[...compStats.withResult]
-                .sort((a, b) => (b.competition.date || '').localeCompare(a.competition.date || ''))
+                .sort((a, b) => aelter(b.competition, a.competition))
                 .slice(0, 3)
                 .map(({ competition: c, final }) => (
                   <button key={c.id} onClick={() => setView('wettkampf')}
@@ -9004,9 +9005,9 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
   const points = useMemo(() => {
     const programMap = new Map(programs.map(p => [p.id, p]));
     return competitions
-      .map(c => ({ date: c.date, name: c.name, id: c.id, final: compFinalScore(programForCompetition(c, programMap), c) }))
+      .map(c => ({ date: c.date, created: c.created, name: c.name, id: c.id, final: compFinalScore(programForCompetition(c, programMap), c) }))
       .filter(p => p.final != null)
-      .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      .sort(aelter);
   }, [competitions, programs]);
 
   const wrapRef = useRef(null);
@@ -10245,7 +10246,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     // Jahre, die in den Wertungen vorkommen (für den Zeitraum-Filter)
     const runYears = Array.from(new Set(baseRuns.map(c => (c.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
     // Immer neueste zuerst; die Filter grenzen die Liste ein (keine Sortier-Optionen).
-    let runs = baseRuns.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    let runs = baseRuns.slice().sort((a, b) => aelter(b, a));
     if (runProgramFilter) runs = runs.filter(c => c.program_id === runProgramFilter);
     if (runRange) {
       if (runRange.slice(-1) === 'd') { const dt = new Date(); dt.setDate(dt.getDate() - Number(runRange.slice(0, -1))); const cutoff = tagISO(dt); runs = runs.filter(c => (c.date || '') >= cutoff); }
@@ -10401,7 +10402,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         <div className="card-surface rounded-[20px] overflow-hidden">
           {(() => {
             const runs = (data.competitions || []).filter(c => (c.kind || 'wettkampf') === 'training')
-              .sort((x, y) => (y.date || '').localeCompare(x.date || ''));
+              .sort((x, y) => aelter(y, x));
             return (
               <div className="w-full px-4 py-3 flex items-center gap-3">
                 <FileText size={18} className="text-[#FF9500] shrink-0" />
@@ -10428,7 +10429,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           })()}
           {(() => {
             const runs = (data.competitions || []).filter(c => (c.kind || 'wettkampf') === 'training')
-              .sort((x, y) => (y.date || '').localeCompare(x.date || ''));
+              .sort((x, y) => aelter(y, x));
             if (runs.length === 0 || !runsOpen) return null;
             const shown = showAllRuns ? runs : runs.slice(0, 3);
             return (<>
@@ -10535,8 +10536,8 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
           const cut = new Date(); cut.setMonth(cut.getMonth() - 12);
           const cutoff = tagISO(cut);
           const runs = (data.competitions || []).filter(c => (c.kind || 'wettkampf') === 'training')
-            .map(c => ({ date: c.date || '', v: compFinalScore(programForCompetition(c, pm), c) }))
-            .filter(x => x.v != null).sort((a, b) => a.date.localeCompare(b.date));
+            .map(c => ({ date: c.date || '', created: c.created, v: compFinalScore(programForCompetition(c, pm), c) }))
+            .filter(x => x.v != null).sort(aelter);
           const recent = runs.filter(x => x.date >= cutoff);
           const avg = recent.length ? recent.reduce((sum, x) => sum + x.v, 0) / recent.length : null;
           const last = runs.length ? runs[runs.length - 1] : null;
@@ -19138,9 +19139,9 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
     .filter(c => (c.kind || 'wettkampf') !== 'training' && inStatRange(c.date));
   // Abzug je Wettkampf über die Zeit (Mittel der Kampfgerichte) — wie nativ „Verlauf · Abzug".
   const statDedSeries = statCompsWk
-    .map(c => ({ date: c.date || '', name: c.name || '', ded: compTotalDeduction(programForCompetition(c, statPrograms), c) }))
+    .map(c => ({ date: c.date || '', created: c.created, name: c.name || '', ded: compTotalDeduction(programForCompetition(c, statPrograms), c) }))
     .filter(x => x.ded > 0)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort(aelter);
   const statEvents = { wk: statWk.length, tr: statTr.length };
 
   // Sortierung der Übungsliste: Abzug (Voreinstellung, absteigend), Trainingsquote
@@ -22508,7 +22509,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
   };
   // Programm des letzten Wettkampfs (nach Datum) — wird oben prominent gezeigt.
   const lastCompetition = competitions.length
-    ? [...competitions].sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0]
+    ? [...competitions].sort((a, b) => aelter(b, a))[0]
     : null;
   const currentProgram = lastCompetition
     ? programs.find(p => p.id === lastCompetition.program_id) || null
@@ -23808,7 +23809,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
     const avgDedEx = program ? compAvgDeductionPerExercise(program, c) : null;
     return { c, final, ded, avgDedEx };
   });
-  const sorted = [...enriched].sort((a, b) => (b.c.date || '').localeCompare(a.c.date || ''));
+  const sorted = [...enriched].sort((a, b) => aelter(b.c, a.c));
 
   // Aggregat-Statistiken über alle Wettkämpfe mit gültigem Endergebnis
   const withFinal = enriched.filter(x => x.final !== null);
@@ -24729,7 +24730,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   const lastUsedProgramId = (() => {
     const ids = new Set(programs.map(p => p.id));
     const last = (existingCompetitions || []).filter(c => c && ids.has(c.program_id))
-      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+      .sort((a, b) => aelter(b, a))[0];
     return (last && last.program_id) || (programs[0] && programs[0].id) || '';
   })();
   const [programId, setProgramId] = useState(() => initVal('programId', competition ? (competition.program_id || '') : lastUsedProgramId));
@@ -26462,7 +26463,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
     return competitions
       .map(c => ({ c, final: compFinalScore(programForCompetition(c, programMap), c) }))
       .filter(x => x.final != null)
-      .sort((a, b) => (b.c.date || '').localeCompare(a.c.date || ''));
+      .sort((a, b) => aelter(b.c, a.c));
   }, [competitions, programs]);
 
   const bestComp = compRows.length > 0 ? compRows.slice().sort((a, b) => b.final - a.final)[0] : null;
@@ -28954,7 +28955,7 @@ function ExportWettkampf({ data, defaultName = '' }) {
     return competitions
       .filter(c => !athleteFilter || c.athlete_id === athleteFilter)
       // Neueste zuerst — die aktuellen Wettkämpfe stehen oben (Parität zu iOS).
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      .sort((a, b) => aelter(b, a));
   }, [competitions, athleteFilter]);
 
   const ath = athleteFilter ? athletes.find(a => a.id === athleteFilter) : null;

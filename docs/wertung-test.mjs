@@ -1,5 +1,6 @@
 // node docs/wertung-test.mjs — Punkte und Abzüge eines Bogens, ohne Browser.
 import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit } from '../src/lib/wertung.js';
+import { aelter } from '../src/lib/datum.js';
 import { layoutMaute, fillMauteTemplateBytes } from '../src/lib/mauteExport.js';
 import { strFromU8, unzipSync } from 'fflate';
 import fs from 'node:fs';
@@ -71,6 +72,17 @@ t('neue Prozentzahl: die Einzelwerte von „Gesamt" gehen mit', [zeileMit({ cros
 t('nur Endergebnis: die Übung wurde nicht gewertet', [stat({ ...nur([leer, leer]), pdf_ref: { endergebnis: 7, program_snapshot: p.exercises } }).wettkaempfe, exerciseCompRows(u, [p], [{ ...nur([leer, leer]), program_id: 'p1' }]).length], [0, 0]);
 t('Zeile „Pro Wettkampf": Zeichen, je KG, höchste Stufe', exerciseCompRows(u, [p], [bogen(2, [[{ cross: 1, schwPct: 10 }], [{ cross: 3 }]], { program_id: 'p1' })]).map(z => [z.sumCross, z.avg.cross, z.maxSchwPct, z.avg.schwPts]), [[4, 2, 10, 0.25]]);
 t('Nummer nur, wenn beide eine haben', [istUebung({ name: 'x', uci_code: '1a' }, { name: 'x', code: '2a' }), istUebung({ name: 'Steiger  rw. frh' }, { name: 'steiger rw. frh.', code: '1a', points: 9 }), istUebung({ name: 'Kopfstand.', uci_code: '1a' }, { name: 'kopfstand' }), istUebung({ name: '' }, { name: '' })], [false, true, true, false]);
+
+// 4b. Zwei Wettkämpfe am selben Tag: der später eingetragene ist der letzte (wie am iPhone)
+{
+  const w = (id, created, date = '2026-01-01') => ({ id, name: id, date, created, kampfgerichte: 1, table1: k(1), pdf_ref: { program_snapshot: p.exercises } });
+  const frueh = w('frueh', '2026-01-01T09:00:00.5+00:00'), spaet = w('spaet', '2026-01-01T15:00:00+00:00'), hier = w('hier'), alt = w('alt', '2026-02-01T00:00:00Z', '2025-12-31');
+  for (const liste of [[frueh, spaet, hier, alt], [alt, hier, spaet, frueh]]) {
+    t('Reihenfolge: Tag, dann eingetragen; noch nicht am Server ist der jüngste', [...liste].sort(aelter).map(x => x.id), ['alt', 'frueh', 'spaet', 'hier']);
+    t('Verlauf je Übung ebenso', calcDeductionRanking([], liste, [], [])[0].series.map(x => x.name), ['alt', 'frueh', 'spaet', 'hier']);
+    t('„Pro Wettkampf“ neueste zuerst', exerciseCompRows({ uci_code: '1001a' }, [], liste).map(x => x.competition.id), ['hier', 'spaet', 'frueh', 'alt']);
+  }
+}
 
 // 5. Höchste Abzüge
 const rang = calcDeductionRanking([p], [bogen(3, [leer, leer, k(3, 6)], { program_id: 'p1', date: '2026-01-02' }), { ...nur([leer, leer]), program_id: 'p1' }], [{ id: 'x', uci_code: '1002A' }], [{ exerciseId: 'x', entries: ['success', 'fail'] }]);

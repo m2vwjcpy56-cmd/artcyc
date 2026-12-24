@@ -5,6 +5,7 @@
 // Pauschale von Kampfgericht 2 ging verloren. Jetzt fragt jede Stelle `zaehlendeBoegen`.
 // Dieselbe Regel steht am iPhone (AppData.swift, Scoring) und in Android (Wertung.kt).
 import { programForCompetition } from './bogenkopie.js';
+import { aelter } from './datum.js';
 import { runde } from './zahl.js';
 
 // Auf Hundertstel, ab der Hälfte auf. Ohne den Ausgleich in `runde` wurde aus 157,835 je nach
@@ -277,7 +278,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
       dedThis.set(key, (dedThis.get(key) || 0) + abzugVon(z.avg));
       if (!seen.has(key)) { s.competitions += 1; seen.add(key); }
     });
-    for (const [key, ded] of dedThis) acc.get(key).series.push({ name: comp.name || 'Wettkampf', date: comp.date || '', ded });
+    for (const [key, ded] of dedThis) acc.get(key).series.push({ name: comp.name || 'Wettkampf', date: comp.date || '', created: comp.created, ded });
   }
 
   const exByKey = new Map();
@@ -294,7 +295,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
   });
   return [...acc.values()]
     .map(s => {
-      s.series.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      s.series.sort(aelter);
       const ex = exByKey.get(s.key);
       const tr = ex ? bySessions.get(ex.id) : null;
       return { ...s, avgDeduction: abzugVon(s) / s.competitions,
@@ -367,5 +368,5 @@ export function exerciseCompRows(exercise, programs, comps) {
       avg: z.avg,
     });
   }
-  return result.sort((a, b) => (b.competition.date || '').localeCompare(a.competition.date || ''));
+  return result.sort((a, b) => aelter(b.competition, a.competition));
 }

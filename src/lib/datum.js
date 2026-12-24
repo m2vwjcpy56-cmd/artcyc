@@ -12,3 +12,15 @@ export function tagISO(d) {
 
 /** Der heutige Kalendertag, `JJJJ-MM-TT`. */
 export function heuteISO() { return tagISO(new Date()); }
+
+/**
+ * Reihenfolge von Wettkämpfen, für `sort`: älter zuerst, am selben Tag der früher eingetragene.
+ * Neueste zuerst: `(a, b) => aelter(b, a)`. Ohne Zeitstempel ist er hier angelegt und noch nicht am
+ * Server, also der jüngste. Bis 24.12.2026 entschied nur der Tag, und bei zwei Starts am selben
+ * Tag war „der letzte“ mal der eine, mal der andere. Am iPhone `aelter` in AppData.swift.
+ */
+export function aelter(a, b) {
+  const x = [a.date || '', a.created || '~'], y = [b.date || '', b.created || '~'];
+  const i = x[0] === y[0] ? 1 : 0;
+  return x[i] < y[i] ? -1 : x[i] > y[i] ? 1 : 0;
+}
