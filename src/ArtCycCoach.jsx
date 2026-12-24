@@ -15,7 +15,7 @@ import {
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   SlidersHorizontal, Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
-  CheckCircle2, Circle, Layers, Play, Square, SquarePen, Timer, WifiOff
+  CheckCircle2, Circle, Layers, Play, Square, SquarePen, Timer, Undo2, WifiOff
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
 import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
@@ -3422,11 +3422,61 @@ function catFor(ex, modeOverride = null) {
 }
 
 const CAT_UI = {
-  success: { card: 'bg-emerald-50 border-emerald-100 text-emerald-700', chip: 'bg-emerald-600', press: 'success', icon: Check,         pill: 'bg-emerald-50 text-emerald-700', glyph: '\u2713' },
-  third:   { card: 'bg-amber-50 border-amber-100 text-amber-700',       chip: 'bg-amber-500',   press: 'warning', icon: AlertTriangle, pill: 'bg-amber-50 text-amber-700',     glyph: '\u26a0' },
-  fail:    { card: 'bg-rose-50 border-rose-100 text-rose-700',          chip: 'bg-rose-600',    press: 'error',   icon: X,             pill: 'bg-rose-50 text-rose-700',       glyph: '\u2717' },
+  success: { card: 'bg-emerald-50 border-emerald-100 text-emerald-700', chip: 'bg-emerald-600', press: 'success', icon: Check,         flaeche: 'bg-[#30D158]/[0.16] border-[#30D158]/25 text-[#30D158]', kasten: 'bg-[#30D158]', pill: 'bg-emerald-50 text-emerald-700', glyph: '\u2713' },
+  third:   { card: 'bg-amber-50 border-amber-100 text-amber-700',       chip: 'bg-amber-500',   press: 'warning', icon: AlertTriangle, flaeche: 'bg-[#FF9F0A]/[0.16] border-[#FF9F0A]/25 text-[#FF9F0A]', kasten: 'bg-[#FF9F0A]', pill: 'bg-amber-50 text-amber-700',     glyph: '\u26a0' },
+  fail:    { card: 'bg-rose-50 border-rose-100 text-rose-700',          chip: 'bg-rose-600',    press: 'error',   icon: X,             flaeche: 'bg-[#FF453A]/[0.16] border-[#FF453A]/25 text-[#FF453A]', kasten: 'bg-[#FF453A]', pill: 'bg-rose-50 text-rose-700',       glyph: '\u2717' },
 };
 const catUi = (rolle) => CAT_UI[rolle] || CAT_UI.third;
+
+/**
+ * Versuche zählen: je Ergebnis eine große Fläche, darunter die Versuche als Kästchen zum Umtippen.
+ * Die eine Stelle für Übung, „Training bearbeiten“ und Block, Spiegel von EntryLogger am iPhone.
+ *
+ * `versuche` ist die Liste der Rollen, `setVersuche` bekommt immer eine Funktion: Zwei schnelle
+ * Tipps im selben Augenblick zählen so beide.
+ */
+function Zaehlflaechen({ rollen, name, versuche, setVersuche }) {
+  const { t } = useI18n();
+  return (
+    <div>
+      <div className="flex items-baseline justify-between mb-3 text-[15px]">
+        <span className="font-medium">{t('log.series')}</span>
+        <span className="font-semibold tabular-nums text-[#8E8E93]">{versuche.length}</span>
+      </div>
+      {/* Mindesthöhe, nie feste: Ein langer Name bricht um, und die Nachbarn wachsen mit. */}
+      <div className="flex items-stretch gap-2.5">
+        {rollen.map(rolle => {
+          const ui = catUi(rolle), Icon = ui.icon;
+          return (
+            <button key={rolle} type="button"
+              onClick={(ev) => { pressFeedback(ev, ui.press); setVersuche(alt => [...alt, rolle]); }}
+              className={ui.flaeche + ' flex-1 basis-0 min-w-0 min-h-[134px] px-1 py-4 rounded-[18px] border flex flex-col items-center justify-between gap-1 select-none touch-manipulation active:scale-[0.97] transition-transform'}>
+              <Icon size={26} strokeWidth={2.6} className="shrink-0" />
+              <span className="max-w-full text-[13px] leading-4 font-semibold text-center line-clamp-2 [overflow-wrap:anywhere] hyphens-auto">{name(rolle)}</span>
+              <span className="text-[40px] leading-[44px] font-semibold tabular-nums">{versuche.filter(v => v === rolle).length}</span>
+            </button>
+          );
+        })}
+      </div>
+      {versuche.length > 0 && (<>
+        {/* Weitertippen folgt derselben Reihenfolge wie die Flächen. */}
+        <div className="flex flex-wrap gap-1.5 mt-3">
+          {versuche.map((v, i) => (
+            <button key={i} type="button" aria-label={t('log.attemptNo', { n: i + 1 }) + ', ' + name(v)}
+              onClick={() => setVersuche(alt => alt.map((x, k) => (k === i ? rollen[(rollen.indexOf(x) + 1) % rollen.length] : x)))}
+              className={catUi(v).kasten + ' w-8 h-8 rounded-lg text-[12px] font-bold text-white tabular-nums flex items-center justify-center touch-manipulation active:opacity-60'}>
+              {i + 1}
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => setVersuche(alt => alt.slice(0, -1))}
+          className="mt-2 -mb-1.5 py-1.5 pr-3 flex items-center gap-2 text-[14px] text-[#8E8E93] touch-manipulation active:opacity-60">
+          <Undo2 size={15} strokeWidth={2.2} className="shrink-0" /> {t('log.removeLast')}
+        </button>
+      </>)}
+    </div>
+  );
+}
 
 /// Kategorien ordnen. Auf Touch ist Ziehen unzuverlässig, deshalb hier
 /// ▲▼ statt Ziehgriffe — dasselbe Ergebnis wie das Blatt in der iOS-App.
@@ -11087,9 +11137,6 @@ function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
   );
 
   const use3 = exercise && exercise.category_mode === 3;
-  const success = entries.filter(e => e === 'success').length;
-  const fail = entries.filter(e => e === 'fail').length;
-  const third = entries.filter(e => e === 'third').length;
 
   // Fällt ein Versuch weg oder wird er umgetippt, geht seine taktische Stufe mit.
   const [anfangs] = useState(entries);
@@ -11152,48 +11199,9 @@ function SessionEditModal({ session, exercises, onSave, onDelete, onClose }) {
             </div>
           )}
 
-          {/* Entries — identisches 3-Spalten-Layout wie in Erfassen */}
           <div>
-            <label className="text-sm font-medium block mb-2">{t('detail.attempts')} · {entries.length}</label>
-            {/* Reihenfolge wie an der Übung eingestellt — eine dritte Kategorie
-                ist nicht immer eine Zwischenstufe. */}
-            <div className={'grid gap-3 mb-3 ' + (use3 ? 'grid-cols-3' : 'grid-cols-2')}>
-              {catFor(exercise, use3 ? 3 : 2).map(rolle => {
-                const ui = catUi(rolle);
-                const Icon = ui.icon;
-                const n = rolle === 'success' ? success : rolle === 'fail' ? fail : third;
-                return (
-                  <button key={rolle} onClick={(ev) => { pressFeedback(ev, ui.press); setEntries(prev => [...prev, rolle]); }}
-                    className={ui.card + ' border py-3.5 rounded-[20px] font-semibold flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform'}>
-                    <Icon size={26} strokeWidth={2.5} />
-                    <span className="text-[13px] leading-tight text-center px-1">{statusLabel(exercise, rolle)}</span>
-                    <span className="text-xs opacity-80">{n}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {entries.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {entries.map((s, i) => (
-                  <button key={i} onClick={() => {
-                    // Weitertippen folgt derselben Reihenfolge wie die Knöpfe.
-                    const order = catFor(exercise, use3 ? 3 : 2);
-                    const next = [...entries];
-                    next[i] = order[(order.indexOf(s) + 1) % order.length];
-                    setEntries(next);
-                  }}
-                    className={'w-9 h-9 rounded-lg font-bold text-white text-sm flex items-center justify-center ' + catUi(s).chip}>
-                    {i + 1}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <button onClick={() => setEntries(entries.slice(0, -1))} disabled={entries.length === 0}
-              className="text-xs text-slate-500 disabled:opacity-50">
-              {t('log.removeLast')}
-            </button>
+            <Zaehlflaechen rollen={catFor(exercise, use3 ? 3 : 2)} name={(rolle) => statusLabel(exercise, rolle)}
+              versuche={entries} setVersuche={setEntries} />
 
             {/* Taktische Aufwertung: was je gelungenem Versuch erreicht wurde. */}
             {(gestuft.length > 0 || Number(session.repCount) > 0) && (
@@ -21376,41 +21384,9 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
            erfassen".) */
         <IOSList header={t('block.ofBlock')}
           footer={versuche.length > 1 ? t('block.manyHint', { n: versuche.length }) : t('block.rideHint')}>
-          <div>
-          <div className="px-4 pt-4 pb-3 grid grid-cols-2 gap-3">
-            {[['success', t('block.worked')], ['fail', t('block.failed')]].map(([rolle, titel]) => {
-              const ui = catUi(rolle);
-              const Icon = ui.icon;
-              const n = versuche.filter(v => v === rolle).length;
-              return (
-                <button key={rolle}
-                  onClick={(ev) => { pressFeedback(ev, ui.press); setVersuche(prev => [...prev, rolle]); }}
-                  className={ui.card + ' border py-3.5 rounded-[20px] font-semibold flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform'}>
-                  <Icon size={26} strokeWidth={2.5} />
-                  <span className="text-[13px] leading-tight text-center px-1">{titel}</span>
-                  <span className="text-xs opacity-80">{n}</span>
-                </button>
-              );
-            })}
-          </div>
-          {versuche.length > 0 && (
-            <div className="px-4 pb-3 flex flex-wrap gap-1.5">
-              {versuche.map((v, i) => (
-                <button key={i}
-                  onClick={() => setVersuche(prev => prev.map((x, n) =>
-                    n === i ? (x === 'success' ? 'fail' : 'success') : x))}
-                  className={'w-9 h-9 rounded-lg font-bold text-white text-sm flex items-center justify-center ' + catUi(v).chip}>
-                  {i + 1}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="px-4 pb-3">
-            <button onClick={() => setVersuche(prev => prev.slice(0, -1))} disabled={versuche.length === 0}
-              className="text-[13px] text-[#8E8E93] disabled:opacity-40 active:opacity-60">
-              {t('log.removeLast')}
-            </button>
-          </div>
+          <div className="px-4 pt-3.5 pb-4">
+            <Zaehlflaechen rollen={['success', 'fail']} name={(rolle) => t(rolle === 'success' ? 'block.worked' : 'block.failed')}
+              versuche={versuche} setVersuche={setVersuche} />
           </div>
         </IOSList>
         )}
