@@ -35,7 +35,7 @@ import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
-import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, nachnameFehler } from './lib/meldungen.js';
+import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
@@ -5508,9 +5508,10 @@ export default function App() {
         if (RECOVERY_TOKEN_HASH && RECOVERY_FROM_URL) {
           const { error: otpErr } = await supabase.auth.verifyOtp({ token_hash: RECOVERY_TOKEN_HASH, type: 'recovery' });
           if (otpErr) {
-            // Ungültig/abgelaufen → raus aus dem Recovery-Modus, Fehler auf dem Login zeigen.
+            // Raus aus dem Recovery-Modus, Fehler auf dem Login zeigen. Ohne Netz ist der Link nicht
+            // abgelaufen: Er gilt weiter, auch wenn man ihn noch einmal antippt.
             setRecoveryMode(false);
-            setRecoveryLinkError(tJetzt('link.expired'));
+            setRecoveryLinkError(tJetzt(linkFehlt(otpErr)));
           } else {
             setRecoveryMode(true);
           }
@@ -5523,7 +5524,7 @@ export default function App() {
         if (MAGIC_TOKEN_HASH) {
           try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* keine alte Session */ }
           const { error: otpErr } = await supabase.auth.verifyOtp({ token_hash: MAGIC_TOKEN_HASH, type: 'magiclink' });
-          if (otpErr) setRecoveryLinkError(tJetzt('link.expired'));
+          if (otpErr) setRecoveryLinkError(tJetzt(linkFehlt(otpErr)));
           try { window.history.replaceState({}, document.title, window.location.pathname); } catch { /* ignore */ }
         }
         // Fehler-Links (z. B. abgelaufener Reset-Link) kommen als Query UND/ODER Hash:
@@ -27520,7 +27521,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const onAddMember = async (teamId, athleteId) => {
     setBusy(true); setErr('');
     const { error } = await addTeamMember(teamId, athleteId);
-    if (error) setErr(error.message);
+    if (error) setErr(t(istAblehnung(error) ? 'group.changeFailed' : 'fb.offline'));
     await refreshTeamMembers();
     setBusy(false);
   };
@@ -27528,7 +27529,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const onRemoveMember = async (teamId, athleteId) => {
     setBusy(true); setErr('');
     const { error } = await removeTeamMember(teamId, athleteId);
-    if (error) setErr(error.message);
+    if (error) setErr(t(istAblehnung(error) ? 'group.changeFailed' : 'fb.offline'));
     await refreshTeamMembers();
     setBusy(false);
   };
@@ -27536,7 +27537,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const onRegenTeamCode = async (teamId) => {
     setBusy(true); setErr(''); setInfo('');
     const { error } = await regenerateTeamJoinCode(teamId);
-    if (error) setErr(error.message);
+    if (error) setErr(t(istAblehnung(error) ? 'group.changeFailed' : 'fb.offline'));
     else setInfo(t('teams.codeMade'));
     await refreshAthletes();
     setBusy(false);
@@ -27935,8 +27936,8 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
             members={membersOfTeam(teamDetail.id)}
             candidates={addCandidates(teamDetail.id)}
             canManage={canManage}
-            busy={busy}
-            onClose={() => setTeamDetail(null)}
+            busy={busy} err={err}
+            onClose={() => { setTeamDetail(null); setErr(''); }}
             onViewData={onPickAthlete ? () => { setTeamDetail(null); onPickAthlete(freshTeam.id); } : null}
             onAddMember={onAddMember}
             onRemoveMember={onRemoveMember}
@@ -28482,7 +28483,7 @@ function TeamEditor({ open, team, onClose, onSave, busy = false, clubSuggestions
   );
 }
 
-function TeamDetailModal({ team, members, candidates, canManage, busy, onClose, onViewData, onAddMember, onRemoveMember, onRegenCode, onEdit, onDelete }) {
+function TeamDetailModal({ team, members, candidates, canManage, busy, err, onClose, onViewData, onAddMember, onRemoveMember, onRegenCode, onEdit, onDelete }) {
   const { t } = useI18n();
   useZurueckSchliesst(true, onClose);
   const [showAdd, setShowAdd] = useState(false);
@@ -28504,6 +28505,8 @@ function TeamDetailModal({ team, members, candidates, canManage, busy, onClose, 
             <button onClick={onEdit} className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 px-1">{t('common.edit')}</button>
           ) : <div className="w-10" />}
         </div>
+        {/* Hier, nicht auf der Seite dahinter: Dort verdeckte das Fenster die Meldung. */}
+        {err && <p role="alert" className="sticky top-12 z-10 mx-3 mt-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-sm">✗ {err}</p>}
 
         <div className="px-3 py-4 space-y-5">
           {/* Meta */}

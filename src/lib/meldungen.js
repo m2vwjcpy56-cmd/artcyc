@@ -43,6 +43,8 @@ export function anmeldeFehler(f, sonst = 'auth.failed') {
   if (f?.name === 'AuthRetryableFetchError' || globalThis.navigator?.onLine === false) return 'fb.offline';
   return ANMELDUNG[f?.code] || sonst;
 }
+/** Der Link aus der Mail ließ sich nicht einlösen. Ohne Verbindung ist er nicht abgelaufen. */
+export const linkFehlt = (f) => anmeldeFehler({ name: f?.name }, 'link.expired');
 const ANMELDUNG = {
   invalid_credentials: 'auth.wrongLogin', user_already_exists: 'auth.userExists', email_exists: 'auth.userExists',
   weak_password: 'auth.weakPassword', same_password: 'auth.samePassword', otp_expired: 'auth.codeInvalid',

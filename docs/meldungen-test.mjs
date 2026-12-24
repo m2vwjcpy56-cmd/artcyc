@@ -1,7 +1,7 @@
 // node docs/meldungen-test.mjs — was dasteht, wenn etwas nicht ging, und wohin die Links zeigen. Ohne Browser.
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, nachnameFehler } from '../src/lib/meldungen.js';
+import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, linkFehlt, nachnameFehler } from '../src/lib/meldungen.js';
 let ok = 0, n = 0; const t = (name, a, b = true) => { n++; if (JSON.stringify(a) === JSON.stringify(b)) ok++; else console.log('FALSCH', name, JSON.stringify(a), 'statt', JSON.stringify(b)); };
 const pfad = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 const lade = async (datei, rest = {}) => {
@@ -72,6 +72,7 @@ t('gibt es schon', [auth('user_already_exists'), auth('email_exists')], ['auth.u
 t('zu einfach, zu oft, Code', [auth('weak_password'), auth('over_email_send_rate_limit'), auth('over_request_rate_limit'), auth('otp_expired')], ['auth.weakPassword', 'auth.tooMany', 'auth.tooMany', 'auth.codeInvalid']);
 t('dasselbe Passwort noch einmal', de(auth('same_password')), 'Das ist dein bisheriges Passwort. Wähle ein anderes.');
 t('kein Netz am Namen des Fehlers', de(auth(undefined, 'AuthRetryableFetchError')), 'Keine Verbindung. Versuch es gleich nochmal.');
+t('Link aus der Mail: ohne Netz nicht „abgelaufen“', [linkFehlt({ name: 'AuthRetryableFetchError' }), linkFehlt({ name: 'AuthApiError', code: 'otp_expired' }), linkFehlt(undefined)], ['fb.offline', 'link.expired', 'link.expired']);
 t('Unbekanntes nie im Rohtext', [auth('irgendwas'), auth(undefined), anmeldeFehler(new Error('x')), anmeldeFehler({ code: 'x' }, 'login.resetFailed')], ['auth.failed', 'auth.failed', 'auth.failed', 'login.resetFailed']);
 t('auf Französisch', translate('fr', auth('invalid_credentials')), 'L’e-mail ou le mot de passe est incorrect.');
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
