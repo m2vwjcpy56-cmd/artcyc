@@ -27,7 +27,7 @@ Die letzten 30 bleiben liegen. Eine Sicherung ist ~380 kB.
 
 **Protokoll:** `~/Library/Logs/artcyc-sicherung.log`
 
-## Die drei Sicherungen hinter der Sicherung
+## Die vier Sicherungen hinter der Sicherung
 
 **1. Totmann-Schaltung.** Jeder erfolgreiche Lauf schiebt einen Eintrag in
 `public.expiries` um vier Tage vor. Läuft die Sicherung vier Tage nicht —
@@ -49,6 +49,12 @@ Fälle hätte der Wächter am selben Tag gemeldet (nachgespielt und bestätigt).
 keine Sicherung. `--probe` spielt alles zurück und dreht es sofort wieder
 zurück (Transaktion + rollback), vergleicht dabei eine Prüfsumme über den
 gesamten Inhalt. Ändert nichts, beweist aber, dass die Sicherung passt.
+
+**4. Wächter für fremde Übungen.** Zählt nach jedem Lauf Trainings und Ziele,
+die an der Übung eines anderen Kontos hängen (`waechter_fremde_uebungen.sql`,
+liest nur). Am 23.12.2026 waren es 142 Trainings, seitdem soll es null sein.
+Sind es mehr, kommt eine Mitteilung auf den Bildschirm; die Zahlen stehen auch
+in `bericht.json`. Was jünger als zwei Tage ist, zählt noch nicht mit.
 
 ## Befehle
 

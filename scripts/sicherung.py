@@ -437,6 +437,20 @@ def schwund_pruefen(bericht, ziel, ordner):
     return verluste
 
 
+def fremde_uebungen(tok):
+    """Zählt Trainings und Ziele, die an der Übung eines anderen Kontos hängen.
+
+    Am 23.12.2026 lagen 142 Trainings an fremden Übungen: Sie fehlten in der
+    Statistik des Sportlers und standen in der eines anderen. Seitdem darf es
+    keine geben. Die Abfrage liest nur, sie ändert nichts; was die einzelnen
+    Zahlen heißen, steht in waechter_fremde_uebungen.sql.
+    """
+    sql = (pathlib.Path(__file__).parent / "waechter_fremde_uebungen.sql").read_text(
+        encoding="utf-8"
+    )
+    return frage("begin transaction read only;\n" + sql.rstrip().rstrip(";") + ";", tok)[0]
+
+
 def main():
     # --vor "wofür": Sicherung vor einem Eingriff, mit sprechendem Namen.
     #
@@ -563,6 +577,28 @@ def main():
             )
         except Exception:
             pass
+
+    # Wächter: Hängen wieder Trainings oder Ziele an der Übung eines anderen?
+    try:
+        w = fremde_uebungen(tok)
+        zusammen["fremde_uebungen"] = w
+        (ordner / "bericht.json").write_text(
+            json.dumps(zusammen, indent=1, ensure_ascii=False), encoding="utf-8"
+        )
+        if w["trainings_fremd"] or w["ziele_fremd"]:
+            text = f"{w['trainings_fremd']} Trainings, {w['ziele_fremd']} Ziele"
+            print(f"\n  ⚠️  AN DER ÜBUNG EINES ANDEREN: {text}")
+            print("      Einzelheiten: scripts/waechter_fremde_uebungen.sql")
+            os.system(
+                "/usr/bin/osascript -e 'display notification "
+                f'"{text} hängen an der Übung eines anderen Sportlers" with title "ArtCyc" '
+                "subtitle \"Falsch zugeordnet\" sound name \"Basso\"' 2>/dev/null"
+            )
+        else:
+            print("  ✓ keine Trainings oder Ziele an fremden Übungen"
+                  + (f" ({w['warten']} noch jung)" if w["warten"] else ""))
+    except Exception as e:  # die Sicherung gilt auch ohne diese Zählung
+        print(f"  ⚠️  Wächter für fremde Übungen lief nicht: {str(e)[:120]}")
 
     # Totmann-Schaltung: Der Eintrag in `expiries` wird bei jedem
     # erfolgreichen Lauf um vier Tage vorgeschoben. Bleibt die Sicherung
