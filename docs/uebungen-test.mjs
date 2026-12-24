@@ -1,5 +1,5 @@
 // node docs/uebungen-test.mjs — Übung ändern: nur Geändertes hinaus, die dritte Kategorie behält ihren Namen.
-import { chatUebung, kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa } from '../src/lib/uebungen.js';
+import { chatUebung, kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa, trainierteUebungen } from '../src/lib/uebungen.js';
 import { unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify;
@@ -31,6 +31,20 @@ const j = JSON.stringify;
   t('hat er sie archiviert: fehlt', karte([beide[0], ub('x-sein', '1202f', 'sein', { active: false })], [tr('x-trainer', '2026-11-24')]) === '[]');
   t('das Älteste zuerst, ab 14 Tagen', karte([ub('a', '1', 'sein'), ub('b', '2', 'sein'), ub('c', '3', 'sein')], [tr('a', '2026-12-10'), tr('b', '2026-11-24'), tr('c', '2026-12-11')]) === j([['b', 30], ['a', 14]]));
   t('niemand gewählt: jede für sich', karte(beide, [tr('x-trainer', '2026-11-24')], { id: null, konto: null, ich: 'trainer' }) === j([['x-trainer', 30]]));
+}
+
+// ── Karte „Erfolgsquote“ (W1): Alte Trainings an der Übung des Trainers zählen bei seiner, sonst
+//    steht dieselbe Übung zweimal zur Wahl und jede zeigt nur einen Teil.
+{
+  const wer = { id: 'mia', konto: null, ich: 'trainer' };
+  const ub = (id, code, athlete_id, mehr = {}) => ({ id, name: 'Übung ' + id, uci_code: code, owner_id: 'trainer', athlete_id, active: true, ...mehr });
+  const tr = (id, exerciseId, n) => ({ id, exerciseId, date: '2026-12-01', entries: Array(n).fill('fail') });
+  const wahl = (ex, tage, w = wer) => j(trainierteUebungen(ex, tage, w).map(x => [x.ex.id, x.attempts, x.trainings.map(s => s.id).join('')]));
+  const ihre = [ub('kind', '1202f', 'paul'), ub('sein', '1202F', 'mia'), ub('andere', '1186a', 'mia')];
+  t('eine Zeile mit allen Trainings, nicht zwei', wahl(ihre, [tr('a', 'kind', 4), tr('b', 'sein', 3), tr('c', 'andere', 5)]) === j([['sein', 7, 'ab'], ['andere', 5, 'c']]));
+  t('verschiedene Nummern nie zusammen, auch bei gleichem Namen', wahl([ub('x', '1', 'mia', { name: 'Steiger' }), ub('y', '2', 'mia', { name: 'Steiger' })], [tr('a', 'x', 2), tr('b', 'y', 1)]) === j([['x', 2, 'a'], ['y', 1, 'b']]));
+  t('archiviert bleibt zur Wahl; hat er keine, steht die trainierte da', wahl([ihre[0], ub('sein', '1202f', 'mia', { active: false })], [tr('a', 'kind', 1)]) === j([['sein', 1, 'a']]) && wahl(ihre.slice(0, 1), [tr('a', 'kind', 1)]) === j([['kind', 1, 'a']]));
+  t('ohne Versuche oder ohne Übung: nicht zur Wahl; niemand gewählt: jede für sich', wahl(ihre, [tr('a', 'sein', 0), tr('b', 'weg', 3)]) === '[]' && wahl(ihre, [tr('a', 'kind', 1), tr('b', 'sein', 2)], { id: null, konto: null, ich: 'trainer' }) === j([['sein', 2, 'b'], ['kind', 1, 'a']]));
 }
 
 // ── Freie Übung: Gibt es ihren Namen schon? (E21, Punkt 60)

@@ -57,6 +57,27 @@ export function planUebung(exercises, id, wer) {
   return gemeint ? seineUebung(exercises, gemeint, wer) : null;
 }
 
+/** Bei welcher Übung zählt ein Training dieses Sportlers? Bei SEINER mit derselben Nummer, auch wenn
+ *  es an der eines anderen Kontos hängt. Hat er keine, bei der trainierten. */
+const zaehltBei = (exercises, id, wer) => {
+  const da = (exercises || []).find(e => e.id === id);
+  return da && wer.id ? seineUebung(exercises, da, wer) || seineUebung(exercises, da, wer, true) || da : da;
+};
+
+/** Karte „Erfolgsquote“: die trainierten Übungen mit ihren Trainings, die mit den meisten Versuchen zuerst. */
+export function trainierteUebungen(exercises, sessions, wer) {
+  const seine = new Map();
+  for (const s of sessions || []) {
+    const ex = zaehltBei(exercises, s.exerciseId, wer);
+    if (!ex) continue;
+    const z = seine.get(ex.id) || { ex, attempts: 0, trainings: [] };
+    z.attempts += (s.entries || []).length; z.trainings.push(s);
+    seine.set(ex.id, z);
+  }
+  return [...seine.values()].filter(x => x.attempts > 0)
+    .sort((a, b) => b.attempts - a.attempts || String(a.ex.name).localeCompare(String(b.ex.name)));
+}
+
 /**
  * Karte „Lange nicht trainiert“: Was er ab `ab` Tagen nicht mehr gemacht hat, das Älteste zuerst.
  * Jedes Training zählt bei SEINER Übung mit derselben Nummer, auch wenn es an der eines anderen
@@ -68,8 +89,7 @@ export function langeNichtTrainiert(exercises, sessions, wer, jetzt = Date.now()
   for (const s of sessions || []) if (s.exerciseId && s.date > (letzter.get(s.exerciseId) || '')) letzter.set(s.exerciseId, s.date);
   const seine = new Map();
   for (const [id, tag] of letzter) {
-    const da = (exercises || []).find(e => e.id === id);
-    const ex = da && wer.id ? seineUebung(exercises, da, wer) || seineUebung(exercises, da, wer, true) || da : da;
+    const ex = zaehltBei(exercises, id, wer);
     if (ex && aktiv(ex) && tag > (seine.get(ex.id)?.tag || '')) seine.set(ex.id, { ex, tag });
   }
   return [...seine.values()].map(({ ex, tag }) => ({ ex, days: Math.floor((jetzt - new Date(tag).getTime()) / 864e5) }))

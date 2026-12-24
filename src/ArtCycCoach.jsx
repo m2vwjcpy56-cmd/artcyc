@@ -43,7 +43,7 @@ import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, programmBei, haengtAn } from './lib/bloecke.js';
-import { chatUebung, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
+import { chatUebung, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, seineUebung, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
@@ -8589,26 +8589,18 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
   // max. letzte 8. „Sessions pro Monat" sagte nichts über die Entwicklung, und eine
   // Quote über alle Übungen zusammen wäre Äpfel mit Birnen — Standard ist die
   // meist-trainierte Übung im Zeitraum, oben rechts umschaltbar.
+  // Alte Trainings an der gleichen Übung des Trainers zählen bei seiner mit.
   const trainExOptions = useMemo(() => {
     const sessions = (data.sessions || []).filter(s => season === 'all' ? true : inRange(s.date));
-    const att = new Map(), cnt = new Map();
-    for (const s of sessions) {
-      if (!s.exerciseId) continue;
-      att.set(s.exerciseId, (att.get(s.exerciseId) || 0) + (s.entries || []).length);
-      cnt.set(s.exerciseId, (cnt.get(s.exerciseId) || 0) + 1);
-    }
-    return (data.exercises || [])
-      .filter(ex => (att.get(ex.id) || 0) > 0)
-      .map(ex => ({ id: ex.id, name: ex.name, attempts: att.get(ex.id), sessions: cnt.get(ex.id) || 0 }))
-      .sort((a, b) => b.attempts - a.attempts || a.name.localeCompare(b.name));
+    return trainierteUebungen(data.exercises, sessions, werIst(data._viewingAthleteId))
+      .map(({ ex, trainings }) => ({ id: ex.id, name: ex.name, trainings }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.sessions, data.exercises, season]);
+  }, [data.sessions, data.exercises, data._viewingAthleteId, season]);
   const trainEx = trainExOptions.find(o => o.id === chartExId) || trainExOptions[0] || null;
   const trainMonthly = useMemo(() => {
     if (!trainEx) return [];
-    const sessions = (data.sessions || []).filter(s => s.exerciseId === trainEx.id && (season === 'all' ? true : inRange(s.date)));
     const byMonth = new Map();
-    for (const s of sessions) {
+    for (const s of trainEx.trainings) {
       const ym = (s.date || '').slice(0, 7);
       if (ym.length !== 7) continue;
       if (!byMonth.has(ym)) byMonth.set(ym, { attempts: 0, success: 0 });
@@ -8623,8 +8615,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
         rate: b.attempts > 0 ? b.success / b.attempts * 100 : null,
       };
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.sessions, season, trainEx?.id]);
+  }, [trainEx]);
 
   // Pro Übung: Quote + Trend über letzte 4 Wochen
   const perExercise = useMemo(() => {
@@ -8848,7 +8839,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
                 <span className="inline-block w-2.5 h-[7px] rounded-sm bg-[#8E8E93]/45 shrink-0" />
                 {t('detail.attempts')} · 0–{maxAtt}
               </div>
-              <div className="text-[12px] text-[#8E8E93] tabular-nums">{t('n.sessions', { n: trainEx ? trainEx.sessions : 0 })} · {t('n.attempts', { n: totalAttempts })}{avg != null ? ' · Ø ' + avg + ' %' : ''}</div>
+              <div className="text-[12px] text-[#8E8E93] tabular-nums">{t('n.sessions', { n: trainEx ? trainEx.trainings.length : 0 })} · {t('n.attempts', { n: totalAttempts })}{avg != null ? ' · Ø ' + avg + ' %' : ''}</div>
             </div>
           );
         })()}
