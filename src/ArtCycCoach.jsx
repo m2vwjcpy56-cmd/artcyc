@@ -6602,7 +6602,10 @@ export default function App() {
     if (saved && waehlbar(saved)) { setSelectedAthleteId(saved); return; }
     const auto = myTeamId || myAthleteId || (availableAthletes.length > 0 ? availableAthletes[0].id : null);
     if (auto && auto !== selectedAthleteId) setSelectedAthleteId(auto);
-  }, [myAthleteId, selectedAthleteId, availableAthletes, dbTeamMembers, session?.user?.id, waehlbar]);
+    // Der einzige Sportler ist weg, etwa „Ich fahre selbst“ wieder ausgeschaltet: Sonst zeigte die
+    // App ihn bis zum nächsten Öffnen weiter, mit lauter Nullen.
+    else if (!auto && selectedAthleteId && athletesGeladen) setSelectedAthleteId(null);
+  }, [myAthleteId, selectedAthleteId, availableAthletes, dbTeamMembers, session?.user?.id, waehlbar, athletesGeladen]);
 
   // Auswahl pro Konto merken, damit sie App-Neustart/Reload überlebt.
   useEffect(() => {
