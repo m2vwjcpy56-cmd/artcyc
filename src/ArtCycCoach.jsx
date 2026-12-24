@@ -16047,9 +16047,14 @@ function SportlerStreifen({ leute = [], gewaehlt = null, onWahl, onVerwalten }) 
   );
 }
 
-/** Die erste Gruppe, die ich leite oder als Trainer begleite. */
-const gefuehrteGruppe = (gruppen, mitglieder, ich) => gruppen.find(g => g.created_by === ich
-  || mitglieder.some(m => m.group_id === g.id && m.user_id === ich && ['leiter', 'trainer'].includes(m.role)));
+/** Die Gruppe, die ich leite oder als Trainer begleite, bei mehreren die mit den meisten
+ *  Sportlern: Sonst startete man nach dem Anlegen einer neuen in der leeren. */
+const gefuehrteGruppe = (gruppen, mitglieder, ich) => {
+  const leute = (g) => mitglieder.filter(m => m.group_id === g.id && m.athlete_id).length;
+  return gruppen.filter(g => g.created_by === ich
+    || mitglieder.some(m => m.group_id === g.id && m.user_id === ich && ['leiter', 'trainer'].includes(m.role)))
+    .reduce((a, b) => (a && leute(a) >= leute(b) ? a : b), undefined);
+};
 
 /// Was ein Trainer sieht, der noch niemanden betreut.
 ///
