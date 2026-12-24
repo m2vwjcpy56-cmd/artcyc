@@ -14542,6 +14542,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercis
   const [gruppen, setGruppen] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const ueberTastatur = useUeberTastatur(open);
   // Der Entwurf zu diesem Formular: { uid, ort, ziel }, null solange es zu ist (lib/entwurf.js).
   const [ablage, setAblage] = useState(null);
   const [ausEntwurf, setAusEntwurf] = useState(false);
@@ -14673,10 +14674,10 @@ function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercis
   return (
     // Schließt nur, wenn der Druck auch daneben begann: Wer beim Markieren von Text aus dem
     // Formular hinausrutscht, meint das nicht. Tipps in die Auswahlblätter zählen nicht.
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm"
+    <div className="fixed inset-0 !mt-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm"
       onMouseDown={e => { druckNeben.current = e.target === e.currentTarget; }}
       onClick={e => { if (e.target === e.currentTarget && druckNeben.current) schliessen(); }}>
-      <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto">
+      <div style={ueberTastatur} className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto">
         <div className="sticky top-0 bg-[var(--surface,#F2F2F7)]/95 backdrop-blur-xl px-4 py-3 z-10">
           <div className="flex items-center justify-between">
             <button onClick={schliessen} className="shrink-0 text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
@@ -20080,6 +20081,28 @@ function useKeyboardInset() {
     return () => { vv.removeEventListener('resize', onResize); vv.removeEventListener('scroll', onResize); };
   }, []);
   return inset;
+}
+
+/** Solange die Tastatur offen ist: ein Blatt genau in das legen, was über ihr zu sehen ist. Safari am
+ *  iPhone schiebt sonst die ganze Seite hoch, und der Kopf des Blatts mit „Speichern“ liegt draußen.
+ *  Gemessen wird an clientHeight: innerHeight ist dort bei offener Tastatur schon die kleine Höhe. */
+function useUeberTastatur(offen) {
+  const [hoehe, setHoehe] = useState(0), [unten, setUnten] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv || !offen) { setHoehe(0); return undefined; }
+    const neu = () => {
+      const zu = document.documentElement.clientHeight - vv.height;
+      setHoehe(zu > 120 && vv.scale < 1.05 ? Math.round(vv.height) : 0);
+      setUnten(Math.max(0, Math.round(zu - vv.offsetTop)));
+    };
+    neu();
+    vv.addEventListener('resize', neu); vv.addEventListener('scroll', neu);
+    return () => { vv.removeEventListener('resize', neu); vv.removeEventListener('scroll', neu); };
+  }, [offen]);
+  // Das Blatt ist jetzt niedriger: das Feld, in dem man tippt, wieder in Sicht holen.
+  useEffect(() => { if (hoehe) document.activeElement?.scrollIntoView?.({ block: 'nearest' }); }, [hoehe]);
+  return hoehe ? { alignSelf: 'flex-end', marginBottom: unten, maxHeight: hoehe - 16 } : undefined;
 }
 
 function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], athleteId = null, title }) {
