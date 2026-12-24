@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, erledigt, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, erledigt, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
 import { fremdesKonto, gehoertZu, mitNummer, planUebung, uebungenFuer } from '../src/lib/uebungen.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
@@ -278,6 +278,10 @@ t('nur Abgehaktes, alte Zeile ohne baseline', !nurEineUebung(uebungenIm(lauf({ '
   t('… nie mehr als gespeichert', laufZiehtAb(alt, 'paul', 2, [um('07:00:00', 5)]) === 2);
   t('eigener Sportler oder Durchgang mit Sportler: der gespeicherte Abzug', laufZiehtAb(alt, null, 10, []) === 10 && laufZiehtAb({ ...alt, athleteId: 'paul' }, 'paul', 10, []) === 10 && laufZiehtAb(undefined, 'paul', 0, []) === 0);
   t('nur der fremde ist fremd', [[alt, 'paul'], [alt, null], [{ ...alt, athleteId: 'paul' }, 'paul'], [undefined, 'paul']].map(x => fremderLauf(...x)).join() === 'true,false,false,false');
+  // W2: Der Tipp geht ins Training von vorhin. Der Abzug wuchs mit, und der Tipp blieb unsichtbar.
+  const merk = {}, zieht = (n, da = true, key = 'fremd|r0|maute|0') => merkeAbzug(merk, key, laufZiehtAb(alt, 'paul', 10, [um('07:59:00', n)]), da);
+  t('Tipps nach dem ersten Ansehen zählen', j([zieht(1, false), zieht(3), zieht(4), zieht(6)]) === '[1,3,3,3]');
+  t('… werden es weniger, sinkt der Abzug; andere Zeile, eigener Merker', zieht(2) === 2 && zieht(5, true, 'fremd|r0|maute|1') === 5 && j(merk) === '{"fremd|r0|maute|0":3,"fremd|r0|maute|1":5}');
   // R2: „Aufheben“ beim Betreuten nahm den Durchgang des Trainers zurück.
   const beide = { id: 'p', runs: [alt, { ...alt, id: 'r1' }], runsBetreut: [{ ...alt, id: 'r2', athleteId: 'paul' }] };
   t('Aufheben beim Betreuten: seinen ja, den ohne Sportler nie', laufAufheben(beide, 'r2', 'paul').runsBetreut.length === 0 && j(laufAufheben(beide, 'r0', 'paul')) === j(beide));

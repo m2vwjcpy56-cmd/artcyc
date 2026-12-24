@@ -205,6 +205,14 @@ export function laufAufheben(plan, id, betreut) {
 export const laufZiehtAb = (lauf, betreut, abzug, trainings) => (!fremderLauf(lauf, betreut) ? abzug
   : Math.min(abzug, trainings.filter(s => Date.parse(s.created) <= Date.parse(lauf.finishedAt)).reduce((n, s) => n + (s.entries || []).length, 0)));
 
+/** Ein Tipp geht ins Training von heute. Begann das vor dem fremden Durchgang, wüchse dessen Abzug
+ *  mit jedem Tipp mit. Darum gilt, was beim ersten Ansehen abgezogen wurde, sobald die Trainings
+ *  geladen sind. Wie `fremdAbzug` am iPhone. */
+export function merkeAbzug(merk, key, abzug, geladen) {
+  if (geladen && !(key in merk)) merk[key] = abzug;
+  return Math.min(abzug, merk[key] ?? abzug);
+}
+
 /**
  * Weniger Versuche da, als der Durchgang abzieht (Training gelöscht oder gekürzt)? Dann sinkt
  * sein Abzug auf die vorhandenen, steigen tut er nie. Sonst blieben neue Tipps unsichtbar, bis
