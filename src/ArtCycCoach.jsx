@@ -6988,7 +6988,7 @@ export default function App() {
   else if (view === 'training') viewEl = <TrainingView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} setView={setView} onErfassen={erfassenOeffnen} profile={profile} myUserId={session?.user?.id || null} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} />;
   // Die gemeinsame Auswahl vor dem Erfassen. Sie merkt sich nichts — was
   // gewählt wurde, reicht sie als `preselect` an die passende Ansicht weiter.
-  else if (view === 'trainingwahl') viewEl = <TrainingWahl data={effectiveData} selectedAthleteId={selectedAthleteId}
+  else if (view === 'trainingwahl') viewEl = <TrainingWahl data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId}
     onUebung={(ex) => { setWahlUebung(ex.id); setWahlBlock(null); setView('erfassen'); }}
     onBlock={(paar) => { setWahlBlock(paar); setWahlUebung(null); setView('blockfahren'); }}
     onDone={() => setView('training')} />;
@@ -21914,7 +21914,7 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
  *
  * Spiegel von `ExercisePicker` in ErfassenView.swift.
  */
-function TrainingWahl({ data, selectedAthleteId = null, onUebung, onBlock, onDone }) {
+function TrainingWahl({ data, setData, selectedAthleteId = null, onUebung, onBlock, onDone }) {
   const { t } = useI18n();
   const [suche, setSuche] = useState('');
   const q = suche.trim().toLowerCase();
@@ -21922,6 +21922,15 @@ function TrainingWahl({ data, selectedAthleteId = null, onUebung, onBlock, onDon
   const uebungen = useMemo(() =>
     exercisesForAthlete(data.exercises || [], selectedAthleteId).filter(e => e.active),
     [data.exercises, selectedAthleteId]);
+  // Fehlt eine Übung, geht es von hier ins Reglement (C32). Bis 24.12.2026 stand beim ersten
+  // Erfassen nur ein leeres Suchfeld da.
+  const [sucheOffen, setSucheOffen] = useState(false);
+  const existingByCode = useMemo(() => new Map(uebungen.filter(e => e.uci_code).map(e => [e.uci_code, e])), [uebungen]);
+  const ausDemReglement = async (u) => {
+    const { ex, hinweis } = await holeUebung(ausReglement(u), selectedAthleteId, data, setData);
+    setSucheOffen(false);
+    if (hinweis) alert(hinweis); else onUebung(ex);
+  };
 
   const bloecke = useMemo(() => {
     const raus = [];
@@ -22027,11 +22036,19 @@ function TrainingWahl({ data, selectedAthleteId = null, onUebung, onBlock, onDon
             {restUebungen.map(uebungsZeile)}
           </IOSList>
         )}
-        {q && restBloecke.length === 0 && restUebungen.length === 0 && (
+        {restBloecke.length === 0 && restUebungen.length === 0 && (q || letzte.length === 0) && (
           <div className="bg-white rounded-2xl p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
             <div className="text-[15px] text-[#8E8E93]">{t('picker.none')}</div>
+            {!data._isReadOnly && <>
+              <div className="text-[13px] text-[#8E8E93] mt-1">{t('picker.noneHint')}</div>
+              <button type="button" onClick={() => setSucheOffen(true)}
+                className="mt-4 inline-flex items-center gap-1.5 text-[15px] font-medium text-[#FF9500] active:opacity-60">
+                <Search size={16} /> {t('picker.searchRules')}
+              </button>
+            </>}
           </div>
         )}
+        <ReglementSearchModal open={sucheOffen} onClose={() => setSucheOffen(false)} onPick={ausDemReglement} existingByCode={existingByCode} t={t} />
       </div>
     </div>
   );
