@@ -169,7 +169,7 @@ const FRAGEN = [
   { q: 'Wie bekommt mein Trainer Zugriff?', a: <p>Du lädst ihn in den Einstellungen mit einem Code ein. Er sieht dann deine Trainings, Wettkämpfe und Ziele. Für jeden Trainer legst du einzeln fest, ob er nur eintragen oder auch ändern und löschen darf.</p> },
   { q: 'Wozu sind Gruppen da?', a: <p>Für Lehrgang, Kader oder Verein. In einer Gruppe geht es nur um Feedback. Deine Trainings sieht die Leitung dort nicht. Wer alles sehen soll, den lädst du als Trainer ein.</p> },
   { q: 'Wie genau liest ArtCyc den Bogen?', a: <p>Die App zählt die Abzüge zusammen und vergleicht sie mit den Summen auf dem Bogen. Passt etwas nicht, sagt sie es dir. Schau vor dem Speichern trotzdem kurz drüber.</p> },
-  { q: 'Ich habe etwas gelöscht. Ist es weg?', a: <p>Nein. In den Einstellungen steht es 30 Tage lang unter „Zuletzt gelöscht“. Von dort holst du es zurück.</p> },
+  { q: 'Ich habe etwas gelöscht. Ist es weg?', a: <p>Meistens nicht. Trainings, Wettkämpfe, Übungen, Programme und Feedback stehen 30 Tage lang in den Einstellungen unter „Zuletzt gelöscht“. Von dort holst du sie zurück. Nur ein gelöschtes Sportlerprofil ist sofort weg.</p> },
   { q: 'Wer sieht meine Daten?', a: <p>Andere Nutzer sehen deine Trainings nur, wenn du sie als Trainer einlädst. Gespeichert wird in einem Rechenzentrum in der EU. Mehr steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p> },
   { q: 'Welche Sprachen gibt es?', a: <p>Deutsch, Englisch, Französisch, Italienisch, Spanisch, Tschechisch, Ungarisch und Japanisch.</p> },
 ];
