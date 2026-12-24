@@ -150,6 +150,7 @@ export function competitionsFromCells(cells) {
     return v;
   }
 
+  const position = (row) => Math.floor((row.row - 4) / 2) + 1;   // zwei Zeilen je Position
   const out = [];
   for (let k = 0; k < MAX_COMPS; k++) {
     const base = 3 + 9 * k;   // i.P.; +1 T, +2 X, +3 ~, +4 |, +5 ○, +6/7/8 = 10/50/100 %
@@ -160,9 +161,12 @@ export function competitionsFromCells(cells) {
     const { name, iso } = splitDate(rawName, s(base + 2, 2), s(base + 3, 2));
     const anz = Math.round(n(base + 1, 2));
     const kg = Math.max(1, Math.min(4, anz === 0 ? 2 : anz));
-    const exercises = [];
+    // Je Position zählt die Zeile mit i.P. = 1, Haupt- oder Ersatzübung. Steht in keiner eine 1,
+    // obwohl danach noch gefahren wurde, nennt die Vorschau die Position. Geraten wird nichts.
+    const exercises = [], gefahren = new Set();
     for (const row of rows) {
       if (iP(k, row.row, row.points) < 0.5) continue;
+      gefahren.add(position(row));
       exercises.push({
         code: row.code, name: row.name, points: row.points,
         t: n(base + 1, row.row),
@@ -174,7 +178,9 @@ export function competitionsFromCells(cells) {
       });
     }
     if (!exercises.length) continue;
-    out.push({ id: 'blk' + k, name, dateISO: iso, kampfgerichte: kg, exercises, column: k + 1 });
+    const letzte = Math.max(...gefahren);
+    const luecken = [...new Set(rows.map(position))].filter(p => p < letzte && !gefahren.has(p));
+    out.push({ id: 'blk' + k, name, dateISO: iso, kampfgerichte: kg, exercises, luecken, column: k + 1 });
   }
   return out;
 }

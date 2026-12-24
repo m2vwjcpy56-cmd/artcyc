@@ -5885,6 +5885,13 @@ export default function App() {
     return true;
   }, [outboxKey, session, readOutbox, writeOutbox, zeigeOutbox, zeigeVorab, uebungGibtEsSchon, refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises]);
 
+  // Was von hier noch nicht am Server ist: Einträge, auch abgelehnte, Pläne und Konto, „Ziel erreicht“.
+  const wartetNoch = () => {
+    const s = liesSpeicher(snapshotKey, null);
+    return outboxCount + abgelehnte.length + (istLeer(s) ? 0 : Math.max(1, Object.keys(s.plaene || {}).length))
+      + Object.keys(liesSpeicher(erreichtKey(), {})).length;
+  };
+
   useEffect(() => {
     const on = () => { setIsOnlineWeb(true); flushOutbox(true); };
     const off = () => setIsOnlineWeb(false);
@@ -6923,7 +6930,7 @@ export default function App() {
     onOpenExercise={(id) => { setFocusExerciseId(id); setView('uebungen'); }} />;
   else if (view === 'uebungen') viewEl = <UebungenView betreut={availableAthletes} data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
-  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} onResetAll={resetAll} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
+  else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} onResetAll={resetAll} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} wartet={wartetNoch()} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions })} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
     onZusammengefuehrt={(von, nach) => {
       const neu = schreibeUm(readOutbox(), von, nach);
@@ -9144,7 +9151,7 @@ function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, b
     <section>
       <div className="flex items-center justify-between mb-2 px-4">
         <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">{t('dashboard.competitionHistory')}</div>
-        <button onClick={onTapWettkampf} className="text-[13px] text-[#007AFF] font-medium active:opacity-60">{t('dashboard.viewAll')} ›</button>
+        <button onClick={onTapWettkampf} className="text-[13px] text-[#007AFF] font-medium active:opacity-60">{t('dashboard.viewAll')}</button>
       </div>
       <div className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] px-3 py-3">{chart}</div>
     </section>
@@ -12512,11 +12519,11 @@ function TrashSettings({ bare = false }) {
   );
 }
 
-function SettingsView({ data, setData, planAendern, onResetAll, profile, setProfile, session, onLogout, cloudStatus, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
+function SettingsView({ data, setData, planAendern, onResetAll, profile, setProfile, session, onLogout, cloudStatus, wartet, dbAthletes, dbProfiles, dbAthleteCoaches, refreshAthletes, langPref, setLangPref, rulesLangPref, setRulesLangPref, setView, onOpenFeedback }) {
   const { t } = useI18n();
   const roleLabel = profile?.role === 'admin' ? t('role.admin') : profile?.role === 'coach' ? t('role.coach') : t('role.athlete');
-  const syncLabel = cloudStatus === 'syncing' ? t('settings.cloudSyncing') : cloudStatus === 'error' ? t('settings.cloudSyncError') : t('settings.cloudSynced');
-  const syncTagColor = cloudStatus === 'syncing' ? 'orange' : cloudStatus === 'error' ? 'red' : 'green';
+  const syncLabel = cloudStatus === 'syncing' ? t('settings.cloudSyncing') : wartet ? t('settings.cloudWaiting', { n: wartet }) : cloudStatus === 'error' ? t('settings.cloudSyncError') : t('settings.cloudSynced');
+  const syncTagColor = cloudStatus === 'syncing' ? 'orange' : wartet ? 'gray' : cloudStatus === 'error' ? 'red' : 'green';
 
   // Eigene Athleten-Einträge — von MyCoachesSection (unten) als Source für
   // pro-Athlet-Multi-Coach-Verwaltung genutzt. Legacy `trainerLinks` /
@@ -22373,11 +22380,12 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
   // Duplikat-Bereinigung (doppelte Programme/Übungen zusammenführen)
   const [confirmCleanup, setConfirmCleanup] = useState(false);
 
-  const upsert = (prog) => {
+  const upsert = (prog, kopie = false) => {
     const list = data.programs || [];
     const exists = list.find(p => p.id === prog.id);
-    // Vorbeugen: Ein neues Programm, das es beim selben Sportler schon gibt, entsteht nicht noch einmal.
-    const dup = !exists && gleichesProgramm(list, prog, myUserId);
+    // Vorbeugen: Ein neues Programm, das es beim selben Sportler schon gibt, entsteht nicht noch
+    // einmal. „Als Kopie sichern“ will genau das, wie am iPhone.
+    const dup = !exists && !kopie && gleichesProgramm(list, prog, myUserId);
     if (dup) {
       // Nicht still verwerfen — sonst wirkt „Fertig" wie kaputt.
       alert(t('programs.sameExists', { name: dup.name || t('detail.program') }));
@@ -22433,7 +22441,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
       competitions={data.competitions} bloeckeFrei={data._bloecke}
       athletes={sportlerZurWahl(betreut, dbAthletes, editing?.athlete_id, data._viewingAthleteId)}
       defaultAthleteId={data._viewingAthleteId || null}
-      onSave={(p) => { if (upsert(p) === false) return; setShowNew(false); setEditId(null); setDupProgram(null); }}
+      onSave={(p, kopie) => { if (upsert(p, kopie) === false) return; setShowNew(false); setEditId(null); setDupProgram(null); }}
       onCancel={() => { setShowNew(false); setEditId(null); setDupProgram(null); }}
       onDelete={editId ? () => { const id = editId; setShowNew(false); setEditId(null); setTimeout(() => remove(id), 0); } : undefined}
     />;
@@ -22811,8 +22819,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   const [importMsg, setImportMsg] = useState('');
   const fileInputRef = useRef(null);
 
-  // Reglement-Validierung läuft live mit jeder Änderung. Errors blocken
-  // den Speichern-Button; Warnings sind nur Hinweise.
+  // Reglement-Prüfung, live mit jeder Änderung. Sie sperrt nichts, siehe canSave.
   const validation = useMemo(
     () => validateProgram({ discipline, exercises }, { ageClass }),
     [discipline, exercises, ageClass]
@@ -22908,7 +22915,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
       blocks: asCopy ? blocks.map(b => ({ ...b, id: blockId() }))
         : planAbgleich(blocks, program?.blocks || [], anfangs.blocks),
       created: asCopy ? new Date().toISOString() : ((program && program.created) || new Date().toISOString())
-    });
+    }, asCopy);
   };
 
   // Sportler ist Pflicht: ein Programm gehoert genau einem Sportler. Ein Name,
@@ -23021,7 +23028,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
           {t('programImport.subtitle')}
         </p>
 
-        {/* Reglement-Validierung: Fehler blocken Speichern, Warnungen sind Hinweise. */}
+        {/* Reglement-Prüfung: Verstöße rot, Hinweise darunter. Sichern geht immer. */}
         {validation.errors.length > 0 && (
           <div className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3">
             <div className="flex items-center gap-2 mb-1.5">
@@ -23156,7 +23163,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
             <>
               <button
                 onClick={() => save(true)}
-                disabled={!name.trim() || exercises.length === 0 || !validation.valid || !athleteId}
+                disabled={!canSave}
                 className="w-full mt-2 py-3 rounded-2xl text-[15px] font-medium text-[#FF9500] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] active:bg-[#D1D1D6]/30 disabled:opacity-40 flex items-center justify-center gap-2">
                 <Copy size={16} /> {t('programs.saveAsCopy')}
               </button>
@@ -25395,6 +25402,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   // Abbrechen mit Confirm, damit der User nicht versehentlich Daten verliert.
   // (User-Feedback: hat versehentlich „Fertig" gedrückt und alles war weg.)
   const handleCancel = () => {
+    if (!entwurfDa.current) { onCancel(); return; }   // nichts geändert
     const confirmMsg = t('competition.discardChanges');
     if (window.confirm(confirmMsg)) {
       clearDraft(); // bewusst verworfen → Draft auch weg
@@ -28774,6 +28782,9 @@ function MauteImportView({ data, setData, setView, athleteId }) {
                               {t('import.sameName', { date: formatDateShort(dup.date) })}
                             </span>
                           )}
+                          {c.luecken.map(n => (
+                            <span key={n} className="block text-[12px] text-amber-600 dark:text-amber-400 mt-0.5">{t('import.notMarked', { n })}</span>
+                          ))}
                         </span>
                       </button>
                       <div className="flex items-center gap-2 mt-2 pl-8">

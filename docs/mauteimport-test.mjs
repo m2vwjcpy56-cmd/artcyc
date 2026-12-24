@@ -1,0 +1,33 @@
+// node docs/mauteimport-test.mjs — was der Import aus einem ausgefüllten Statistik-Blatt liest.
+import { competitionsFromCells } from '../src/lib/mauteImport.js';
+let ok = 0, n = 0; const t = (name, ist, soll) => { n++; const a = JSON.stringify(ist), b = JSON.stringify(soll); if (a === b) ok++; else console.log('FALSCH', name, '→', a, 'statt', b); };
+
+// Eine Position hat zwei Zeilen: oben die Übung, darunter die Ersatzübung. C ist i.P. des ersten
+// Wettkampfs, L des zweiten. Fehlt die Zahl, gilt die Formel der Vorlage.
+const blatt = (positionen, mehr = {}) => {
+  const c = { E1: 'Pokal 01.03.2026', D2: '2', ...mehr };
+  positionen.forEach(([haupt, ersatz], i) => [haupt, ersatz].forEach((z, j) => {
+    if (!z) return;
+    const r = 4 + 2 * i + j;
+    c['A' + r] = z.name; c['B' + r] = '5'; c['E' + r] = '1';
+    if (z.ip != null) c['C' + r] = String(z.ip);
+    if (z.ip2 != null) c['L' + r] = String(z.ip2);
+  }));
+  return c;
+};
+const u = (nr, ip, ip2) => ({ name: `${1000 + nr}a. Übung ${nr}`, ip, ip2 });
+const dreissig = Array.from({ length: 30 }, (_, i) => [u(i + 1, 1), null]);
+
+{
+  const p = [...dreissig];
+  p[4] = [u(5, 0), u(105, 1)]; p[8] = [u(9, 0), u(109, 1)]; p[11] = [u(12, 0), u(112, 0)];
+  const [w] = competitionsFromCells(blatt(p));
+  t('30 Positionen, zweimal zählt die Ersatzübung, eine ohne 1: 29 in der richtigen Reihenfolge', w.exercises.map(e => Number(e.code.slice(0, 4)) - 1000),
+    [1, 2, 3, 4, 105, 6, 7, 8, 109, 10, 11, ...Array.from({ length: 18 }, (_, i) => 13 + i)]);
+  t('… und genau diese Position wird genannt', w.luecken, [12]);
+}
+t('alles gefahren: kein Hinweis', competitionsFromCells(blatt(dreissig))[0].luecken, []);
+t('hinten nicht gefahren: kein Hinweis', competitionsFromCells(blatt(dreissig.map((x, i) => (i > 24 ? [u(i + 1, 0)] : x))))[0].luecken, []);
+t('leere Position dazwischen: kein Hinweis', competitionsFromCells(blatt(dreissig.map((x, i) => (i === 6 ? [null, null] : x))))[0].luecken, []);
+t('je Wettkampf für sich', competitionsFromCells(blatt(dreissig.map((x, i) => [u(i + 1, 1, i === 2 ? 0 : 1)]), { N1: 'Cup 01.04.2026' })).map(w => w.luecken), [[], [3]]);
+console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);
