@@ -16896,7 +16896,10 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             </button>
           )}
           <div className="flex items-start justify-between gap-3">
-            <h1 className="min-w-0 text-[34px] font-bold tracking-tight leading-none">{detail.name}</h1>
+            {/* Lange Wörter liefen unter das Plus oder aus dem Bild: Dann so groß wie auf der
+                Übungsseite, und was auch so nicht passt, wird getrennt. */}
+            <h1 className={'min-w-0 font-bold tracking-tight [overflow-wrap:anywhere] '
+              + (/\S{12}/.test(detail.name) ? 'text-[28px] leading-tight hyphens-auto' : 'text-[34px] leading-none')}>{detail.name}</h1>
             <div className="flex items-center gap-2 shrink-0 mt-1">
               {/* Rückmeldung für ein Mitglied eintragen. Ruben am 16.12.2026:
                   „Wenn der Lehrgangsleiter jetzt Optimierte Förderung aufruft,
