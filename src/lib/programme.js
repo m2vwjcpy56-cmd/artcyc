@@ -108,6 +108,10 @@ export function bogenUmhaengen(c, neu) {
   return { ...c, ...Object.fromEntries(['table1', 'table2', 'table3', 'table4'].filter(k => c[k]).map(k => [k, um(c[k])])) };
 }
 
+/** Ein Programm aus einem eingelesenen Bogen gehört dem Sportler des Bogens. Ohne Angabe stünde es
+ *  bei allen Sportlern des Kontos in der Liste. */
+export const programmVon = (p, athleteId) => (p ? { ...p, athlete_id: p.athlete_id || athleteId || null } : p);
+
 /** Programm → Zeile für die Datenbank. Was der Eintrag nicht kennt, fehlt hier: Am Server bleibt es
  *  dann stehen. Eine alte Sicherungsdatei leerte sonst die Blöcke oder hob die Zuordnung auf. */
 export const programmZeile = (p) => ({

@@ -24,7 +24,7 @@ import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
-import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup, programmZeile } from './lib/programme.js';
+import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup, programmVon, programmZeile } from './lib/programme.js';
 import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
@@ -23669,13 +23669,13 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
           points: Number(r.points || 0)
         };
       });
-      newProgs.push({
+      newProgs.push(programmVon({
         id: progId,
         name: p.disziplin ? p.disziplin.replace('Kunstradsport', '').trim() : (p.wettbewerb || 'Programm') + ' (' + disc + ')',
         discipline: disc,
         exercises: progExercises,
         created: new Date().toISOString()
-      });
+      }, item.athleteId));
 
       // Neue Übungen sammeln, verglichen mit denen DIESES Sportlers
       const fuerIhn = [], seine = exercisesForAthlete(dbExes, item.athleteId);
@@ -25568,7 +25568,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
         pdf_ref,
         created: (competition && competition.created) || new Date().toISOString()
       },
-      newProgram: pendingNewProgram,
+      newProgram: programmVon(pendingNewProgram, athleteId),
       newExercises: neueAusImport(pendingNewExercises, athleteId, existingExercises)
     });
     // Erst jetzt steht er in der Warteschlange — vorher war ein Absturz sein Ende.

@@ -1,5 +1,5 @@
 // node docs/programme-test.mjs — gleiche Programme erkennen und zusammenführen, Sicherung laden.
-import { bogenUmhaengen, gleichesProgramm, planProgramDedup, programmZeile } from '../src/lib/programme.js';
+import { bogenUmhaengen, gleichesProgramm, planProgramDedup, programmVon, programmZeile } from '../src/lib/programme.js';
 import { abarbeiten, unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, ist, soll = true) => { n++; const a = JSON.stringify(ist), b = JSON.stringify(soll); if (a === b) ok++; else console.log('FALSCH', name, '→', a, 'statt', b); };
 
@@ -56,5 +56,11 @@ const block = (id, mehr) => ({ id, name: id, idx: [0], codes: ['1001a'], ...mehr
   let liste = ops([ohne, ...neu]); const pakete = [];
   await abarbeiten({ lies: () => liste, schreib: (l) => { liste = l; }, sende: async (p) => { pakete.push(p.map(o => 'blocks' in o.row)); return null; } });
   t('neue mit und ohne blocks nie im selben Aufruf', [pakete.every(p => new Set(p).size === 1), pakete.flat().length], [true, 3]);
+}
+{ // Aus dem Bogen gelesen: gehört dem Sportler des Bogens, sonst stünde es bei allen
+  const p = { id: 'x', name: '1er', exercises: [] };
+  t('neues Programm: der Sportler des Bogens geht mit hinaus', programmZeile(programmVon(p, 'nele')).athlete_id, 'nele');
+  t('ergänztes Programm behält seinen, eines ohne bekommt ihn', [programmVon({ ...p, athlete_id: 'tessa' }, 'nele').athlete_id, programmVon({ ...p, athlete_id: null }, 'nele').athlete_id], ['tessa', 'nele']);
+  t('kein neues Programm: nichts', [programmVon(null, 'nele'), programmVon(p, null).athlete_id], [null, null]);
 }
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);
