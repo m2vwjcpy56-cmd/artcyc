@@ -1,6 +1,6 @@
 // node docs/warteschlange-test.mjs — nachsenden ohne Verlust, ohne Browser.
 import { stufenZu, abarbeiten, allein, aufsetzen, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitZeitgrenze, nacheinander, schluessel,
-  grundlage, nurGeaendertes, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, versucheZusammen, vorhandeneZu } from '../src/lib/warteschlange.js';
+  grundlage, nurGeaendertes, ohneSportler, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, versucheZusammen, vorhandeneZu } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 console.warn = () => {};
 const op = (id, v = 1, action = 'upsert', entity = 'session') => ({ entity, action, row: { id, v } });
@@ -128,6 +128,19 @@ t('Blöcke: jedes Programm einzeln', pakete.join() === '1,1' && !liste.length);
 const um = schreibeUm([{ entity: 'session', action: 'upsert', row: { id: 'a', athlete_id: 'alt' }, abgelehnt: NEIN }, op('b'),
   { entity: 'session', action: 'delete', row: { id: 'c' }, info: { athlete_id: 'alt' } }], 'alt', 'neu');
 t('Zusammenführen: Wartendes zieht mit um', um[0].row.athlete_id === 'neu' && !um[0].abgelehnt && um[1].row.athlete_id === undefined && um[2].info.athlete_id === 'neu' && !('athlete_id' in um[2].row));
+
+// Sportler gelöscht (I8)
+{
+  const o = (id, entity, action, row, athlete_id) => ({ entity, action, row: { id, ...row }, ...(athlete_id ? { info: { athlete_id } } : {}), abgelehnt: NEIN });
+  const alle = [o('neu', 'session', 'upsert', { athlete_id: 'weg' }), o('geändert', 'competition', 'update', { name: 'x' }, 'weg'), o('fb', 'feedback', 'delete', {}, 'weg'),
+    o('prog', 'program', 'upsert', { athlete_id: 'weg', name: 'Kür' }), o('üb', 'exercise', 'update', { name: 'y' }, 'weg'),
+    o('da', 'session', 'upsert', { athlete_id: 'bleibt' }, 'bleibt'), o('verschoben', 'session', 'update', { athlete_id: 'bleibt' }, 'weg')];
+  const rest = ohneSportler(alle, 'weg'), hat = (id) => rest.find(x => x.row.id === id);
+  t('Sportler gelöscht: Training, Wettkampf und Feedback gehen mit', ['neu', 'geändert', 'fb'].every(id => !hat(id)));
+  t('… sein Programm und seine Übung bleiben ohne ihn', hat('prog').row.athlete_id === null && hat('prog').row.name === 'Kür' && !hat('prog').abgelehnt && !('athlete_id' in hat('üb').row));
+  t('… das der anderen bleibt, wie es war', hat('da') === alle[5] && hat('verschoben').row.athlete_id === 'bleibt');
+  t('… wartet nichts von ihm, bleibt die Liste', ohneSportler(alle, 'niemand') === alle);
+}
 
 const fach = {}; let voll = false;
 globalThis.localStorage = { getItem: k => fach[k] ?? null, setItem: (k, v) => { if (voll) throw new Error('voll'); fach[k] = v; } };

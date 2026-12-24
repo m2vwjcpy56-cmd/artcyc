@@ -263,6 +263,13 @@ export const schreibeUm = (liste, von, nach) => liste.map(o => {
     ...(o.info?.athlete_id === von ? { info: { ...o.info, athlete_id: nach } } : {}) };
 });
 
+/** Ein Sportler wurde gelöscht: Was von ihm noch wartet, geht mit. Der Server wiese es sonst für
+ *  immer ab. Programme und Übungen bleiben ohne Sportler stehen, wie in der Datenbank. Genauso am
+ *  iPhone (vergissWartendes). */
+export const ohneSportler = (liste, id) => (liste.some(o => o.row?.athlete_id === id || o.info?.athlete_id === id)
+  ? schreibeUm(liste.filter(o => ['program', 'exercise'].includes(o.entity)
+    || (o.row?.athlete_id !== id && (o.row?.athlete_id || o.info?.athlete_id !== id))), id, null) : liste);
+
 /**
  * Der Server lehnt eine neue Übung ab (23505), weil es sie bei diesem Sportler schon gibt:
  * Welche ist es? Steht die eigene schon dort, ist es die eigene. null: keine zu finden.

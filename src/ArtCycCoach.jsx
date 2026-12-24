@@ -25,7 +25,7 @@ import QrCode from './QrCode.jsx';
 import Aushang from './Aushang.jsx';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './lib/supabase';
 import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup, programmVon, programmZeile } from './lib/programme.js';
-import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nacheinander, nurGeaendertes, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
+import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nacheinander, nurGeaendertes, ohneSportler, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
@@ -7084,6 +7084,7 @@ export default function App() {
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} wartet={wartetNoch()} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions }, geladen)} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
+    onGeloescht={(id) => writeOutbox(ohneSportler(readOutbox(), id))}
     onZusammengefuehrt={(von, nach) => {
       const neu = schreibeUm(readOutbox(), von, nach);
       writeOutbox(neu); zeigeVorab(neu); flushOutbox(true);
@@ -27366,7 +27367,7 @@ function AdminAccountsView({ open, onClose, initialFilter = '', autoOpenUserId =
   );
 }
 
-function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt, planUmhaengen, anhang }) {
+function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt, onGeloescht, planUmhaengen, anhang }) {
   const { t } = useI18n();
   // ALLE Hooks MÜSSEN vor dem ersten conditional return aufgerufen werden
   // (Rules-of-Hooks). Nach dem viewingAthlete-Early-Return waren ehemals
@@ -27616,7 +27617,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     if (!loeschenOk('athletes.deleteAsk', a)) return;
     setBusy(true); setErr('');
     const { error } = await deleteAthlete(a.id);
-    if (error) loeschFehler(error);
+    if (error) loeschFehler(error); else onGeloescht?.(a.id);
     await refreshAthletes();
     setBusy(false);
   };
@@ -27649,7 +27650,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     setBusy(true); setErr('');
     const { error } = await deleteAthlete(team.id);   // ein Team ist auch eine Zeile in athletes
     if (error) loeschFehler(error);
-    else { setTeamDetail(null); }
+    else { setTeamDetail(null); onGeloescht?.(team.id); }
     await refreshAthletes();
     await refreshTeamMembers();
     setBusy(false);
