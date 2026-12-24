@@ -1,5 +1,6 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
 import { abgleichen, aenderungen, anwenden, einarbeiten, erledigt, istLeer, istMarkeVon, markeFuer, nurEineUebung, planAbgleich, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
+import { fremdesKonto, gehoertZu, mitNummer, planUebung, uebungenFuer } from '../src/lib/uebungen.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
 
@@ -178,6 +179,38 @@ const zuMir = umhaengen(gemischt, 'lena', 'ich', true);
 t('… zum eigenen Sportler: ohne Kennung, der eigene Stand gilt', j(sortiert(zuMir.logged)) === j(sortiert({ [eigene]: { repCount: 4 }, 'd|ex1|0|tom': {} }))
   && j(sortiert(zuMir.items[0].doneCounts)) === j(sortiert({ d: 5, e: 1 })) && j(zuMir.runs.map(r => r.id)) === j(['r0', 'r1']) && j(zuMir.runsBetreut.map(r => r.id)) === j(['r2']));
 t('… wer nicht vorkommt, ändert nichts', j(aenderungen([gemischt, A], [gemischt, A].map(p => umhaengen(p, 'niemand', 'anna', false)))) === '{}');
+// ── Welche Übung gehört zu welchem Sportler? (auch im Selbsttest am iPhone)
+// Das Konto „tr“ trainiert: tessa ist sein eigenes Profil, nele hat kein Konto, paul eins, das Team auch keins.
+const konten = { tessa: 'tr', paul: 'pa' };
+const fuer = (id, ich = 'tr') => ({ id, konto: konten[id] || null, ich });
+const ue = (id, owner_id, athlete_id, uci_code, mehr) => ({ id, owner_id, athlete_id, uci_code, name: 'N ' + uci_code, active: true, ...mehr });
+const ids = l => l.map(e => e.id);
+{
+  const liste = [ue('t1', 'tr', null, '1186a'), ue('p1', 'pa', null, ' 1186A '), ue('n1', 'tr', 'nele', '1186a'), ue('f1', 'fr', null, '1186a'),
+    ue('t2', 'tr', 'tessa', '1103a'), ue('p2', 'pa', 'paul', '1186a', { active: false }), ue('neu', undefined, 'nele', '1121a')];
+  t('Sportler mit Konto: genau eine 1186a, die seines Kontos', j(ids(uebungenFuer(liste, fuer('paul')).filter(e => e.active))) === j(['p1']));
+  t('… auch wenn er selbst angemeldet ist', mitNummer(liste, '1186a', fuer('paul', 'pa')).id === 'p1');
+  t('ohne Konto: seine schlägt die meines Kontos, fremde nie', j(ids(uebungenFuer(liste, fuer('nele')))) === j(['n1', 'neu']) && mitNummer(liste, '1186A', fuer('nele')).id === 'n1');
+  t('Team und eigenes Profil wie bisher', j(ids(uebungenFuer(liste, fuer('team')))) === j(['t1']) && j(ids(uebungenFuer(liste, fuer('tessa')))) === j(['t2', 't1']));
+  t('niemand gewählt: nur die des Kontos', j(ids(uebungenFuer(liste, fuer(null)))) === j(['t1']));
+  t('noch nicht gesendet: gehört dem angemeldeten Konto', gehoertZu({ id: 'x' }, fuer('tessa')) && !gehoertZu({ id: 'x' }, fuer('paul')));
+  t('fremdes Konto', fremdesKonto(fuer('paul')) && !fremdesKonto(fuer('paul', 'pa')) && !fremdesKonto(fuer('nele')) && !fremdesKonto(fuer('tessa')));
+  t('ohne Nummer nichts', mitNummer(liste, ' ', fuer('nele')) === null);
+}
+// Ein Plan, mehrere Sportler: Die Zeile meint die Übung dessen, der gerade gewählt ist.
+{
+  const alle = [ue('t1', 'tr', 'tessa', '1103a'), ue('n1', 'tr', 'nele', ' 1103A'), ue('p1', 'pa', null, '1103a'), ue('x1', 'fr', null, '1103a'),
+    ue('t2', 'tr', 'tessa', '1186a'), ue('n2', 'tr', 'nele', '1186a', { active: false }), ue('t3', 'tr', 'tessa', null, { name: 'Dehnen' }), ue('n3', 'tr', 'nele', null, { name: 'dehnen ' }),
+    ue('k4', 'tr', null, '1200a'), ue('n4', 'tr', 'nele', '1200a'), ue('g5', 'tr', 'tessa', null, { base_code: 'drehsprung', name: 'Drehsprung' }), ue('p5', 'pa', 'paul', null, { base_code: 'drehsprung', name: 'Mein Drehsprung' })];
+  const p = (id, wer) => planUebung(alle, id, fuer(wer))?.id ?? null;
+  t('Zeile meint 1186a eines anderen Kontos: es zählt die eigene des Sportlers, auch ohne „Gilt für“', p('t1', 'paul') === 'p1' && p('x1', 'paul') === 'p1');
+  t('seine mit derselben Nummer', p('t1', 'nele') === 'n1' && p('n1', 'tessa') === 't1' && p('n1', 'nele') === 'n1');
+  t('ohne Nummer die Grundübung, sonst der Name', p('g5', 'paul') === 'p5' && p('t3', 'nele') === 'n3');
+  t('seine schlägt die des Kontos, sonst gilt die des Kontos', p('k4', 'nele') === 'n4' && p('k4', 'tessa') === 'k4');
+  t('hat er keine, kommt nie die eines anderen', p('t2', 'paul') === null && p('t2', 'nele') === null && p('k4', 'paul') === null && p('t3', 'paul') === null);
+  t('unbekannt', p('weg', 'nele') === null);
+  const davor = j(alle); p('t2', 'paul'); t('das Anzeigen legt nichts an', j(alle) === davor);
+}
 // Eine Quote gibt es nur für eine Übung, nie über mehrere zusammen.
 const lauf = (baseline) => ({ baseline }), L1 = lauf({ 'ex|sattel|0': 4, 'ex|maute|1': 3, 'check|i1': 2 });
 t('Durchgang mit zwei Übungen: keine Quote', j(uebungenIm(L1, undefined)) === j(['sattel', 'maute']) && !nurEineUebung(uebungenIm(L1, undefined)));

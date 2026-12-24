@@ -214,51 +214,6 @@ export function laufAbzug(entries, uebungen) {
   return Math.round(summe * 100) / 100;
 }
 
-/**
- * Die vorhandene Übung zu einer Programm-Zeile finden — legt nichts an.
- *
- * Erst über die Übungsnummer, das ist der sichere Anker. Fehlt sie (eigene
- * Übungen dürfen das), zählt nur ein EXAKTER Namenstreffer beim selben
- * Sportler. Namen sind kein verlässlicher Schlüssel, deshalb wird daraus nie
- * eine neue Übung gebaut.
- */
-export function findeUebung(exercises, { code, name, athleteId, ownerId }) {
-  const liste = exercises || [];
-  const eigen = e => e.active !== false
-    && (ownerId == null || e.owner_id == null || e.owner_id === ownerId);
-  const c = String(code || '').trim().toLowerCase();
-  if (c) {
-    const passend = liste.filter(e => eigen(e)
-      && String(e.uci_code || '').trim().toLowerCase() === c);
-    const treffer = passend.find(e => (e.athlete_id || null) === (athleteId || null))
-      || passend.find(e => e.athlete_id == null);
-    if (treffer) return treffer;
-  }
-  const n = String(name || '').trim().toLowerCase();
-  if (!n) return null;
-  const passend = liste.filter(e => eigen(e)
-    && String(e.name || '').trim().toLowerCase() === n);
-  return passend.find(e => (e.athlete_id || null) === (athleteId || null))
-    || passend.find(e => e.athlete_id == null)
-    || null;
-}
-
-/**
- * Welche Übung meint eine Planzeile bei DIESEM Sportler? Ein Trainer fährt denselben Plan mit
- * mehreren, die Zeile zeigt aber auf die Übung dessen, für den er sie angelegt hat. Hat der
- * Sportler keine eigene, bleibt es wie am iPhone die verknüpfte.
- */
-export function planUebung(exercises, id, athleteId, ownerId) {
-  const gemeint = (exercises || []).find(e => e.id === id);
-  if (!gemeint) return null;
-  const aktiv = gemeint.active !== false;
-  if (aktiv && athleteId && gemeint.athlete_id === athleteId) return gemeint;
-  const erlaubt = exercises.filter(e => (athleteId && e.athlete_id === athleteId)
-    || ownerId == null || e.owner_id == null || e.owner_id === ownerId);
-  const seine = findeUebung(erlaubt, { code: gemeint.uci_code, name: gemeint.uci_code ? '' : gemeint.name, athleteId });
-  return seine && (seine.athlete_id || !aktiv) ? seine : aktiv ? gemeint : null;
-}
-
 // ── Zeit oder Geklappt? ───────────────────────────────────────────────
 // Die Wahl haengt am Block: manche Bloecke faehrt man auf Zeit, andere nur
 // auf „geklappt / nicht geklappt".

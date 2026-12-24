@@ -2,7 +2,7 @@
 // Aufruf:  node docs/bloecke-test.mjs
 import { bloeckeOhne, sollText, zeitUnlesbar,
   zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt, blockPunkte, eintragUebung,
-  blockUebungGelungen, blockZaehltEinzeln, laufAbzug, findeUebung, planUebung,
+  blockUebungGelungen, blockZaehltEinzeln, laufAbzug,
 } from '../src/lib/bloecke.js';
 
 let ok = 0, fehler = 0;
@@ -89,36 +89,6 @@ const uebungen = blockUebungen(prog, block);
 pruefe('Gesamtabzug',
   laufAbzug([{ cross: 1 }, { circle: 1 }, { schwPct: 50 }], uebungen), 6.45);
 pruefe('Abzug ohne Stellungen', laufAbzug([], uebungen), 0);
-
-// --- Übung finden ---
-const exercises = [
-  { id: 'e1', uci_code: '1103a', name: 'Sattelstand HR.', athlete_id: 'a1', owner_id: 'u1' },
-  { id: 'e2', uci_code: null, name: 'Steuerrohrsteiger', athlete_id: 'a1', owner_id: 'u1' },
-  { id: 'e3', uci_code: '1103a', name: 'Sattelstand HR.', athlete_id: 'a2', owner_id: 'u1' },
-  { id: 'e4', uci_code: '9999z', name: 'Fremd', athlete_id: 'a1', owner_id: 'u2' },
-];
-const f = (o) => (findeUebung(exercises, { ownerId: 'u1', ...o }) || {}).id || null;
-pruefe('über die Nummer', f({ code: '1103a', athleteId: 'a1' }), 'e1');
-pruefe('richtiger Sportler', f({ code: '1103a', athleteId: 'a2' }), 'e3');
-pruefe('ohne Nummer über den Namen', f({ code: '', name: 'Steuerrohrsteiger', athleteId: 'a1' }), 'e2');
-pruefe('Name ungleich → nichts', f({ code: '', name: 'Gibts nicht', athleteId: 'a1' }), null);
-pruefe('fremde Übung bleibt fremd', f({ code: '9999z', athleteId: 'a1' }), null);
-pruefe('leer → nichts', f({ code: '', name: '', athleteId: 'a1' }), null);
-
-// --- Ein Plan, mehrere Sportler: die Zeile meint die Übung dessen, der gerade gewählt ist ---
-{
-  const ue = (id, athlete_id, uci_code, mehr) => ({ id, owner_id: 't', athlete_id, uci_code, name: 'N ' + id, active: true, ...mehr });
-  const alle = [ue('t1', 'trainer', '1103a'), ue('n1', 'nele', ' 1103A'), ue('p1', 'paul', '1103a', { owner_id: 'paul' }), ue('x1', 'fremd', '1103a', { owner_id: 'fremd' }),
-    ue('t2', 'trainer', '1186a'), ue('n2', 'nele', '1186a', { active: false }), ue('t3', 'trainer', null, { name: 'Dehnen' }), ue('n3', 'nele', null, { name: 'dehnen ' }),
-    ue('k4', null, '1200a'), ue('n4', 'nele', '1200a'), ue('t5', 'trainer', '1300a', { active: false })];
-  const p = (id, wer) => planUebung(alle, id, wer, 't')?.id ?? null;
-  pruefe('Plan: seine eigene mit derselben Nummer', [p('t1', 'nele'), p('t1', 'paul'), p('n1', 'trainer')], ['n1', 'p1', 't1']);
-  pruefe('Plan: für ihn verknüpft bleibt', p('n1', 'nele'), 'n1');
-  pruefe('Plan: ohne Nummer zählt der gleiche Name', p('t3', 'nele'), 'n3');
-  pruefe('Plan: seine schlägt die des Kontos', [p('k4', 'nele'), p('k4', 'paul')], ['n4', 'k4']);
-  pruefe('Plan: hat er keine aktive, bleibt die verknüpfte', [p('t2', 'nele'), p('t2', 'paul')], ['t2', 't2']);
-  pruefe('Plan: archiviert oder unbekannt', [p('t5', 'nele'), p('weg', 'nele')], [null, null]);
-}
 
 // --- Übung löschen: die Blöcke rücken nach ---
 {

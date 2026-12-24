@@ -1397,6 +1397,17 @@ const TABELLE = { session: 'sessions', competition: 'competitions', program: 'pr
 const NICHT_GEFUNDEN = { code: 'P0002', message: 'Zeile nicht gefunden oder nicht änderbar' };
 
 /**
+ * Die Übung im Konto eines Sportlers, der ein eigenes hat: die vorhandene, sonst eine neue aus
+ * dem Reglement oder den Grundübungen. Selbst schreiben darf dort nur er; für seine Trainer
+ * macht es die Datenbank (supabase/migrations/20261224_uebung_fuer_sportler.sql).
+ */
+export async function uebungFuerSportler(athleteId, { uci_code, base_code }) {
+  const { data, error } = await supabase.rpc('uebung_fuer_sportler',
+    { p_athlete: athleteId, p_code: uci_code || null, p_base: uci_code ? null : base_code || null });
+  return { zeile: (Array.isArray(data) ? data[0] : data) || null, error };
+}
+
+/**
  * Ein Paket gleichartiger Vorgänge aus der Warteschlange (lib/warteschlange.js).
  * upsert: ganze Zeilen mit eigener id, erneutes Senden legt nichts doppelt an.
  * update: in allen Zeilen dieselben Felder; holt Gelöschtes zurück. delete: Papierkorb.

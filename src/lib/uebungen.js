@@ -1,0 +1,58 @@
+// Welche Übung gehört zu welchem Sportler? EINE Regel für Auswahl, Suche nach der Nummer,
+// Trainingsplan und Anlegen, genauso am iPhone.
+//
+// `wer` = { id, konto, ich }
+//   id     der Sportler (leer: niemand gewählt)
+//   konto  sein eigenes Konto; leer, wenn er keins hat oder ein Team ist
+//   ich    das angemeldete Konto
+//
+// Hat der Sportler ein Konto, zählen nur Übungen dieses Kontos: Nur die sieht er selbst.
+// Bis 24.12.2026 bekam er beim Trainer dessen Übungen angeboten, seine Trainings hingen
+// daran, und bei ihm zu Hause fehlten sie.
+
+const klein = (s) => String(s || '').trim().toLowerCase();
+const aktiv = (e) => e.active !== false && !e.deleted_at;
+
+export function gehoertZu(e, { id, konto, ich }) {
+  if (e.athlete_id && e.athlete_id !== id) return false;
+  // Ohne Besitzer: hier angelegt und noch nicht gesendet, oder sie gehört allen.
+  if (konto) return (e.owner_id || ich) === konto;
+  return !ich || !e.owner_id || e.owner_id === ich;
+}
+
+/** Sportler mit eigenem Konto, das nicht meins ist. In dieses Konto schreibt nur er selbst;
+ *  eine fehlende Übung legt dort die Datenbank an (uebung_fuer_sportler). */
+export const fremdesKonto = ({ konto, ich }) => !!konto && konto !== ich;
+
+/** Zur Wahl für diesen Sportler: seine eigenen, dazu die des Kontos, zu denen er keine
+ *  eigene aktive hat. Nach Nummer entdoppelt. Archivierte sind dabei. */
+export function uebungenFuer(exercises, wer) {
+  const alle = (exercises || []).filter(e => gehoertZu(e, wer));
+  const seine = alle.filter(e => e.athlete_id);
+  const belegt = new Set(seine.filter(aktiv).map(e => klein(e.uci_code)).filter(Boolean));
+  return [...seine, ...alle.filter(e => !e.athlete_id && !belegt.has(klein(e.uci_code)))];
+}
+
+/** Seine Übung, die dasselbe meint wie `gemeint`: gleiche Nummer, ohne Nummer gleiche
+ *  Grundübung, sonst gleicher Name. Nie die eines anderen. Seine schlägt die des Kontos. */
+export function seineUebung(exercises, gemeint, wer, archiviert = false) {
+  const feld = ['uci_code', 'base_code', 'name'].find(f => klein(gemeint[f]));
+  if (!feld) return null;
+  const treffer = (exercises || []).filter(e => aktiv(e) !== archiviert && !e.deleted_at
+    && klein(e[feld]) === klein(gemeint[feld]) && gehoertZu(e, wer));
+  const seine = treffer.filter(e => e.athlete_id), wahl = seine.length ? seine : treffer;
+  return wahl.find(e => e.id === gemeint.id) || wahl[0] || null;
+}
+
+/** Seine aktive Übung mit dieser Nummer. */
+export const mitNummer = (exercises, code, wer) => (klein(code) ? seineUebung(exercises, { uci_code: code }, wer) : null);
+
+/**
+ * Welche Übung meint eine Planzeile bei DIESEM Sportler? Ein Trainer fährt denselben Plan mit
+ * mehreren, die Zeile zeigt aber auf die Übung dessen, für den er sie angelegt hat. Hat der
+ * Sportler keine, kommt null: Dann legt sie der erste Tipp an, nie das Anzeigen.
+ */
+export function planUebung(exercises, id, wer) {
+  const gemeint = (exercises || []).find(e => e.id === id);
+  return gemeint ? seineUebung(exercises, gemeint, wer) : null;
+}
