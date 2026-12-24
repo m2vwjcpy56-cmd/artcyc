@@ -14303,7 +14303,9 @@ function RatingPicker({ value, onChange }) {
 // neues Feedback eintragen. Das ist nur für mein eigenes Feedback. Ich meine
 // das schon allgemein." Ohne die Liste bleibt alles wie vorher: ein fester
 // Sportler kommt von außen, und es gibt kein Feld dafür.
-function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, group, exercises, onClose, onSaved }) {
+// `fuer` (optional): Name des Sportlers, wenn für jemand anderen geschrieben wird. Er steht
+// dann als Überschrift da.
+function FeedbackEditor({ open, athleteId, athleten = null, fuer = null, exercise, entry, group, exercises, onClose, onSaved }) {
   const { t } = useI18n();
   const [athlet, setAthlet] = useState(athleteId || '');
   const [athletWahl, setAthletWahl] = useState(false);
@@ -14349,7 +14351,9 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     const vorgabe = entry?.athlete_id || athleteId || '';
     const erlaubt = !athleten || athleten.some(a => a.id === vorgabe);
     setAthlet(erlaubt ? vorgabe : '');
-    setAthletWahl(false);
+    // Steht noch niemand fest, kommt die Frage zuerst. Sonst blieb „Speichern“ blass, und
+    // niemand sagte, warum.
+    setAthletWahl(!entry && !!athleten?.length && !(erlaubt && vorgabe));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, entry?.id, athleteId]);
 
@@ -14432,10 +14436,10 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
       <div className="card-surface rounded-t-3xl sm:rounded-3xl w-full sm:max-w-lg max-h-[92vh] overflow-y-auto">
         <div className="sticky top-0 bg-[var(--surface,#F2F2F7)]/95 backdrop-blur-xl px-4 py-3 z-10">
           <div className="flex items-center justify-between">
-            <button onClick={schliessen} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
-            <h3 className="font-semibold text-[17px]">{entry ? t('fb.edit') : t('fb.new')}</h3>
+            <button onClick={schliessen} className="shrink-0 text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
+            <h3 className="min-w-0 truncate px-2 font-semibold text-[17px]">{entry ? t('fb.edit') : (fuer || t('fb.new'))}</h3>
             <button onClick={save} disabled={!canSave}
-              className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
+              className="shrink-0 text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">
               {busy ? '…' : t('common.save')}
             </button>
           </div>
@@ -14448,7 +14452,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
             <IOSList header={t('fb.forWhom')}>
               <button onClick={() => setAthletWahl(true)}
                 className="w-full px-4 py-3 flex items-center gap-3 text-left active:opacity-60">
-                <span className={'flex-1 text-[15px] ' + (athletName ? '' : 'text-[#8E8E93]')}>
+                <span className={'flex-1 text-[15px] ' + (athletName ? '' : 'text-[#FF9500]')}>
                   {athletName || t('fb.forWhomPick')}
                 </span>
                 <ChevronRight size={16} className="text-[#C7C7CC]" />
@@ -14547,6 +14551,7 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
           titel={t('fb.forWhomPick')}
           leute={athleten || []}
           gewaehlt={athlet}
+          tastatur={window.innerWidth >= 640}
           onWahl={id => { setAthlet(id); setAthletWahl(false); }}
           onZu={() => setAthletWahl(false)} />
       )}
@@ -14731,7 +14736,9 @@ function UebungsWahl({ athleteId, exercises, onWahl, onZu }) {
 // genug ist, dass Suchen schneller geht als Scrollen. Ruben am 16.12.2026:
 // „Hier muss eine Suchfunktion rein. Ich möchte nicht aus einer ewig langen
 // Liste die Sportler aussuchen."
-function NamenWahl({ titel, leute, gewaehlt, onWahl, onZu }) {
+// `tastatur`: das Suchfeld gleich auswählen. Am Handy verdeckt die Tastatur sonst die halbe
+// Liste, wenn sie von selbst aufgeht.
+function NamenWahl({ titel, leute, gewaehlt, tastatur = true, onWahl, onZu }) {
   const { t } = useI18n();
   useZurueckSchliesst(true, onZu);
   const [suche, setSuche] = useState('');
@@ -14760,7 +14767,7 @@ function NamenWahl({ titel, leute, gewaehlt, onWahl, onZu }) {
           <div className="px-4 pb-3">
             <div className="rounded-2xl bg-black/5 dark:bg-white/10 px-3.5 flex items-center gap-2">
               <Search size={16} className="text-[#8E8E93] shrink-0" />
-              <input value={suche} onChange={e => setSuche(e.target.value)} autoFocus
+              <input value={suche} onChange={e => setSuche(e.target.value)} autoFocus={tastatur}
                 placeholder={t('fb.forWhomSearch')}
                 className="flex-1 bg-transparent py-2.5 text-[16px] outline-none placeholder:text-[#8E8E93]" />
               {suche && (
@@ -14932,6 +14939,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // Seite, die kaputt aussieht.
   const wessen = (mitglieder.find(m => m.athleteId === athleteId) || {}).name
     || titel || nameFallback || null;
+  // Der Name für Kopf und Zurück, wenn es ein anderer ist als ich. „…“ und „—“ sind keine Namen.
+  const andererName = fremd && !['…', '—'].includes(wessen) ? wessen : null;
   // Das Feedback und von WEM es ist: Beim Wechsel darf nie das des vorigen dastehen.
   const [stand, setStand] = useState({ von: null, liste: [], fehler: false });
   const alle = useMemo(() => (stand.von === athleteId ? stand.liste : []), [stand, athleteId]);
@@ -15190,7 +15199,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         <header className="pt-2 px-1">
           <button onClick={() => setUebungOffen(null)}
             className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
-            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {t('fb.title')}
+            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500]" /> {andererName || t('fb.title')}
           </button>
           {/* So breit wie das längste Wort: Nur wenn das nicht neben den Knopf passt, rutscht
               der Knopf darunter. Vorher schoben lange Namen ihn aus dem Bild. */}
@@ -15250,7 +15259,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
           </IOSList>
         )}
 
-        <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
+        <FeedbackEditor open={editorOpen} athleteId={athleteId} fuer={andererName} exercise={editorExercise} entry={editEntry}
           group={group} exercises={exercises}
           onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
       </div>
@@ -15460,7 +15469,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         </div>
       )}
 
-      <FeedbackEditor open={editorOpen} athleteId={athleteId} exercise={editorExercise} entry={editEntry}
+      <FeedbackEditor open={editorOpen} athleteId={athleteId} fuer={andererName} exercise={editorExercise} entry={editEntry}
         group={group} exercises={exercises}
         onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
 
