@@ -7129,15 +7129,17 @@ export default function App() {
   if (heimIstGruppe && view === 'dashboard') viewEl = <FeedbackView myUserId={session?.user?.id || null}
     exercises={dbExercises} setView={setView} istTrainer istAdmin={profile?.role === 'admin'}
     onAngelegt={refreshAthletes} sportlerStand={sportlerStand} titel={t('nav.dashboard')} heim heimTipp={heimTipp} />;
-  else if (trainerOhneSportler && sportlerSeiten.includes(view)) viewEl = (
+  else if (heimIstGruppe && sportlerSeiten.includes(view)) viewEl = (
     <div className="space-y-4">
       <header className="pt-2 px-1">
         <h1 className="text-[34px] font-bold tracking-tight leading-none">
           {nav.find(n => n.id === view)?.label || ''}
         </h1>
       </header>
-      <TrainerOhneSportler onGruppen={(hat) => setView(hat ? 'dashboard' : 'gruppen')} onSportler={() => setView('sportler')}
-        onAngelegt={refreshAthletes} />
+      {sportlerStand === 'fehler' ? <LadeHinweis onNochmal={refreshAthletes} /> : !athletesGeladen ? <LadeKarte /> : (
+        <TrainerOhneSportler myUserId={session?.user?.id || null} onGruppen={(leitet) => setView(leitet ? 'dashboard' : 'gruppen')}
+          onSportler={() => setView('sportler')} onAngelegt={refreshAthletes} />
+      )}
     </div>
   );
   else if (view === 'dashboard') viewEl = <Dashboard data={effectiveData} setView={setView} onOpenFeedback={openFeedback}
@@ -16005,30 +16007,36 @@ function SportlerStreifen({ leute = [], gewaehlt = null, onWahl, onVerwalten }) 
   );
 }
 
+/** Die erste Gruppe, die ich leite oder als Trainer begleite. */
+const gefuehrteGruppe = (gruppen, mitglieder, ich) => gruppen.find(g => g.created_by === ich
+  || mitglieder.some(m => m.group_id === g.id && m.user_id === ich && ['leiter', 'trainer'].includes(m.role)));
+
 /// Was ein Trainer sieht, der noch niemanden betreut.
 ///
 /// Vorher stand hier „Noch keine Rückmeldungen" — eine Feststellung, die
 /// stimmt und nichts nützt. Ein Trainer OHNE eigenes Sportlerprofil wird diese
 /// Liste nie gefüllt sehen, egal wie lange er wartet: Rückmeldungen hängen an
 /// einem Sportler, und er ist keiner. Also sagt die Karte, was ihm fehlt und
-/// welche zwei Wege es gibt. Gleiche Bauart wie das Einladungs-Fenster: ein
+/// welche Wege es gibt. Gleiche Bauart wie das Einladungs-Fenster: ein
 /// Satz je Weg, keine Absätze.
-function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt = null }) {
+///
+/// Wer eine Gruppe leitet, hat seine Leute dort: Für ihn bleiben ein Satz und ein Knopf.
+/// „Ich fahre selbst" legt ein Sportlerprofil an, und ein Fehltipp darauf nahm ihm bis
+/// 24.12.2026 die Startseite. Beide Wege stehen weiter im Zahnrad.
+function TrainerOhneSportler({ gruppen = null, leitet = null, myUserId = null, onGruppen, onSportler, onAngelegt = null }) {
   const { t } = useI18n();
   // Die Karte steht an zwei Stellen: im Rückmeldungs-Punkt (dort sind die
   // Gruppen schon geladen) und auf den vier Sportler-Seiten (dort nicht).
   // Statt die Liste durch den halben Dispatcher zu reichen, holt sie sie
   // selbst, wenn sie keine bekommt.
-  const [selbstGeladen, setSelbstGeladen] = useState(null);
-  useEffect(() => {
+  const [selbst, setSelbst] = useState(null);   // null = lädt noch, false = gescheitert
+  const laden = useCallback(async () => {
     if (gruppen) return;
-    let ab = false;
-    fetchGroups().then(g => { if (!ab) setSelbstGeladen(g); });
-    return () => { ab = true; };
-  }, [gruppen]);
-  // null, solange es niemand weiß: dann steht dort nur „Gruppen“, das stimmt immer.
-  const bekannt = gruppen || selbstGeladen;
-  const hatGruppen = bekannt ? bekannt.length > 0 : null;
+    const [gs, ms] = await Promise.all([fetchGroups(), fetchGroupMembers()]);
+    setSelbst(!!gs && !!ms && { hatGruppen: gs.length > 0, leitet: !!gefuehrteGruppe(gs, ms, myUserId) });
+  }, [gruppen, myUserId]);
+  useEffect(() => { laden(); }, [laden]);
+  const stand = gruppen ? { hatGruppen: gruppen.length > 0, leitet } : selbst;
   // Seit 17.12. der erste Weg: Wer selbst fährt, braucht dafür kein zweites
   // Konto mehr — die Rolle ist kein Entweder-oder (siehe `RollenAbschnitt`).
   const [selbstBusy, setSelbstBusy] = useState(false);
@@ -16041,28 +16049,29 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
     if (onAngelegt) await onAngelegt();
     setSelbstBusy(false);
   };
-  const zuGruppen = { id: 'g', icon: Users,
-    titel: t(hatGruppen === null ? 'group.title' : hatGruppen ? 'fb.coachOpenGroups' : 'fb.coachNewGroup'),
-    text: hatGruppen === null ? '' : t(hatGruppen ? 'fb.coachOpenGroupsHint' : 'fb.coachNewGroupHint'),
-    tun: () => onGruppen(hatGruppen) };
-  // Wer schon Gruppen hat, will zu seinen Leuten: Der Weg steht dann oben. „Ich
-  // fahre selbst" legt ein Sportlerprofil an und gehört dort nicht an erste Stelle.
+  // Erst wenn feststeht, wer er ist: Sonst stünde „Ich fahre selbst" kurz unter seinem Finger.
+  if (stand === false) return <LadeHinweis onNochmal={laden} />;
+  if (!stand) return <LadeKarte />;
+  const { hatGruppen } = stand;
+  const zuGruppen = { id: 'g', icon: Users, titel: t(hatGruppen ? 'fb.coachOpenGroups' : 'fb.coachNewGroup'),
+    text: stand.leitet ? '' : t(hatGruppen ? 'fb.coachOpenGroupsHint' : 'fb.coachNewGroupHint'),
+    tun: () => onGruppen(stand.leitet) };
   const wege = [
-    hatGruppen !== false && zuGruppen,
-    { id: 's', icon: User, titel: t('fb.coachSelfAthlete'), text: t('fb.coachSelfAthleteHint'), tun: ichFahreSelbst },
-    onSportler && { id: 'a', icon: UserPlus, titel: t('fb.coachAddAthlete'), text: t('fb.coachAddAthleteHint'), tun: onSportler },
-    hatGruppen === false && zuGruppen,
+    hatGruppen && zuGruppen,
+    !stand.leitet && { id: 's', icon: User, titel: t('fb.coachSelfAthlete'), text: t('fb.coachSelfAthleteHint'), tun: ichFahreSelbst },
+    !stand.leitet && onSportler && { id: 'a', icon: UserPlus, titel: t('fb.coachAddAthlete'), text: t('fb.coachAddAthleteHint'), tun: onSportler },
+    !hatGruppen && zuGruppen,
   ].filter(Boolean);
   return (
     <div className="card-surface rounded-2xl p-4 space-y-3">
       <div>
-        <div className="text-[17px] font-semibold">{t('fb.coachNoneTitle')}</div>
-        {/* Wer schon Gruppen leitet, betreut sehr wohl Leute — nur eben nicht
+        {!stand.leitet && <div className="text-[17px] font-semibold">{t('fb.coachNoneTitle')}</div>}
+        {/* Wer Gruppen leitet, betreut sehr wohl Leute — nur eben nicht
             einzeln. Ihm „du betreust noch keinen" hinzuschreiben wäre schlicht
             falsch, und der Satz soll ihn ja genau dorthin schicken, wo seine
             Rückmeldungen stehen. */}
-        <div className="text-[14px] text-[#8E8E93] leading-snug mt-0.5">
-          {t(hatGruppen === false ? 'fb.coachNoneText' : 'fb.coachNoneTextGroups')}
+        <div className={'text-[14px] text-[#8E8E93] leading-snug ' + (stand.leitet ? '' : 'mt-0.5')}>
+          {t(stand.leitet ? 'fb.coachNoneTextGroups' : 'fb.coachNoneText')}
         </div>
       </div>
       {wege.map(w => (
@@ -16072,7 +16081,7 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
           <w.icon size={20} className="text-[#FF9500] shrink-0 mt-0.5" />
           <span className="min-w-0">
             <span className="block text-[15px] font-medium">{w.titel}</span>
-            <span className="block text-[13px] text-[#8E8E93] leading-snug">{w.text}</span>
+            {w.text && <span className="block text-[13px] text-[#8E8E93] leading-snug">{w.text}</span>}
           </span>
         </button>
       ))}
@@ -16080,10 +16089,6 @@ function TrainerOhneSportler({ gruppen = null, onGruppen, onSportler, onAngelegt
     </div>
   );
 }
-
-/** Die erste Gruppe, die ich leite oder als Trainer begleite. */
-const gefuehrteGruppe = (gruppen, mitglieder, ich) => gruppen.find(g => g.created_by === ich
-  || mitglieder.some(m => m.group_id === g.id && m.user_id === ich && ['leiter', 'trainer'].includes(m.role)));
 
 /// **Feedback — ein Punkt für eigene Rückmeldungen UND Gruppen.**
 ///
@@ -16257,8 +16262,8 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
               <h1 className="text-[34px] font-bold tracking-tight leading-none">{titel}</h1>
             </header>
           )}
-          {gruppen === null ? (ladeFehler ? <LadeHinweis onNochmal={laden} /> : <LadeKarte />) : (
-            <TrainerOhneSportler gruppen={gruppen} onGruppen={() => setWahl('verwalten')}
+          {gruppen === null || leitetEine === null ? (ladeFehler ? <LadeHinweis onNochmal={laden} /> : <LadeKarte />) : (
+            <TrainerOhneSportler gruppen={gruppen} leitet={leitetEine} onGruppen={() => setWahl('verwalten')}
               onSportler={setView ? () => setView('sportler') : null} onAngelegt={onAngelegt} />
           )}
         </div>
