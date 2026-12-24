@@ -145,7 +145,7 @@ const _standalone = (typeof window.matchMedia === 'function'
     && window.matchMedia('(display-mode: standalone)').matches)
   || window.navigator.standalone === true;
 // Ausgenommen Impressum und Datenschutz: die verlinkt die App selbst.
-const _recht = /^\/(impressum|datenschutz)\/?$/.test(_p);
+const _recht = /^\/(impressum|datenschutz|privacy)\/?$/.test(_p);
 if (_standalone && !_appPath && !_authCb && !_recht) {
   window.location.replace('/web');
 }
