@@ -41,7 +41,7 @@ import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken } from './lib/bloecke.js';
-import { fremdesKonto, gehoertZu, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
+import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile } from './lib/ziele.js';
 import { exportMauteVorlage, layoutMaute } from './lib/mauteExport.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL, REGEL_TEXT } from './lib/uciRules.js';
@@ -11488,7 +11488,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
         // Nur unsere selbst angelegte Übung an die Eintrags-Einstellungen anpassen.
         exs = exs.map(e => e.id === exId ? {
           ...e, name: (it.label || '').trim() || e.name,
-          category_mode: catMode, third_label: third, has_rope_variant: !!it.hasRope
+          ...kategorien({ modus: catMode, name: it.thirdLabel, reihe: e.category_order }, e, third), has_rope_variant: !!it.hasRope
         } : e);
       }
       return { ...it, logMode: mode, loggable: true, exerciseId: exId };
@@ -17976,13 +17976,14 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
   const [katOffen, setKatOffen] = useState(false);
   // Text und Zahl erst beim Verlassen des Felds: je Tastendruck gesichert, ginge
   // jeder Buchstabe einzeln hinaus.
-  const setzeFeld = (feld, wert) => {
+  const setze = (felder) => {
     if (!setzbar) return;
     setData({
       ...data,
-      exercises: (data.exercises || []).map(e => e.id === exercise.id ? { ...e, [feld]: wert } : e)
+      exercises: (data.exercises || []).map(e => e.id === exercise.id ? { ...e, ...felder } : e)
     });
   };
+  const setzeFeld = (feld, wert) => setze({ [feld]: wert });
 
   // Datenpräsenz je Modus — für Filter-Badges + saubere Empty-States.
   const allStats = calcExerciseTrainingStats(exercise, data.sessions || [], null);
@@ -18240,7 +18241,7 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
                 „Bearbeiten" ändern — dort sucht sie niemand. Parität zu iOS. */}
             {setzbar ? (<>
               <IOSListRow trailing={
-                <select value={(exAkt.category_mode === 3) ? 3 : 2} onChange={e => setzeFeld('category_mode', Number(e.target.value))}
+                <select value={(exAkt.category_mode === 3) ? 3 : 2} onChange={e => setze(kategorien({ modus: Number(e.target.value), reihe: exAkt.category_order }, exAkt, t('exercise.thirdDefault')))}
                   className="bg-transparent text-[15px] text-[#8E8E93] text-right outline-none">
                   <option value={2}>{t('exercise.mode2')}</option>
                   <option value={3}>{t('exercise.mode3')}</option>
@@ -18248,7 +18249,11 @@ function ExerciseDetailV2({ exercise, data, setData, onBack, onEdit, onArchive, 
               {exAkt.category_mode === 3 && (
                 <IOSListRow trailing={
                   <input type="text" key={exAkt.third_label || ''} defaultValue={exAkt.third_label || ''}
-                    onBlur={e => { if (e.target.value !== (exAkt.third_label || '')) setzeFeld('third_label', e.target.value); }}
+                    onBlur={e => {
+                      const name = e.target.value.trim() || exAkt.third_label || '';   // leer: der alte bleibt
+                      e.target.value = name;
+                      if (name !== (exAkt.third_label || '')) setzeFeld('third_label', name);
+                    }}
                     placeholder={t('exercise.thirdDefault')}
                     className="bg-transparent text-[15px] text-[#8E8E93] text-right outline-none w-36" />}>
                   {t('exercise.thirdName')}</IOSListRow>
@@ -19414,27 +19419,25 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
       .slice(0, 20);
   })();
 
+  const formular = {
+    name: name.trim(),
+    uci_code: mode === 'base' ? null : (uciCode || null),
+    base_code: mode === 'base' ? (baseCode || null) : null,
+    uci_disc: (mode !== 'base' && uciCode) ? (uciDisc || null) : null,
+    ...kategorien({ modus: Number(statusMode), name: thirdLabel, reihe: catReihe.join(',') }, exercise, t('exercise.thirdDefault')),
+    points: (uciCode && typeof uciPoints === 'number') ? uciPoints
+      : (exercise && typeof exercise.points === 'number' ? exercise.points : 0),
+    has_rope_variant: hasRopeVariant,
+    athlete_id: athleteId || null
+  };
+  const [beimOeffnen] = useState(formular);
+
   const save = () => {
     if (!name.trim()) return;
-    const base = { ...(exercise || {}) };
-    delete base._feedbackOnly;
-    const fertig = {
-      ...base,
-      id: neu ? uid() : exercise.id,
-      name: name.trim(),
-      uci_code: mode === 'base' ? null : (uciCode || null),
-      base_code: mode === 'base' ? (baseCode || null) : null,
-      uci_disc: (mode !== 'base' && uciCode) ? (uciDisc || null) : null,
-      active: exercise ? exercise.active : true,
-      category_mode: Number(statusMode),
-      third_label: Number(statusMode) === 3 ? (thirdLabel.trim() || t('exercise.thirdDefault')) : null,
-      category_order: catOrder(catReihe.join(','), Number(statusMode)).join(','),
-      default_series: (exercise && exercise.default_series) || 10,
-      points: (uciCode && typeof uciPoints === 'number') ? uciPoints
-        : (exercise && typeof exercise.points === 'number' ? exercise.points : 0),
-      has_rope_variant: hasRopeVariant,
-      athlete_id: athleteId || null
-    };
+    // Die Übung, wie sie jetzt dasteht: Solange das Formular offen war, kann ein anderes Gerät
+    // sie geändert haben.
+    const jetzt = !neu && ((vorhandene || []).find(e => e.id === geltendeUebung(exercise.id)) || exercise);
+    const fertig = neu ? { ...formular, id: uid(), active: true, default_series: 10 } : mitAenderungen(jetzt, beimOeffnen, formular);
     // Neu aus dem Reglement: dann öffnet onSave die vorhandene.
     const da = (exercise || mode === 'base') && schonVergeben(vorhandene, fertig);
     if (da) { setVergeben(da); window.scrollTo(0, 0); return; }

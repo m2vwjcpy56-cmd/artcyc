@@ -56,3 +56,17 @@ export function planUebung(exercises, id, wer) {
   const gemeint = (exercises || []).find(e => e.id === id);
   return gemeint ? seineUebung(exercises, gemeint, wer) : null;
 }
+
+/** Aus dem Formular: Nur was seit dem Öffnen geändert wurde, kommt auf den jetzigen Stand.
+ *  Bis 24.12.2026 ging die beim Öffnen gelesene Übung ganz zurück und nahm mit, was ein
+ *  anderes Gerät inzwischen geändert hatte. */
+export const mitAenderungen = (jetzt, beimOeffnen, formular) => ({ ...jetzt,
+  ...Object.fromEntries(Object.entries(formular).filter(([k, v]) => (v ?? null) !== (beimOeffnen[k] ?? null))) });
+
+/** Die Felder zu zwei oder drei Kategorien. Bei zwei bleiben Name und Reihenfolge der dritten
+ *  stehen, wie sie waren: Wer zurückstellt, hat sie wieder. Ein leerer Name geht nie hinaus. */
+export const kategorien = ({ modus, name, reihe }, alt, vorgabe) => ({
+  category_mode: modus,
+  third_label: (modus === 3 && ((name || '').trim() || alt?.third_label || vorgabe)) || alt?.third_label || null,
+  category_order: (modus === 3 ? reihe : alt?.category_order) || null,
+});
