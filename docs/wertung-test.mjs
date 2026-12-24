@@ -27,6 +27,13 @@ t('drei KG einzeln', ende(bogen(3, [k(3), k(3), k(6)])), 7.2);
 t('ohne Angabe zwei KG', ende({ table1: k(1), table2: k(3) }), 7.6);
 t('sauberer Bogen', [ende(bogen(2, [leer, leer])), compTotalDeduction(p, bogen(2, [leer, leer]))], [8, 0]);
 
+// Genau ein halbes Hundertstel wird aufgerundet: (157,82 + 157,85) ÷ 2 = 157,835. Bis 24.12.2026 stand 157,83 da.
+{
+  const lang = { exercises: [{ name: 'A', code: '1001a', points: 160 }] }, a = (pkt) => [{ schwPct: pkt / 1.6 }];
+  t('halbes Hundertstel: 157,84', compFinalScore(lang, bogen(2, [a(2.18), a(2.15)])), 157.84);
+  t('… auch beim Abzug', compTotalDeduction(lang, bogen(2, [a(2.18), a(2.15)])), 2.17);
+}
+
 // 2. Nur das Endergebnis ist bekannt (Punkt 2)
 const nur = (tab, mehr) => bogen(2, tab, { pdf_ref: { endergebnis: '7.35' }, ...mehr });
 t('leere Zeilen: das eingetragene Ergebnis gilt', [ende(nur([leer, leer])), compTotalDeduction(p, nur([leer, leer])), compExerciseDeductions(p, nur([leer, leer])), compAvgDeductionPerExercise(p, nur([leer, leer]))], [7.35, null, [], null]);
@@ -34,7 +41,9 @@ t('ohne Programm ebenso', [compFinalScore(null, nur([[], []])), compTotalDeducti
 t('mit Zeichen rechnet der Bogen', ende(nur([k(5), k(5)])), 7);
 t('mit Pauschale auch', ende(nur([leer, leer], { t2_schwierigkeit: 1 })), 7.5);
 t('weder Ergebnis noch Programm', [compFinalScore(null, bogen(2, [[], []])), nurEndergebnis(bogen(2, [[], []], { pdf_ref: { endergebnis: null } }))], [null, false]);
-t('Zeichen auf einem Bogen, der nicht zählt: trotzdem gerechnet', ende(nur([[], [], k(5)], { kampfgerichte: 3 })), 7.67);
+t('drei KG, Zeichen nur auf dem dritten Bogen: gerechnet', ende(nur([[], [], k(5)], { kampfgerichte: 3 })), 7.67);
+t('Zeichen nur auf einem Bogen, der nicht zählt: das eingetragene Ergebnis gilt', [ende(nur([leer, leer, k(5)])), ende(nur([leer, leer, k(5)], { kampfgerichte: 4, abzug_gesamt: true })), compTotalDeduction(p, nur([leer, leer, k(5)]))], [7.35, 7.35, null]);
+t('ein KG, Zeichen auf dem zweiten Bogen: weiter gerechnet', ende(nur([leer, k(5)], { kampfgerichte: 1 })), 7);
 
 // 2b. Weder Bogen noch Endergebnis: nichts gewertet, nicht „volle Punktzahl"
 const ohne = (mehr) => bogen(2, [[], null], { pdf_ref: { program_snapshot: p.exercises }, ...mehr });

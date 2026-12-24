@@ -5,8 +5,11 @@
 // Pauschale von Kampfgericht 2 ging verloren. Jetzt fragt jede Stelle `zaehlendeBoegen`.
 // Dieselbe Regel steht am iPhone (AppData.swift, Scoring) und in Android (Wertung.kt).
 import { programForCompetition } from './bogenkopie.js';
+import { runde } from './zahl.js';
 
-const r2 = (x) => Math.round(x * 100) / 100;
+// Auf Hundertstel, ab der Hälfte auf. Ohne den Ausgleich in `runde` wurde aus 157,835 je nach
+// Reihenfolge der Summe 157,83 (Art. 8.1.023: der Schnitt der Kampfgerichte).
+const r2 = (x) => runde(x);
 const zahl = (x) => Number(x) || 0;
 
 // Abwertung je Fehlergruppe (UCI 8.4.027 ff.)
@@ -67,6 +70,10 @@ export function tableHasContent(tbl) {
 /** Zahl der Kampfgerichte, 1 bis 4. Ohne Angabe zwei. */
 export const kgZahl = (c) => Math.max(1, Math.min(4, Number(c.kampfgerichte || 2)));
 
+/** So viele Bögen können überhaupt zählen. Was dahinter liegt, ist ein Rest von einem Kampfgericht,
+ *  das es nicht mehr gibt. Bei einem Kampfgericht kann alles auf dem zweiten stehen (Altbestand). */
+const bogenZahl = (c) => (c.abzug_gesamt ? 2 : Math.max(2, kgZahl(c)));
+
 /**
  * Die EINE Regel, welche Bögen mit welcher Pauschale zählen: für Endergebnis, Abzug je Übung,
  * Statistik, Detailseite, Druck und Export. Geteilt wird danach immer durch kgZahl(c).
@@ -86,7 +93,7 @@ export function zaehlendeBoegen(c) {
   if (!marker && alle.slice(0, n).filter(tableHasContent).length > 1) {
     return alle.slice(0, n).map((zeilen, i) => ({ kg: i + 1, platz: i, zeilen, pauschal: pauschal[i] }));
   }
-  const platz = Math.max(0, alle.slice(0, marker ? 2 : Math.max(2, n)).findIndex(tableHasContent));
+  const platz = Math.max(0, alle.slice(0, bogenZahl(c)).findIndex(tableHasContent));
   return [{ kg: null, platz, zeilen: alle[platz], pauschal: pauschal[0] + (!marker && n >= 2 ? pauschal[1] : 0) }];
 }
 
@@ -135,12 +142,12 @@ export function eingetragenesErgebnis(c) {
 }
 
 /**
- * Nur das Endergebnis ist bekannt, auf keinem Bogen steht etwas. Dann gilt es, und Abzüge gibt
+ * Nur das Endergebnis ist bekannt, auf keinem Bogen, der zählt, steht etwas. Dann gilt es, und Abzüge gibt
  * es keine anzuzeigen. Ein sauberer Bogen ohne eingetragenes Ergebnis bleibt ein sauberer Bogen.
  */
 export const nurEndergebnis = (c) => eingetragenesErgebnis(c) != null
   && !zahl(c.t1_schwierigkeit) && !zahl(c.t2_schwierigkeit)
-  && ![c.table1, c.table2, c.table3, c.table4].some(tableHasContent);
+  && ![c.table1, c.table2, c.table3, c.table4].slice(0, bogenZahl(c)).some(tableHasContent);
 
 /**
  * Es gibt keinen Bogen zu zeigen: nur das Endergebnis ist bekannt, oder auf keiner Tabelle steht
