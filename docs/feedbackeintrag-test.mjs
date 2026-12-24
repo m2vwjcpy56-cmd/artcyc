@@ -1,5 +1,6 @@
 // node docs/feedbackeintrag-test.mjs — Feedback ändern sendet nur, was angefasst wurde. Ohne Browser.
-import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer } from '../src/lib/feedbackeintrag.js';
+import { GESPEICHERT, entwurfAus, formularAus, geaendertesFeedback, mitEntwurf, mitWartendem, neuesFeedback, uebungFuer } from '../src/lib/feedbackeintrag.js';
+import { abarbeiten, einreihen } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w, mehr) => { n++; if (w) ok++; else console.log('FALSCH', name, mehr === undefined ? '' : JSON.stringify(mehr)); };
 const gleich = (name, a, b) => t(name, JSON.stringify(a) === JSON.stringify(b), a);
 const NOTEN = ['r_technik', 'r_programm'], ICH = 'konto-ich';
@@ -41,4 +42,37 @@ gleich('eigene Übung', uebungFuer(ex, [ex]), ex);
 gleich('eigene Übung mit Grundübung: beides bleibt', uebungFuer({ ...ex, base_code: 'SS' }, [ex]), { ...ex, base_code: 'SS' });
 gleich('eigene ohne Nummer, danach anderer Sportler: nur der Name', uebungFuer({ id: 'E9', name: 'Kür' }, [ex]), { id: null, name: 'Kür' });
 t('nichts gewählt', uebungFuer(null, [ex]) === null);
+
+// Entwurf (E3)
+const leer = { athlet: 'A', uebung: '', fehlerbild: '', handlung: '', datum: '2026-12-24', gruppe: '', geber: 'me', geberName: '', dartfish: '', noten: { r_technik: 0 } };
+t('nur eine Übung gewählt ist kein Entwurf', entwurfAus(leer, { ...leer, uebung: ex }, null) === null);
+gleich('Text ist einer, die Übung ohne Ballast', entwurfAus(leer, { ...leer, uebung: { ...ex, points: 5 }, fehlerbild: 'Knie' }, null)?.uebung, { id: 'E1', name: 'Sattelstand', uci_code: '1103a' });
+const da = aus(fremd), aenderung = entwurfAus(da, { ...da, handlung: 'neu', noten: { ...da.noten, r_programm: 2 } }, fremd);
+gleich('beim Ändern nur das Geänderte', aenderung, { handlung: 'neu', noten: { r_programm: 2 } });
+t('unverändert: keiner', entwurfAus(da, da, fremd) === null);
+const inzwischen = { ...fremd, fehlerbild: 'am iPhone berichtigt' }, form = mitEntwurf(aus(inzwischen), aenderung);
+gleich('was dort inzwischen anders ist, bleibt', geaendertesFeedback(inzwischen, aus(inzwischen), form, { uebung: null, ich: ICH }), { handlungsanweisung: 'neu', r_programm: 2 });
+
+// Warteschlange (E3)
+const fb = (id, mehr) => ({ id, athlete_id: 'A', fehlerbild: id, given_on: '2026-12-20', created_at: '2026-12-20T10:00:00Z', ...mehr });
+const op = (action, row, mehr) => ({ entity: 'feedback', action, row, ...mehr });
+const liste = [fb('1'), fb('2', { given_on: '2026-12-19' })];
+const ids = (l) => l.map(f => f.id).join('');
+gleich('ohne Wartendes bleibt die Liste, wie sie ist', mitWartendem(liste, [op('x', {}, { entity: 'session' })], ['A']), liste);
+const neuDa = mitWartendem(liste, [op('upsert', { id: '3', athlete_id: 'A', given_on: '2026-12-24', fehlerbild: 'neu' }), op('upsert', { id: '4', athlete_id: 'B', given_on: '2026-12-24' })], ['A'], '2026-12-24T09:00:00Z');
+t('neues Feedback steht oben und wartet, fremde nicht', ids(neuDa) === '312' && neuDa[0].wartet === true && neuDa[0].created_at === '2026-12-24T09:00:00Z' && !neuDa[1].wartet, neuDa);
+const geaendert = mitWartendem(liste, [op('update', { id: '2', handlungsanweisung: 'Rat' }), op('update', { id: 'weg', fehlerbild: 'x' })], ['A']);
+t('Änderung liegt darüber, der Rest der Zeile bleibt', ids(geaendert) === '12' && geaendert[1].handlungsanweisung === 'Rat' && geaendert[1].fehlerbild === '2' && geaendert[1].wartet === true, geaendert);
+t('Gelöschtes ist weg, abgelehnt heißt so', ids(mitWartendem(liste, [op('delete', { id: '1' })], ['A'])) === '2' && mitWartendem(liste, [op('update', { id: '1' }, { abgelehnt: { code: '42501' } })], ['A'])[0].wartet === 'abgelehnt');
+t('an einen anderen Sportler gegeben: hier weg', ids(mitWartendem(liste, [op('update', { id: '1', athlete_id: 'B' })], ['A'])) === '2');
+t('gesendet: das Schild fällt weg', !mitWartendem(neuDa, [], ['A'])[0].wartet);
+let q = einreihen([], [op('upsert', { id: '3', athlete_id: 'A', fehlerbild: 'neu', handlungsanweisung: '' })]);
+q = einreihen(q, [op('update', { id: '3', handlungsanweisung: 'Rat' })]);
+t('neu und gleich geändert: eine Zeile', q.length === 1 && q[0].action === 'upsert' && q[0].row.fehlerbild === 'neu' && q[0].row.handlungsanweisung === 'Rat', q);
+q = einreihen(q, [op('update', { id: '1', given_on: '2026-12-01' })]);
+q = einreihen(q, [{ entity: 'exercise', action: 'upsert', row: { id: 'E' } }]);
+t('die Übung geht vor dem Feedback', q[0].entity === 'exercise', q);
+const gesandt = []; await abarbeiten({ lies: () => q, schreib: (l) => { q = l; }, sende: async (p) => { gesandt.push(...p); return null; } });
+gleich('die Änderung geht nur mit ihrem Feld hinaus', gesandt.find(o => o.action === 'update').row, { id: '1', given_on: '2026-12-01' });
+t('danach ist nichts mehr offen', q.length === 0 && gesandt.length === 3);
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);

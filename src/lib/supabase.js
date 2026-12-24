@@ -570,29 +570,12 @@ export async function markFeedbackSeen(scope, bis = null) {
   return { error };
 }
 
-// Die Rückmeldung bekommt ihre Kennung hier, nicht erst am Server: scheitert der
-// Schreibvorgang, kann derselbe Eintrag später noch einmal losgeschickt werden,
-// ohne eine zweite Zeile anzulegen (onConflict: id).
-export async function addFeedback(entry) {
-  const { data: { user } } = await angemeldet();
-  if (!user) return { error: { code: 'abgemeldet', message: 'Nicht angemeldet' } };
-  const id = entry.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined);
-  const payload = { ...entry, ...(id ? { id } : {}), created_by: user.id };
-  const { data, error } = await supabase
-    .from('feedback_entries').upsert(payload, { onConflict: 'id' }).select().single();
-  return { data, error };
-}
-
 // Verbietet die Datenbank etwas, kommt kein Fehler, sondern es trifft keine Zeile. Bis
 // 24.12.2026 sah das bei Gruppen, Mitgliedern und Einladungen aus wie gelungen.
 const getroffen = async (abfrage) => {
   const { data, error } = await abfrage.select('id');
   return { error: error || (data?.length ? null : { code: 'keine-zeile' }) };
 };
-
-export const updateFeedback = (id, fields) => getroffen(supabase.from('feedback_entries').update(fields).eq('id', id));
-
-export const deleteFeedback = (id) => updateFeedback(id, { deleted_at: new Date().toISOString() });
 
 // =============================================================
 // GRUPPEN — Lehrgang, Kader, Verein: eine LISTE VON MENSCHEN.
@@ -1364,7 +1347,7 @@ export async function fetchSessions() {
 }
 
 // === Schreiben: der EINE Weg für Trainings, Wettkämpfe, Programme, Übungen ===
-const TABELLE = { session: 'sessions', competition: 'competitions', program: 'programs', exercise: 'exercises' };
+const TABELLE = { session: 'sessions', competition: 'competitions', program: 'programs', exercise: 'exercises', feedback: 'feedback_entries' };
 const NICHT_GEFUNDEN = { code: 'P0002', message: 'Zeile nicht gefunden oder nicht änderbar' };
 
 /**

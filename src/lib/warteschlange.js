@@ -29,7 +29,7 @@ import { alsPaar } from './bogenkopie.js';
 export const schluessel = (op) => op.entity + ':' + (op.row && op.row.id);
 
 // Worauf andere verweisen, geht zuerst: ein Wettkampf braucht sein Programm.
-const RANG = { exercise: 0, program: 1, session: 2, competition: 3 };
+const RANG = { exercise: 0, program: 1, session: 2, competition: 3, feedback: 4 };
 const rang = (op) => RANG[op.entity] ?? 9;
 
 /** Versuche von hier (`neu`) auf die von dort: Umgestelltes und Gestrichenes gilt, Angehängtes

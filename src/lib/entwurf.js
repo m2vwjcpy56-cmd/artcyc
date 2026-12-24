@@ -98,6 +98,39 @@ export function raeumeGesicherte(uid, ath, trainings) {
   if (rest.length < da.length) schreibe(uid, ath, rest);
 }
 
+// ── Feedback: derselbe Gedanke für das Formular (E3).
+//    `ort` ist der Sportler, für den es aufging, in einer Gruppe 'g:<Gruppe>'. `ziel` ist
+//    'f:<Kennung>' beim Ändern, 'u:<Übung>' aus einer Übung heraus, sonst 'neu'.
+const fbKey = (uid, ort) => schluessel(uid, ort) + ':feedback';
+const liesFb = (uid, ort, jetzt = jetztSek()) => {
+  try {
+    const a = JSON.parse(localStorage.getItem(fbKey(uid, ort)) || '[]');
+    return (Array.isArray(a) ? a : []).filter(e => e?.ziel && e.stand && jetzt - (e.geaendert || 0) < HALTBAR)
+      .sort((x, y) => y.geaendert - x.geaendert);
+  } catch { return []; }
+};
+const schreibFb = (uid, ort, liste) => {
+  try {
+    if (liste.length) localStorage.setItem(fbKey(uid, ort), JSON.stringify(liste.slice(0, 8)));
+    else localStorage.removeItem(fbKey(uid, ort));
+    return true;
+  } catch { return false; }
+};
+
+/** Der Entwurf für dieses Ziel. Ohne Vorgabe der Übung geht auch ein frischer aus einer Übung auf. */
+export function feedbackEntwurf(uid, ort, ziel, jetzt = jetztSek()) {
+  const alle = liesFb(uid, ort, jetzt);
+  return alle.find(e => e.ziel === ziel)
+    || (ziel === 'neu' && alle.find(e => e.ziel.startsWith('u:') && jetzt - e.geaendert < FRISCH)) || null;
+}
+
+/** Ablegen; `stand` null räumt den Entwurf dieses Ziels weg. Unverändertes altert weiter. */
+export function sichereFeedbackEntwurf(uid, ort, ziel, stand, jetzt = jetztSek()) {
+  const alle = liesFb(uid, ort, jetzt), da = alle.find(e => e.ziel === ziel);
+  if (stand ? JSON.stringify(da?.stand) === JSON.stringify(stand) : !da) return true;
+  return schreibFb(uid, ort, [...(stand ? [{ ziel, stand, geaendert: jetzt }] : []), ...alle.filter(e => e !== da)]);
+}
+
 /** Alles eines Kontos — beim Löschen des Kontos. */
 export function loescheKontoEntwuerfe(uid) {
   if (!uid) return;
@@ -109,6 +142,12 @@ export function loescheKontoEntwuerfe(uid) {
 
 /** Zwei Sportler wurden zusammengeführt: die Entwürfe ziehen mit um. */
 export function verschiebeEntwuerfe(uid, von, nach) {
+  const fb = von === nach ? [] : liesFb(uid, von).map(e => (e.stand.athlet === von ? { ...e, stand: { ...e.stand, athlet: nach } } : e));
+  if (fb.length) {
+    const da = liesFb(uid, nach);
+    schreibFb(uid, nach, [...da, ...fb.filter(e => !da.some(d => d.ziel === e.ziel))]);
+    schreibFb(uid, von, []);
+  }
   const mit = lies(uid, von);
   if (!mit.length || von === nach) return;
   const da = lies(uid, nach);

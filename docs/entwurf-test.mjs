@@ -58,6 +58,26 @@ t('Zusammenführen: Ziel gewinnt, Rest kommt mit', E.entwurfFuer('U1', 'z', 'ueb
 E.sichereEntwurf('U2', 'z', u('f', 'A')); E.loescheKontoEntwuerfe('U1');
 t('Konto löschen lässt andere stehen', !E.entwuerfe('U1', 'z').length && E.entwuerfe('U2', 'z').length === 1);
 
+// Feedback
+S.clear(); const f = (text, mehr) => ({ athlet: 'a1', fehlerbild: text, ...mehr });
+E.sichereFeedbackEntwurf('U1', 'a1', 'neu', f('Knie'), J); E.sichereFeedbackEntwurf('U1', 'a1', 'f:9', { handlung: 'x' }, J);
+t('Feedback: übersteht das Neuladen, je Ziel', E.feedbackEntwurf('U1', 'a1', 'neu').stand.fehlerbild === 'Knie' && E.feedbackEntwurf('U1', 'a1', 'f:9').stand.handlung === 'x');
+t('Feedback: nicht beim anderen Sportler, nicht im anderen Konto', !E.feedbackEntwurf('U1', 'a2', 'neu') && !E.feedbackEntwurf('U2', 'a1', 'neu') && !E.feedbackEntwurf('U1', 'a1', 'f:8'));
+E.sichereFeedbackEntwurf('U1', 'a1', 'neu', null, J);
+t('Feedback: gesichert ist weg, der andere bleibt', !E.feedbackEntwurf('U1', 'a1', 'neu') && !!E.feedbackEntwurf('U1', 'a1', 'f:9'));
+E.sichereFeedbackEntwurf('U1', 'a1', 'u:A', f('Arme'), J - 25 * H);
+t('Feedback: aus der Übung nach 25 h nur dort', !E.feedbackEntwurf('U1', 'a1', 'neu') && E.feedbackEntwurf('U1', 'a1', 'u:A').stand.fehlerbild === 'Arme' && !E.feedbackEntwurf('U1', 'a1', 'u:B'));
+E.sichereFeedbackEntwurf('U1', 'a1', 'u:B', f('Beine'), J - H);
+t('Feedback: frisch auch ohne Vorgabe', E.feedbackEntwurf('U1', 'a1', 'neu').ziel === 'u:B');
+E.sichereFeedbackEntwurf('U1', 'a1', 'u:B', f('Beine'), J);
+t('Feedback: nur angesehen altert weiter', E.feedbackEntwurf('U1', 'a1', 'u:B').geaendert < J);
+t('Feedback: nach 8 Tagen weg', !E.feedbackEntwurf('U1', 'a1', 'u:B', J + 8 * 24 * H));
+t('Feedback: stört die Entwürfe der Trainings nicht', !E.entwuerfe('U1', 'a1').length);
+E.verschiebeEntwuerfe('U1', 'a1', 'a3');
+t('Feedback: zieht beim Zusammenführen mit', E.feedbackEntwurf('U1', 'a3', 'u:B').stand.athlet === 'a3' && !E.feedbackEntwurf('U1', 'a1', 'u:B'));
+E.haengeEntwuerfeUm('U1', 'Beine', 'Fuss'); t('Feedback: ersetzte Kennung gilt auch hier', E.feedbackEntwurf('U1', 'a3', 'u:B').stand.fehlerbild === 'Fuss');
+E.loescheKontoEntwuerfe('U1'); t('Feedback: Konto gelöscht, Entwurf auch', !E.feedbackEntwurf('U1', 'a3', 'u:B'));
+
 S.clear(); const alt = { exerciseId: 'A', athleteId: 'a1', entries: ['success', 'fail'], notes: 'n', withRope: true, repCounts: [2, 0], date: '2026-12-22' };
 S.set('artcyc:erfassenDraft', JSON.stringify(alt)); E.uebernimmAlten('U1', ['a1']);
 const uebernommen = E.entwurfFuer('U1', 'a1', 'uebung', 'A');
@@ -80,5 +100,6 @@ t('Versuche bleiben', !E.nurVergesseneUhr({ ...lange, versuche: ['success'] }, J
 t('Notiz bleibt', !E.nurVergesseneUhr({ ...lange, notiz: 'x' }, J));
 t('ohne Uhr nichts wegwerfen', !E.nurVergesseneUhr({ verstrichen: 0 }, J));
 globalThis.localStorage = { getItem() { throw new Error('zu'); }, setItem() { throw new Error('zu'); }, removeItem() { throw new Error('zu'); } };
-t('gesperrter Speicher wirft nicht', E.sichereEntwurf('U1', 'a1', u('1', 'A')) === false && !E.neuesterEntwurf('U1', 'a1'));
+t('gesperrter Speicher wirft nicht', E.sichereEntwurf('U1', 'a1', u('1', 'A')) === false && !E.neuesterEntwurf('U1', 'a1')
+  && E.sichereFeedbackEntwurf('U1', 'a1', 'neu', { fehlerbild: 'x' }) === false && !E.feedbackEntwurf('U1', 'a1', 'neu'));
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);

@@ -5,6 +5,8 @@
 // Nummer), wurde geleert, das eigene Konto stand als Geber da, und ein fehlender Tag war
 // der Tag der Erfassung. Jetzt geht nur hinaus, was der Nutzer angefasst hat.
 
+import { einblenden } from './warteschlange.js';
+
 /** Steht in Übung oder „Von“, solange dort das Gespeicherte gilt. */
 export const GESPEICHERT = '__gespeichert';
 
@@ -64,4 +66,36 @@ export function geaendertesFeedback(entry, war, ist, { uebung, ich }) {
   if (text(ist.dartfish) !== text(war.dartfish)) neu.dartfish_url = text(ist.dartfish);
   for (const k of Object.keys(ist.noten)) if ((ist.noten[k] || 0) !== (war.noten[k] || 0)) neu[k] = ist.noten[k] || null;
   return neu;
+}
+
+// ── Ohne Netz (E3): das Feedback steht in der Warteschlange, bis der Server es hat.
+
+/** Was vom Formular in den Entwurf gehört, oder null. Beim Ändern nur, was abweicht: Der Rest
+ *  könnte sich am Server ändern, solange der Entwurf liegt. */
+export function entwurfAus(war, ist, entry) {
+  const u = ist.uebung, kurz = { ...ist, uebung: u?.id !== undefined ? { id: u.id, name: u.name, uci_code: u.uci_code, base_code: u.base_code } : u };
+  if (!entry) {
+    return [ist.fehlerbild, ist.handlung, ist.dartfish, ist.geberName].some(text) || Object.values(ist.noten).some(Boolean) ? kurz : null;
+  }
+  const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const neu = Object.fromEntries(Object.entries(kurz).filter(([k]) => k !== 'noten' && !gleich(ist[k], war[k])));
+  const noten = Object.fromEntries(Object.entries(ist.noten).filter(([k, v]) => v !== war.noten[k]));
+  if (Object.keys(noten).length) neu.noten = noten;
+  return Object.keys(neu).length ? neu : null;
+}
+/** Den Entwurf auf das Formular legen, wie es beim Öffnen steht. */
+export const mitEntwurf = (war, stand) => (stand ? { ...war, ...stand, noten: { ...war.noten, ...stand.noten } } : war);
+
+/**
+ * Die Liste vom Server samt dem, was hier noch wartet, als `wartet: true`, oder 'abgelehnt',
+ * wenn der Server es nicht nahm. `ids`: um diese Sportler geht es, andere fallen heraus.
+ */
+export function mitWartendem(liste, ops, ids, jetzt = new Date().toISOString()) {
+  const offen = (ops || []).filter(o => o.entity === 'feedback');
+  const art = new Map(offen.map(o => [o.row.id, o.abgelehnt ? 'abgelehnt' : true]));
+  const alle = einblenden((liste || []).map(({ wartet, ...f }) => f), offen, 'feedback')
+    .filter(f => ids.includes(f.athlete_id))
+    .map(f => (art.has(f.id) ? { ...f, created_at: f.created_at || jetzt, wartet: art.get(f.id) } : f));
+  const nach = (k) => (a, b) => String(b[k] || '').localeCompare(String(a[k] || ''));
+  return offen.length ? alle.sort((a, b) => nach('given_on')(a, b) || nach('created_at')(a, b)) : alle;
 }

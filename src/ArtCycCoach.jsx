@@ -1,6 +1,6 @@
 import { aelter, heuteISO, tagISO } from './lib/datum.js';
 import { anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
-import { entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
+import { feedbackEntwurf, sichereFeedbackEntwurf, entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
          uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
 import { Fragment, createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -29,14 +29,14 @@ import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, li
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, abzugSenken, aenderungen, anwenden, einarbeiten, istLeer, istMarkeVon, laufenderDurchgang, markeFuer, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, addFeedback, updateFeedback, deleteFeedback, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
+import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminResendConfirmation, adminSendMagicLink, adminSendPasswordReset, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
 import { beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, nachnameFehler } from './lib/meldungen.js';
-import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer } from './lib/feedbackeintrag.js';
+import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, mitEntwurf, mitWartendem } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
@@ -2918,6 +2918,26 @@ const geltendeUebung = (id) => ersetzteUebungen.get(id) || id;
 
 // Von der App gesetzt: nimmt eine Übung vom Server in die Liste.
 let uebernimmUebung = () => {};
+
+// Feedback geht über dieselbe Warteschlange wie alles andere (E3). Die App setzt beides:
+// was davon wartet, und das Vormerken und Senden → {}, { wartet: true } oder { error }.
+let feedbackOffen = () => [];
+let feedbackSchreiben = async () => ({ error: { code: 'abgemeldet' } });
+const FEEDBACK_EVENT = 'artcyc:feedback';
+/** Feedback eines Sportlers (oder mehrerer) samt dem, was hier wartet. Scheitert das Laden,
+ *  bleibt `alt` stehen. */
+async function ladeFeedback(sportler, alt = []) {
+  const ids = [sportler].flat();
+  const da = await (Array.isArray(sportler) ? fetchFeedbackForAthletes(ids) : fetchFeedback(sportler));
+  return { fehler: !da, liste: mitWartendem(da || alt, feedbackOffen(), ids) };
+}
+/** Kam Feedback inzwischen an, oder nahm der Server es nicht: neu laden. */
+function useFeedbackNachtrag(laden) {
+  useEffect(() => {
+    window.addEventListener(FEEDBACK_EVENT, laden);
+    return () => window.removeEventListener(FEEDBACK_EVENT, laden);
+  }, [laden]);
+}
 /**
  * Die Übung dieses Sportlers, die dasselbe meint wie `vorlage`: die vorhandene, die archivierte
  * wieder aktiv, sonst eine neue. Der EINE Weg, eine Übung nebenbei anzulegen (Auswahl, Erfassen,
@@ -4174,7 +4194,8 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
     const ex = p.exerciseId ? gemeint(p.exerciseId) : null;
     const name = ex ? ex.name : (p.exerciseName || '').trim();
     if (!name) return '⚠ ' + t('chat.noExercise');
-    const { error } = await addFeedback({
+    const { error } = await feedbackSchreiben('upsert', {
+      id: neueKennung(), created_by: currentUserId(),
       athlete_id: athleteId,
       exercise_ref: ex ? ex.id : null,
       exercise_name: name,
@@ -4184,8 +4205,9 @@ async function applyChatAction(action, data, setData, athleteId = null, t = (k) 
       given_on: (p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) ? p.date : heuteISO(),
       given_by: (p.givenBy || '').trim() || null,
       feedback_type: 'coach',
-    });
-    if (error) return '⚠ ' + t('coach.errSave') + ' ' + error.message;
+    }, { name });
+    if (error) return '⚠ ' + feedbackFehler(error, t, 'fb.saveFailed', 'fb.saveFailed');
+    window.dispatchEvent(new Event(FEEDBACK_EVENT));   // die Ansicht hinter dem Chat ist noch offen
     return '✓ ' + t('chat.fbSaved', { name });
   }
 
@@ -5801,7 +5823,15 @@ export default function App() {
   const legacySessionsKey = session ? 'artcyc:outbox:sessions:' + session.user.id : null;
   const [outboxCount, setOutboxCount] = useState(0);      // wartet auf Empfang
   const [abgelehnte, setAbgelehnte] = useState([]);       // nimmt der Server nicht an
+  const fbStand = useRef({ offen: '', amZug: 0 });
   const zeigeOutbox = useCallback((ops) => {
+    // Wartendes Feedback kam an oder wurde abgelehnt: Die offenen Listen laden neu. Nicht,
+    // solange das Formular selbst darauf wartet, das lädt danach ohnehin.
+    const fb = JSON.stringify(ops.filter(o => o.entity === 'feedback').map(o => [o.row, !!o.abgelehnt]));
+    if (fb !== fbStand.current.offen) {
+      fbStand.current.offen = fb;
+      if (!fbStand.current.amZug) window.dispatchEvent(new Event(FEEDBACK_EVENT));
+    }
     setOutboxCount(ops.filter(o => !o.abgelehnt).length);
     setAbgelehnte(vorher => { const neu = ops.filter(o => o.abgelehnt); return neu.length || vorher.length ? neu : vorher; });
   }, []);
@@ -5898,9 +5928,32 @@ export default function App() {
     setCloudStatus(offen ? 'error' : 'idle');
     if (!offen) setSaveError(e => (e === 'wartet' ? null : e)); // erledigt, Hinweis weg
     const laden = { session: refreshSessions, competition: refreshCompetitions, program: refreshPrograms, exercise: refreshExercises };
-    Promise.all([...dran].map(e => laden[e]()));
+    Promise.all([...dran].map(e => laden[e]?.()));
     return true;
   }, [outboxKey, session, readOutbox, writeOutbox, zeigeOutbox, zeigeVorab, uebungGibtEsSchon, refreshSessions, refreshCompetitions, refreshPrograms, refreshExercises]);
+
+  // Kommt die Antwort gleich, steht ein Nein des Servers noch im Formular, und der Text bleibt
+  // dort. Sonst wartet das Feedback in der Schlange wie alles andere.
+  feedbackOffen = () => readOutbox().filter(o => o.entity === 'feedback');
+  feedbackSchreiben = async (action, row, info) => {
+    if (!outboxKey) return { error: { code: 'abgemeldet' } };
+    const op = { entity: 'feedback', action, row, info };
+    const meiner = () => readOutbox().find(o => schluessel(o) === schluessel(op));
+    const vorher = meiner();
+    fbStand.current.amZug++;
+    try {
+      if (!writeOutbox(einreihen(readOutbox(), [op]))) setSaveError(t('offline.storageFull'));
+      const versucht = await Promise.race([flushOutbox(), new Promise(f => { setTimeout(() => f(true), 8000); })]);
+      const jetzt = meiner();
+      if (!jetzt) return {};
+      if (jetzt.abgelehnt) {
+        writeOutbox([...readOutbox().filter(o => schluessel(o) !== schluessel(op)), ...(vorher ? [vorher] : [])]);
+        return { error: jetzt.abgelehnt };
+      }
+      if (versucht) setSaveError(e => e || 'wartet');
+      return { wartet: true };
+    } finally { fbStand.current.amZug--; }
+  };
 
   // Was von hier noch nicht am Server ist: Einträge, auch abgelehnte, Pläne und Konto, „Ziel erreicht“.
   const wartetNoch = () => {
@@ -14461,6 +14514,9 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
   const [gruppen, setGruppen] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // Der Entwurf zu diesem Formular: { uid, ort, ziel }, null solange es zu ist (lib/entwurf.js).
+  const [ablage, setAblage] = useState(null);
+  const [ausEntwurf, setAusEntwurf] = useState(false);
   // Das Formular, wie es beim Öffnen stand. Beim Ändern geht nur hinaus, was davon abweicht,
   // und nur dann fragt das Schließen nach.
   const war = useRef(null);
@@ -14505,18 +14561,35 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
       geber: 'me', geberName: '', dartfish: '', noten: Object.fromEntries(FB_RATINGS.map(r => [r.key, 0])),
     };
     war.current = f;
+    neueId.current = null;
+    setErr(''); setUebungWahl(false);
+    if (!open) { setAblage(null); fuelle(f); return; }
+    const uid = currentUserId(), ort = entry?.athlete_id || athleteId || (group ? 'g:' + group.id : '');
+    const ziel = entry ? 'f:' + entry.id : exercise ? 'u:' + (exercise.id || exercise.uci_code || exercise.name) : 'neu';
+    const e = feedbackEntwurf(uid, ort, ziel);
+    fuelle(mitEntwurf(f, e?.stand));
+    const wer = e?.stand.athlet;
+    if (wer && (!athleten || athleten.some(a => a.id === wer))) setAthlet(wer);
+    setAusEntwurf(!!e); setAblage({ uid, ort, ziel: e?.ziel || ziel });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry, open, exercise?.id, exercise?.name, group?.id]);
+  function fuelle(f) {
     setFehlerbild(f.fehlerbild); setHandlung(f.handlung); setDatum(f.datum); setGruppe(f.gruppe);
     setGeber(f.geber); setGeberName(f.geberName); setDartfish(f.dartfish); setUebung(f.uebung);
     setRatings(f.noten); setNotenOffen(Object.values(f.noten).some(n => n > 0));
-    setErr(''); setUebungWahl(false);
-    neueId.current = null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entry, open, exercise?.id, exercise?.name, group?.id]);
+  }
+
+  // Getipptes übersteht Neuladen und Weggehen.
+  const entwurf = (stand) => ablage && sichereFeedbackEntwurf(ablage.uid, ablage.ort, ablage.ziel, stand);
+  const entwurfJetzt = () => entwurf(entwurfAus(war.current, formular, entry));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { entwurfJetzt(); }, [ablage, JSON.stringify(formular)]);
 
   // Eingetipptes geht nie ohne Rückfrage verloren, auch nicht über die Zurück-Taste.
   const schliessen = () => {
     const ohneAthlet = (f) => JSON.stringify({ ...f, athlet: '' });
     if (ohneAthlet(formular) !== ohneAthlet(war.current) && !confirm(t('competition.discardChanges'))) return false;
+    entwurf(null);
     onClose();
     return true;
   };
@@ -14541,14 +14614,15 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
     setBusy(true); setErr('');
     const { data: { user } } = await angemeldet();
     const wahl = fest || (uebung && uebung !== GESPEICHERT ? uebungFuer(uebung, uebungenFuerFeedback(exercises, athlet)) : null);
-    // Beim Anlegen trägt die Rückmeldung ihre Kennung von hier. Scheitert der
-    // erste Versuch (Verbindung), legt ein zweiter Klick auf Speichern dieselbe
-    // Zeile an statt einer zweiten.
-    if (!entry && !neueId.current) neueId.current = uid();
-    const neu = entry ? geaendertesFeedback(entry, war.current, formular, { uebung: wahl, ich: user?.id }) : null;
-    const res = !entry ? await addFeedback({ ...neuesFeedback(formular, { uebung: wahl, ich: user?.id, heute: heuteIso() }), id: neueId.current })
-      : Object.keys(neu).length ? await updateFeedback(entry.id, neu) : {};
+    // Beim Anlegen trägt die Rückmeldung ihre Kennung von hier: noch einmal gesendet trifft sie
+    // dieselbe Zeile.
+    if (!entry && !neueId.current) neueId.current = neueKennung();
+    const row = !entry ? { ...neuesFeedback(formular, { uebung: wahl, ich: user?.id, heute: heuteIso() }), id: neueId.current, created_by: user?.id }
+      : geaendertesFeedback(entry, war.current, formular, { uebung: wahl, ich: user?.id });
+    entwurf(null);   // ab hier steht es in der Warteschlange
+    const res = Object.keys(row).length ? await feedbackSchreiben(entry ? 'update' : 'upsert', { ...row, id: row.id || entry.id }, fbInfo({ ...entry, ...row })) : {};
     if (res.error) {
+      entwurfJetzt();
       // „nicht ändern oder löschen“ passt nur zu einem Feedback, das es schon gibt.
       setErr(feedbackFehler(res.error, t, 'fb.saveFailed', entry ? undefined : 'fb.saveFailed'));
       setBusy(false); return;
@@ -14577,6 +14651,13 @@ function FeedbackEditor({ open, athleteId, athleten = null, exercise, entry, gro
         </div>
 
         <div className="px-3 py-4 space-y-5">
+          {ausEntwurf && (
+            <div className="flex items-center justify-between px-4 text-[13px] text-[#8E8E93]">
+              <span>{t('editor.draftRestored')}</span>
+              <button onClick={() => { fuelle(war.current); setAusEntwurf(false); }}
+                className="text-[#007AFF] font-medium active:opacity-60">{t('editor.draftDiscard')}</button>
+            </div>
+          )}
           {/* Für wen — nur, wenn es hier etwas zu wählen gibt. */}
           {athleten && athleten.length > 0 && (
             <IOSList header={t('fb.forWhom')}>
@@ -14922,17 +15003,18 @@ function fbUebung(f, exercises = []) {
 /** Was schiefging, in der Sprache der App statt als Meldung der Datenbank. `verboten`: was
  *  dasteht, wenn die Datenbank es nicht zulässt. */
 function feedbackFehler(error, t, sonst, verboten = 'fb.notAllowed') {
-  if (['keine-zeile', '42501'].includes(error.code)) return t(verboten);
-  // „JWT expired“: Die Anmeldung gilt noch, ließ sich aber gerade nicht erneuern.
-  if (/fetch|network|load failed|timed? ?out|jwt expired/i.test(error.message || '')) return t('fb.offline');
-  if (error.code === 'abgemeldet' || /jwt/i.test(error.message || '')) return t('fb.signedOut');
-  return t(sonst);
+  if (['P0002', '42501'].includes(error.code)) return t(verboten);
+  return t(error.code === 'abgemeldet' ? 'fb.signedOut' : sonst);
 }
 
+/** Wie es heißt, falls der Server es später nicht nimmt (Blatt „Nicht gespeichert“). */
+const fbInfo = (f) => ({ date: fbTag(f), athlete_id: f.athlete_id,
+  name: (f.exercise_name || '').trim() || f.fehlerbild || f.handlungsanweisung || '' });
+
 /** Nach Rückfrage löschen. true, wenn das Feedback weg ist. */
-async function feedbackLoeschen(id, t) {
+async function feedbackLoeschen(f, t) {
   if (!confirm(t('feedback.deleteConfirm'))) return false;
-  const { error } = await deleteFeedback(id);
+  const { error } = await feedbackSchreiben('delete', { id: f.id }, fbInfo(f));
   if (error) alert(feedbackFehler(error, t, 'fb.deleteFailed'));
   return !error;
 }
@@ -14989,6 +15071,11 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
           {sportler && meta ? ' · ' : ''}{meta}
         </div>
       )}
+      {f.wartet && (
+        <div className="text-[12px] text-[#8E8E93] mt-1">
+          {t(f.wartet === 'abgelehnt' ? 'offline.rejectedTitle' : 'fb.waiting')}
+        </div>
+      )}
       {/* Nicht orange. Orange heißt in dieser App „hier ist etwas zu tun" —
           eine Einschätzung ist aber eine Angabe, keine Aufgabe. Auf einer Zahl
           trägt Orange nur als Ampelmitte, und eine Ampel gibt es hier nicht. */}
@@ -15006,7 +15093,7 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
           {onEdit && <button onClick={() => onEdit(f)}
             aria-label={t('common.edit')}
             className="p-1.5 text-[#007AFF] active:bg-[#D1D1D6]/40 rounded-full"><Edit2 size={15} /></button>}
-          {onDelete && <button onClick={() => onDelete(f.id)}
+          {onDelete && <button onClick={() => onDelete(f)}
             aria-label={t('common.delete')}
             className="p-1.5 text-[#FF3B30] active:bg-[#D1D1D6]/40 rounded-full"><Trash2 size={15} /></button>}
         </div>
@@ -15090,20 +15177,17 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     else setLokalOffen(wert ?? null);
   }, [setOffeneId, uebungOffen]);
 
-  const athletRef = useRef(athleteId);
-  athletRef.current = athleteId;
+  const athletRef = useRef(athleteId), standRef = useRef(stand);
+  athletRef.current = athleteId; standRef.current = stand;
   const load = useCallback(async () => {
     if (!athleteId) return;
-    const fb = await fetchFeedback(athleteId);
+    const alt = standRef.current;
+    const { fehler, liste } = await ladeFeedback(athleteId, alt.von === athleteId ? alt.liste : []);
     if (athletRef.current !== athleteId) return;   // inzwischen ist jemand anderes gewählt
-    // Auf athlete_id gefiltert kommt es schon aus der Abfrage — zur Sicherheit
-    // trotzdem hier noch einmal: ein Leiter darf fremde Zeilen lesen.
-    setStand(v => ({
-      von: athleteId, fehler: !fb,
-      liste: fb ? fb.filter(f => f.athlete_id === athleteId) : (v.von === athleteId ? v.liste : []),
-    }));
+    setStand({ von: athleteId, fehler, liste });
   }, [athleteId]);
   useEffect(() => { load(); }, [load]);
+  useFeedbackNachtrag(load);
   useEffect(() => {
     let ab = false;
     fetchGroups().then(g => { if (!ab) setGruppen(g || []); });
@@ -15239,8 +15323,8 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     return [...m.entries()];
   }, [chronik]);
 
-  const del = async (id) => {
-    if (await feedbackLoeschen(id, t)) load();
+  const del = async (f) => {
+    if (await feedbackLoeschen(f, t)) load();
   };
   // Stift und Papierkorb nur, wo die Datenbank es auch zulässt.
   const knoepfe = (f) => (darfAendern(f) ? {
@@ -16702,18 +16786,20 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
 
   const offenRef = useRef(offen);
   offenRef.current = offen;
+  const rueckRef = useRef(rueckStand);
+  rueckRef.current = rueckStand;
   const ladeRueck = useCallback(async (gid, members) => {
     const ids = (members || []).filter(m => gid && m.group_id === gid).map(m => m.athlete_id).filter(Boolean);
-    const fb = await fetchFeedbackForAthletes(ids);
+    // Nur die Mitglieder DIESER Gruppe: Wer mehrere leitet, bekommt über RLS auch die anderen.
+    const alt = rueckRef.current;
+    const { fehler, liste } = await ladeFeedback(ids, alt.von === gid ? alt.liste : []);
     if (offenRef.current !== gid) return;   // inzwischen ist eine andere Gruppe offen
-    melde('rueck', !!fb);
-    if (!fb) return;
-    // Client-seitig nachfiltern: Wer mehrere Gruppen leitet, bekommt über RLS
-    // auch Zeilen der anderen — die dürfen hier nicht auftauchen.
-    const erlaubt = new Set(ids);
-    setRueckStand({ von: gid, liste: fb.filter(f => erlaubt.has(f.athlete_id)) });
+    melde('rueck', !fehler);
+    if (!fehler || liste.length) setRueckStand({ von: gid, liste });
   }, [melde]);
-  useEffect(() => { if (geladen) ladeRueck(offen, mitglieder); }, [geladen, offen, mitglieder, ladeRueck]);
+  const rueckNeu = useCallback(() => { if (geladen) ladeRueck(offen, mitglieder); }, [geladen, offen, mitglieder, ladeRueck]);
+  useEffect(() => { rueckNeu(); }, [rueckNeu]);
+  useFeedbackNachtrag(rueckNeu);
 
   // Zurück aus der Sportlerseite: Dort kann Feedback dazugekommen sein, also neu laden.
   const sportlerZu = () => { setZeigeSportler(null); ladeRueck(offen, mitglieder); };
@@ -17853,11 +17939,13 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
 
   const zuRef = useRef(zu);
   zuRef.current = zu;
+  const standRef = useRef(stand);
+  standRef.current = stand;
   const load = useCallback(async () => {
     if (!athleteId) return;
-    const all = await fetchFeedback(athleteId);
+    const alt = standRef.current;
+    const { fehler, liste: all } = await ladeFeedback(athleteId, alt.zu === zu ? alt.liste : []);
     if (zuRef.current !== zu) return;
-    if (!all) { setStand(v => ({ zu, liste: v.zu === zu ? v.liste : [], fehler: true })); return; }
     const code = (exercise.uci_code || '').trim();
     const base = exerciseBaseKey(exercise.name);
     const gkey = groupFeedbackKey(exercise);   // Hauptübungs-Name (UCI-Brücke)
@@ -17868,9 +17956,10 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
         || (base && fk === base)                // Namens-Gruppierung
         || (gkey && fk === gkey);               // Hauptübungs-Gruppierung (Varianten)
     });
-    setStand({ zu, liste: mine, fehler: false });
+    setStand({ zu, liste: mine, fehler });
   }, [zu, athleteId, exercise.id, exercise.uci_code, exercise.name]);
   useEffect(() => { load(); }, [load]);
+  useFeedbackNachtrag(load);
 
   // KI-Zusammenfassung (ab 2 Feedbacks), pro Session gecacht (kein Doppel-Call).
   const [summary, setSummary] = useState('');
@@ -17896,8 +17985,8 @@ function FeedbackSection({ athleteId, exercise, defaultOpen = false, fremd = fal
     return () => { cancelled = true; };
   }, [entries, athleteId, exercise.name, kiJa]);
 
-  const del = async (id) => {
-    if (await feedbackLoeschen(id, t)) load();
+  const del = async (f) => {
+    if (await feedbackLoeschen(f, t)) load();
   };
 
   return (
