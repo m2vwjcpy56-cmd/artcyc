@@ -65,6 +65,40 @@ export function haengtAn(id, { trainings, laeufe, boegen }, geladen) {
     wettkaempfe: b.length - geuebt };
 }
 
+// === Die Blockliste ===
+
+/** Nach dem Tag, dann nach der Uhrzeit: der jüngste Lauf zuerst. */
+export const neuesteZuerst = (laeufe) => [...(laeufe || [])].sort((x, y) =>
+  (y.date || '').localeCompare(x.date || '') || (y.created || '').localeCompare(x.created || ''));
+
+/**
+ * Was in der Blockliste steht, je Block eine Karte: angefangene zuerst, dann die zuletzt gefahrenen,
+ * danach die noch nie gefahrenen in der Reihenfolge des Programms. Spiegel von `BlockListe` (Swift).
+ *
+ * @param offen  Kennungen der Blöcke, zu denen ein Entwurf liegt
+ * @returns {{programm:object, block:object, gefahren:number, letzter:object|null, offen:boolean}[]}
+ */
+export function blockListe(programme, laeufe, sportler = null, offen = []) {
+  const gefahren = new Map();
+  neuesteZuerst((laeufe || []).filter(r => !sportler || r.athlete_id === sportler)).forEach((r, platz) => {
+    const da = gefahren.get(r.block_id);
+    if (da) da.anzahl++; else gefahren.set(r.block_id, { platz, anzahl: 1, letzter: r });
+  });
+  const platz = (k) => gefahren.get(k.block.id)?.platz ?? Number.MAX_SAFE_INTEGER;
+  return (programme || []).filter(p => programmBei(p, sportler))
+    .flatMap(programm => (programm.blocks || []).map(block => ({ programm, block,
+      gefahren: gefahren.get(block.id)?.anzahl || 0, letzter: gefahren.get(block.id)?.letzter || null, offen: offen.includes(block.id) })))
+    .sort((a, b) => b.offen - a.offen || platz(a) - platz(b));
+}
+
+/** Der Block mit dieser Kennung bei diesem Sportler, dazu sein Programm. Ist es genannt, zählt nur
+ *  dieses: Nach einem Wechsel des Sportlers ginge sonst ein gleich gekennzeichneter Block auf. */
+export function findeBlock(programme, sportler, blockId, programmId = null) {
+  const programm = (programme || []).find(p => (!programmId || p.id === programmId) && programmBei(p, sportler)
+    && (p.blocks || []).some(b => b.id === blockId));
+  return programm ? { programm, block: programm.blocks.find(b => b.id === blockId) } : null;
+}
+
 // === Zeit ===
 
 /** Sekunden → „m:ss", mit `zehntel` → „m:ss,z" (Komma oder Punkt nach der Sprache). */

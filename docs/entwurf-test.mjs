@@ -48,9 +48,15 @@ t('ohne Training kommt er nach 2 min wieder', E.entwuerfe('U1', 'a1', J + 130).s
 E.raeumeGesicherte('U1', 'a1', [{ id: 'p' }, { id: 'q' }]);
 t('mit Training ist er weg, andere bleiben', !E.entwuerfe('U1', 'a1', J + 130).some(e => e.id === 'p') && E.entwuerfe('U1', 'a1').length === 2);
 S.clear(); for (let i = 0; i < 12; i++) E.sichereEntwurf('U1', 'a1', u('i' + i, 'Z' + i), J + i);
-t('höchstens 8, die jüngsten', E.entwuerfe('U1', 'a1', J + 20).length === 8 && E.entwuerfe('U1', 'a1', J + 20)[0].id === 'i11');
-E.loescheEntwurf('U1', 'a1', 'i11');
-t('löschen trifft genau einen', E.entwuerfe('U1', 'a1', J + 20).length === 7);
+t('der neunte wirft keinen hinaus', E.entwuerfe('U1', 'a1', J + 20).length === 12);
+for (let i = 12; i < 34; i++) E.sichereEntwurf('U1', 'a1', u('i' + i, 'Z' + i), J + i);
+t('höchstens 30, die jüngsten', E.entwuerfe('U1', 'a1', J + 40).length === 30 && E.entwuerfe('U1', 'a1', J + 40)[0].id === 'i33');
+E.loescheEntwurf('U1', 'a1', 'i33');
+t('löschen trifft genau einen', E.entwuerfe('U1', 'a1', J + 40).length === 29);
+{ const b = (mehr) => ({ art: 'block', modus: 'zeit', versuche: [], laufIds: ['x'], laufIdsOk: ['o1', 'o2'], ...mehr }), da = [{ id: 'x' }, { id: 'o1' }];
+  t('Block schon gesichert: alle Läufe stehen da, je Reiter für sich', E.laeufeGesichert(b(), da) && !E.laeufeGesichert(b(), [])
+    && !E.laeufeGesichert(b({ modus: 'geklappt', versuche: ['success', 'fail'] }), da) && E.laeufeGesichert(b({ modus: 'geklappt', versuche: ['success'], laufIdsOk: ['o1'] }), da));
+  t('… ein Versuch dazu, oder noch nie gesichert: offen', !E.laeufeGesichert(b({ modus: 'geklappt', versuche: ['success', 'fail'], laufIdsOk: ['o1'] }), da) && !E.laeufeGesichert(b({ laufIds: [] }), da) && !E.laeufeGesichert(null, da)); }
 
 S.clear(); E.sichereEntwurf('U1', 'q', u('q', 'A')); E.sichereEntwurf('U1', 'q', u('q2', 'C')); E.sichereEntwurf('U1', 'z', u('z', 'A'));
 E.verschiebeEntwuerfe('U1', 'q', 'z');

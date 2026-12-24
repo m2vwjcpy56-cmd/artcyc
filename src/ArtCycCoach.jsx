@@ -1,7 +1,7 @@
 import { aelter, heuteISO, tagISO } from './lib/datum.js';
 import { achse, anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
 import { feedbackEntwurf, sichereFeedbackEntwurf, entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
-         uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, entwuerfe, neueKennung } from './lib/entwurf.js';
+         uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, laeufeGesichert, entwuerfe, neueKennung } from './lib/entwurf.js';
 import { Fragment, createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -42,7 +42,7 @@ import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
-         istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, programmBei, haengtAn } from './lib/bloecke.js';
+         istBlockHuelle, blockModus, blockModusMerken, blockListe, findeBlock, neuesteZuerst, bloeckeFrei, programmBei, haengtAn } from './lib/bloecke.js';
 import { archivierteZu, chatUebung, erfassenListe, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, reglementTreffer, seineUebung, suchwortKurz, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
@@ -3382,6 +3382,12 @@ function formatDateShort(iso) {
   if (!m) return iso;
   return m[3] + '.' + m[2] + '.' + m[1].slice(2);
 }
+/** Wann zuletzt: „heute“, „gestern“, sonst der Tag in Ziffern. Ohne Tag nichts. */
+function tagWort(tag, t) {
+  if (!tag) return '';
+  return tag === heuteISO() ? t('date.today')
+    : tag === tagISO(new Date(new Date().setDate(new Date().getDate() - 1))) ? t('date.yesterday') : formatDateShort(tag);
+}
 
 function statusLabel(ex, status) {
   if (status === 'success') {
@@ -5130,6 +5136,7 @@ const VIEW_PFADE = {
   trainingwahl: 'erfassen-waehlen',
   erfassen: 'erfassen',
   blockfahren: 'blockfahren',
+  blockfahrt: 'block',
   blockdurchlaeufe: 'blockdurchlaeufe',
   blockstats: 'blockstats',
   trainingsplan: 'trainingsplan',
@@ -5474,13 +5481,9 @@ export default function App() {
   // Übung, die nach einem Ansichtswechsel direkt im Detail geöffnet werden soll
   // (z. B. Tipp auf eine Übung im Trainings-Rückblick auf dem Dashboard).
   const [focusExerciseId, setFocusExerciseId] = useState(null);
-  // Der angefangene Block, den „Erfassen“ aufmacht. Er gilt nur für den einen Weg ins Formular.
-  // Blieb er stehen, öffnete der nächste Weg (Zurück-Taste, Tab-Leiste) noch die Wahl von vorhin.
-  const [wahlBlock, setWahlBlock] = useState(null);
   // Das Suchwort der Übungsliste. Es überlebt den Blick auf eine Übung, nach dem Sichern ist es leer.
   const [uebungsSuche, setUebungsSuche] = useState('');
   useEffect(() => {
-    if (view !== 'blockfahren') setWahlBlock(null);
     if (view !== 'erfassen' && view !== 'trainingwahl') setUebungsSuche('');
   }, [view]);
   const [session, setSession] = useState(null);
@@ -7013,7 +7016,7 @@ export default function App() {
   // Wer keine Blöcke hat, landet mit einer alten Block-Adresse beim Training. Erst wenn feststeht,
   // dass er keine hat; bis dahin dreht sich die Warteanzeige. Der Eintrag im Verlauf wird ersetzt,
   // sonst führte Zurück immer wieder hierher.
-  const ohneBloecke = ['blockfahren', 'blockdurchlaeufe', 'blockstats'].includes(view) && !!effectiveData && !effectiveData._bloecke;
+  const ohneBloecke = ['blockfahren', 'blockfahrt', 'blockdurchlaeufe', 'blockstats'].includes(view) && !!effectiveData && !effectiveData._bloecke;
   const bloeckeKlar = (profile && geladen.program && geladen.blockrun) || wartenVorbei;
   useEffect(() => {
     if (!ohneBloecke || !bloeckeKlar) return;
@@ -7192,7 +7195,7 @@ export default function App() {
   // oben. „einstellungen", „sportler", „rueckmeldungen" und „gruppen" stehen
   // bewusst nicht drin — die gehören dem Konto, nicht einem Sportler (und die
   // Rückmeldungen haben ihren eigenen Streifen).
-  const sportlerSeiten = ['dashboard', 'training', 'trainingwahl', 'erfassen', 'blockfahren', 'blockdurchlaeufe', 'blockstats', 'trainingsplan',
+  const sportlerSeiten = ['dashboard', 'training', 'trainingwahl', 'erfassen', 'blockfahren', 'blockfahrt', 'blockdurchlaeufe', 'blockstats', 'trainingsplan',
                           'uebungen', 'wettkampf', 'mauteimport', 'export'];
 
   // Wessen Übung ist das? Beim eigenen Sportler steht nichts, sonst sein Name, bei gleichen
@@ -7226,11 +7229,8 @@ export default function App() {
       setView('erfassen', null, { uebung: e.zielId }); return;
     }
     if (e && e.art === 'block') {
-      const programm = (effectiveData.programs || []).find(x => programmBei(x, selectedAthleteId) && (x.blocks || []).some(b => b.id === e.zielId));
-      if (programm) {
-        setWahlBlock({ programm, block: programm.blocks.find(b => b.id === e.zielId) });
-        setView('blockfahren'); return;
-      }
+      const da = findeBlock(effectiveData.programs, selectedAthleteId, e.zielId, e.programmId);
+      if (da) { setView('blockfahrt', null, { programm: da.programm.id, block: da.block.id }); return; }
     }
     sonst();
   };
@@ -7265,7 +7265,7 @@ export default function App() {
     onUebung={(ex) => setView('erfassen', null, { uebung: ex.id })} onDone={() => geheZurueck(null, 'training')} />;
   // Der Trainingsplan braucht dazu die Trainings: ohne sie legte er zum Training
   // von heute Morgen ein zweites an.
-  else if (ohneBloecke || ((view === 'erfassen' || view === 'blockfahren') && !erfassenBereit)
+  else if (ohneBloecke || (['erfassen', 'blockfahren', 'blockfahrt'].includes(view) && !erfassenBereit)
     || (view === 'trainingsplan' && !(erfassenBereit && (geladen.session || wartenVorbei)))) viewEl = (
     <div className="min-h-screen bg-[#F2F2F7] flex items-center justify-center" role="status">
       <Loader2 size={28} className="animate-spin text-[#FF9500]" />
@@ -7276,7 +7276,10 @@ export default function App() {
   else if (view === 'erfassen') viewEl = <Erfassen key={selectedAthleteId || 'ohne'} myUserId={session?.user?.id || null} data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} preselect={mitgebracht?.uebung || null} fremd={fremderName}
     direkt={!!mitgebracht?.direkt} onZurueck={() => (mitgebracht?.direkt ? geheZurueck(null, 'training') : geheZurueck('trainingwahl'))}
     onListe={() => geheZurueck('trainingwahl')} onGesichert={() => setUebungsSuche('')} />;
-  else if (view === 'blockfahren') viewEl = <BlockFahren key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} onBlockRunChanged={blockRunGeaendert} preselect={wahlBlock} onDone={() => { setWahlBlock(null); setView('training'); }} />;
+  else if (view === 'blockfahren') viewEl = <BlockListe key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} fremd={fremderName}
+    onBlock={(programm, block) => setView('blockfahrt', null, { programm, block })} onDone={() => geheZurueck(null, 'training')} />;
+  else if (view === 'blockfahrt') viewEl = <BlockFahren key={(selectedAthleteId || 'ohne') + (mitgebracht?.block || '')} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} fremd={fremderName}
+    onBlockRunChanged={blockRunGeaendert} preselect={mitgebracht?.block ? mitgebracht : null} onListe={() => geheZurueck('blockfahren')} />;
   else if (view === 'blockdurchlaeufe') viewEl = <BlockDurchlaeufe key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} startBlock={unterpfad} onBlockRunChanged={blockRunGeaendert} onDone={() => setView('training')} />;
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={(id) => setView('blockdurchlaeufe', id)} onDone={() => setView('training')} />;
   // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
@@ -10784,9 +10787,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
             ansehen nicht. Gleicher Aufbau wie die Wertungen darüber. */}
         {data._bloecke && <div className="card-surface rounded-[20px] overflow-hidden">
           {(() => {
-            const laeufe = (data.blockRuns || [])
-              .slice().sort((x, y) => (y.date || '').localeCompare(x.date || '')
-                || (y.created || '').localeCompare(x.created || ''));
+            const laeufe = neuesteZuerst(data.blockRuns);
             return (<>
               <div className="w-full px-4 py-3 flex items-center gap-3">
                 <Layers size={18} className="text-[#FF9500] shrink-0" />
@@ -21019,62 +21020,189 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
   );
 }
 
+/** Name eines Blocks und woher er kommt. Ein freier hat kein Programm über sich, dort stünde sonst
+ *  sein eigener Name zweimal. */
+const blockName = (block, t) => block.name || t('block.ofBlock');
+const blockHerkunft = (programm, t) => (istBlockHuelle(programm) ? t('block.freeform') : (programm.name || ''));
+/** „Übungen fehlen im Programm“: Der Block meint Zeilen, die es dort nicht mehr gibt. */
+function BlockWarnung() {
+  const { t } = useI18n();
+  return <span className="flex items-center gap-2 text-[14px] leading-[19px] text-[#FF9500]"><AlertTriangle size={16} className="shrink-0" /> {t('block.broken')}</span>;
+}
+
 /**
- * Einen Programm-Block im Training fahren und erfassen.
+ * Die Blöcke, je einer eine Karte: Name und letztes Ergebnis, woher und wie oft, seine Übungen.
+ * Darauf liegt die Seite eines Blocks (BlockFahren), und nach dem Sichern steht man wieder hier.
  *
- * Ruben am 19.12.2026: „Da weiß ich noch nicht ganz wie wir er erfassen. Wir
- * sollen mehrere Möglichkeiten geben. Die Zeit zu hinterlegen. Die Abzüge und
- * ob geklappt nicht geklappt."
- *
- * Deshalb ist hier nichts Pflicht. Wer nur die Stoppuhr drückt, sichert eine
- * Zeit. Wer nur „geklappt" tippt, sichert ein Gefühl. Wer die Abzüge erfasst,
- * bekommt zusätzlich jede Übung einzeln in ihre Erfolgsquote.
- *
- * Spiegel von BlockRideView (ErfassenView.swift).
+ * Ruben am 24.12.2026: „Vielleicht müssen wir die Blöcke auch irgendwie separater machen.“
+ * Spiegel von BlockRideView und BlockKarte (ErfassenView.swift).
  */
-function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId = null, onBlockRunChanged = null, preselect = null, onZurueck = null }) {
+function BlockListe({ data, setData, selectedAthleteId = null, myUserId = null, fremd = '', onBlock, onDone }) {
   const { t } = useI18n();
   const athleteId = selectedAthleteId || null;
   // „Block anlegen muss gleich hier gehen." (Ruben, 21.12.2026)
   const [anlegen, setAnlegen] = useState(false);
   const [bearbeiten, setBearbeiten] = useState(null);
+  const [menue, setMenue] = useState(null);       // { karte, anker }
   const [loeschen, setLoeschen] = useState(null);
-  // `preselect` kommt aus der gemeinsamen Auswahl: dann geht der Block gleich
-  // auf, statt noch einmal in der Liste zu stehen.
-  // Ohne Vorwahl geht nur ein frischer Entwurf von selbst auf, sonst die Liste.
-  const ladeEntwurf = (id) => {
-    const e = entwurfFuer(myUserId, athleteId, 'block', id);
-    const ids = (e?.modus === 'geklappt' ? e.laufIdsOk : e?.laufIds) || [];
-    const gebraucht = e?.modus === 'geklappt' ? (e.versuche || []).length : 1;
+  // Einmal lesen, nicht je Karte. Was schon als Lauf dasteht, ist nicht mehr offen, und von einer
+  // vergessenen Uhr allein ist nichts weiterzuführen.
+  const offen = useMemo(() => entwuerfe(myUserId, athleteId)
+    .filter(e => e.art === 'block' && !laeufeGesichert(e, data.blockRuns) && !nurVergesseneUhr(e)).map(e => e.zielId),
+    [myUserId, athleteId, data.blockRuns]);
+  const karten = useMemo(() => blockListe(data.programs, data.blockRuns, athleteId, offen),
+    [data.programs, data.blockRuns, athleteId, offen]);
+
+  // Einen Block wegnehmen: beim freien Block samt seiner Huelle, beim
+  // Programm-Block nur den Ausschnitt — das Programm bleibt stehen.
+  const blockLoeschen = (paar) => {
+    const alle = data.programs || [];
+    setData({
+      ...data,
+      programs: istBlockHuelle(paar.programm)
+        ? alle.filter(p => p.id !== paar.programm.id)
+        : alle.map(p => p.id === paar.programm.id
+          ? { ...p, blocks: (p.blocks || []).filter(b => b.id !== paar.block.id) } : p),
+    });
+    const e = entwurfFuer(myUserId, athleteId, 'block', paar.block.id);
+    if (e) loescheEntwurf(myUserId, athleteId, e.id);
+    setLoeschen(null);
+  };
+
+  if (anlegen || bearbeiten) {
+    return <BlockAnlegen data={data} setData={setData} athleteId={athleteId} myUserId={myUserId}
+      existing={bearbeiten}
+      onAbbruch={() => { setAnlegen(false); setBearbeiten(null); }}
+      onFertig={(programmId, b) => {
+        setAnlegen(false); setBearbeiten(null);
+        // Gleich auf seine Seite: wer einen Block baut, will ihn fahren, nicht noch einmal suchen.
+        onBlock(programmId, b.id);
+      }} />;
+  }
+
+  return (
+    <div className={ERFASSEN_SEITE}>
+      <ErfassenKopf titel={t('block.section')} unter={fremd}
+        links={<button type="button" onClick={onDone} className={KOPF_GLAS + ' px-4'}>{t('common.close')}</button>} />
+      <div className="space-y-4 pt-3.5">
+        {karten.length === 0 && (
+          <ErfassenKarte>
+            <div className="px-6 py-8 text-center">
+              <Layers size={34} className="mx-auto text-[#8E8E93] mb-3" />
+              <div className="font-semibold text-[17px] mb-1">{t('block.empty')}</div>
+              <p className="text-[13px] text-[#8E8E93] leading-snug">{t('block.emptyHint')}</p>
+            </div>
+          </ErfassenKarte>
+        )}
+        {karten.map(k => {
+          const lauf = k.letzter;
+          const ergebnis = !lauf ? '' : lauf.seconds != null ? zeitText(lauf.seconds, true)
+            : typeof lauf.ok === 'boolean' ? t(lauf.ok ? 'block.worked' : 'block.failed') : '';
+          // Umbrochen wird zwischen den Übungen, nicht mitten im Namen.
+          const namen = blockUebungen(k.programm, k.block).map(u => ohneStufen(localizedExerciseName(u.exercise)) || '—')
+            .map(n => (n.length > 34 ? n : n.replace(/ /g, '\u00a0'))).join('\u00a0· ');
+          return (
+            <ErfassenKarte key={k.programm.id + k.block.id}>
+              <div className="relative">
+                <button type="button" onClick={() => onBlock(k.programm.id, k.block.id)}
+                  className="block w-full px-4 pt-[13px] pb-3.5 text-left active:bg-white/[0.06] transition-colors">
+                  <span className="flex justify-between gap-3 text-[17px] leading-[22px] font-semibold">
+                    <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere]">{blockName(k.block, t)}</span>
+                    <span className="shrink-0 whitespace-nowrap tabular-nums">{ergebnis}</span>
+                  </span>
+                  <span className="flex justify-between gap-3 text-[13px] leading-[18px] text-[#8E8E93]">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      {[blockHerkunft(k.programm, t), k.gefahren > 0 && `${k.gefahren}× ${t('block.ridden')}`].filter(Boolean).join(' · ')}
+                    </span>
+                    <span className={'shrink-0 whitespace-nowrap tabular-nums ' + (k.offen ? 'text-white' : '')}>
+                      {k.offen ? t('draft.open') : tagWort(lauf?.date, t)}
+                    </span>
+                  </span>
+                  <span className="block mt-2 pr-[22px]">
+                    {blockIntakt(k.programm, k.block)
+                      ? <span className="text-[14px] leading-[19px] text-white/[0.78] line-clamp-3">{namen}</span> : <BlockWarnung />}
+                  </span>
+                </button>
+                {/* Auch Programm-Blöcke: ihr Name war sonst nur über den Programm-Editor erreichbar.
+                    (Ruben, 21.12.2026: „kann ich den Namen des Blocks gerade nicht mal bearbeiten".) */}
+                <button type="button" aria-label={blockName(k.block, t) + ': ' + t('group.actions')} aria-haspopup="menu"
+                  onClick={ev => setMenue({ karte: k, anker: ev.currentTarget.getBoundingClientRect() })}
+                  className="absolute right-1 bottom-0.5 w-11 h-11 rounded-full flex items-center justify-center text-white/60 active:opacity-60">
+                  <MoreHorizontal size={20} />
+                </button>
+              </div>
+            </ErfassenKarte>
+          );
+        })}
+        <ErfassenKarte>
+          <button type="button" onClick={() => setAnlegen(true)}
+            className="w-full min-h-[52px] px-4 flex items-center gap-3 text-left text-[17px] text-[#FF9500] active:opacity-60">
+            <Plus size={22} strokeWidth={2.2} className="shrink-0" /> {t('block.create')}
+          </button>
+        </ErfassenKarte>
+      </div>
+
+      <ActionSheet open={!!menue} onClose={() => setMenue(null)} title={menue ? blockName(menue.karte.block, t) : ''} cancelLabel={t('common.cancel')}
+        anker={menue?.anker} actions={menue ? [
+          { label: t('common.edit'), icon: Edit2, onClick: () => setBearbeiten(menue.karte) },
+          { label: t('block.deleteBlock'), icon: Trash2, destructive: true, onClick: () => setLoeschen(menue.karte) },
+        ] : []} />
+      {loeschen && <DeleteConfirmModal title={t('block.deleteBlock')} message={t('block.deleteBlockHint')}
+        onConfirm={() => blockLoeschen(loeschen)} onCancel={() => setLoeschen(null)} />}
+    </div>
+  );
+}
+
+/**
+ * Einen Block fahren: die Zeit stoppen oder zählen, ob er klappt. Oben steht, was man antippt, darunter
+ * die Übungen zum Nachsehen, dann Datum und Notiz.
+ *
+ * Ruben am 19.12.2026: „Da weiß ich noch nicht ganz wie wir er erfassen. Wir
+ * sollen mehrere Möglichkeiten geben. Die Zeit zu hinterlegen. Die Abzüge und
+ * ob geklappt nicht geklappt." Deshalb ist hier nichts Pflicht.
+ *
+ * Der ganze Zustand (Uhr, Versuche, Kennungen) lebt auf dieser Seite und fängt mit jedem Öffnen neu
+ * an. Was beim Zurückgehen bleiben soll, steht im Entwurf. `preselect` ist { programm, block } aus der
+ * Liste. Ohne sie (Seite direkt aufgerufen, Sportler gewechselt) geht der jüngste Entwurf auf, sonst
+ * die Liste (`onListe`). Spiegel von BlockSeite (ErfassenView.swift).
+ */
+function BlockFahren({ data, setData, onListe, selectedAthleteId = null, myUserId = null, onBlockRunChanged = null, preselect = null, fremd = '' }) {
+  const { t } = useI18n();
+  const athleteId = selectedAthleteId || null;
+  const [start] = useState(() => {
+    const juengster = neuesterEntwurf(myUserId, athleteId, 'block');
+    const paar = (preselect && findeBlock(data.programs, athleteId, preselect.block, preselect.programm))
+      || (juengster && !laeufeGesichert(juengster, data.blockRuns) && findeBlock(data.programs, athleteId, juengster.zielId, juengster.programmId));
+    if (!paar) return { e: null };
+    const e = entwurfFuer(myUserId, athleteId, 'block', paar.block.id);
     // Schon vollständig gesichert, nur das Aufräumen kam nicht mehr dran.
-    if (e && ids.length > 0 && ids.length >= gebraucht
-        && ids.every(x => (data.blockRuns || []).some(l => l.id === x))) {
+    if (laeufeGesichert(e, data.blockRuns)) {
       loescheEntwurf(myUserId, athleteId, e.id);
-      return null;
+      return { ...paar, e: null };
     }
     // Vom Entwurf bleibt nur die vergessene Uhr: leeres Formular mit dem Datum von
     // heute, übrig ist der Hinweis zur Uhr.
     if (e && nurVergesseneUhr(e)) {
       loescheEntwurf(myUserId, athleteId, e.id);
-      return { startZeit: e.startZeit, modus: e.modus };
+      return { ...paar, e: { startZeit: e.startZeit, modus: e.modus } };
     }
-    return e;
-  };
-  const [start] = useState(() => {
-    if (preselect) return { ...preselect, e: ladeEntwurf(preselect.block.id) };
-    const id = neuesterEntwurf(myUserId, athleteId, 'block')?.zielId;
-    const programm = id && (data.programs || []).find(p =>
-      programmBei(p, athleteId) && (p.blocks || []).some(b => b.id === id));
-    const e = programm ? ladeEntwurf(id) : null;
-    return e ? { programm, block: programm.blocks.find(b => b.id === id), e } : { e: null };
+    return { ...paar, e };
   });
+  useEffect(() => {
+    if (!start.block) onListe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Immer der heutige Stand. Verschwindet der Block inzwischen, gilt der vom Öffnen: Wer gerade
+  // fährt, verliert deshalb nichts.
+  const da = start.block && findeBlock(data.programs, athleteId, start.block.id, start.programm.id);
+  const { programm, block } = da || start;
+  const blockId_ = block?.id || null, programId = programm?.id || null;
+
   const startUhr = uhrAusEntwurf(start.e);
   const [entwurfId, setEntwurfId] = useState(() => start.e?.id || neueKennung());
   const [bannerTag, setBannerTag] = useState(start.e?.datum || null);
   const [uhrHinweis, setUhrHinweis] = useState(startUhr.vergessen);
   const gesichert = useRef(false);
-  const [blockId_, setBlockId] = useState(start.block ? start.block.id : null);
-  const [programId, setProgramId] = useState(start.programm ? start.programm.id : null);
   const [laeuft, setLaeuft] = useState(startUhr.laeuft);
   const [startZeit, setStartZeit] = useState(startUhr.laeuft ? startUhr.startZeit * 1000 : null);
   const [verstrichen, setVerstrichen] = useState(start.e?.verstrichen || 0);
@@ -21093,6 +21221,9 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   // Riegel neben dem Zustand: `sichert` gilt erst nach dem nächsten Rendern.
   // Drei Tipps im selben Augenblick sicherten deshalb dreimal (23.12.2026).
   const sicherRiegel = useRef(false);
+  // Bei langsamem Netz kann man während des Sicherns zurückgegangen sein.
+  const offenHier = useRef(true);
+  useEffect(() => { offenHier.current = true; return () => { offenHier.current = false; }; }, []);
   // Die Kennungen dieses Versuchs. Sie überleben einen fehlgeschlagenen
   // Anlauf, damit ein zweiter Tipp dieselben Zeilen meint, keine neuen.
   // Je Reiter eigene: war die Zeit schon beim Server, nur die Antwort nicht
@@ -21102,20 +21233,7 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
   // Die kurze Übersicht nach dem Sichern — steht nur, wenn es genug zu
   // vergleichen gibt.
   const [bilanz, setBilanz] = useState(null);
-
-  // Alle Blöcke, die zum gewählten Sportler gehören.
-  const verfuegbar = useMemo(() => {
-    const raus = [];
-    for (const p of (data.programs || [])) {
-      if (!programmBei(p, athleteId)) continue;
-      for (const b of (p.blocks || [])) raus.push({ programm: p, block: b });
-    }
-    return raus;
-  }, [data.programs, athleteId]);
-
-  const programm = (data.programs || []).find(p => p.id === programId) || null;
-  const block = programm ? (programm.blocks || []).find(b => b.id === blockId_) || null : null;
-  const uebungen = useMemo(() => block ? blockUebungen(programm, block) : [], [programm, block]);
+  const uebungen = useMemo(() => (block ? blockUebungen(programm, block) : []), [programm, block]);
 
   // Die laufende Uhr: aus dem Startzeitpunkt gerechnet, nicht hochgezählt —
   // ein ausgebremster Timer würde sonst zu wenig Zeit zeigen.
@@ -21147,13 +21265,6 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
     setZeit(u.vergessen ? (e.verstrichen > 0 ? zeitText(e.verstrichen, true) : '') : (e?.zeitText || ''));
     setFehler('');
   };
-  // Einen Block öffnen — mit seinem Entwurf und seiner zuletzt benutzten Wahl.
-  const oeffne = (pid, bid) => {
-    const e = ladeEntwurf(bid);
-    setProgramId(pid); setBlockId(bid);
-    fuelle(e);
-    setModus(e?.modus || blockModus(bid));
-  };
   const verwerfen = () => { loescheEntwurf(myUserId, athleteId, entwurfId); fuelle(null); };
 
   // Der Entwurf. Die laufende Uhr steht nur mit ihrem Startpunkt darin — hinge
@@ -21171,11 +21282,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entwurfId, blockId_, datum, notiz, versuche, modus, zeit, verstrichen, laeuft, startZeit]);
 
-  const kannSichern = !!block && !sichert
+  const kannSichern = !!block && !sichert && !bilanz
     && (modus === 'zeit' ? (sekunden != null || laeuft) : versuche.length > 0);
-
-  // Zurück zur Liste. Der Entwurf bleibt liegen: ohne Block wird nichts geschrieben.
-  const zuruecksetzen = () => { setBlockId(null); setProgramId(null); fuelle(null); };
 
   const uhrAnhalten = () => {
     if (!laeuft || !startZeit) return;
@@ -21213,10 +21321,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
       ...(modus === 'zeit' ? { zeitText: zeitText(sek, true), verstrichen: 0 } : {}) });
     // Die Maßstäbe für die Bilanz stammen vom Stand VOR diesem Lauf — jüngster
     // zuerst, genau wie die Liste der Durchläufe sie zeigt.
-    const vorher = (data.blockRuns || [])
-      .filter(r => r.block_id === block.id && !ids.includes(r.id))
-      .slice().sort((x, y) => (y.date || '').localeCompare(x.date || '')
-        || (y.created || '').localeCompare(x.created || ''));
+    const vorher = neuesteZuerst((data.blockRuns || []).filter(r => r.block_id === block.id && !ids.includes(r.id)));
+    const jetzt = Date.now();
     const neu = (werte, n = 0) => ({
       id: ids[n],
       athlete_id: athleteId,
@@ -21229,6 +21335,8 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
       entries: [],
       ok: null,
       notes: '',
+      // Je Lauf eine eigene Zeit: Sonst wüsste nach dem Neuladen niemand, welcher der letzte war.
+      created_at: new Date(jetzt + n).toISOString(),
       ...werte,
     });
 
@@ -21254,192 +21362,67 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
 
     gesichert.current = true;
     loescheEntwurf(myUserId, athleteId, entwurfId);
-    setData({ ...data, blockRuns: [...(data.blockRuns || []), ...laeufe] });
+    setData({ ...data, blockRuns: [...(data.blockRuns || []), ...laeufe.map(({ created_at, ...lauf }) => ({ ...lauf, created: created_at }))] });
     // Der Durchlauf steht in seiner eigenen Tabelle — `setData` schreibt nur den
     // Blob. Ohne diese Meldung wäre er in der Liste sofort wieder verschwunden.
-    if (onBlockRunChanged) {
-      const jetzt = new Date().toISOString();
-      for (const lauf of laeufe) onBlockRunChanged({ ...lauf, created_at: jetzt });
-    }
-    setSichert(false);
-    // Erst ab zehn Wertungen gibt es etwas zu vergleichen; davor geht es wie
-    // bisher direkt zurück.
+    if (onBlockRunChanged) for (const lauf of laeufe) onBlockRunChanged(lauf);
+    haptic('success');
+    if (!offenHier.current) return;   // inzwischen selbst zurückgegangen: nicht mehr dazwischenspringen
+    // Erst ab zehn Wertungen gibt es etwas zu vergleichen; davor geht es gleich
+    // zurück in die Liste. Das Formular bleibt gesperrt, bis die Seite zu ist.
     const b = blockBilanz({
       vorher, name: block.name || t('block.ofBlock'), sollzeit: block.targetSec ?? null,
       zeit: modus === 'zeit' ? sek : null,
       versuche: modus === 'zeit' ? [] : versuche,
     });
-    if (b) setBilanz(b); else onDone();
+    if (b) setBilanz(b); else onListe();
   };
 
-  // Einen Block wegnehmen: beim freien Block samt seiner Huelle, beim
-  // Programm-Block nur den Ausschnitt — das Programm bleibt stehen.
-  const blockLoeschen = (paar) => {
-    const liste = data.programs || [];
-    setData({
-      ...data,
-      programs: istBlockHuelle(paar.programm)
-        ? liste.filter(p => p.id !== paar.programm.id)
-        : liste.map(p => p.id === paar.programm.id
-          ? { ...p, blocks: (p.blocks || []).filter(b => b.id !== paar.block.id) } : p),
-    });
-    const e = entwurfFuer(myUserId, athleteId, 'block', paar.block.id);
-    if (e) loescheEntwurf(myUserId, athleteId, e.id);
-    if (blockId_ === paar.block.id) { setBlockId(null); setProgramId(null); }
-    setLoeschen(null);
-  };
+  // Die Notiz wächst mit dem Text, statt in einem festen Feld zu rollen.
+  const notizFeld = useRef(null);
+  useLayoutEffect(() => {
+    const el = notizFeld.current;
+    if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  }, [notiz]);
 
-  // ── Block anlegen / ändern ──────────────────────────────────────────
-  if (anlegen || bearbeiten) {
-    return <BlockAnlegen data={data} setData={setData} athleteId={athleteId} myUserId={myUserId}
-      existing={bearbeiten}
-      onAbbruch={() => { setAnlegen(false); setBearbeiten(null); }}
-      onFertig={(pid, b) => {
-        setAnlegen(false); setBearbeiten(null);
-        // Gleich auswählen, was gerade angelegt wurde: wer einen Block baut,
-        // will ihn fahren, nicht noch einmal suchen.
-        oeffne(pid, b.id);
-      }} />;
-  }
-
-  // ── Block wählen ────────────────────────────────────────────────────
-  if (!block) {
-    return (
-      <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
-        <div className="max-w-2xl mx-auto space-y-5">
-          <header className="flex items-center gap-1 -ml-1">
-            <button onClick={onZurueck || onDone} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
-              <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
-            </button>
-            <h1 className="text-[28px] font-bold tracking-tight ml-2">{t('block.ride')}</h1>
-          </header>
-          {verfuegbar.length === 0 ? (
-            <div className="bg-white rounded-2xl p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-              <Layers size={34} className="mx-auto text-[#C7C7CC] mb-3" />
-              <div className="font-semibold text-[17px] mb-1">{t('block.empty')}</div>
-              <p className="text-[13px] text-[#8E8E93] leading-snug">{t('block.emptyHint')}</p>
-            </div>
-          ) : (
-            <IOSList header={t('block.section')}>
-              {verfuegbar.map(({ programm: p, block: b }) => (
-                <IOSListRow key={b.id} onClick={() => oeffne(p.id, b.id)}
-                  trailing={
-                    <span className="flex items-center gap-1.5">
-                      {/* Auch Programm-Blöcke: ihr Name war sonst nur über den
-                          Programm-Editor erreichbar. (Ruben, 21.12.2026: „kann
-                          ich den Namen des Blocks gerade nicht mal bearbeiten".) */}
-                      <button onClick={ev => { ev.stopPropagation(); setBearbeiten({ programm: p, block: b }); }}
-                        className="text-[13px] text-[#FF9500] px-1.5 py-1 active:opacity-60">
-                        {t('common.edit')}
-                      </button>
-                      <button onClick={ev => { ev.stopPropagation(); setLoeschen({ programm: p, block: b }); }}
-                        className="text-[#FF3B30] p-1 active:opacity-60" aria-label={t('common.delete')}>
-                        <Trash2 size={15} />
-                      </button>
-                      <ChevronRight size={16} className="text-[#C7C7CC]" />
-                    </span>
-                  }>
-                  <div className="min-w-0">
-                    <div className="text-[15px] font-medium truncate">{b.name || t('block.ofBlock')}</div>
-                    <div className="text-[12px] text-[#8E8E93] truncate">
-                      {/* Ein frei gebauter Block hat kein Programm über sich —
-                          dort stünde sonst sein eigener Name zweimal. */}
-                      {[(istBlockHuelle(p) ? t('block.freeform') : (p.name || '')),
-                        t('n.exercises', { n: (b.codes || []).length })]
-                        .filter(Boolean).join(' · ')}
-                    </div>
-                  </div>
-                </IOSListRow>
-              ))}
-            </IOSList>
-          )}
-          <IOSList>
-            <IOSListRow onClick={() => setAnlegen(true)}>
-              <span className="text-[15px] text-[#FF9500] flex items-center gap-2">
-                <Plus size={16} /> {t('block.create')}
-              </span>
-            </IOSListRow>
-          </IOSList>
-          {loeschen && (
-            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
-              onClick={() => setLoeschen(null)}>
-              <div className="bg-white rounded-3xl sm:rounded-2xl w-full max-w-sm p-5 shadow-2xl"
-                onClick={ev => ev.stopPropagation()}>
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center">
-                    <Trash2 size={18} className="text-rose-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold">{t('block.deleteBlock')}</h3>
-                    <p className="text-xs text-slate-500">{t('block.deleteBlockHint')}</p>
-                  </div>
-                </div>
-                <div className="flex gap-2 mt-4">
-                  <button onClick={() => setLoeschen(null)}
-                    className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">{t('common.cancel')}</button>
-                  <button onClick={() => blockLoeschen(loeschen)}
-                    className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-medium text-sm">{t('common.delete')}</button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // ── Fahren ──────────────────────────────────────────────────────────
+  if (!block) return null;   // gleich steht die Liste da
   return (
-    <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
-      <div className="max-w-2xl mx-auto space-y-5 pb-24">
-        {/* Ein Block fuellt den Bildschirm; zurueck geht es zur Liste.
-            (Ruben, 21.12.2026: „Wenn ich auf ein Block tipp klappt sich das so
-            auf dass das hier vollen Bildschirm öffnen".) */}
-        <header className="flex items-center gap-1 -ml-1">
-          <button onClick={zuruecksetzen} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
-            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('block.ride')}
-          </button>
-          <h1 className="text-[28px] font-bold tracking-tight ml-2 truncate">
-            {block.name || t('block.ofBlock')}
-          </h1>
-        </header>
+    <div className={ERFASSEN_SEITE}>
+      <ErfassenKopf titel={blockName(block, t)} unter={[fremd || t('block.ofBlock'), blockHerkunft(programm, t)].filter(Boolean).join(' · ')}
+        links={<button type="button" onClick={onListe} aria-label={t('common.back')} className={KOPF_GLAS}><ChevronLeft size={25} strokeWidth={2.4} className="-ml-0.5" /></button>}
+        rechts={<button type="button" onClick={sichern} disabled={!kannSichern} aria-busy={sichert} className={KOPF_AKTION}>
+          {/* Der Text bleibt für die Breite stehen, sonst spränge der Kopf. */}
+          <span className={sichert ? 'invisible' : ''}>{t('common.save')}</span>{sichert && <Loader2 size={20} className="absolute animate-spin" />}</button>} />
 
-        {bannerTag && <EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} />}
-
-        {/* Welche Übungen stecken drin — der Name steht im Titel */}
-        <IOSList header={istBlockHuelle(programm) ? t('block.freeform') : (programm?.name || '')}>
-          {uebungen.map((u, n) => (
-            <IOSListRow key={n}>
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-[12px] text-[#8E8E93] tabular-nums w-4 text-right">{n + 1}</span>
-                <span className="text-[14px] truncate">{u.exercise.name || '—'}</span>
-              </div>
-            </IOSListRow>
-          ))}
-          {!blockIntakt(programm, block) && (
-            <div className="px-4 py-2.5 text-[12px] text-[#FF9500] flex items-center gap-2">
-              <AlertTriangle size={14} /> {t('block.broken')}
-            </div>
-          )}
-        </IOSList>
+      {/* Was während des Sicherns getippt würde, käme nicht mehr mit. */}
+      <fieldset disabled={sichert} className="min-w-0 space-y-4 pt-3.5">
+        {fehler && (
+          <div role="alert" className="mx-4 bg-[#FFF2F2] border border-[#FFD0D0] rounded-2xl px-4 py-3 text-[13px] text-[#C62828] flex gap-2">
+            <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+            <span>{fehler}</span>
+          </div>
+        )}
+        {bannerTag && <div className="px-4"><EntwurfHinweis tag={bannerTag} onVerwerfen={verwerfen} /></div>}
+        {!blockIntakt(programm, block) && <ErfassenKarte><div className="px-4 py-3.5"><BlockWarnung /></div></ErfassenKarte>}
 
         {/* Zeit oder geklappt — nie beides. Die Wahl bleibt am Block haengen. */}
-        <SegmentedControl value={modus} onChange={modusWechseln}
-          options={[['zeit', t('block.modeTime')], ['geklappt', t('block.modeOk')]]} />
+        <div role="group" className="mx-4 p-0.5 flex rounded-full bg-[rgba(118,118,128,0.24)] text-[14px]">
+          {[['zeit', t('block.modeTime')], ['geklappt', t('block.modeOk')]].map(([wert, name]) => (
+            <button key={wert} type="button" onClick={() => modusWechseln(wert)} aria-pressed={modus === wert}
+              className={'flex-1 basis-0 min-w-0 min-h-[30px] px-2 rounded-full transition-colors '
+                + (modus === wert ? 'bg-white/[0.32] font-semibold' : 'font-medium active:opacity-60')}>{name}</button>
+          ))}
+        </div>
 
-        {modus === 'zeit' ? (
-        /* Stoppuhr */
-        <IOSList header={t('block.stopwatch')} footer={uhrHinweis ? t('draft.clockStopped') : t('block.rideHint')}>
-          {/* Die grosse Anzeige IST das Eingabefeld. Wer am Hallenrand selbst
-              stoppt, tippt die Zeit dort hinein, wo sie steht — ein zweites
-              Feld darunter war eine Zeile zu viel.
-              (Ruben, 21.12.2026: „ohne ein extra Feld da unten".) */}
-          <div>
-          <div className="px-4 pt-5 pb-4 text-center">
+        {modus === 'zeit' ? (<>
+        <ErfassenKarte>
+          <div className={KARTEN_ZEILE + ' pt-4 pb-3.5'}>
+            {/* Die grosse Anzeige IST das Eingabefeld. Wer am Hallenrand selbst
+                stoppt, tippt die Zeit dort hinein, wo sie steht — ein zweites
+                Feld darunter war eine Zeile zu viel.
+                (Ruben, 21.12.2026: „ohne ein extra Feld da unten".) */}
             {laeuft ? (
-              <div className="text-[54px] leading-none font-semibold tabular-nums text-[#FF9500]">
-                {zeitText(uhr, true)}
-              </div>
+              <div className={UHR + 'text-[#FF9500]'}>{zeitText(uhr, true)}</div>
             ) : (
               <input value={zeit} onChange={e => setZeit(e.target.value)}
                 inputMode="text" placeholder={zeitText(0, true)}
@@ -21451,100 +21434,98 @@ function BlockFahren({ data, setData, onDone, selectedAthleteId = null, myUserId
                   const sek = zeitLesen(zeit);
                   if (sek != null) setZeit(zeitText(sek, true));
                 }}
-                className="w-full bg-transparent text-[54px] leading-none font-semibold tabular-nums
-                           text-center text-[#1C1C1E] outline-none placeholder:text-[#C7C7CC]" />
+                className={UHR + 'block w-full bg-transparent outline-none placeholder:text-[#8E8E93]'} />
             )}
-          </div>
-          {/* Start/Stopp ist der Knopf, der in der Halle im Vorbeigehen
-              getroffen werden muss — er bekommt die Flaeche, Zuruecksetzen nur
-              sein Symbol. Gruen losfahren, rot anhalten.
-              (Ruben, 21.12.2026: „das Startfeld soll die größte Fläche
-              einnehmen", „2 verschiedene Farben für Stopp, grün und rot".) */}
-          <div className="px-4 pb-3 flex gap-3">
-            <button
-              onClick={() => {
-                setUhrHinweis(false);
-                if (laeuft) uhrAnhalten();
-                else {
-                  // Weiter mit der Zeit aus dem Feld, auch einer getippten. Auf null geht nur Zurücksetzen.
-                  setVerstrichen(sekunden || 0); setZeit('');
-                  setStartZeit(Date.now()); setLaeuft(true);
-                }
-              }}
-              className={'flex-1 py-4 rounded-2xl text-[19px] font-semibold text-white active:opacity-80 flex items-center justify-center gap-2 '
-                + (laeuft ? 'bg-[#FF3B30]' : 'bg-[#34C759]')}>
-              {laeuft ? <><Square size={20} /> {t('block.stop')}</> : <><Play size={20} /> {t('block.start')}</>}
-            </button>
-            <button
-              onClick={() => { setVerstrichen(0); setLaeuft(false); setStartZeit(null); setZeit(''); setUhrHinweis(false); }}
-              disabled={uhr === 0 && !zeit}
-              aria-label={t('block.reset')} title={t('block.reset')}
-              className="w-16 shrink-0 py-4 rounded-2xl bg-[#E5E5EA] active:opacity-70 disabled:opacity-40 flex items-center justify-center">
-              <RotateCcw size={20} />
-            </button>
-          </div>
+            {/* Start/Stopp ist der Knopf, der in der Halle im Vorbeigehen
+                getroffen werden muss — er bekommt die Flaeche, Zuruecksetzen nur
+                sein Symbol. Gruen losfahren, rot anhalten.
+                (Ruben, 21.12.2026: „das Startfeld soll die größte Fläche
+                einnehmen", „2 verschiedene Farben für Stopp, grün und rot".) */}
+            <div className="mt-3 flex items-stretch gap-3">
+              <button type="button"
+                onClick={() => {
+                  setUhrHinweis(false);
+                  if (laeuft) uhrAnhalten();
+                  else {
+                    // Weiter mit der Zeit aus dem Feld, auch einer getippten. Auf null geht nur Zurücksetzen.
+                    setVerstrichen(sekunden || 0); setZeit('');
+                    setStartZeit(Date.now()); setLaeuft(true);
+                  }
+                }}
+                className={'flex-1 min-w-0 min-h-[66px] px-3 rounded-full text-[20px] font-semibold text-white flex items-center justify-center gap-3 touch-manipulation active:opacity-80 '
+                  + (laeuft ? 'bg-[#FF453A]' : 'bg-[#30D158]')}>
+                {laeuft ? <><Square size={20} fill="currentColor" className="shrink-0" /> {t('block.stop')}</> : <><Play size={22} fill="currentColor" className="shrink-0" /> {t('block.start')}</>}
+              </button>
+              <button type="button"
+                onClick={() => { setVerstrichen(0); setLaeuft(false); setStartZeit(null); setZeit(''); setUhrHinweis(false); }}
+                disabled={uhr === 0 && !zeit}
+                aria-label={t('block.reset')} title={t('block.reset')}
+                className="w-[68px] min-h-[66px] shrink-0 rounded-full bg-white/[0.22] flex items-center justify-center touch-manipulation active:opacity-70 disabled:opacity-40">
+                <RotateCcw size={24} />
+              </button>
+            </div>
           </div>
           {block.targetSec != null && (
-            <div className="px-4 py-3 flex items-center gap-3">
-              <label className="text-[15px] text-[#3C3C43] flex-1">{t('block.targetTime')}</label>
-              <span className="text-[15px] text-[#8E8E93] tabular-nums">{sollText(block.targetSec)}</span>
+            <div className={KARTEN_ZEILE + ' min-h-[52px] py-2 flex items-center gap-3 text-[17px]'}>
+              <span className="flex-1">{t('block.targetTime')}</span>
+              <span className="text-[#8E8E93] tabular-nums">{sollText(block.targetSec)}</span>
               {abweichung != null && (
                 // Ampelmitte auf einer Zahl: zu langsam = rot, schneller = grün.
-                <span className={'text-[13px] font-semibold tabular-nums '
-                  + (abweichung > 0 ? 'text-[#FF3B30]' : 'text-[#34C759]')}>
+                <span className={'text-[15px] font-semibold tabular-nums ' + (abweichung > 0 ? 'text-[#FF453A]' : 'text-[#30D158]')}>
                   {zeitAbweichung(abweichung)}
                 </span>
               )}
             </div>
           )}
-        </IOSList>
-        ) : (
-        /* Geklappt / nicht geklappt — mehrere Versuche auf einmal, genau wie
+        </ErfassenKarte>
+        {uhrHinweis && <p className="!mt-2 px-8 text-[13px] leading-[18px] text-[#8E8E93]">{t('draft.clockStopped')}</p>}
+        </>) : (
+        /* Geklappt / nicht geklappt — mehrere Läufe hintereinander, genau wie
            beim Erfassen von Wiederholungen.
            (Ruben, 21.12.2026: „soll da genau gleich sein wie bei Wiederholung
            erfassen".) */
-        <IOSList header={t('block.ofBlock')}
-          footer={versuche.length > 1 ? t('block.manyHint', { n: versuche.length }) : t('block.rideHint')}>
+        <ErfassenKarte>
           <div className="px-4 pt-3.5 pb-4">
             <Zaehlflaechen rollen={['success', 'fail']} name={(rolle) => t(rolle === 'success' ? 'block.worked' : 'block.failed')}
               versuche={versuche} setVersuche={setVersuche} />
           </div>
-        </IOSList>
+        </ErfassenKarte>
         )}
 
-        {/* Datum und Notiz */}
-        <IOSList>
-          <div className="px-4 py-3 flex items-center gap-3">
-            <label className="text-[15px] text-[#3C3C43] flex-1">{t('log.date')}</label>
-            <input type="date" value={datum} onChange={e => setDatum(e.target.value)}
-              className="bg-transparent text-[15px] outline-none text-right" />
-          </div>
-          <div className="px-4 py-3">
-            <input value={notiz} onChange={e => setNotiz(e.target.value)}
-              placeholder={t('log.note')}
-              className="w-full bg-transparent text-[15px] outline-none placeholder:text-[#C7C7CC]" />
-          </div>
-        </IOSList>
-
-        {fehler && (
-          <div className="bg-[#FFF2F2] border border-[#FFD0D0] rounded-2xl px-4 py-3 text-[13px] text-[#C62828] flex gap-2">
-            <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-            <span>{fehler}</span>
+        {uebungen.length > 0 && (
+          <div className="!mt-0 !mb-4">
+            <ErfassenKarte titel={t('picker.exercises')}>
+              {uebungen.map((u, n) => (
+                <div key={n} className={KARTEN_ZEILE + ' min-h-[44px] py-2.5 flex items-center gap-3'}>
+                  <span className="w-[14px] shrink-0 text-right text-[12px] text-[#8E8E93] tabular-nums">{n + 1}</span>
+                  <span className="min-w-0 text-[15px] leading-5 line-clamp-2 [overflow-wrap:anywhere]">{ohneStufen(localizedExerciseName(u.exercise)) || '—'}</span>
+                </div>
+              ))}
+            </ErfassenKarte>
           </div>
         )}
 
-        <button onClick={sichern} disabled={!kannSichern}
-          className="w-full py-3.5 rounded-2xl text-[16px] font-semibold text-white bg-[#FF9500] active:opacity-80 disabled:opacity-30">
-          {sichert ? '…' : t('block.save')}
-        </button>
-      </div>
+        <ErfassenKarte>
+          <label className={KARTEN_ZEILE + ' min-h-[52px] py-2 flex items-center justify-between gap-3 text-[17px]'}>
+            <span>{t('log.date')}</span>
+            <input type="date" value={datum} onChange={e => setDatum(e.target.value)} className="artcyc-datum" />
+          </label>
+          <div className={KARTEN_ZEILE + ' min-h-[52px] py-[15px]'}>
+            <textarea ref={notizFeld} value={notiz} onChange={e => setNotiz(e.target.value)} rows={1}
+              placeholder={t('common.note2')} aria-label={t('common.note2')}
+              className="block w-full bg-transparent text-[17px] leading-[22px] outline-none resize-none overflow-hidden" />
+          </div>
+        </ErfassenKarte>
+      </fieldset>
 
-      {/* Die Bilanz liegt über der Fahr-Seite: sie gehört zu dem Lauf, der
-          eben gesichert wurde. Weg damit heißt weg von hier. */}
-      {bilanz && <BlockBilanzBlatt bilanz={bilanz} onClose={() => { setBilanz(null); onDone(); }} />}
+      {/* Die Bilanz liegt über der Seite: sie gehört zu dem Lauf, der eben
+          gesichert wurde. Weg damit heißt zurück in die Liste. */}
+      {bilanz && <BlockBilanzBlatt bilanz={bilanz} onClose={() => { setBilanz(null); onListe(); }} />}
     </div>
   );
 }
+/** Die Ziffern der Stoppuhr, laufend und im Feld gleich. Rund wie am iPhone, wo der Browser es kann. */
+const UHR = 'text-center text-[56px] leading-[66px] font-semibold tabular-nums font-[ui-rounded,"SF_Pro_Rounded",system-ui,sans-serif] ';
 
 /**
  * Was nach dem Sichern kurz zu sehen ist: wie dieser Lauf dasteht.
@@ -21999,11 +21980,8 @@ function BlockDurchlaeufe({ data, setData, onDone, selectedAthleteId = null, onB
 
   // Immer client-seitig auf den Sportler filtern — die Datenbank gibt einem
   // Trainer auch fremde Zeilen heraus.
-  const alle = useMemo(() => (data.blockRuns || [])
-    .filter(r => !athleteId || r.athlete_id === athleteId)
-    .slice()
-    .sort((x, y) => (y.date || '').localeCompare(x.date || '')
-      || (y.created || '').localeCompare(x.created || '')), [data.blockRuns, athleteId]);
+  const alle = useMemo(() => neuesteZuerst((data.blockRuns || [])
+    .filter(r => !athleteId || r.athlete_id === athleteId)), [data.blockRuns, athleteId]);
 
   // Jeder Block, zu dem es Durchläufe gibt — auch gelöschte Blöcke bleiben so
   // sichtbar, weil der Name am Durchlauf hängt.
@@ -22269,8 +22247,6 @@ function TrainingWahl({ data, setData, selectedAthleteId = null, myUserId = null
       if (exercisesForAthlete([fertig], selectedAthleteId).length) onUebung(fertig); else setFrei(null);
     }} />;
 
-  const heute = heuteISO(), gestern = tagISO(new Date(new Date().setDate(new Date().getDate() - 1)));
-  const tagText = (tag) => (!tag ? '' : tag === heute ? t('date.today') : tag === gestern ? t('date.yesterday') : formatDateShort(tag));
   const zeile = (z, wert) => (
     <button key={z.ex.id} type="button" onClick={() => onUebung(z.ex)} disabled={!!legtAn}
       className={KARTEN_ZEILE + ' min-h-[58px] py-2 flex items-center gap-3 text-left active:bg-white/[0.06] transition-colors'}>
@@ -22317,7 +22293,7 @@ function TrainingWahl({ data, setData, selectedAthleteId = null, myUserId = null
         <div className="px-4 pt-5"><LadeHinweis onNochmal={onNochmal} /></div>
       ) : q ? (<>
         <ErfassenKarte titel={fremd ? t('picker.theirs', { name: fremd }) : t('picker.yours')}>
-          {eigene.length ? eigene.map(z => zeile(z, tagText(z.tag)))
+          {eigene.length ? eigene.map(z => zeile(z, tagWort(z.tag, t)))
             : satz(fremd ? t('picker.notTheirs', { q: wort, name: fremd }) : t('picker.notYours', { q: wort }))}
         </ErfassenKarte>
         {programme.length > 0 && <ErfassenKarte titel={fremd ? t('detail.program') : t('picker.fromProgram')}>{programme.map(neueZeile)}</ErfassenKarte>}
@@ -22347,7 +22323,7 @@ function TrainingWahl({ data, setData, selectedAthleteId = null, myUserId = null
         </div>
       ) : (<>
         {liste.heute.length > 0 && <ErfassenKarte titel={t('training.today')}>{liste.heute.map(z => zeile(z, t('n.attempts', { n: z.heute })))}</ErfassenKarte>}
-        {liste.zuletzt.length > 0 && <ErfassenKarte titel={t('picker.recent')}>{liste.zuletzt.map(z => zeile(z, tagText(z.tag)))}</ErfassenKarte>}
+        {liste.zuletzt.length > 0 && <ErfassenKarte titel={t('picker.recent')}>{liste.zuletzt.map(z => zeile(z, tagWort(z.tag, t)))}</ErfassenKarte>}
         {liste.rest.length > 0 && (
           <ErfassenKarte titel={liste.heute.length || liste.zuletzt.length ? t('picker.more') : t('picker.exercises')}>{liste.rest.map(z => zeile(z, ''))}</ErfassenKarte>
         )}

@@ -1,6 +1,6 @@
 // Prüft die Block-Logik gegen das, was die native App rechnet.
 // Aufruf:  node docs/bloecke-test.mjs
-import { bloeckeFrei, programmBei, haengtAn, bloeckeOhne, sollText, zeitUnlesbar,
+import { blockListe, findeBlock, neuesteZuerst, bloeckeFrei, programmBei, haengtAn, bloeckeOhne, sollText, zeitUnlesbar,
   zeitText, zeitAbweichung, zeitLesen, blockUebungen, blockIntakt, blockPunkte, eintragUebung,
   blockUebungGelungen, blockZaehltEinzeln, laufAbzug,
 } from '../src/lib/bloecke.js';
@@ -141,6 +141,25 @@ pruefe('unlesbar oder leer', ['1:2x', 'eins', '0', '-5', '', '  ', '45', '1:23,5
     { trainings: 4, wettkaempfe: 2 });
   pruefe('nichts da', haengtAn('a', {}, da), { trainings: 0, wettkaempfe: 0 });
   pruefe('eine Liste ist noch nicht vom Server da: keine Zahl, vor allem keine 0', ['session', 'competition', 'blockrun'].map(k => haengtAn('a', {}, { ...da, [k]: undefined })), [null, null, null]);
+}
+
+// --- Die Blockliste ---
+{
+  const kuer = { id: 'k', athlete_id: 'a', name: 'Kür', blocks: [{ id: 'neu' }, { id: 'alt' }, { id: 'heute' }, { id: 'nie' }] };
+  const frei = { id: 'f', athlete_id: 'a', blocks: [{ id: 'frei', standalone: true }] }, fremd = { id: 'x', athlete_id: 'b', blocks: [{ id: 'fremd' }] };
+  const lauf = (block_id, date, created, mehr) => ({ block_id, date, created, athlete_id: 'a', ...mehr });
+  const laeufe = [lauf('alt', '2026-12-01', '2026-12-01T18:00:00Z', { ok: true }), lauf('heute', '2026-12-24', '2026-12-24T09:00:00Z', { seconds: 50 }),
+    lauf('frei', '2026-12-24', '2026-12-24T10:00:00Z', { ok: false }), lauf('heute', '2026-12-24', '2026-12-24T09:30:00Z', { seconds: 43.8 }),
+    lauf('nie', '2026-12-24', '2026-12-24T23:00:00Z', { athlete_id: 'b' })];
+  const l = blockListe([kuer, frei, fremd], laeufe, 'a', []);
+  pruefe('zuletzt gefahren zuerst, nach Tag und Uhrzeit; nie gefahrene wie im Programm', l.map(k => k.block.id), ['frei', 'heute', 'alt', 'neu', 'nie']);
+  pruefe('wie oft, und der letzte Lauf', l.map(k => [k.gefahren, k.letzter?.seconds ?? k.letzter?.ok ?? null]), [[1, false], [2, 43.8], [1, true], [0, null], [0, null]]);
+  pruefe('angefangene ganz oben, auch ein nie gefahrener', blockListe([kuer, frei, fremd], laeufe, 'a', ['nie', 'alt', 'fremd']).map(k => k.block.id), ['alt', 'nie', 'frei', 'heute', 'neu']);
+  pruefe('ohne Läufe, ohne Programme', [blockListe([kuer], null, 'a').map(k => k.block.id), blockListe(null, laeufe, 'a')], [['neu', 'alt', 'heute', 'nie'], []]);
+  // Mehrere Versuche eines Sicherns: der letzte zählt.
+  pruefe('neueste zuerst', neuesteZuerst([lauf('b', '2026-12-24', '2026-12-24T09:00:00.000Z', { n: 1 }), lauf('b', '2026-12-24', '2026-12-24T09:00:00.002Z', { n: 3 }), lauf('b', '2026-12-24', '2026-12-24T09:00:00.001Z', { n: 2 })]).map(r => r.n), [3, 2, 1]);
+  const zwei = [kuer, { ...kuer, id: 'k2', name: 'Kopie' }];
+  pruefe('ein Block mit seinem Programm', [findeBlock(zwei, 'a', 'alt', 'k2').programm.name, findeBlock(zwei, 'a', 'alt').programm.name, findeBlock(zwei, 'a', 'alt', 'weg'), findeBlock(zwei, 'b', 'alt', 'k'), findeBlock(zwei, 'a', 'gibtsnicht')], ['Kopie', 'Kür', null, null, null]);
 }
 
 console.log(`\n${ok}/${ok + fehler} bestanden`);

@@ -18,6 +18,9 @@ const ALT = 'artcyc:erfassenDraft';
 export const FRISCH = 24 * 3600;
 /** … und so lange liegt er bereit, wenn man genau diese Übung öffnet. */
 export const HALTBAR = 7 * 24 * 3600;
+/** So viele Übungen und Blöcke können je Sportler angefangen liegen, wie am iPhone. Bei acht warf der
+ *  neunte still den ältesten hinaus, und aus der Liste heraus fängt man leicht so viele an. */
+const JE_SPORTLER = 30;
 /** Länger fährt niemand einen Block: dann wurde die Uhr vergessen. */
 export const UHR_HOECHSTENS = 600;
 
@@ -55,7 +58,7 @@ function lies(uid, ath, jetzt = jetztSek()) {
 // das Erfassen selbst muss trotzdem laufen.
 function schreibe(uid, ath, liste) {
   try {
-    if (liste.length) localStorage.setItem(schluessel(uid, ath), JSON.stringify(liste.slice(0, 8)));
+    if (liste.length) localStorage.setItem(schluessel(uid, ath), JSON.stringify(liste.slice(0, JE_SPORTLER)));
     else localStorage.removeItem(schluessel(uid, ath));
     return true;
   } catch { return false; }
@@ -208,3 +211,10 @@ export function uhrAusEntwurf(e, jetzt = jetztSek()) {
 /** Nur eine vergessene Uhr und sonst nichts: davon ist nichts zu retten. */
 export const nurVergesseneUhr = (e, jetzt = jetztSek()) => uhrAusEntwurf(e, jetzt).vergessen
   && !(e.verstrichen > 0) && !(e.versuche || []).length && !(e.notiz || '').trim();
+
+/** Steht jeder Lauf dieses Block-Entwurfs schon in der Liste? Dann kam nur das Aufräumen nicht mehr dran. */
+export function laeufeGesichert(e, laeufe) {
+  const ids = (e?.modus === 'geklappt' ? e.laufIdsOk : e?.laufIds) || [];
+  const gebraucht = e?.modus === 'geklappt' ? (e.versuche || []).length : 1;
+  return ids.length > 0 && ids.length >= gebraucht && ids.every(id => (laeufe || []).some(l => l.id === id));
+}
