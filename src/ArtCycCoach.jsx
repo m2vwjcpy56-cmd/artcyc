@@ -47,7 +47,7 @@ import { fremdesKonto, gehoertZu, kategorien, mitAenderungen, mitNummer, planUeb
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen } from './lib/ziele.js';
 import { hatErlaubt, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
-import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, REGEL_ARTIKEL, REGEL_TEXT } from './lib/uciRules.js';
+import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, regelArtikel, REGEL_TEXT } from './lib/uciRules.js';
 
 // =============================================================
 // Haptisches Feedback + Tap-Animation
@@ -20236,7 +20236,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
             // In der Zeile nur die Artikelnummer — der ganze Satz machte die Liste
             // unlesbar, und zum Erkennen reicht sie (Ruben: „reicht auch
             // Ausrufezeichen oder so"). Den Satz bringt die Rueckfrage.
-            const artikel = [...new Set(warn.map(f => REGEL_ARTIKEL[f.rule]).filter(Boolean))];
+            const artikel = [...new Set(warn.map(f => regelArtikel(f.rule, ageClass)).filter(Boolean))];
             const zusatz = [
               drin ? sperrGrund(e.c).replace(' · ', '') : (artikel.join(', ') || null),
               haveIt(e.c) ? t('prog.inAccount') : null,

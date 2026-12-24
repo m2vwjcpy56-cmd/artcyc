@@ -22,7 +22,7 @@ const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'artcyc-')), 'rules.
 fs.writeFileSync(tmp, quelle);
 fs.copyFileSync(path.join(REPO, 'src/lib/datum.js'), path.join(path.dirname(tmp), 'datum.js'));
 const { validateProgram, disciplineKey, isOnOneWheel2er, ERSTE_AUF_EINEM_RAD_2ER,
-        ageClassKey, istSchueler, AGE_CLASSES } = await import(tmp);
+        ageClassKey, istSchueler, regelArtikel, AGE_CLASSES } = await import(tmp);
 
 let ok = 0, fehlt = 0;
 const pruefe = (name, bedingung, zusatz = '') => {
@@ -44,6 +44,8 @@ console.log('\n8.2.028 — Pflicht-Folgeübung nach einem Übergang');
   ['Standdrehung zählt als Folgeübung', ['2236a', '2211a'], 0],
   ['1er: Übergang + richtig', ['1283a', '1226a'], 0],
   ['1er: Übergang + falsch', ['1283a', '1201a'], 1],
+  ['1er: Übergang von 2027 + falsch', ['1283c', '1001a'], 1],
+  ['1er: Übergang von 2027 + richtig', ['1283c', '1226a'], 0],
   ['Ziel Fronthang schränkt nicht ein', ['1281b', '1001a'], 0],
   ['Einrad-Übergang 2471a richtig', ['2471a', '2426a'], 0],
   ['Einrad-Übergang 2471a falsch', ['2471a', '2161a'], 1],
@@ -138,6 +140,10 @@ pruefe('Schüler dürfen 4 Übungen auf einem Rad',
 pruefe('Elite nicht — dort sind 8 das Minimum',
        befunde(['2001a', '2261a', '2262a', '2263a', '2264a'], '2er', 'elite')
          .some(e => e.rule === 'two_split_min'));
+pruefe('ein leeres 2er-Programm ist nicht falsch', befunde([], '2er', 'elite').length === 0, JSON.stringify(befunde([], '2er', 'elite')));
+pruefe('Übungszahl und Aufteilung: Schüler 8.2.003, sonst 8.2.002', ['count_max', 'two_split_min', 'two_split_max', 'two_split_no_two'].every(r =>
+  regelArtikel(r, 'u13') === '8.2.003' && regelArtikel(r, 'schueler') === '8.2.003' && regelArtikel(r, 'junioren') === '8.2.002' && regelArtikel(r) === '8.2.002')
+  && regelArtikel('wheel_change', 'u13') === '8.2.006');
 
 // ── Die Vorschau der Übungssuche: was eine Übung an DIESER Stelle anrichten würde
 //
@@ -208,8 +214,8 @@ pruefe('ein Übergang als letzte Übung bleibt im Programm ein Fehler',
 
 // ── Jede Meldung hat einen Text in der Sprache der App und die Zahlen dazu
 const woerter = fs.readFileSync(path.join(REPO, 'src/lib/i18n.jsx'), 'utf8');
-const { REGEL_TEXT, REGEL_ARTIKEL } = await import(tmp);
-pruefe('jede Regel hat einen Text in 8 Sprachen', [...Object.keys(REGEL_ARTIKEL), 'underfilled'].every(r => REGEL_TEXT[r] && woerter.split(`'${REGEL_TEXT[r]}':`).length === 9));
+const { REGEL_TEXT } = await import(tmp);
+pruefe('jede Regel hat einen Text in 8 Sprachen', Object.keys(REGEL_TEXT).length === 12 && Object.keys(REGEL_TEXT).every(r => woerter.split(`'${REGEL_TEXT[r]}':`).length === 9));
 const vierzig = validateProgram({ discipline: '2er', exercises: Array.from({ length: 40 }, () => ({ code: '2001a' })) }, {}).errors;
 pruefe('die Zahlen stehen dabei', vierzig.find(f => f.rule === 'count_max')?.werte?.n === 40 && vierzig.find(f => f.rule === 'duplicate_stem')?.werte?.nr === '2001');
 

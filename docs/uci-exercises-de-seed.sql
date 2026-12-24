@@ -8304,3 +8304,25 @@ insert into public.uci_exercises (code, discipline, points, name_de, version)
   values ('2081a', '2er', 10.2, 'Maute Sprung Einzeln', '2026')
   on conflict (code, version) do update set
     discipline = excluded.discipline, points = excluded.points, name_de = excluded.name_de, updated_at = now();
+
+-- Neu im Jahrgang 2027. Ohne sie nähme docs/reglement-tabellen.py die Folge-Regel zu 1283c wieder heraus.
+insert into public.uci_exercises (code, discipline, points, name_de, version)
+  values ('1283c', '1er', 3.2, 'Übergang Dornstandsteiger Lenkersitzsteiger', '2027')
+  on conflict (code, version) do update set
+    discipline = excluded.discipline, points = excluded.points, name_de = excluded.name_de, updated_at = now();
+insert into public.uci_exercises (code, discipline, points, name_de, version)
+  values ('2378a', '2er', 3.5, 'Sattellage / Kopfstand HR.', '2027')
+  on conflict (code, version) do update set
+    discipline = excluded.discipline, points = excluded.points, name_de = excluded.name_de, updated_at = now();
+insert into public.uci_exercises (code, discipline, points, name_de, version)
+  values ('4044h', '4er', 2.6, '2 neben. Ggquer-Wschl. durch.', '2027')
+  on conflict (code, version) do update set
+    discipline = excluded.discipline, points = excluded.points, name_de = excluded.name_de, updated_at = now();
+insert into public.uci_exercises (code, discipline, points, name_de, version)
+  values ('4164f', '4er', 9.0, '4er Querzug 1 Lschl.um Dreh.,1 Rschl.um Dreh. Stg. rw. frh.', '2027')
+  on conflict (code, version) do update set
+    discipline = excluded.discipline, points = excluded.points, name_de = excluded.name_de, updated_at = now();
+insert into public.uci_exercises (code, discipline, points, name_de, version)
+  values ('4284c', '4er', 10.2, 'Mühle mit Gegentorfahrt glz. Stg. rw. frh. (wechselnde Mühle)', '2027')
+  on conflict (code, version) do update set
+    discipline = excluded.discipline, points = excluded.points, name_de = excluded.name_de, updated_at = now();

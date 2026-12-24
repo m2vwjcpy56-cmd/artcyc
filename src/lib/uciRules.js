@@ -448,7 +448,7 @@ export function kontingente(discipline) {
 // Welcher Reglement-Artikel hinter einer Regel steht. Die Meldungen selbst
 // tragen ihn nicht; die Übungssuche schreibt ihn an die Zeile, damit man vor dem
 // Antippen sieht, WORAN es liegt, ohne den ganzen Satz zu lesen.
-export const REGEL_ARTIKEL = {
+const REGEL_ARTIKEL = {
   count_max: '8.2.002',
   duplicate_stem: '8.1.019',
   wrong_discipline: '8.1.019',
@@ -461,6 +461,9 @@ export const REGEL_ARTIKEL = {
   wheel_change: '8.2.006',
   schluss_position: '8.2.011',
 };
+/** Übungszahl und Aufteilung stehen für Schüler in einem eigenen Artikel. */
+export const regelArtikel = (rule, ageClass) =>
+  (REGEL_ARTIKEL[rule] === '8.2.002' && istSchueler(ageClassKey(ageClass)) ? '8.2.003' : REGEL_ARTIKEL[rule]);
 
 // Text je Regel, dieselben wie am iPhone. Die Zahlen dazu stehen in `werte`.
 export const REGEL_TEXT = {
@@ -493,6 +496,7 @@ const FOLLOW_UP_GROUPS = {
   '1282a': [1248, 1249],                                // Übergang Fronthang Kehrstandsteiger
   '1283a': [1226, 1227],                                // Übergang Reitsitzsteiger Lenkersitzsteiger
   '1283b': [1201, 1202],                                // Übergang Lenkersitzsteiger Reitsitzsteiger
+  '1283c': [1226, 1227],                                // Übergang Dornstandsteiger Lenkersitzsteiger
   '1284a': [1236, 1237],                                // Übergang Reitsitzsteiger Steuerrohrsteiger
   '1284b': [1201, 1202],                                // Übergang Steuerrohrsteiger Reitsitzsteiger
   '1285a': [1248, 1249],                                // Übergang Reitsitzsteiger Kehrstandsteiger
@@ -641,7 +645,7 @@ export function validateProgram(program, options = {}) {
     // (Parität zu ProgramRules.swift, das dafür `mitCode` nimmt.)
     const onTwo = exercises.filter(ex => codeStem(ex && ex.code) && !isOnOneWheel2er(ex)).length;
     const range = TWO_ON_ONE_WHEEL_RANGE[grenzen];
-    if (range) {
+    if (range && exercises.length > 0) {   // ein leeres Programm ist noch nicht falsch
       if (onOne.length < range.min) {
         pushErr(errors, 'two_split_min',
           `2er: mindestens ${range.min} Übungen auf einem Rad erforderlich (aktuell: ${onOne.length}).`, { werte: { n: onOne.length, max: range.min } });
@@ -650,7 +654,7 @@ export function validateProgram(program, options = {}) {
         pushErr(errors, 'two_split_max',
           `2er: höchstens ${range.max} Übungen auf einem Rad (aktuell: ${onOne.length}).`, { werte: { n: onOne.length, max: range.max } });
       }
-      if (onTwo === 0 && exercises.length > 0) {
+      if (onTwo === 0) {
         pushErr(errors, 'two_split_no_two',
           `2er: mindestens eine Übung auf zwei Rädern erforderlich.`);
       }
