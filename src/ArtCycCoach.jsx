@@ -8322,7 +8322,8 @@ function SetNewPasswordScreen({ onDone }) {
     let lastErr = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       const { error } = await supabase.auth.updateUser({ password });
-      if (!error) { lastErr = null; break; }
+      // Beim zweiten Anlauf heißt „dasselbe Passwort“: Der erste kam an, nur die Antwort nicht.
+      if (!error || (attempt > 0 && error.code === 'same_password')) { lastErr = null; break; }
       lastErr = error;
       const networkBlip = /load failed|fetch|network|timeout/i.test(String(error.message || ''));
       if (!networkBlip) break;
@@ -12450,7 +12451,8 @@ function ChangePasswordRow() {
     let lastErr = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       const { error } = await supabase.auth.updateUser({ password: p1 });
-      if (!error) { lastErr = null; break; }
+      // Beim zweiten Anlauf heißt „dasselbe Passwort“: Der erste kam an, nur die Antwort nicht.
+      if (!error || (attempt > 0 && error.code === 'same_password')) { lastErr = null; break; }
       lastErr = error;
       const networkBlip = /load failed|fetch|network|timeout/i.test(String(error.message || ''));
       if (!networkBlip) break; // echter Fehler (z. B. zu schwach) → sofort zeigen

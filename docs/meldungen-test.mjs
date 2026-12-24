@@ -61,6 +61,7 @@ const auth = (code, name = 'AuthApiError') => anmeldeFehler({ name, code, messag
 t('falsches Passwort', de(auth('invalid_credentials')), 'E-Mail oder Passwort stimmt nicht.');
 t('gibt es schon', [auth('user_already_exists'), auth('email_exists')], ['auth.userExists', 'auth.userExists']);
 t('zu einfach, zu oft, Code', [auth('weak_password'), auth('over_email_send_rate_limit'), auth('over_request_rate_limit'), auth('otp_expired')], ['auth.weakPassword', 'auth.tooMany', 'auth.tooMany', 'auth.codeInvalid']);
+t('dasselbe Passwort noch einmal', de(auth('same_password')), 'Das ist dein bisheriges Passwort. Wähle ein anderes.');
 t('kein Netz am Namen des Fehlers', de(auth(undefined, 'AuthRetryableFetchError')), 'Keine Verbindung. Versuch es gleich nochmal.');
 t('Unbekanntes nie im Rohtext', [auth('irgendwas'), auth(undefined), anmeldeFehler(new Error('x')), anmeldeFehler({ code: 'x' }, 'login.resetFailed')], ['auth.failed', 'auth.failed', 'auth.failed', 'login.resetFailed']);
 t('auf Französisch', translate('fr', auth('invalid_credentials')), 'L’e-mail ou le mot de passe est incorrect.');
