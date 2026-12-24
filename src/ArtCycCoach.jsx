@@ -43,7 +43,7 @@ import { parseProgramFile } from './lib/programImport.js';
 import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, blockBilanz, blockUebungen, bloeckeOhne, blockIntakt, eintragUebung,
          blockPunkte, blockUebungGelungen, blockZaehltEinzeln, laufAbzug, stellungAbzug,
          istBlockHuelle, blockModus, blockModusMerken, bloeckeFrei, haengtAn } from './lib/bloecke.js';
-import { fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
+import { fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, seineUebung, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
 import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
@@ -10187,6 +10187,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         setEditingExercise(null);
         if (wasViewing || (selectedExercise && selectedExercise.id === ex.id)) setSelectedExercise(ex);
       }}
+      onVorhandene={(da) => { setNewExercise(false); setEditingExercise(null); setSelectedExercise(da); }}
       onCancel={() => { setNewExercise(false); setEditingExercise(null); }}
     />;
   }
@@ -19235,6 +19236,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
         // Wenn aus Detail-Ansicht editiert: Detail mit aktualisierten Daten zeigen
         if (selected && selected.id === ex.id) setSelected(ex);
       }}
+      onVorhandene={(da) => { setShowNew(false); setEditing(null); setSelected(da); }}
       onCancel={() => { setShowNew(false); setEditing(null); }}
     />;
   }
@@ -19464,7 +19466,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
 // =============================================================
 // ÜBUNGS-EDITOR
 // =============================================================
-function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorhandene = [],
+function ExerciseEditor({ exercise, onSave, onVorhandene, onCancel, existingCodes = null, vorhandene = [],
                           athletes = [], defaultAthleteId = null, sessions = [] }) {
   const { t } = useI18n();
   // Neue Übung = aus dem Reglement wählen (Parität zu iOS `ReglementPickerView`). Der
@@ -19507,6 +19509,7 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
   // Neu für einen Sportler mit eigenem Konto: Die Datenbank legt sie dort nach dem Reglement
   // an, die Einstellungen darunter macht er selbst.
   const fremd = neu && fremdesKonto(werIst(athleteId));
+  const sportler = athletes.find(a => a.id === athleteId);
   // Eine vorhandene Übung lässt sich nicht in ein anderes Konto geben: Sie wäre bei beiden weg.
   const fuerWen = neu ? athletes : athletes.filter(a => a.id === exercise.athlete_id || !fremdesKonto(werIst(a.id)));
   // Andere Sportler, die an dieser Übung schon trainiert haben: die verlören sie
@@ -19563,12 +19566,16 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
   };
   const [beimOeffnen] = useState(formular);
 
-  const save = () => {
+  const [schonDa, setSchonDa] = useState(null);   // den Namen gibt es schon: erst fragen
+  const save = (trotzdem = false, felder = formular) => {
     if (!name.trim()) return;
     // Die Übung, wie sie jetzt dasteht: Solange das Formular offen war, kann ein anderes Gerät
     // sie geändert haben.
     const jetzt = !neu && ((vorhandene || []).find(e => e.id === geltendeUebung(exercise.id)) || exercise);
-    const fertig = neu ? { ...formular, id: uid(), active: true, default_series: 10 } : mitAenderungen(jetzt, beimOeffnen, formular);
+    const fertig = neu ? { ...felder, id: uid(), active: true, default_series: 10 } : mitAenderungen(jetzt, beimOeffnen, felder);
+    const hinweis = !trotzdem && nameSchonDa(vorhandene, fertig, werIst(fertig.athlete_id), { war: neu ? null : beimOeffnen.name,
+      reglement: getUciDb(), disziplin: disciplineKey(sportler?.discipline) });
+    if (hinweis) { setSchonDa(hinweis); return; }
     // Neu aus dem Reglement: dann öffnet onSave die vorhandene.
     const da = (exercise || mode === 'base') && schonVergeben(vorhandene, fertig);
     if (da) { setVergeben(da); window.scrollTo(0, 0); return; }
@@ -19583,9 +19590,19 @@ function ExerciseEditor({ exercise, onSave, onCancel, existingCodes = null, vorh
       <div className="sticky top-[var(--kopf)] z-10 ios-header-bg backdrop-blur-xl px-4 py-3 flex items-center justify-between">
         <button onClick={onCancel} className="text-[17px] text-[#007AFF] active:opacity-60 px-1">{t('common.cancel')}</button>
         <h1 className="font-semibold text-[17px]">{exercise ? t('exercise.editTitle') : t('exercises.new')}</h1>
-        <button onClick={save} disabled={!canSave}
+        <button onClick={() => save()} disabled={!canSave}
           className="text-[17px] text-[#FF9500] font-semibold active:opacity-60 disabled:opacity-30 px-1">{t('common.done')}</button>
       </div>
+      <ActionSheet open={!!schonDa} onClose={() => setSchonDa(null)}
+        title={!schonDa ? '' : schonDa.uci ? t('free.inRules', { name: schonDa.uci.n, code: schonDa.uci.c })
+          : t(sportler ? 'free.exists' : 'free.existsAll', { name: schonDa.ex.name, athlete: vollerName(sportler) })}
+        actions={!schonDa ? [] : schonDa.uci ? [
+          { label: t('free.takeRules'), vorgewaehlt: true, onClick: () => save(true, { ...formular, name: schonDa.uci.n, uci_code: schonDa.uci.c, uci_disc: schonDa.uci.d, points: schonDa.uci.p }) },
+          { label: t('free.anyway'), onClick: () => save(true) },
+        ] : [
+          { label: t('free.openExisting'), vorgewaehlt: true, onClick: () => onVorhandene(schonDa.ex) },
+          { label: t('free.newAnyway'), onClick: () => save(true) },
+        ]} />
 
       <div className="max-w-2xl mx-auto px-3 py-4 space-y-5">
         {vergeben && (
@@ -22624,6 +22641,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
         setEditingExercise(null);
         if (wasViewing || (selectedExercise && selectedExercise.id === ex.id)) setSelectedExercise(ex);
       }}
+      onVorhandene={(da) => { setEditingExercise(null); setSelectedExercise(da); }}
       onCancel={() => setEditingExercise(null)}
     />;
   }
@@ -28151,7 +28169,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
 // Verein-Eingabe mit Autocomplete: schlägt aus der kuratierten Vereinsliste vor,
 // erlaubt aber jederzeit freien Text (wie eine Adress-Autovervollständigung).
 // iOS-26 Liquid-Glass Action-Sheet (durchscheinend, unten andockend).
-// actions: [{ label, sublabel?, destructive?, icon?, onClick }]
+// actions: [{ label, sublabel?, destructive?, icon?, vorgewaehlt?, onClick }]
 // ⚠️ `cancelLabel`/`confirmLabel` hatten hier und in `DeleteConfirmModal` ein
 // fest deutsches „Abbrechen" / „Löschen" als Vorgabe — und nicht jeder
 // Aufrufer übergibt etwas. In einer App mit acht Sprachen hieß das: mal
@@ -28249,7 +28267,7 @@ function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel 
               );
             }
             return (
-              <button key={i} onClick={() => { onClose(); a.onClick && a.onClick(); }}
+              <button key={i} autoFocus={!!a.vorgewaehlt} onClick={() => { onClose(); a.onClick && a.onClick(); }}
                 className={'w-full px-5 py-3.5 transition active:bg-black/[0.06] dark:active:bg-white/10 '
                   + (i > 0 ? 'border-t border-black/10 dark:border-white/10 ' : '')
                   + (hasIcons ? 'flex items-center gap-3 text-left' : 'text-center')}>
@@ -28261,7 +28279,7 @@ function ActionSheet({ open, onClose, title, message, actions = [], cancelLabel 
                 <span className={hasIcons ? 'min-w-0' : ''}>
                   <span className={'block ' + (hasIcons
                     ? 'text-[15px] font-medium ' + (a.destructive ? 'text-[#FF3B30]' : '')
-                    : 'text-[17px] ' + (a.destructive ? 'text-[#FF3B30] font-medium' : 'text-[#007AFF]'))}>
+                    : 'text-[17px] ' + (a.vorgewaehlt ? 'font-semibold ' : '') + (a.destructive ? 'text-[#FF3B30] font-medium' : 'text-[#007AFF]'))}>
                     {a.label}
                   </span>
                   {a.sublabel && <span className="block text-[12px] text-[#8E8E93] mt-0.5">{a.sublabel}</span>}

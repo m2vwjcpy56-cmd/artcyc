@@ -1,5 +1,5 @@
 // node docs/uebungen-test.mjs — Übung ändern: nur Geändertes hinaus, die dritte Kategorie behält ihren Namen.
-import { kategorien, langeNichtTrainiert, mitAenderungen } from '../src/lib/uebungen.js';
+import { kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa } from '../src/lib/uebungen.js';
 import { unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify;
@@ -31,6 +31,24 @@ const j = JSON.stringify;
   t('hat er sie archiviert: fehlt', karte([beide[0], ub('x-sein', '1202f', 'sein', { active: false })], [tr('x-trainer', '2026-11-24')]) === '[]');
   t('das Älteste zuerst, ab 14 Tagen', karte([ub('a', '1', 'sein'), ub('b', '2', 'sein'), ub('c', '3', 'sein')], [tr('a', '2026-12-10'), tr('b', '2026-11-24'), tr('c', '2026-12-11')]) === j([['b', 30], ['a', 14]]));
   t('niemand gewählt: jede für sich', karte(beide, [tr('x-trainer', '2026-11-24')], { id: null, konto: null, ich: 'trainer' }) === j([['x-trainer', 30]]));
+}
+
+// ── Freie Übung: Gibt es ihren Namen schon? (E21, Punkt 60)
+{
+  const wer = { id: 'mia', konto: null, ich: 'trainer' };
+  const ub = (id, name, mehr = {}) => ({ id, name, uci_code: null, owner_id: 'trainer', athlete_id: 'mia', active: true, ...mehr });
+  const reglement = [{ c: '2186a', d: '2er', n: 'Maute-Sprung' }, { c: '1186a', d: '1er', n: 'Maute-Sprung' }, { c: '1202f', d: '1er', n: 'Drehsprung HR.' }];
+  const da = (name, liste = [], mehr = {}, w = wer) => { const { ex = {}, ...sonst } = mehr;
+    const r = nameSchonDa(liste, { ...ub('neu', name), ...ex }, w, { reglement, ...sonst }); return r && (r.ex?.id || r.uci.c); };
+  t('ohne Groß und klein, Leerzeichen, Punkte und Bindestriche', ['maute sprung', 'Maute–Sprung', ' MAUTE. SPRUNG '].every(x => da(x) === '1186a') && da('Drehsprung HR') === '1202f');
+  t('Umlaute, zusammengesetzt oder nicht', da('Uebung') === null && da('U\u0308bung', [ub('a', 'Übung')]) === 'a');
+  t('mehrere Disziplinen: die des Sportlers', da('Mautesprung', [], { disziplin: '2er' }) === '2186a' && da('Mautesprung', [], { disziplin: '4er' }) === '2186a');
+  t('seine Übung vor dem Reglement, die aktive vor der archivierten', da('Mautesprung', [ub('alt', 'Maute Sprung', { active: false })]) === 'alt' && da('Mautesprung', [ub('alt', 'Maute Sprung', { active: false }), ub('neuer', 'Maute-Sprung', { uci_code: '1186a' })]) === 'neuer');
+  t('gelöschte und die anderer Sportler zählen nicht', da('Kehre', [ub('weg', 'Kehre', { deleted_at: '2026-12-01' }), ub('paul', 'Kehre', { athlete_id: 'paul' }), ub('fremd', 'Kehre', { athlete_id: null, owner_id: 'sein' })]) === null);
+  t('die des ganzen Kontos zählt', da('Kehre', [ub('alle', 'Kehre', { athlete_id: null })]) === 'alle');
+  t('mit Nummer oder Grundübung: kein Hinweis', da('Mautesprung', [], { ex: { uci_code: '1186a' } }) === null && da('Mautesprung', [], { ex: { base_code: 'mautesprung' } }) === null);
+  t('umbenannt: nur ein neuer Name, nie die Übung selbst', da('Maute Sprung', [], { war: 'Mautesprung' }) === null && da('Mautesprung', [ub('neu', 'Mautesprung')], { war: 'Sprung', reglement: [] }) === null && da('Mautesprung', [], { war: 'Sprung' }) === '1186a');
+  t('leer oder nur Zeichen: kein Hinweis', da(' - ') === null);
 }
 
 // ── Dritte Kategorie

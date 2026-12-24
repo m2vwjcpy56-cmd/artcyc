@@ -76,6 +76,26 @@ export function langeNichtTrainiert(exercises, sessions, wer, jetzt = Date.now()
     .filter(x => x.days >= ab).sort((a, b) => b.days - a.days);
 }
 
+const namensKern = (s) => String(s || '').normalize('NFC').toLowerCase().replace(/[\s.\-‐‑–]+/g, '');
+
+/**
+ * Eine Übung ohne Nummer: Gibt es ihren Namen schon? Groß und klein, Leerraum, Punkte und
+ * Bindestriche zählen nicht. Nur ein Hinweis, zusammengelegt wird nie von allein. Genauso am
+ * iPhone (nameSchonDa).
+ *
+ * @param war       beim Ändern der bisherige Name: Geprüft wird nur ein neuer
+ * @param reglement Zeilen { c, d, n }; steht der Name in mehreren Disziplinen, gilt `disziplin`
+ * @returns { ex } seine Übung (auch archiviert, aktive zuerst), sonst { uci } oder null
+ */
+export function nameSchonDa(exercises, ex, wer, { war = null, reglement = [], disziplin = null } = {}) {
+  const kern = namensKern(ex.name);
+  if (!kern || klein(ex.uci_code) || klein(ex.base_code) || namensKern(war) === kern) return null;
+  const seine = (exercises || []).filter(e => e.id !== ex.id && !e.deleted_at && namensKern(e.name) === kern && gehoertZu(e, wer));
+  if (seine.length) return { ex: seine.find(aktiv) || seine[0] };
+  const treffer = reglement.filter(u => namensKern(u.n) === kern);
+  return treffer.length ? { uci: treffer.find(u => u.d === (disziplin || '1er')) || treffer[0] } : null;
+}
+
 /** Aus dem Formular: Nur was seit dem Öffnen geändert wurde, kommt auf den jetzigen Stand.
  *  Bis 24.12.2026 ging die beim Öffnen gelesene Übung ganz zurück und nahm mit, was ein
  *  anderes Gerät inzwischen geändert hatte. */
