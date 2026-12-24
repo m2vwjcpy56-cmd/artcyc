@@ -4907,6 +4907,23 @@ function Brand({ size = 'md' }) {
   );
 }
 
+/// Der Stand der Übertragung („Offline“, „Wird nachgetragen“, „Nicht gespeichert“).
+///
+/// Am Handy sitzt er auf der Unterkante der Kopfzeile, im leeren Streifen zwischen ihr und der
+/// Seite, am Schreibtisch als Letztes in der Seitenleiste. So verdeckt er keinen Knopf, bleibt
+/// beim Rollen stehen, und die Seite springt nicht, wenn er kommt oder geht. Bis 24.12.2026
+/// klebte er als Balken über Logo und Zahnrad.
+function Uebertragung({ farbe, text, onClick, className }) {
+  const stil = farbe + ' max-w-full rounded-2xl px-3 py-[3px] text-white text-[12px] leading-[15px] font-semibold text-center [text-wrap:balance]';
+  return (
+    <div role="status" className={'flex justify-center pointer-events-none ' + className}>
+      {onClick
+        ? <button type="button" onClick={onClick} className={stil + " relative pointer-events-auto active:opacity-80 after:absolute after:-inset-x-2 after:-top-2 after:-bottom-1 after:content-['']"}>{text}</button>
+        : <div className={stil}>{text}</div>}
+    </div>
+  );
+}
+
 // =============================================================
 // HAUPT-APP
 // =============================================================
@@ -7140,33 +7157,18 @@ export default function App() {
     );
   }
 
+  // Wie es um die Übertragung steht: ohne Netz der gespeicherte Stand und was noch wartet,
+  // mit Netz, was gerade nachgetragen wird oder was der Server nicht annahm.
+  const uebertragung = abgelehnte.length > 0 ? { farbe: 'bg-[#FF3B30]', text: t('offline.rejected', { n: abgelehnte.length }), onClick: () => setZeigeAbgelehnte(true) }
+    : (!isOnlineWeb || alterStand) ? { farbe: 'bg-[#FF9500]', text: outboxCount > 0 ? t('offline.waiting', { n: outboxCount }) : t('offline.banner') }
+    : traegtNach ? { farbe: 'bg-[#34C759]', text: t('offline.sending', { n: outboxCount }) } : null;
+
   return (<KiErlaubnis.Provider value={ki}>
     <AppHinweis />
     <div
       className="min-h-screen bg-[#F2F2F7] text-slate-900 flex flex-col sm:flex-row antialiased"
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif' }}>
       <PullToRefreshIndicator pull={ptrPull} refreshing={ptrRefreshing} />
-      {/* Offline-Indikator: zeigt den gespeicherten Stand + offline erfasste, noch nicht
-          gesyncte Einträge (Phase 2). Online + Outbox nicht leer = wird gerade gesynct. */}
-      {(!isOnlineWeb || alterStand) && (
-        <div className="fixed top-0 inset-x-0 z-50 bg-[#FF9500] text-white text-[13px] font-semibold px-4 py-1.5 text-center"
-             style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
-          {outboxCount > 0 ? t('offline.waiting', { n: outboxCount }) : t('offline.banner')}
-        </div>
-      )}
-      {isOnlineWeb && !alterStand && traegtNach && (
-        <div className="fixed top-0 inset-x-0 z-50 bg-[#34C759] text-white text-[13px] font-semibold px-4 py-1.5 text-center"
-             style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
-          {t('offline.sending', { n: outboxCount })}
-        </div>
-      )}
-      {abgelehnte.length > 0 && (
-        <button type="button" onClick={() => setZeigeAbgelehnte(true)}
-          className="fixed top-0 inset-x-0 z-50 bg-[#FF3B30] text-white text-[13px] font-semibold px-4 py-1.5 text-center active:opacity-80"
-          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}>
-          {t('offline.rejected', { n: abgelehnte.length })}
-        </button>
-      )}
       {zeigeAbgelehnte && abgelehnte.length > 0 && (
         <Abgelehnte liste={abgelehnte} exercises={dbExercises} athletes={dbAthletes}
           onClose={() => setZeigeAbgelehnte(false)} onNochmal={() => flushOutbox(true)} onVerwerfen={verwirf} />
@@ -7234,6 +7236,7 @@ export default function App() {
             <SettingsIcon size={22} strokeWidth={1.8} />
           </button>
         </div>
+        {uebertragung && <Uebertragung {...uebertragung} className="absolute inset-x-4 top-[calc(100%-11px)]" />}
       </div>
 
       {/* Desktop Sidebar */}
@@ -7283,6 +7286,7 @@ export default function App() {
           <Sparkles size={18} strokeWidth={1.8} className="text-[#FF9500]" />
           <span className="font-medium">{t('nav.openCoach')}</span>
         </button>}
+        {uebertragung && <Uebertragung {...uebertragung} className="mt-3 sticky bottom-0" />}
       </aside>
 
       <SwipeableMain
