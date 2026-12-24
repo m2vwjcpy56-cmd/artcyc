@@ -23916,7 +23916,7 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
         {confirmDeleteId && (
           <DeleteConfirmModal
             title={t('competition.deleteTitle')}
-            message={t('common.toTrash', { name: c.name })}
+            message={t('common.toTrash', { name: wertungsName(c) })}
             onConfirm={() => {
               const id = confirmDeleteId;
               setConfirmDeleteId(null);
