@@ -49,6 +49,7 @@ export const SUPPORTED_LANG_CODES = LANGUAGES.map(l => l.code);
 
 const dict = {
   de: {
+    'feedback.coachingAdd': 'Feedback hinzufügen',
     'wettkampf.search': 'Wettkampf suchen',
     'scope.title': 'Bereich',
     'detail.taktisch': 'Taktische Punkte',
@@ -1937,6 +1938,7 @@ const dict = {
   },
 
   en: {
+    'feedback.coachingAdd': 'Add feedback',
     'wettkampf.search': 'Search competition',
     'scope.title': 'Scope',
     'detail.taktisch': 'Tactical points',
@@ -3812,6 +3814,7 @@ const dict = {
     },
 
   fr: {
+    'feedback.coachingAdd': 'Ajouter un retour',
     'wettkampf.search': 'Chercher une compétition',
     'scope.title': 'Portée',
     'detail.taktisch': 'Points tactiques',
@@ -5682,6 +5685,7 @@ const dict = {
     },
 
   it: {
+    'feedback.coachingAdd': 'Aggiungi un riscontro',
     'wettkampf.search': 'Cerca gara',
     'scope.title': 'Ambito',
     'detail.taktisch': 'Punti tattici',
@@ -7552,6 +7556,7 @@ const dict = {
     },
 
   es: {
+    'feedback.coachingAdd': 'Añadir comentario',
     'wettkampf.search': 'Buscar competición',
     'scope.title': 'Ámbito',
     'detail.taktisch': 'Puntos tácticos',
@@ -9422,6 +9427,7 @@ const dict = {
     },
 
   cs: {
+    'feedback.coachingAdd': 'Přidat zpětnou vazbu',
     'wettkampf.search': 'Hledat závod',
     'scope.title': 'Rozsah',
     'detail.taktisch': 'Taktické body',
@@ -11253,6 +11259,7 @@ const dict = {
   },
 
   hu: {
+    'feedback.coachingAdd': 'Visszajelzés hozzáadása',
     'wettkampf.search': 'Verseny keresése',
     'scope.title': 'Kör',
     'detail.taktisch': 'Taktikai pontok',
@@ -13084,6 +13091,7 @@ const dict = {
   },
 
   ja: {
+    'feedback.coachingAdd': 'フィードバックを追加',
     'wettkampf.search': '大会を探す',
     'scope.title': '範囲',
     'detail.taktisch': '戦術点',

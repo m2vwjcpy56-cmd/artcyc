@@ -134,12 +134,13 @@ export function getTaktScale(code, version) {
 
 let GRUND_BY_CODE = {};     // Übungsnummer (klein) → Grundübung
 let GRUND_NAME = {};        // Grundübung → deutscher Name
-let GRUND_GELADEN = false;
+let grundLaden = null;      // das laufende oder fertige Laden
 
-/** Einmal laden. Mehrfachaufrufe sind billig. */
-export async function ladeGrunduebungen() {
-  if (GRUND_GELADEN) return;
-  GRUND_GELADEN = true;
+/** Einmal laden. Mehrfachaufrufe sind billig und warten auf dasselbe Laden. */
+export function ladeGrunduebungen() {
+  return (grundLaden ||= holeGrunduebungen());
+}
+async function holeGrunduebungen() {
   try {
     const [{ data: mitglieder }, { data: uebungen }] = await Promise.all([
       supabase.from('base_exercise_members').select('base_code, uci_code'),
@@ -152,7 +153,7 @@ export async function ladeGrunduebungen() {
     GRUND_BY_CODE = karte;
     GRUND_NAME = Object.fromEntries((uebungen || []).map(r => [r.code, r.name_de || r.code]));
   } catch (e) {
-    GRUND_GELADEN = false;   // beim nächsten Versuch neu probieren
+    grundLaden = null;   // beim nächsten Versuch neu probieren
     console.warn('[uciRules] Grundübungen:', e?.message);
   }
 }
