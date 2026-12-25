@@ -4111,7 +4111,7 @@ const dict = {
     'log.series': 'Essais',
     'log.success': 'Réussi',
     'log.fail': 'Échoué',
-    'log.removeLast': 'Retirer dernier',
+    'log.removeLast': 'Supprimer le dernier',
     'log.createExerciseFirst': 'Crée d\'abord un exercice.',
 
     'exercises.title': 'Exercices',

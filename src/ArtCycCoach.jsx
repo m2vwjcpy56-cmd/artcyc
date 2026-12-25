@@ -22238,7 +22238,7 @@ function TrainingWahl({ data, setData, selectedAthleteId = null, myUserId = null
   const programme = programmTreffer(data.programs, selectedAthleteId, q, nummern);
   const disziplin = disciplineKey(dbAthletes.find(a => a.id === selectedAthleteId)?.discipline) || '1er';
   const regeln = q.length < 2 ? [] : reglementTreffer(getUciDb(), u => exerciseMatches(q, u.n, u.c),
-    new Set([...nummern, ...programme.map(u => u.c.toLowerCase())]), disziplin);
+    new Set([...nummern, ...programme.map(u => u.c.toLowerCase())]), disziplin, 20, q);
   const nirgends = q.length >= 2 && !eigene.length && !programme.length && !regeln.length;
 
   // Anlegen und gleich zählen. Bis es steht, sind weitere Tipps gesperrt; klappt es nicht, sagt

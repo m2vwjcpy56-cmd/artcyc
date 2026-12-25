@@ -136,6 +136,7 @@ const j = JSON.stringify;
   const mitOffen = liste(acht, [...acht_tage, tr('b', heute, '09:00')], { entwuerfe: [offen('a')] });
   t('angefangen und nie gesichert: oben in „Zuletzt“, nicht in „Heute“', namen(mitOffen) === j([['b'], ['a', 'h', 'g', 'f', 'e', 'd'], ['c']]) && mitOffen.zuletzt[0].offen);
   t('angefangen und heute schon gesichert: oben in „Heute“', namen(liste(acht.slice(0, 2), [tr('a', heute, '09:00'), tr('b', heute, '10:00')], { entwuerfe: [offen('a')] })) === j([['a', 'b'], [], []]));
+  t('mehr als sechs angefangen: Die übrigen stehen auch in „Weitere Übungen“ oben', namen(liste(acht, [], { entwuerfe: 'bcdefgh'.split('').map((x, i) => offen(x, heute, 1e9 + i)) })) === j([[], ['h', 'g', 'f', 'e', 'd', 'c'], ['b', 'a']]));
   t('alter Entwurf zu frischem Training: das Datum bleibt das spätere', liste(acht, [tr('a', '2026-12-23')], { entwuerfe: [offen('a', '2026-12-20')] }).zuletzt[0].tag === '2026-12-23');
   t('Entwurf zu einer Übung, die nicht zur Wahl steht', namen(liste(acht.slice(0, 1), [], { entwuerfe: [offen('weg')] })) === j([[], [], ['a']]));
 
@@ -156,6 +157,10 @@ const j = JSON.stringify;
   t('was er schon hat, fehlt', codes(['1083a'], '1er') === j(['1083b', '2104a', '4001a']));
   t('höchstens so viele, die eigene Disziplin fällt nicht heraus', codes([], '1er', 2) === j(['1083a', '1083b']));
   t('höchstens zwanzig', reglementTreffer(Array.from({ length: 50 }, (_, i) => ({ c: String(i), d: '1er' })), () => true, new Set(), '1er').length === 20);
+  const viele = [{ c: '1001a', n: 'Reitstand' }, { c: '1002a', n: 'Standsteiger' }, { c: '2001a', n: 'Kopfstand', d: '2er' }, { c: '2002a', n: 'Standwaage', d: '2er' }].map(x => ({ d: '1er', ...x }));
+  const mit = (wort, w) => j(reglementTreffer(viele, () => true, new Set(), '1er', w, wort).map(x => x.c));
+  t('was mit dem Suchwort anfängt, steht vorn, je Disziplin', mit('STAND hr') === j(['1002a', '1001a', '2002a', '2001a']) && mit('2002') === j(['1001a', '1002a', '2002a', '2001a']));
+  t('… und fällt nicht als Erstes heraus', mit('stand', 1) === j(['1002a']) && mit('') === j(['1001a', '1002a', '2001a', '2002a']));
   t('Suchwort wie getippt, ohne Rand', suchwortKurz('  Kehrhang  HR. ') === 'Kehrhang  HR.');
   t('Suchwort ab 40 Zeichen gekürzt', suchwortKurz('a'.repeat(40)) === 'a'.repeat(40) && suchwortKurz('a'.repeat(41)) === 'a'.repeat(40) + '…');
 }

@@ -158,13 +158,16 @@ export function erfassenListe(uebungen, alle, sessions, wer, { entwuerfe = [], h
   const benutzt = oben.filter(z => z.tag && !heuteDran.has(z.ex.id));
   const zuletzt = benutzt.slice(0, hoechstens), da = new Set(zuletzt);
   return { heute: oben.filter(z => heuteDran.has(z.ex.id)), zuletzt, zeilen,
-    rest: zeilen.filter(z => !heuteDran.has(z.ex.id) && !da.has(z)).sort(nachName) };
+    rest: zeilen.filter(z => !heuteDran.has(z.ex.id) && !da.has(z)).sort((a, b) => b.offen - a.offen || nachName(a, b)) };
 }
 
-/** Treffer im Reglement, die er noch nicht hat: die eigene Disziplin zuerst, höchstens zwanzig. */
-export function reglementTreffer(katalog, passt, belegt, disziplin, hoechstens = 20) {
-  const treffer = (katalog || []).filter(u => !belegt.has(klein(u.c)) && passt(u));
-  return [...treffer.filter(u => u.d === disziplin), ...treffer.filter(u => u.d !== disziplin)].slice(0, hoechstens);
+/** Treffer im Reglement, die er noch nicht hat: die eigene Disziplin zuerst, höchstens zwanzig. Je Disziplin
+ *  stehen die vorn, deren Name oder Nummer mit dem ersten Suchwort anfängt, wie am iPhone (uciMatches). */
+export function reglementTreffer(katalog, passt, belegt, disziplin, hoechstens = 20, suche = '') {
+  const wort = klein(suche).split(/\s+/)[0];
+  const rang = (u) => (u.d === disziplin ? '' : String(u.d || '?')) + (wort && (klein(u.n).startsWith(wort) || klein(u.c).startsWith(wort)) ? 0 : 1);
+  return (katalog || []).filter(u => !belegt.has(klein(u.c)) && passt(u))
+    .map(u => [rang(u), u]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, hoechstens).map(x => x[1]);
 }
 
 /** Das Suchwort, wie es im Satz steht: ohne Leerraum am Rand, ab 40 Zeichen gekürzt. */
