@@ -24,7 +24,7 @@ export function SegmentedControl({ value, onChange, options, compact = false }) 
     <div className="bg-[#E5E5EA] rounded-[13px] p-1 flex gap-1 text-[13px] font-medium">
       {options.map(([val, label, badge]) => (
         <button key={val} onClick={() => onChange(val)}
-          className={'flex-1 px-2 py-1.5 rounded-[10px] transition ' + (value === val ? 'ios-seg-active' : 'text-slate-500 active:opacity-60')}>
+          className={'relative flex-1 px-2 py-1.5 rounded-[10px] transition after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[""] ' + (value === val ? 'ios-seg-active' : 'text-slate-500 active:opacity-60')}>
           {label}{badge != null && <span className="ml-1 opacity-50 tabular-nums">{badge}</span>}
         </button>
       ))}

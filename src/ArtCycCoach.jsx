@@ -4582,7 +4582,7 @@ function SwipeableMain({ view, setView, visibleNav, children }) {
 
   return (
     <main
-      className="flex-1 sm:pb-8"
+      className="flex-1 min-w-0 sm:pb-8"
       style={{
         paddingBottom: 'calc(env(safe-area-inset-bottom) + 6.5rem)',
         touchAction: 'pan-y'
@@ -12914,10 +12914,8 @@ function useZiele(athleteId) {
   };
 }
 
-/** Ein Datum mit ausgeschriebenem Monat, wie es an einem Ziel steht. */
-const zielDatum = (iso, lang) => {
-  try { return new Date(iso).toLocaleDateString(lang === 'de' ? 'de-DE' : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return iso; }
-};
+/** Der Tag eines Ziels in der Sprache der App. Ein Zeitpunkt zählt für den Tag hier, nicht in UTC. */
+const zielDatum = (iso, lang) => datumLang(String(iso).length > 10 ? tagISO(new Date(iso)) : iso, lang);
 const zielRest = (goal, p, t) => (goal.achieved_at ? t('goal.achieved') : p.daysLeft === 0 ? t('goal.dueToday')
   : p.daysLeft < 0 ? t('goal.overdue', { n: -p.daysLeft }) : t('goal.daysLeft', { n: p.daysLeft }));
 /** „10 Punkte vor Plan“ und die Farbe dazu, null ohne Plan. */
@@ -17082,9 +17080,9 @@ function SessionZeile({ s, exercise, onClick, mitUhrzeit = false }) {
   const marke = 'min-w-0 truncate px-1.5 rounded-[6px] text-[12px] leading-[18px] font-semibold ', stand = s.success + '/' + s.total, uhr = mitUhrzeit ? uhrzeit(s.created) : '';
   return <Zeile onClick={onClick}
     name={<span className="flex items-center gap-2"><span className="shrink-0 tabular-nums">{formatDateShort(s.date) || t('common.noDate')}</span>
-      {seil && <span className={marke + 'bg-[#FF9F0A]/20 text-[#FFB340]'}>{t('exercise.rope')}</span>}{daneben && <span className={marke + 'bg-[#FF453A]/20 text-[#FF6961]'}>{daneben}</span>}</span>}
+      {seil && <span className={marke + 'shrink-0 bg-[#FF9F0A]/20 text-[#FFB340]'}>{t('exercise.rope')}</span>}{daneben && <span className={marke + 'bg-[#FF453A]/20 text-[#FF6961]'}>{daneben}</span>}</span>}
     zweite={mitUhrzeit ? [uhr, t('n.madeOf', { a: s.success, b: s.total })].filter(Boolean).join(' · ') : undefined}
-    wert={<>{!mitUhrzeit && <span className="text-[15px] font-normal text-[#8E8E93]">{stand} </span>}<span className="inline-block min-w-[58px] text-right">{prozent(s.rate)}</span></>} wertCls={'text-[17px] font-semibold ' + rateCls(s.rate)}
+    wert={<>{!mitUhrzeit && <span className="text-[15px] font-normal text-[#8E8E93]">{stand} </span>}<span className={mitUhrzeit ? '' : 'inline-block min-w-[58px] text-right'}>{prozent(s.rate)}</span></>} wertCls={'text-[17px] font-semibold ' + rateCls(s.rate)}
     vorlesetext={[formatDateShort(s.date), uhr, seil && t('exercise.rope'), daneben, t('n.madeOf', { a: s.success, b: s.total }), prozent(s.rate)].filter(Boolean).join(', ')} />;
 }
 
@@ -17093,6 +17091,8 @@ function QuotenKachel({ exercise, z, zuletzt, onZuletzt }) {
   const { t } = useI18n();
   const [ring, setRing] = useState(() => { try { return localStorage.getItem('artcyc:exDetailKpi') === 'ring'; } catch { return false; } });
   const wahl = (w) => { setRing(w === 'ring'); try { localStorage.setItem('artcyc:exDetailKpi', w); } catch { /* egal */ } };
+  const stand = zuletzt && formatDateShort(zuletzt.date) + ' · ' + t('assign.progress', { n: zuletzt.success, total: zuletzt.total });
+  const lang = stand && stand.length + t('fb.timelineRecent').length > 28;   // passt nicht neben den Namen: darunter
   const reihe = catFor(exercise), farbe = z.quote == null ? 'text-[#8E8E93]' : rateCls(z.quote), R = 56, C = 2 * Math.PI * R;
   const menue = <Menue nurSymbol symbol={MoreHorizontal} label={t('common.more')} wert={ring ? 'ring' : 'number'} onWahl={wahl} optionen={[['number', t('exercise.showNumber')], ['ring', t('exercise.showRing')]]} />;
   if (z.quote == null) return (
@@ -17129,7 +17129,7 @@ function QuotenKachel({ exercise, z, zuletzt, onZuletzt }) {
           </div>
         ))}
       </div>
-      {zuletzt && <div className="kachel-linie mt-3.5"><Zeile name={t('fb.timelineRecent')} wert={<><span className="text-[15px] font-normal text-[#8E8E93]">{formatDateShort(zuletzt.date)} · {t('assign.progress', { n: zuletzt.success, total: zuletzt.total })}</span>{' '}<span className="pl-2">{prozent(zuletzt.rate)}</span></>} wertCls={'text-[17px] font-semibold ' + rateCls(zuletzt.rate)} onClick={onZuletzt} /></div>}
+      {zuletzt && <div className="kachel-linie mt-3.5"><Zeile name={t('fb.timelineRecent')} zweite={lang ? stand : undefined} wert={<>{!lang && <span className="text-[15px] font-normal text-[#8E8E93]">{stand}</span>}{' '}<span className="pl-2">{prozent(zuletzt.rate)}</span></>} wertCls={'text-[17px] font-semibold ' + rateCls(zuletzt.rate)} onClick={onZuletzt} /></div>}
     </GrosseKachel>
   );
 }
@@ -22011,7 +22011,7 @@ function useAbzuege(data, bereich) {
 function AbzugZeile({ r, rang, onClick }) {
   const { t } = useI18n();
   const name = r.name || t('log.exercise'), gewertet = t('stats.scoredTimes', { n: r.competitions });
-  return <Zeile name={name} onClick={onClick}
+  return <Zeile umbruch name={<span className="whitespace-normal">{name}</span>} onClick={onClick}
     vorn={<span className="shrink-0 min-w-[14px] text-[15px] text-[#8E8E93] tabular-nums">{rang}</span>}
     zweite={<>{gewertet}{r.trainingRate != null && <> · {t('nav.training')} <span className={rateCls(r.trainingRate)}>{prozent(r.trainingRate)}</span></>}</>}
     wert={minusText(r.avgDeduction)} wertCls={'text-[17px] font-semibold ' + abzugCls(r.avgDeduction)}
