@@ -190,6 +190,7 @@ export function BreiteKachel({ art, label, value, sub, rechts = null, ecke = nul
 export function GrosseKachel({ art, symbol = null, titel, rechts = null, onClick, mitZeile = false, children }) {
   const { hell, Symbol } = art ? kennzahl(art) : { hell: 'text-white', Symbol: symbol };
   const [name] = usePasst(17, 13, titel);
+  const text = typeof rechts === 'string', darunter = text && titel && titel.length + rechts.length > 40;   // passt am kleinen Handy nicht daneben
   const Huelle = onClick ? 'button' : 'section';
   return (
     <Huelle {...(onClick ? { type: 'button', onClick } : {})}
@@ -199,10 +200,11 @@ export function GrosseKachel({ art, symbol = null, titel, rechts = null, onClick
           {Symbol && <Symbol size={18} strokeWidth={2.4} aria-hidden="true" className={'shrink-0 ' + hell} />}
           <span ref={name} role={onClick ? undefined : 'heading'} aria-level={onClick ? undefined : 2}
             className="flex-1 min-w-0 text-[17px] leading-[22px] font-semibold text-white truncate">{titel}</span>
-          {typeof rechts === 'string' ? <span className="shrink-0 text-[13px] text-[#8E8E93] tabular-nums">{rechts}</span> : rechts}
+          {!text ? rechts : !darunter && <span className="shrink-0 text-[13px] text-[#8E8E93] tabular-nums">{rechts}</span>}
           {onClick && <Pfeil />}
         </span>
       )}
+      {darunter && <span className="block text-[13px] leading-[18px] text-[#8E8E93] tabular-nums">{rechts}</span>}
       {children}
     </Huelle>
   );
