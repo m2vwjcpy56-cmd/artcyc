@@ -5267,6 +5267,7 @@ function useSeitenStand(feld, start) {
 
 /** Eine neue Seite beginnt oben, mit Zurück steht sie wieder, wo sie war. */
 const gerolltBis = new Map();
+let vonOben = null;   // diese Ansicht beginnt beim nächsten Mal oben, auch mit Zurück: die Auswahl nach dem Sichern
 function useRollstand(nr, view) {
   const jetzt = useRef({ nr, view });
   useEffect(() => {
@@ -5290,6 +5291,7 @@ function useRollstand(nr, view) {
     const vorher = jetzt.current;
     jetzt.current = { nr, view };
     if (vorher.nr === nr && vorher.view === view) return;
+    if (vonOben === view) { vonOben = null; gerolltBis.delete(nr); }
     const da = gerolltBis.get(nr);
     if (da != null || vorher.view !== view) window.scrollTo(0, da || 0);
   }, [nr, view]);
@@ -7291,7 +7293,7 @@ export default function App() {
   // Formular beim alten stehen, und das Gesicherte fiel still unter den Tisch.
   else if (view === 'erfassen') viewEl = <Erfassen key={selectedAthleteId || 'ohne'} myUserId={session?.user?.id || null} data={effectiveData} setData={save} dbAthletes={dbAthletes} selectedAthleteId={selectedAthleteId} preselect={mitgebracht?.uebung || null} tag={mitgebracht?.tag || null} fremd={fremderName}
     direkt={!!mitgebracht?.direkt} onZurueck={() => (mitgebracht?.direkt ? geheZurueck(null, 'training') : geheZurueck('trainingwahl'))}
-    onListe={() => geheZurueck('trainingwahl')} onGesichert={() => setUebungsSuche('')} />;
+    onListe={() => geheZurueck('trainingwahl')} onGesichert={() => { setUebungsSuche(''); if (!mitgebracht?.direkt) vonOben = 'trainingwahl'; }} />;
   else if (view === 'blockfahren') viewEl = <BlockListe key={selectedAthleteId || 'ohne'} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} fremd={fremderName}
     onBlock={(programm, block) => setView('blockfahrt', null, { programm, block, tag: mitgebracht?.tag })} onDone={() => geheZurueck(null, 'training')} />;
   else if (view === 'blockfahrt') viewEl = <BlockFahren key={(selectedAthleteId || 'ohne') + (mitgebracht?.block || '')} data={effectiveData} setData={save} selectedAthleteId={selectedAthleteId} myUserId={session?.user?.id || null} fremd={fremderName}
