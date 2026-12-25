@@ -30,7 +30,7 @@ for (const l of SPRACHEN) {
   ist(`${l}: Programm fahren heißt im Menü wie im Editor`, dict[l]['dash.addRun'], dict[l]['training.scoreRun']);
   ist(`${l}: Gefahrene Programme heißen überall gleich`, dict[l]['training.runs'], dict[l]['training.recordRun']);
 }
-ist('Weggefallene Texte', ['training.showAllRuns', 'dash.addPdfSub', 'dash.addRunSub', 'dash.addTrainingSub', 'dash.addTrainingTitle', 'draft.otherKept', 'log.athlete', 'log.exerciseAll', 'log.exerciseTrained', 'log.exerciseUntrained', 'log.noActiveExercises', 'log.notePlaceholder', 'pick.title', 'picker.all', 'picker.none', 'picker.noneHint', 'picker.searchRules'].filter(k => k in dict.de), []);
+ist('Weggefallene Texte', ['neu.goals', 'neu.draft', 'neu.offline', 'training.showAllRuns', 'dash.addPdfSub', 'dash.addRunSub', 'dash.addTrainingSub', 'dash.addTrainingTitle', 'draft.otherKept', 'log.athlete', 'log.exerciseAll', 'log.exerciseTrained', 'log.exerciseUntrained', 'log.noActiveExercises', 'log.notePlaceholder', 'pick.title', 'picker.all', 'picker.none', 'picker.noneHint', 'picker.searchRules'].filter(k => k in dict.de), []);
 // Die rote Zählfläche nennt das Ergebnis aus, ein blosses „Nicht“ reicht nicht.
 ist('Rote Fläche', [dict.de['log.fail'], dict.de['block.failed']], ['Nicht geklappt', 'Nicht geklappt']);
 ist('Suchwort steht im Satz', translate('de', 'picker.notYours', { q: 'kehrhang' }), '„kehrhang“ ist noch nicht in deinen Übungen.');

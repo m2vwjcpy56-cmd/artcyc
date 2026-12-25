@@ -17,8 +17,8 @@ import {
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
-  CheckCircle2, Circle, CirclePlus, Layers, Play, Square, SquarePen, Undo2, WifiOff,
-  ArrowUpDown, CalendarCheck, ClipboardList, ListFilter, SquarePlay, ArrowRight, ListOrdered, FlagTriangleRight,
+  CheckCircle2, Circle, CirclePlus, Layers, Play, Square, SquarePen, Undo2,
+  ArrowUpDown, CalendarCheck, ClipboardList, LayoutGrid, ListFilter, SquarePlay, ArrowRight, ListOrdered, FlagTriangleRight,
   ArrowUpRight, ArrowDownRight, SlidersHorizontal
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitAltenZeilen, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
@@ -5358,7 +5358,7 @@ export default function App() {
   // „Hey, neues Feature" — einmal, dann nie wieder (Ruben, 21.12.2026).
   // Fuer die NAECHSTE Neuerung eine neue Kennung vergeben; dann kommt der
   // Hinweis wieder, auch bei denen, die diesen hier schon weggetippt haben.
-  const NEUHEIT = 'ziele-entwurf-2026-12';
+  const NEUHEIT = 'kacheln-2026-12';
   const [neuheitOffen, setNeuheitOffen] = useState(false);
 
   // Supabase-Session prüfen + Listener.
@@ -19687,8 +19687,9 @@ function NeuheitModal({ onZu }) {
         <div className="overflow-y-auto min-h-0 px-7 pt-7">
           <Sparkles size={44} className="mx-auto text-[#FF9500]" strokeWidth={2} />
           <h2 className="text-[26px] font-bold tracking-tight mt-4 text-center">{t('neu.title')}</h2>
-          <ul className="mt-5 space-y-4">
-            {[[Target, 'neu.goals'], [SquarePen, 'neu.draft'], [WifiOff, 'neu.offline']].map(([Symbol, text]) => (
+          {/* Kein Wort wird getrennt: Hier stand schon einmal „verlo-ren“. */}
+          <ul className="mt-5 space-y-4 hyphens-none">
+            {[[LayoutGrid, 'neu.tiles'], [CirclePlus, 'neu.record'], [ListOrdered, 'neu.deductions']].map(([Symbol, text]) => (
               <li key={text} className="flex gap-3.5 text-[15px] leading-relaxed">
                 <Symbol size={22} className="text-[#FF9500] shrink-0 mt-0.5" /> <span>{t(text)}</span>
               </li>
