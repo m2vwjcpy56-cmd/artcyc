@@ -79,7 +79,7 @@ t('Nummer nur, wenn beide eine haben', [istUebung({ name: 'x', uci_code: '1a' },
   const frueh = w('frueh', '2026-01-01T09:00:00.5+00:00'), spaet = w('spaet', '2026-01-01T15:00:00+00:00'), hier = w('hier'), alt = w('alt', '2026-02-01T00:00:00Z', '2025-12-31');
   for (const liste of [[frueh, spaet, hier, alt], [alt, hier, spaet, frueh]]) {
     t('Reihenfolge: Tag, dann eingetragen; noch nicht am Server ist der jüngste', [...liste].sort(aelter).map(x => x.id), ['alt', 'frueh', 'spaet', 'hier']);
-    t('Verlauf je Übung ebenso', calcDeductionRanking([], liste, [], [])[0].series.map(x => x.name), ['alt', 'frueh', 'spaet', 'hier']);
+    t('Verlauf je Übung ebenso', calcDeductionRanking([], liste, [], [])[0].series.map(x => x.comp.name), ['alt', 'frueh', 'spaet', 'hier']);
     t('„Pro Wettkampf“ neueste zuerst', exerciseCompRows({ uci_code: '1001a' }, [], liste).map(x => x.competition.id), ['hier', 'spaet', 'frueh', 'alt']);
   }
 }
@@ -106,7 +106,7 @@ t('Vorlage: 10 und 50 einzeln', [zg('I4'), zg('J4')], [1, 1]);
 {
   const ohneNamen = (kind, code, name) => ({ id: kind, kind, date: '2026-10-01', name: '', kampfgerichte: 1, table1: [{ cross: 1 }], pdf_ref: { program_snapshot: [{ code, name, points: 3 }] } });
   const [a] = calcDeductionRanking([], [ohneNamen('wettkampf', '1186a', 'Maute Sprung'), ohneNamen('training', '1186a', 'Maute Sprung')], [], []);
-  t('leerer Name und die Art', a.series.map(x => x.name + '|' + x.kind).sort(), ['|training', '|wettkampf']);
+  t('leerer Name und die Art', a.series.map(x => (x.comp.name || '') + '|' + x.comp.kind).sort(), ['|training', '|wettkampf']);
   t('auch die Übung ohne Namen und Nummer bleibt, mit leerem Namen', calcDeductionRanking([], [ohneNamen('wettkampf', '', '')], [], []).map(x => [x.name, x.competitions]), [['', 1]]);
 }
 // 9. Die Seite eines Wettkampfs (Bauvorlage 10): welche Kacheln, welche Zahlen

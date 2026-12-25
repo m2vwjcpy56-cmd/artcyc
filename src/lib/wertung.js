@@ -279,7 +279,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
       dedThis.set(key, (dedThis.get(key) || 0) + abzugVon(z.avg));
       if (!seen.has(key)) { s.competitions += 1; seen.add(key); }
     });
-    for (const [key, ded] of dedThis) acc.get(key).series.push({ name: comp.name || '', kind: comp.kind, date: comp.date || '', created: comp.created, ded });
+    for (const [key, ded] of dedThis) acc.get(key).series.push({ comp, date: comp.date || '', created: comp.created, ded });
   }
 
   const exByKey = new Map();

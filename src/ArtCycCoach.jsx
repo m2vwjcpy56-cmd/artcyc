@@ -2911,7 +2911,14 @@ function neueAusImport(liste, athleteId, exercises) {
 }
 const freieUebung = (ex) => !(ex.uci_code || '').trim() && !(ex.base_code || '').trim();
 /** Name eines Wettkampfs oder Trainingsdurchlaufs. Fehlt er, steht die Art da, in der Sprache der App (C43). */
-const wertungsName = (c) => (c?.name || '').trim() || tJetzt(c?.kind === 'training' ? 'nav.training' : 'nav.wettkampf');
+const wertungsName = (c) => nameOhneDatum(c?.name) || tJetzt(c?.kind === 'training' ? 'nav.training' : 'nav.wettkampf');
+/** Ein gefahrenes Programm heißt überall wie das Programm, sonst wie sein Bogen, sonst „Training“. Ein
+ *  Wettkampf heißt wie er heißt. `programme`: Liste oder Map. Parität zu iOS `listenName`. */
+const listenName = (c, programme) => {
+  if (!istTraining(c)) return wertungsName(c);
+  const p = programme instanceof Map ? programme.get(c.program_id) : (programme || []).find(x => x.id === c.program_id);
+  return (p?.name || programForCompetition(c, null)?.name || '').trim() || wertungsName(c);
+};
 /** „Diese Übung fehlt bei … noch.“ `frei`: Es gibt sie nicht im Reglement, Internet hülfe nicht. */
 const uebungFehlt = (athleteId, grund) => tJetzt('exercise.missing' + grund, { name: sportlerKonten.get(athleteId)?.name || '—' });
 
@@ -9519,7 +9526,7 @@ function useTraining(data) {
     const laeufe = (data.competitions || []).filter(c => c.kind === 'training').sort((a, b) => aelter(b, a)).map(c => {
       const p = programForCompetition(c, programme);
       return { id: c.id, date: c.date, created: c.created, c, programm: p,
-        name: (programme.get(c.program_id)?.name || p?.name || '').trim() || wertungsName(c),
+        name: listenName(c, programme),
         wert: compFinalScore(p, c), abzug: compTotalDeduction(p, c) };
     });
     const bloecke = data._bloecke ? neuesteZuerst(data.blockRuns) : [];
@@ -10109,7 +10116,7 @@ function EinProgramm({ id, data, setData, onBack, da, fremd = '', sportler = '',
     <WettkampfDetail competition={c} athlete={(data.athletes || []).find(a => a.id === c.athlete_id) || null}
       competitions={data.competitions || []} programs={data.programs || []} profile={profile} myUserId={myUserId} sportler={sportler} onBack={onBack}
       onEdit={data._isReadOnly ? undefined : () => bogen.bearbeite(id)} onDelete={data._isReadOnly ? undefined : () => setFragt(true)} />
-    {fragt && <DeleteConfirmModal title={wertungsName(c)} message={t('trash.footer')} onCancel={() => setFragt(false)}
+    {fragt && <DeleteConfirmModal title={listenName(c, data.programs)} message={t('trash.footer')} onCancel={() => setFragt(false)}
       onConfirm={() => { setFragt(false); setData({ ...data, competitions: (data.competitions || []).filter(x => x.id !== id) }); }} />}
   </>);
 }
@@ -14063,7 +14070,7 @@ function ImWettkampf({ exercise, data, onUebung }) {
       <div className="flex gap-[27px] pt-1.5">
         <div className="shrink-0"><div className={zahl(w.schnitt)}>{zahlText(w.schnitt)}</div><div className="text-[12px] leading-4 text-[#8E8E93]">{t('stats.avgDeduction')}</div></div>
         <div className="min-w-0"><div className={zahl(w.abzug)}>{zahlText(w.abzug)}</div>
-          <div className="flex text-[12px] leading-4 text-[#8E8E93]"><span className="min-w-0 truncate">{nameOhneDatum(w.letzter.name) || wertungsName({ kind: w.letzter.kind })}</span><span className="shrink-0 whitespace-pre tabular-nums">{' · ' + (formatDateShort(w.letzter.date) || t('common.noDate'))}</span></div></div>
+          <div className="flex text-[12px] leading-4 text-[#8E8E93]"><span className="min-w-0 truncate">{wertungsName(w.letzter)}</span><span className="shrink-0 whitespace-pre tabular-nums">{' · ' + (formatDateShort(w.letzter.date) || t('common.noDate'))}</span></div></div>
       </div>
       <div className="kachel-linie mt-2.5"><ZurUebung onClick={onUebung} /></div>
     </GrosseKachel>
@@ -16991,7 +16998,7 @@ function QuotenKachel({ exercise, z, zuletzt, onZuletzt }) {
   const [ring, setRing] = useState(() => { try { return localStorage.getItem('artcyc:exDetailKpi') === 'ring'; } catch { return false; } });
   const wahl = (w) => { setRing(w === 'ring'); try { localStorage.setItem('artcyc:exDetailKpi', w); } catch { /* egal */ } };
   const stand = zuletzt && formatDateShort(zuletzt.date) + ' · ' + t('assign.progress', { n: zuletzt.success, total: zuletzt.total });
-  const lang = stand && stand.length + t('fb.timelineRecent').length > 28;   // passt nicht neben den Namen: darunter
+  const lang = stand && stand.length + t('detail.zuletzt').length > 28;   // passt nicht neben den Namen: darunter
   const reihe = catFor(exercise), farbe = z.quote == null ? 'text-[#8E8E93]' : rateCls(z.quote), R = 56, C = 2 * Math.PI * R;
   const menue = <Menue nurSymbol symbol={MoreHorizontal} label={t('common.more')} wert={ring ? 'ring' : 'number'} onWahl={wahl} optionen={[['number', t('exercise.showNumber')], ['ring', t('exercise.showRing')]]} />;
   if (z.quote == null) return (
@@ -17028,7 +17035,7 @@ function QuotenKachel({ exercise, z, zuletzt, onZuletzt }) {
           </div>
         ))}
       </div>
-      {zuletzt && <div className="kachel-linie mt-3.5"><Zeile name={t('fb.timelineRecent')} zweite={lang ? stand : undefined} wert={<>{!lang && <span className="text-[15px] font-normal text-[#8E8E93]">{stand}</span>}{' '}<span className="pl-2">{prozent(zuletzt.rate)}</span></>} wertCls={'text-[17px] font-semibold ' + rateCls(zuletzt.rate)} onClick={onZuletzt} /></div>}
+      {zuletzt && <div className="kachel-linie mt-3.5"><Zeile name={t('detail.zuletzt')} zweite={lang ? stand : undefined} wert={<>{!lang && <span className="text-[15px] font-normal text-[#8E8E93]">{stand}</span>}{' '}<span className="pl-2">{prozent(zuletzt.rate)}</span></>} wertCls={'text-[17px] font-semibold ' + rateCls(zuletzt.rate)} onClick={onZuletzt} /></div>}
     </GrosseKachel>
   );
 }
@@ -17074,7 +17081,7 @@ function useUebungsWertungen(exercise, data, { zeit, bereich }) {
 }
 
 /** Abzug je Wertung, Fehlerzeichen und der Verlauf. Ein Tipp auf ein Feld wählt, was die Säulen zeigen. */
-function WertungenKachel({ w, bereich, setBereich, zeitWahl, onAlle }) {
+function WertungenKachel({ data, w, bereich, setBereich, zeitWahl, onAlle }) {
   const { t } = useI18n();
   const [wahl, setWahl] = useState('abzug');
   const { stat, n, zeilen } = w, schnitt = n ? abzugVon(stat) / n : 0;
@@ -17088,7 +17095,7 @@ function WertungenKachel({ w, bereich, setBereich, zeitWahl, onAlle }) {
           <span className="text-[15px] text-[#8E8E93]">{t('exercise.avgDeduction')} </span>
         </button>
         <ZeichenFelder zahlen={stat} mittel={Object.fromEntries(ZEICHEN.map(k => [k, stat[k] / n]))} abwertung={abwertungen(stat.schwPctHist)} wahl={wahl} onWahl={setWahl} />
-        {zeilen.length >= 2 && zeilen.some(z => abzugVon(z.avg) > 0) && <div className="pt-3"><Saeulen werte={[...zeilen].reverse().map(z => ({ v: wert(z.avg), date: z.competition.date, name: wertungsName(z.competition) }))}
+        {zeilen.length >= 2 && zeilen.some(z => abzugVon(z.avg) > 0) && <div className="pt-3"><Saeulen werte={[...zeilen].reverse().map(z => ({ v: wert(z.avg), date: z.competition.date, name: listenName(z.competition, data.programs) }))}
           text={wahl === 'abzug' ? minusText : wahl === 'schw' ? prozent : anzahlText} /></div>}
         <div className="kachel-linie mt-2.5"><Zeile name={t('exercise.allScores')} zaehler={zeilen.length} onClick={onAlle} /></div>
       </>)}
@@ -17142,7 +17149,7 @@ function UebungsSeite({ exercise, data, setView, onBack, aendern, mit = null }) 
     ziele.neu && { icon: Target, label: t(ziele.liste.length ? 'goal.addAnother' : 'goal.set'), onClick: ziele.neu },
     darf && { icon: exercise.active === false ? RotateCcw : Archive, label: t(exercise.active === false ? 'exercise.reactivateAction' : 'exercise.archiveAction'), onClick: () => aendern.archivieren(exercise) },
   ].filter(Boolean);
-  const wertungen = w.irgendwo && <WertungenKachel w={w} bereich={f.bereich} setBereich={f.setBereich} zeitWahl={f.zeit} onAlle={zu('uebungwertungen')} />;
+  const wertungen = w.irgendwo && <WertungenKachel data={data} w={w} bereich={f.bereich} setBereich={f.setBereich} zeitWahl={f.zeit} onAlle={zu('uebungwertungen')} />;
   return (
     <Unterseite breit zweiZeilig titel={localizedExerciseName(exercise)} unter={uebungsKopf(exercise, t)} onBack={onBack}
       rechts={punkte.length > 0 && <button type="button" onClick={e => setMenue(e.currentTarget.getBoundingClientRect())} aria-label={t('common.more')} className={KOPF_GLAS + ' w-11'}><MoreHorizontal size={22} strokeWidth={2.3} /></button>}
@@ -17222,7 +17229,7 @@ function AlleWertungen({ id, data, setView, onBack, da, mit = null }) {
             {g.eintraege.map((x, i) => {
               const c = x.competition, zeichen = { cross: x.sumCross, wave: x.sumWave, bar: x.sumBar, circle: x.sumCircle };
               const mehr = ZEICHEN.some(k => zeichen[k] > 0) || x.maxSchwPct > 0;
-              return <Zeile key={c.id || i} umbruch name={wertungsName(c)} {...abzugWert(abzugVon(x.avg), t)} onClick={() => (istTraining(c) ? setView('trainingprogramm', c.id) : setView('wettkampf', c.id))}
+              return <Zeile key={c.id || i} umbruch name={listenName(c, data.programs)} {...abzugWert(abzugVon(x.avg), t)} onClick={() => (istTraining(c) ? setView('trainingprogramm', c.id) : setView('wettkampf', c.id))}
                 zweite={<>{formatDateShort(c.date) || t('common.noDate')}{x.maxTakt > 0 && ' · ' + t('editor.tacticalShort') + ' ' + zahlText(x.maxTakt, 1)}{mehr && <KgZeile z={{ kg: null, zeichen, prozent: x.maxSchwPct > 0 ? [x.maxSchwPct] : [] }} />}</>} />;
             })}
           </ListenAbschnitt>
@@ -17355,7 +17362,7 @@ function Wertungen({ data, setView, onBack, da, id }) {
     zeit !== 'all' && t(STAT_ZEIT.find(([z]) => z === zeit)[1])].filter(Boolean).join(' · ');
   return (
     <Unterseite titel={t('common.scores')} unter={unter} onBack={onBack}
-      kopf={<div className="pt-2.5"><Menue pille label={t('scope.title')} wert={auswahl} gesetzt={auswahl !== 'alle'} onWahl={waehle}
+      kopf={<div className="pt-2.5"><Menue pille label={t('scope.title')} wert={auswahl} onWahl={waehle}
         optionen={[['alle', t('range.all')], ['wettkampf', t('competition.competitions')], ['training', t('nav.trainings')]]} /></div>}>
       {liste.length > 0 ? <div className="card-surface rounded-[20px] px-4 kachel-zeilen"><WertungsZeilen liste={liste} setView={setView} mitSymbol={auswahl === 'alle'} /></div>
         : da ? <div className="card-surface rounded-[20px] px-4 py-6 text-center text-[15px] text-[#8E8E93]">{t('common.noDataRange')}</div> : <SeiteLaedt />}
@@ -19913,7 +19920,7 @@ function BlockDurchlaeufe({ data, setData, setView, onBack, da, selectedAthleteI
   return (
     <Unterseite titel={t('block.runs')} onBack={onBack}
       rechts={!data._isReadOnly && <button type="button" onClick={() => setView('blockfahren')} aria-label={t('block.ride')} className={KOPF_PLUS}><Plus size={24} strokeWidth={2.4} /></button>}
-      kopf={bloecke.length > 0 && <div className="flex pt-2.5"><Menue pille symbol={Layers} label={t('block.ofBlock')} wert={filter} gesetzt={!!filter} onWahl={setWahl} optionen={[['', t('block.allBlocks')], ...bloecke]} /></div>}>
+      kopf={bloecke.length > 0 && <div className="flex pt-2.5"><Menue pille symbol={Layers} label={t('block.ofBlock')} wert={filter} onWahl={setWahl} optionen={[['', t('block.allBlocks')], ...bloecke]} /></div>}>
       {!alle.length ? (da ? (
         <GrosseKachel art="bloecke" titel={t('block.noRuns')}>
           {!data._isReadOnly && <button type="button" onClick={() => setView('blockfahren')}
@@ -21833,7 +21840,7 @@ function AbzugZeile({ r, rang, onClick }) {
 const abzugLeer = (bereich, t) => t(bereich === 'training' ? 'training.noRuns' : 'exercise.noScopeData');
 
 /** Eine Übung aus „Höchste Abzüge“: woraus ihr Abzug besteht und wo er herkommt. */
-function AbzugBlatt({ r, onClose, onUebung }) {
+function AbzugBlatt({ r, programs, onClose, onUebung }) {
   const { t } = useI18n();
   const n = Math.max(1, r.competitions), zahlen = Object.fromEntries(ZEICHEN.map(k => [k, r[k]]));
   return (
@@ -21845,10 +21852,10 @@ function AbzugBlatt({ r, onClose, onUebung }) {
           <ZeichenFelder zahlen={zahlen} mittel={Object.fromEntries(ZEICHEN.map(k => [k, r[k] / n]))} abwertung={abwertungen(r.schwPctHist)} />
         </GrosseKachel>
         {r.series.length >= 2 && (
-          <GrosseKachel titel={t('exercise.dedTrend')}><Saeulen werte={r.series.map(s => ({ v: s.ded, date: s.date, name: wertungsName(s) }))} /></GrosseKachel>
+          <GrosseKachel titel={t('exercise.dedTrend')}><Saeulen werte={r.series.map(s => ({ v: s.ded, date: s.date, name: listenName(s.comp, programs) }))} /></GrosseKachel>
         )}
         <div className="card-surface rounded-[20px] px-4 kachel-zeilen">
-          {[...r.series].reverse().map((s, i) => <Zeile key={i} name={wertungsName(s)} zweite={formatDateShort(s.date) || t('common.noDate')} {...abzugWert(s.ded, t)} />)}
+          {[...r.series].reverse().map((s, i) => <Zeile key={i} name={listenName(s.comp, programs)} zweite={formatDateShort(s.date) || t('common.noDate')} {...abzugWert(s.ded, t)} />)}
         </div>
         {onUebung && <div className="card-surface rounded-[20px] px-4"><Zeile name={t('exercise.open')} onClick={onUebung} /></div>}
         <p className="px-1 text-[13px] leading-[18px] text-[#8E8E93]">{t('stats.deductionNote')}</p>
@@ -21875,7 +21882,7 @@ function HoechsteAbzuege({ data, setView, onBack, da, bereich: start = 'gesamt' 
         <div className="card-surface rounded-[20px] px-4 kachel-zeilen">{liste.map((x, i) => <AbzugZeile key={x.key} r={x} rang={i + 1} onClick={() => setOffen(x.key)} />)}</div>
         <p className="px-1 text-[13px] leading-[18px] text-[#8E8E93]">{t('stats.deductionNote')}</p>
       </>)}
-      {r && <AbzugBlatt r={r} onClose={() => setOffen(null)} onUebung={r.uebungId ? () => setView('uebungen', r.uebungId) : null} />}
+      {r && <AbzugBlatt r={r} programs={data.programs} onClose={() => setOffen(null)} onUebung={r.uebungId ? () => setView('uebungen', r.uebungId) : null} />}
     </Unterseite>
   );
 }
@@ -22048,7 +22055,7 @@ function WettkampfView({ data, setData, setView, uebungenUmhaengen, wettkaempfeD
         </Spalten>
       </>)}
 
-      {blatt && <AbzugBlatt r={blatt} onClose={() => setAbzugOffen(null)} onUebung={blatt.uebungId ? () => setView('uebungen', blatt.uebungId) : null} />}
+      {blatt && <AbzugBlatt r={blatt} programs={data.programs} onClose={() => setAbzugOffen(null)} onUebung={blatt.uebungId ? () => setView('uebungen', blatt.uebungId) : null} />}
       {darf && <ActionSheet open={!!plus} anker={plus} onClose={() => setPlus(null)} message={t('competition.howToRecord')} actions={[
         // Datei gleich hier wählen, der Bogen liest sie beim Öffnen.
         { icon: Upload, label: t('dash.addPdf'), sublabel: t('pdfImport.originalHint'), pickFile: true, onPick: (f) => { setPendingPdf(f); setShowNew(true); } },
@@ -27372,7 +27379,7 @@ function WettkampfDetail({ competition: c, athlete, competitions = [], programs 
   const programm = useMemo(() => programForCompetition(c, new Map(programs.map(p => [p.id, p]))), [c, programs]);
   const b = useMemo(() => wertungsbild(programm, c), [programm, c]);
 
-  const training = istTraining(c), name = nameOhneDatum(c.name) || wertungsName({ kind: c.kind }), tag = formatDateShort(c.date);
+  const training = istTraining(c), name = listenName(c, programs), tag = formatDateShort(c.date);
   const nebenwerte = [
     b.aufgestellt != null && [t('competition.tabled'), zahlText(b.aufgestellt)],
     b.taktisch > 0 && [t('detail.tacticalShort'), '+' + zahlText(b.taktisch)],
