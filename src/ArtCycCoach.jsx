@@ -17407,8 +17407,9 @@ function UebungsZeile({ z, nach, bereich, onClick }) {
           <span className="min-w-0 truncate">{z.name}</span>
           {!!z.trend && <Trend size={16} strokeWidth={2.8} aria-hidden="true" className={'shrink-0 ' + (z.trend > 0 ? 'text-[#30D158]' : 'text-[#FF453A]')} />}
         </span>
-        <span className="mt-0.5 flex items-center gap-2 text-[13px] leading-[18px] text-[#8E8E93] tabular-nums">
-          <span className="min-w-0 truncate">{zweite}</span>
+        {/* Bei wenig Platz rücken die Zähler darunter, abgeschnitten wird nichts. */}
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] leading-[18px] text-[#8E8E93] tabular-nums">
+          <span className="min-w-0">{zweite}</span>
           {zaehler.map(([Symbol, n, k]) => <span key={k} className="shrink-0 flex items-center gap-1"><Symbol size={12} strokeWidth={2.5} aria-hidden="true" />{anzahlText(n)}</span>)}
         </span>
       </span>

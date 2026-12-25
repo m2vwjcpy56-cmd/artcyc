@@ -36,11 +36,12 @@ export function SegmentedControl({ value, onChange, options, compact = false }) 
  * Schrift, die bei wenig Platz schrumpft, statt abgeschnitten zu werden: von `gross` höchstens bis
  * `klein`. Reicht auch das nicht, verschwindet `opfer` (der Pfeil neben dem Wort), nie das Wort.
  * Gemessen wird der Text selbst: scrollWidth rundet, und schon ein halber Punkt kostet Buchstaben.
+ * Das Element steht im Zustand, nicht in einem Ref: Wird die Kachel nach dem Laden zum Knopf, ist es
+ * ein neues, und nach dem muss wieder gemessen werden.
  */
 function usePasst(gross, klein, text) {
-  const el = useRef(null), opfer = useRef(null);
+  const [e, setE] = useState(null), opfer = useRef(null);
   useLayoutEffect(() => {
-    const e = el.current;
     if (!e) return undefined;
     const bereich = document.createRange();
     const zuBreit = () => { bereich.selectNodeContents(e); return bereich.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.01; };
@@ -65,8 +66,8 @@ function usePasst(gross, klein, text) {
     });
     waechter.observe(e.parentElement);
     return () => waechter.disconnect();
-  }, [gross, klein, text]);
-  return [el, opfer];
+  }, [e, gross, klein, text]);
+  return [setE, opfer];
 }
 
 /** Pfeil „hier geht es weiter“, in Zeilen und neutralen Kacheln immer derselbe. */
