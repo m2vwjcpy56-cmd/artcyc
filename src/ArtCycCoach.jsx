@@ -7794,7 +7794,7 @@ function CodeAnnehmen({ code, art, onFertig, onAbbruch }) {
     <Loader2 size={18} className="animate-spin" /> {t('common.loading')}
   </div></EinladungRahmen>;
 
-  const trainer = info.art === 'trainer';
+  const trainer = (info.art || art) === 'trainer';   // bei „abgelaufen“ und Fehlern nennt die Auskunft keine Art
   const nochmal = { ohne_netz: 'fb.offline', fehler: 'group.changeFailed' }[info.status];
   const problem = nochmal ? t(nochmal) : info.belegt ? t('code.hasData', { trainings: info.trainings, competitions: info.competitions })
     : info.status !== 'offen' && t({ abgelaufen: 'invite.expired', gesperrt: 'group.linkBlocked', eigener: 'code.own', vergeben: 'code.taken' }[info.status] || 'code.wrong');
@@ -8890,7 +8890,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
       }
     }
     const comp = [...monthly.keys()].sort().map(k => monthly.get(k));
-    const all = data.sessions || [];
+    const all = ohneBlockVersuche(data.sessions);
     const now = Date.now();
     const cut4 = tagISO(new Date(now - 28 * 86400000));
     const cut8 = tagISO(new Date(now - 56 * 86400000));
@@ -8922,7 +8922,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
     // „Übung im Fokus": Default = datenreichste Übung (meiste Serien),
     // damit immer eine sinnvolle Übung mit Trend vorausgewählt ist. Frei änderbar.
     const cntByEx = new Map();
-    for (const s of (data.sessions || [])) {
+    for (const s of ohneBlockVersuche(data.sessions)) {
       if (s.exerciseId && (s.entries || []).length) cntByEx.set(s.exerciseId, (cntByEx.get(s.exerciseId) || 0) + s.entries.length);
     }
     const focusList = (data.exercises || []).filter(e => (cntByEx.get(e.id) || 0) > 0)
