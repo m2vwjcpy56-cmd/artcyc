@@ -32,7 +32,8 @@ import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeit
 import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen, uebungMitId } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
-import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
+import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI, Raster } from './ui/primitives.jsx';
+import { erstesBestes, ueberblick } from './lib/trainingstage.js';
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
 import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
@@ -8774,16 +8775,15 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
       const program = programForCompetition(c, programMap);
       return { competition: c, final: compFinalScore(program, c), ded: compTotalDeduction(program, c) };
     }).filter(x => x.final != null);
-    const sorted = withResult.slice().sort((a, b) => b.final - a.final);
+    // Bei Gleichstand der ältere: der Tag, an dem die Bestleistung zuerst da war.
+    const best = erstesBestes(withResult, x => x.final, { eintrag: x => x.competition });
     const byDate = withResult.slice().sort((a, b) => aelter(b.competition, a.competition));
     // Geringster Abzug = niedrigster Wert → bestes Performance-Indiz. 0 heißt „nicht erfasst", wie am iPhone.
     const withDed = withResult.filter(x => x.ded > 0);
-    const minDed = withDed.length > 0
-      ? withDed.reduce((a, b) => b.ded < a.ded ? b : a)
-      : null;
+    const minDed = erstesBestes(withDed, x => x.ded, { kleinster: true, eintrag: x => x.competition });
     return {
       count: comps.length,
-      best: sorted[0] || null,
+      best,
       last: byDate[0] || null,
       minDed,
       withResult
@@ -8967,13 +8967,13 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
         {seasonPills}
 
         {/* OVERVIEW — Cockpit: mehrere starke Infos (Training + Wettkampf gemeinsam) */}
-        <div className="grid grid-cols-2 gap-3">
-          <MetricCard accent="sky" icon={Dumbbell} label={t('dashboard.sessions')} value={String(trainStats.totalSessions)} sub={t('n.trainingDays', { n: trainStats.distinctDays })} />
-          <MetricCard accent="emerald" icon={Activity} label={t('training.currentStreak')} value={streak > 0 ? streak + (streak === 1 ? t('common.week') : t('common.weeks')) : '—'} sub={streak > 0 ? t('dashboard.inARow') : t('dashboard.noStreak')} />
+        <Raster>
+          <MetricCard art="sessions" label={t('dashboard.sessions')} value={String(trainStats.totalSessions)} sub={t('n.trainingDays', { n: trainStats.distinctDays })} />
+          <MetricCard art="serie" label={t('training.currentStreak')} value={streak > 0 ? streak + (streak === 1 ? t('common.week') : t('common.weeks')) : '–'} sub={streak > 0 ? t('dashboard.inARow') : t('dashboard.noStreak')} />
           {/* Wettkampf-Paar bewusst nebeneinander (gleiche Bedeutung) */}
-          <MetricCard accent="violet" icon={Calendar} label={t('dashboard.lastCompetition')} value={compStats.last ? zahlText(compStats.last.final) : '—'} sub={compStats.last ? formatDateShort(compStats.last.competition.date) : '–'} />
-          <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={compStats.best ? zahlText(compStats.best.final) : '—'} sub={t('common.points')} />
-        </div>
+          <MetricCard art="letzter" label={t('dashboard.lastCompetition')} value={compStats.last ? zahlText(compStats.last.final) : null} sub={formatDateShort(compStats.last?.competition.date)} />
+          <MetricCard art="bestleistung" label={t('dashboard.bestScore')} value={compStats.best ? zahlText(compStats.best.final) : null} sub={t('common.points')} />
+        </Raster>
 
         {/* TRAININGS-ERFOLGSQUOTE — Quote je Monat als Linie, Versuche als neutrales
             Relief dahinter; Monat antippbar → Treffer/Versuche. Parität zu iOS „chart.trainRate".
@@ -9948,6 +9948,33 @@ function groupSessionsByExercise(sessions) {
   return Array.from(byEx.values()).sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 }
 
+/** Die vier Zahlen, in Training und Wettkampf an denselben Plätzen. `liste`: `[{ c, wert }]`. Ohne
+ *  `zurListe` tragen die zwei rechten Kacheln keinen Pfeil. */
+function VierKacheln({ liste, training = false, name, oeffne, zurListe }) {
+  const { t } = useI18n();
+  const jahr = heuteISO().slice(0, 4);
+  const u = useMemo(() => {
+    const ab = new Date(); ab.setMonth(ab.getMonth() - 12);
+    return ueberblick(liste, { ab12: tagISO(ab), jahr });
+  }, [liste, jahr]);
+  // Im Training zählt das letzte Programm mit Ergebnis, im Wettkampf der letzte überhaupt.
+  const letzter = training ? u.letzterMitErgebnis : u.letzter;
+  const zahl = (w) => (w == null ? null : zahlText(w)), zu = (x) => (x ? () => oeffne(x.c.id) : undefined);
+  return (
+    <Raster>
+      <MetricCard art="bestleistung" label={t('dashboard.bestScore')} value={zahl(u.bestes?.wert)} onClick={zu(u.bestes)}
+        sub={u.bestes && (training ? name(u.bestes) + ' · ' + formatDateShort(u.bestes.c.date) : name(u.bestes))} subLines={training ? 1 : 2} />
+      <MetricCard art="schnitt" label={t('training.avg12Months')} value={zahl(u.schnitt)} onClick={zurListe}
+        sub={t(training ? 'n.programs' : 'n.competitions', { n: u.imSchnitt })} />
+      <MetricCard art="letzter" label={t(training ? 'overview.lastProgram' : 'common.last')} value={zahl(letzter?.wert)} onClick={zu(letzter)}
+        sub={letzter && [!training && name(letzter), formatDateShort(letzter.c.date)].filter(Boolean).join(' · ')} />
+      <MetricCard art={training ? 'programme' : 'wettkaempfe'} label={t(training ? 'competition.programs' : 'competition.competitions')} value={String(u.anzahl)} onClick={zurListe}
+        sub={t('overview.inYear', { n: u.imJahr, jahr })} />
+    </Raster>
+  );
+}
+
+
 function TrainingView({ data, setData, setView, onErfassen, profile = null, myUserId = null, dbAthletes = [], betreut = [], selectedAthleteId = null, fremd = '' }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
@@ -10866,26 +10893,10 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
             sagt nichts (Ruben) — die gibt es nur je Übung. */}
         {totalCount > 0 && (() => {
           const pm = new Map((data.programs || []).map(p => [p.id, p]));
-          const cut = new Date(); cut.setMonth(cut.getMonth() - 12);
-          const cutoff = tagISO(cut);
-          const runs = (data.competitions || []).filter(c => (c.kind || 'wettkampf') === 'training')
-            .map(c => ({ date: c.date || '', created: c.created, v: compFinalScore(programForCompetition(c, pm), c) }))
-            .filter(x => x.v != null).sort(aelter);
-          const recent = runs.filter(x => x.date >= cutoff);
-          const avg = recent.length ? recent.reduce((sum, x) => sum + x.v, 0) / recent.length : null;
-          const last = runs.length ? runs[runs.length - 1] : null;
-          const best = runs.length ? runs.reduce((a, b) => (b.v > a.v ? b : a)) : null;
+          const runs = (data.competitions || []).filter(c => c.kind === 'training')
+            .map(c => { const p = programForCompetition(c, pm); return { c, name: (pm.get(c.program_id)?.name || p?.name || '').trim() || wertungsName(c), wert: compFinalScore(p, c) }; });
           return (<>
-            <div className="grid grid-cols-2 gap-3">
-              <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={best ? zahlText(best.v) : '—'}
-                sub={best ? formatDateShort(best.date) : '—'} />
-              <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg != null ? zahlText(avg) : '—'}
-                sub={t('n.runs', { n: recent.length })} />
-              <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={last ? zahlText(last.v) : '—'}
-                sub={last ? formatDateShort(last.date) : t('stats.noScoreYet')} />
-              <MetricCard accent="sky" icon={Target} label={t('common.scores')} value={String(runs.length)}
-                sub={t('training.runs')} subLines={2} />
-            </div>
+            <VierKacheln training liste={runs} name={(x) => x.name} oeffne={setViewRunId} zurListe={() => setRunsListOpen(true)} />
             <p className="px-1 text-[12px] text-[#8E8E93]">
               {t('n.sessions', { n: trainTopStats.sessionCount })} · {t('n.exercises', { n: trainTopStats.exCount })} {t('stats.trained')}
             </p>
@@ -19573,7 +19584,7 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
     .filter(v => v > 0);   // 0 heißt „nicht erfasst", wie am iPhone
   const statSessions = (data.sessions || []).filter(s => inStatRange(s.date));
   const statStreak = trainingWeekStreak(data.sessions || []);
-  const statFmt = (v) => v != null ? zahlText(v) : '—';
+  const statFmt = (v) => (v != null ? zahlText(v) : null);
   const statHasData = statWk.length || statTr.length || statSessions.length;
   const statGibtEs = (data.competitions || []).length > 0 || (data.sessions || []).length > 0;   // im ganzen Zeitraum
 
@@ -19629,14 +19640,14 @@ function UebungenView({ data, setData, onBack, onOpenView, focusExerciseId, onFo
                 <option value="all">{t('range.all')}</option>
               </select>
             </div>
-            {!statHasData ? <EmptyState title={t('common.noDataRange')} /> : <div className="grid grid-cols-2 gap-3">
-              <MetricCard accent="amber" icon={Trophy} label={t('stats.avgCompetition')} value={statFmt(statAvg(statWk))} sub={t('n.competitions', { n: statWk.length })} />
-              <MetricCard accent="sky" icon={Dumbbell} label={t('stats.avgTraining')} value={statFmt(statAvg(statTr))} sub={t('n.trainings', { n: statTr.length })} />
-              <MetricCard accent="violet" icon={TrendingUp} label={t('stats.avgDeduction')} value={statFmt(statAvg(statDeds))} sub={t('common.perCompetition')} />
-              <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={statWk.length ? zahlText(Math.max(...statWk)) : '—'} sub={t('common.points')} />
-              <MetricCard accent="sky" icon={Dumbbell} label={t('dashboard.sessions')} value={String(statSessions.length)} sub={t('common.inPeriod')} />
-              <MetricCard accent="emerald" icon={Activity} label={t('common.series')} value={statStreak > 0 ? String(statStreak) : '—'} sub={t(statStreak === 1 ? 'common.week' : 'common.weeks').trim()} />
-            </div>}
+            {!statHasData ? <EmptyState title={t('common.noDataRange')} /> : <Raster spalten={3}>
+              <MetricCard art="bestleistung" label={t('dashboard.bestScore')} value={statWk.length ? zahlText(Math.max(...statWk)) : null} sub={t('common.points')} />
+              <MetricCard art="schnitt" label={t('stats.avgCompetition')} value={statFmt(statAvg(statWk))} sub={t('n.competitions', { n: statWk.length })} />
+              <MetricCard art="programm" label={t('stats.avgTraining')} value={statFmt(statAvg(statTr))} sub={t('n.trainings', { n: statTr.length })} />
+              <MetricCard art="abzug" label={t('stats.avgDeduction')} value={statFmt(statAvg(statDeds))} sub={t('common.perCompetition')} />
+              <MetricCard art="sessions" label={t('dashboard.sessions')} value={String(statSessions.length)} sub={t('common.inPeriod')} />
+              <MetricCard art="serie" label={t('common.series')} value={statStreak > 0 ? String(statStreak) : null} sub={t(statStreak === 1 ? 'common.week' : 'common.weeks').trim()} />
+            </Raster>}
             {/* Wettkampf vs. Training — die Zeile, die nativ unter den Kacheln steht. */}
             {statWk.length > 0 && statTr.length > 0 && (() => {
               const d = statAvg(statWk) - statAvg(statTr);
@@ -24057,12 +24068,11 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
   const withFinal = enriched.filter(x => x.final !== null);
   const stats = (() => {
     if (withFinal.length === 0) return { best: null, avg: null, minDed: null, last: sorted[0] || null };
-    const best = withFinal.reduce((a, b) => b.final > a.final ? b : a);
+    // Bei Gleichstand der ältere, wie in den vier Kacheln.
+    const best = erstesBestes(withFinal, x => x.final, { eintrag: x => x.c });
     const avg = withFinal.reduce((s, x) => s + x.final, 0) / withFinal.length;
     const withDed = withFinal.filter(x => x.ded > 0);   // 0 heißt „nicht erfasst"
-    const minDed = withDed.length > 0
-      ? withDed.reduce((a, b) => b.ded < a.ded ? b : a)
-      : null;
+    const minDed = erstesBestes(withDed, x => x.ded, { kleinster: true, eintrag: x => x.c });
     return { best, avg, minDed, last: sorted[0] };
   })();
   const currentYear = new Date().getFullYear();
@@ -24184,29 +24194,8 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
         {competitions.length === 0 ? (
           <EmptyState title={t('competition.none')} hint={t('competition.recordFirstNew')} />
         ) : (<>
-          {/* OVERVIEW — getönte Karten.
-              DIESELBEN VIER WIE IM TRAINING (03.11.): Bestleistung · Ø 12
-              Monate · Letzter · Anzahl. „Geringster Abzug" und das laufende
-              Jahr waren hier die einzigen beiden Kacheln ohne Gegenstück im
-              Training; der geringste Abzug steht jetzt unter dem Verlauf,
-              genau wie in der nativen App. */}
-          {(() => {
-            const cut = new Date(); cut.setMonth(cut.getMonth() - 12);
-            const cutoff = tagISO(cut);
-            const recent = withFinal.filter(x => (x.c.date || '') >= cutoff);
-            const avg12 = recent.length ? recent.reduce((s, x) => s + x.final, 0) / recent.length : null;
-            return (
-              <div className="grid grid-cols-2 gap-3">
-                <MetricCard accent="amber" icon={Trophy} label={t('dashboard.bestScore')} value={stats.best ? zahlText(stats.best.final) : '—'} sub={stats.best ? wertungsName(stats.best.c) : '—'} subLines={2} />
-                <MetricCard accent="violet" icon={TrendingUp} label={t('training.avg12Months')} value={avg12 != null ? zahlText(avg12) : '—'}
-                  sub={t('n.competitions', { n: recent.length })} />
-                <MetricCard accent="emerald" icon={Calendar} label={t('common.last')} value={stats.last && stats.last.final != null ? zahlText(stats.last.final) : '—'}
-                  sub={stats.last ? formatDateShort(stats.last.c.date) : '—'} />
-                <MetricCard accent="sky" icon={Target} label={t('competition.competitions')} value={String(competitions.length)}
-                  sub={thisYearCount + ' ' + String(currentYear)} />
-              </div>
-            );
-          })()}
+          {/* Dieselben vier Plätze wie im Training. Der geringste Abzug steht unter dem Verlauf. */}
+          <VierKacheln liste={enriched.map(x => ({ c: x.c, wert: x.final }))} name={(x) => wertungsName(x.c)} oeffne={setViewId} />
 
           {/* VERLAUF */}
           {withFinal.length >= 2 && (

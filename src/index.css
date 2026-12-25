@@ -294,20 +294,56 @@ html[data-theme="dark"] .ios-seg-active {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
 }
 
-/* Premium-Card-Material — weiche Tiefe statt flacher Block.
-   Light: weiße Karte, feine Hairline, sanfter Schatten.
-   Dark:  leichter Surface-Gradient, Hairline + Inset-Highlight,
-          weicher Tiefenschatten — hebt Cards vom Tief-Schwarz ab,
-          ohne harte Umrisse. */
+/* Die neutrale Kachel. Light: weiße Karte, feine Hairline. */
 .card-surface {
   background: #fff;
   border: 0.5px solid var(--ac-hairline);
 }
+/* Dieselbe Kachel wie `cardSurface()` am iPhone. Bis 25.12.2026 lag hier ein grauer
+   Verlauf mit Schatten, neben den blauen Karten sah das nach zwei Apps aus. */
 html[data-theme="dark"] .card-surface {
-  background: linear-gradient(180deg, #202023 0%, #161618 100%);
-  border: 0.5px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 30px rgba(0, 0, 0, 0.40);
+  background: var(--ac-card-d);
+  border: 0.5px solid rgba(255, 255, 255, 0.10);
+  box-shadow: none;
 }
+
+/* =============================================================
+   KENNZAHL-KACHELN — sechs Kennfarben, fertig gemischt
+   (Bauvorlage 1.2; Zuordnung Kennzahl → Farbe in src/ui/tokens.js)
+
+   Die Flaeche ist deckend: Das Wasserzeichen darf nicht durchscheinen,
+   sonst wird die Zahl darauf unruhig. Kein Schatten, kein Leuchten.
+   ============================================================= */
+.kennkachel {
+  border: 1px solid var(--kf-rand);
+  background: linear-gradient(to bottom right, var(--kf-oben), var(--kf-unten));
+}
+.kennkachel-bernstein { --kf-oben: #503D20; --kf-unten: #322C24; --kf-rand: #6A4B1D; --kf-stark: rgba(255, 159, 10, 0.7); }
+.kennkachel-violett   { --kf-oben: #402C5A; --kf-unten: #2A233F; --kf-rand: #533270; --kf-stark: rgba(191, 90, 242, 0.7); }
+.kennkachel-gruen     { --kf-oben: #1C4933; --kf-unten: #19322D; --kf-rand: #1F5D39; --kf-stark: rgba(48, 209, 88, 0.7); }
+.kennkachel-blau      { --kf-oben: #13365D; --kf-unten: #152841; --kf-rand: #124175; --kf-stark: rgba(10, 132, 255, 0.7); }
+.kennkachel-rose      { --kf-oben: #502335; --kf-unten: #321F2E; --kf-rand: #6A263B; --kf-stark: rgba(255, 55, 95, 0.7); }
+.kennkachel-tuerkis   { --kf-oben: #204755; --kf-unten: #1B313D; --kf-rand: #255A6A; --kf-stark: rgba(64, 200, 224, 0.7); }
+.kennkachel-neben { color: rgba(235, 235, 245, 0.68); }
+@media (prefers-contrast: more) {
+  .kennkachel { border-color: var(--kf-stark); }
+  .kennkachel-neben { color: rgba(235, 235, 245, 0.85); }
+}
+
+/* Raster und Spalten richten sich nach der Breite ihrer FLAECHE, nicht nach dem Fenster:
+   Am Schreibtisch nimmt die Seitenleiste viel davon weg. Die Huelle traegt die Messung und
+   enthaelt nie ein Blatt — `position: fixed` haengt sich sonst an sie statt ans Fenster. */
+.kachel-huelle { container-type: inline-size; }
+.kachel-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.kachel-spalten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container (min-width: 700px) {
+  .kachel-raster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kachel-raster.kachel-raster-drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kachel-raster.kachel-raster-zwei { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kachel-spalten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Haarlinien in Kacheln: von Innenrand zu Innenrand. */
+.kachel-zeilen > * + *, .kachel-linie { border-top: 0.5px solid rgba(255, 255, 255, 0.13); }
 
 /* Brand-Orange & iOS-Blau im Dark brillanter (systemnäher) */
 html[data-theme="dark"] .text-\[\#FF9500\] { color: #FF9F0A !important; }
