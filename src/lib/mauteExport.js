@@ -224,10 +224,12 @@ function blockZellen(map, L, k, c, boegen, n, zusatz = '') {
     // Nur über die ID zuordnen, wenn die Übung eine HAT — sonst ist
     // `undefined === undefined` wahr und jede Zeile bekäme die Abzüge der
     // ersten Zeile (so bei gescannten Wettkämpfen ohne Übungs-IDs). Steht dieselbe Übung
-    // zweimal im Programm, bekommt jede ihre eigene Zeile vom Bogen.
+    // zweimal im Programm, bekommt jede ihre eigene Zeile vom Bogen. Eine Zeile ohne ID gehört zu
+    // ihrem Platz: So rechnet die App, und sonst zählte die einer gleichen Übung doppelt.
     const mal = own.slice(0, idx).filter(e => e.id === ex.id).length;
     const entries = boegen.map(b => {
-      if (!ex.id || b.zeilen[idx]?.exerciseId === ex.id) return zeileZu(b, idx) || {};
+      const da = b.zeilen[idx]?.exerciseId;
+      if (!ex.id || !da || da === ex.id) return zeileZu(b, idx) || {};
       const platz = [...b.zeilen.keys()].filter(i => b.zeilen[i]?.exerciseId === ex.id)[mal];
       return zeileZu(b, platz ?? idx) || {};
     });
