@@ -1,5 +1,6 @@
 // node docs/uebungen-test.mjs — Übung ändern: nur Geändertes hinaus, die dritte Kategorie behält ihren Namen.
 import { archivierteZu, chatUebung, erfassenListe, kategorien, langeNichtTrainiert, mitAenderungen, nameSchonDa, reglementTreffer, suchwortKurz, trainierteUebungen } from '../src/lib/uebungen.js';
+import { readFileSync } from 'node:fs';
 import { unterschied } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify;
@@ -163,5 +164,26 @@ const j = JSON.stringify;
   t('… und fällt nicht als Erstes heraus', mit('stand', 1) === j(['1002a']) && mit('') === j(['1001a', '1002a', '2001a', '2002a']));
   t('Suchwort wie getippt, ohne Rand', suchwortKurz('  Kehrhang  HR. ') === 'Kehrhang  HR.');
   t('Suchwort ab 40 Zeichen gekürzt', suchwortKurz('a'.repeat(40)) === 'a'.repeat(40) && suchwortKurz('a'.repeat(41)) === 'a'.repeat(40) + '…');
+}
+// ── Suche: eine umbenannte Übung heißt im Reglement anders. Geprüft wird der Quelltext der Ansichten.
+{
+  const jsx = readFileSync(new URL('../src/ArtCycCoach.jsx', import.meta.url), 'utf8');
+  const ab = (von, bis, start = 0) => { const i = jsx.indexOf(von, start), k = jsx.indexOf(bis, i); if (i < 0 || k < 0) throw new Error('fehlt: ' + von); return jsx.slice(i, k); };
+  const helfer = ab('const REGLEMENT_SCHREIBFEHLER', '// gibt es ab iOS Safari') + ab('function localizedExerciseName', 'const DATA_KEY') + ab('function programmTreffer', 'function ExercisePickerSheet')
+    + 'const getUciDb = () => activeUciDb, exercisesForAthlete = (e) => e, programmBei = () => true, dbAthletes = [], selectedAthleteId = null, disciplineKey = () => null, suchwortKurz = (s) => s;';
+  const db = [['1186a', 'Mautesprung'], ['1186b', 'Mautesprung rückwärts'], ['1104a', 'Kehrhang'], ['1202a', 'Reitzsitz'], ['2104a', 'Kehrhang']].map(([c, n]) => ({ c, n, d: c[0] + 'er', p: 1 }));
+  const ub = (id, name, uci_code, active = true) => ({ id, name, uci_code, active });
+  const alle = [ub('e1', 'Mein Kunststück', '1186a'), ub('e2', 'Bauchwelle', null), ub('e3', 'Alte Kehre', '1104a', false)];
+  const programs = [{ discipline: '1er', exercises: [{ name: 'Mautesprung', code: '1186a' }, { name: 'Eigener Zettel', code: '1202a' }] }];
+  const lauf = (teil, aus) => new Function('suche', 'query', 'data', 'exercises', 'programs', 'uebungen', 'liste', 'activeUciDb', 'activeUciByCode', 'reglementTreffer', 'athleteId', `${helfer}${teil}; return ${aus};`);
+  const erfassen = lauf(ab("  const q = suche.trim(), wort", '\n\n', jsx.indexOf('function TrainingWahl')), '[eigene.map(z => z.ex.id), programme.map(u => u.c), regeln.map(u => u.c), nirgends]');
+  const waehlen = lauf(ab('  const q = query.trim()', '  return (', jsx.indexOf('function ExercisePickerSheet')), '[mine.map(e => e.id), ausProgramm.map(u => u.c), uci.map(u => u.c)]');
+  const mit = (f, w) => j(f(w, w, { exercises: alle, programs }, alle, programs, alle.filter(e => e.active), { zeilen: alle.filter(e => e.active).map(ex => ({ ex })) }, db, new Map(db.map(u => [u.c, u])), reglementTreffer, null));
+  t('Erfassen: der Reglement-Name findet seine umbenannte, einmal', mit(erfassen, 'mautesprung') === j([['e1'], [], ['1186b'], false]));
+  t('Erfassen: eigener Name und Nummer', mit(erfassen, 'kunststück') === j([['e1'], [], [], false]) && mit(erfassen, '1186a') === mit(erfassen, 'kunststück'));
+  t('Erfassen: archivierte aus dem Reglement zu haben, unter beiden Namen', mit(erfassen, '1104') === j([[], [], ['1104a'], false]) && mit(erfassen, 'alte kehre') === mit(erfassen, '1104'));
+  t('Erfassen: aus dem Programm unter beiden Namen', mit(erfassen, 'reitsitz') === j([[], ['1202a'], [], false]) && mit(erfassen, 'zettel') === mit(erfassen, 'reitsitz'));
+  t('Erfassen: „auch im Reglement nicht“ nur ohne jeden Treffer', mit(erfassen, 'gibtsnicht') === j([[], [], [], true]) && mit(erfassen, 'bauch') === j([['e2'], [], [], false]));
+  t('Verknüpfen: genauso', mit(waehlen, 'mautesprung') === j([['e1'], [], ['1186b']]) && mit(waehlen, 'kunststück') === j([['e1'], [], []]) && mit(waehlen, 'alte kehre') === j([[], [], ['1104a']]) && mit(waehlen, 'reitsitz') === j([[], ['1202a'], []]));
 }
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

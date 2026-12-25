@@ -2306,6 +2306,15 @@ const exerciseMatches = (query, name, code) => {
   if (!words.length) return false;
   return words.every(w => n.includes(w) || c.includes(w));
 };
+// Passt eine Übung (oder eine Programmzeile) zum Suchwort? Gesucht wird im eigenen Namen, im Namen aus
+// dem Reglement und in der Nummer. Bis 25.12.2026 zählte beim Verknüpfen nur der eigene: Wer eine Übung
+// umbenannt hatte, fand sie unter dem Reglement-Namen nirgends. (iPhone: `passt`)
+const uebungMatches = (query, ex) => exerciseMatches(query, ex.name, ex.uci_code || ex.code)
+  || exerciseMatches(query, localizedExerciseName(ex), ex.uci_code || ex.code);
+// Nummern, die zum Suchwort gehören, weil er die Übung selbst so genannt hat, auch archivierte: Damit
+// findet die Suche im Reglement sie auch unter seinem Namen. (iPhone: `benannteNummern`)
+const benannteNummern = (query, uebungen) => new Set((uebungen || []).filter(e => exerciseMatches(query, e.name, ''))
+  .map(e => String(e.uci_code || '').trim().toLowerCase()).filter(Boolean));
 
 // gibt es ab iOS Safari 15.4 und in allen aktuellen Browsern; der manuelle
 // Fallback ist für sehr alte Umgebungen (eigentlich nicht mehr nötig).
@@ -10079,7 +10088,8 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         const notes = (s.notes || '').toLowerCase();
         const date = (s.date || '').toLowerCase();
         const dateShort = s.date ? formatDateShort(s.date).toLowerCase() : '';
-        return name.includes(q) || notes.includes(q) || date.includes(q) || dateShort.includes(q);
+        const ex = exerciseMap.get(s.exerciseId);
+        return name.includes(q) || notes.includes(q) || date.includes(q) || dateShort.includes(q) || (ex && uebungMatches(q, ex));
       })
       .slice()
       // Neueste zuerst: primär nach Datum, dann nach Uhrzeit (created), zuletzt
@@ -10090,7 +10100,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
         (b.created || '').localeCompare(a.created || '') ||
         (b._origIdx - a._origIdx)
       );
-  }, [indexedAll, query, filterExId, rangeFrom]);
+  }, [indexedAll, exerciseMap, query, filterExId, rangeFrom]);
 
   const groups = useMemo(() => groupSessionsByDate(filtered), [filtered]);
   const exerciseGroups = useMemo(() => groupSessionsByExercise(filtered), [filtered]);
@@ -15055,9 +15065,10 @@ function UebungsWahl({ athleteId, exercises, onWahl, onZu }) {
 
   const q = suche.trim();
   const passt = (name, nr) => !q || exerciseMatches(q, name, nr);
+  const passtUebung = (u) => !q || uebungMatches(q, u);
   const schonDa = new Set(zuletzt.map(u => u.id).filter(Boolean));
   const eigene = uebungenFuerFeedback(exercises, athleteId)
-    .filter(e => e.active !== false && !schonDa.has(e.id) && passt(e.name, e.uci_code));
+    .filter(e => e.active !== false && !schonDa.has(e.id) && passtUebung(e));
   // Gebräuchliche Namen mitsuchen: „Lenkerdrehung“ steht in keinem Reglement.
   const grundTreffer = (grund || []).filter(b => (!b.discipline || b.discipline === disziplin)
     && passt([b.name_de, b.name_en, b.name_fr, ...(b.aliases || [])].filter(Boolean).join(' '), ''));
@@ -15068,7 +15079,7 @@ function UebungsWahl({ athleteId, exercises, onWahl, onZu }) {
       {u.uci_code && <span className="text-[12px] text-[#8E8E93] shrink-0">{t('prog.noShort')} {u.uci_code}</span>}
     </button>
   );
-  const zuletztTreffer = zuletzt.filter(u => passt(localizedExerciseName(u), u.uci_code));
+  const zuletztTreffer = zuletzt.filter(passtUebung);
 
   return (
     <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -19791,6 +19802,7 @@ function ExerciseEditor({ exercise, onSave, onVorhandene, onCancel, existingCode
   const virtual = exercise && (exercise._feedbackOnly || String(exercise.id || '').startsWith('fbx:'));
   const neu = !exercise || virtual;
   const [athleteId, setAthleteId] = useState((neu ? defaultAthleteId : exercise.athlete_id) || '');
+  const seineUebungen = useMemo(() => exercisesForAthlete(vorhandene, athleteId || null), [vorhandene, athleteId]);
   // Neu für einen Sportler mit eigenem Konto: Die Datenbank legt sie dort nach dem Reglement
   // an, die Einstellungen darunter macht er selbst.
   const fremd = neu && fremdesKonto(werIst(athleteId));
@@ -19964,7 +19976,7 @@ function ExerciseEditor({ exercise, onSave, onVorhandene, onCancel, existingCode
               <ChevronRight size={16} className="text-[#C7C7CC] rotate-90 shrink-0" />
             </div>
             <div className="px-4 py-3">
-              <UciPicker discipline={uciDisc} onSelect={handleUciSelect} selectedCode={uciCode} existingCodes={existingCodes} />
+              <UciPicker discipline={uciDisc} onSelect={handleUciSelect} selectedCode={uciCode} existingCodes={existingCodes} uebungen={seineUebungen} />
             </div>
           </IOSList>
         )}
@@ -20269,7 +20281,7 @@ function programmTreffer(programs, athleteId, q, belegt) {
     if (!programmBei(p, athleteId)) continue;
     for (const e of (p.exercises || [])) {
       const c = String(e.code || '').trim(), n = String(e.name || '').trim(), k = c.toLowerCase();
-      if (!c || !n || gesehen.has(k) || !exerciseMatches(q, n, c)) continue;
+      if (!c || !n || gesehen.has(k) || !uebungMatches(q, { name: n, code: c })) continue;
       gesehen.add(k);
       raus.push({ c, n, p: e.points, d: p.discipline || '1er' });
     }
@@ -20287,7 +20299,7 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
   const q = query.trim().toLowerCase();
   const mine = (exercises || [])
     .filter(e => e.active !== false)
-    .filter(e => !q || exerciseMatches(q, e.name, e.uci_code));
+    .filter(e => !q || uebungMatches(q, e));
   // Eine archivierte ist aus dem Reglement zu haben und kommt dann zurück (holeUebung). Bis
   // 24.12.2026 stand sie in keiner der Listen.
   const myCodes = new Set((exercises || []).filter(e => e.active !== false).map(e => (e.uci_code || '').toLowerCase()).filter(Boolean));
@@ -20297,8 +20309,9 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
   // 143 von 229. Ein Programm ist das, was gefahren wird.
   const ausProgramm = programmTreffer(programs, athleteId, q, myCodes);
   const programmCodes = new Set(ausProgramm.map(x => x.c.toLowerCase()));
+  const benannt = benannteNummern(q, exercises);
   const uci = q.length >= 2
-    ? getUciDb().filter(e => exerciseMatches(q, e.n, e.c)
+    ? getUciDb().filter(e => (exerciseMatches(q, e.n, e.c) || benannt.has(e.c.toLowerCase()))
         && !myCodes.has((e.c || '').toLowerCase())
         && !programmCodes.has((e.c || '').toLowerCase())).slice(0, 30)
     : [];
@@ -20373,8 +20386,9 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
 }
 
 // `suche`: Das Suchfeld steht schon außen (Übung zum Feedback). Dann bleibt hier nur die Liste.
+// `uebungen`: die des Sportlers. Was er selbst anders genannt hat, findet sich auch unter seinem Namen.
 function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, usedCodes = null,
-                     zeilen = null, zielIndex = -1, ageClass = 'elite', suche = null }) {
+                     zeilen = null, zielIndex = -1, ageClass = 'elite', suche = null, uebungen = null }) {
   const { t } = useI18n();
   const [eingabe, setQuery] = useState('');
   const query = suche ?? eingabe;
@@ -20477,8 +20491,9 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
     const inDiscipline = getUciDb().filter(e => e.d === discipline).filter(passt);
     if (!query.trim()) return sortiere(inDiscipline);   // ganze Disziplin, Liste scrollt (Paritaet zu iOS)
     const q = query.toLowerCase();
-    return sortiere(inDiscipline.filter(e => exerciseMatches(q, e.n, e.c))).slice(0, 50);
-  }, [query, discipline, sortBy, radFilter, nurTaktisch, nurFreie, usedCodes]);
+    const benannt = benannteNummern(q, uebungen);
+    return sortiere(inDiscipline.filter(e => exerciseMatches(q, e.n, e.c) || benannt.has(e.c.toLowerCase()))).slice(0, 50);
+  }, [query, uebungen, discipline, sortBy, radFilter, nurTaktisch, nurFreie, usedCodes]);
 
   // Einmal fuer die ganze Liste statt einmal je Neuzeichnen: ohne Suchtext stehen
   // hier ueber 400 Zeilen, und jede kostet einen Pruefdurchlauf.
@@ -20631,7 +20646,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
 // Reglement-Suche — durchsucht das KOMPLETTE UCI-Reglement (alle Disziplinen),
 // gruppiert nach Disziplin. Auswahl legt die Übung an (oder wählt eine bereits
 // vorhandene) und übernimmt sie. Vollbild-Overlay mit Safe-Area-Header.
-function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
+function ReglementSearchModal({ open, onClose, onPick, existingByCode, uebungen = null, t }) {
   const [q, setQ] = useState('');
   const inputRef = useRef(null);
   useZurueckSchliesst(open, onClose);
@@ -20660,8 +20675,9 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
     if (idx >= 0) return 600 - Math.min(idx, 500);
     return 0; // nur Code-Teiltreffer
   };
+  const benannt = benannteNummern(q, uebungen);
   const filtered = needle
-    ? db.filter(e => norm(e.n).includes(needle) || norm(e.c).includes(needle))
+    ? db.filter(e => norm(e.n).includes(needle) || norm(e.c).includes(needle) || exerciseMatches(q, e.n, e.c) || benannt.has(e.c.toLowerCase()))
         .map(e => ({ e, s: relevance(e) }))
         .sort((a, b) => b.s - a.s || a.e.n.length - b.e.n.length || a.e.c.localeCompare(b.e.c))
         .map(x => x.e)
@@ -20761,6 +20777,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
   // Ein bestehender Name ist seiner, kein Vorschlag von mir.
   const [nameSelbstGetippt, setNameSelbstGetippt] = useState(!!existing);
   const [pickerOffen, setPickerOffen] = useState(false);
+  const seineUebungen = useMemo(() => exercisesForAthlete(data.exercises, athleteId), [data.exercises, athleteId]);
 
   // Programme, aus denen sich ein Ausschnitt schneiden laesst — Huellen zaehlen nicht.
   const programme = (data.programs || []).filter(p =>
@@ -21019,7 +21036,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
                 </div>
                 {/* Ein Block ist kein Programm: die Regel „nur eine Uebung je
                     Nummer" gilt hier nicht — darum ohne belegte Nummern. */}
-                <UciPicker discipline={(programme[0] && programme[0].discipline) || ''}
+                <UciPicker discipline={(programme[0] && programme[0].discipline) || ''} uebungen={seineUebungen}
                   onSelect={(u) => {
                     setFreie(prev => {
                       const next = [...prev, { name: u.n, code: u.c, points: u.p }];
@@ -22230,10 +22247,11 @@ function TrainingWahl({ data, setData, selectedAthleteId = null, myUserId = null
 
   const q = suche.trim(), wort = suchwortKurz(suche);
   const nummern = new Set(uebungen.map(e => String(e.uci_code || '').trim().toLowerCase()).filter(Boolean));
-  const eigene = q ? liste.zeilen.filter(({ ex }) => exerciseMatches(q, localizedExerciseName(ex), ex.uci_code) || exerciseMatches(q, ex.name, ex.uci_code)) : [];
+  const eigene = q ? liste.zeilen.filter(({ ex }) => uebungMatches(q, ex)) : [];
   const programme = programmTreffer(data.programs, selectedAthleteId, q, nummern);
   const disziplin = disciplineKey(dbAthletes.find(a => a.id === selectedAthleteId)?.discipline) || '1er';
-  const regeln = q.length < 2 ? [] : reglementTreffer(getUciDb(), u => exerciseMatches(q, u.n, u.c),
+  const seine = exercisesForAthlete(data.exercises || [], selectedAthleteId), benannt = benannteNummern(q, seine);
+  const regeln = q.length < 2 ? [] : reglementTreffer(getUciDb(), u => exerciseMatches(q, u.n, u.c) || benannt.has(u.c.toLowerCase()),
     new Set([...nummern, ...programme.map(u => u.c.toLowerCase())]), disziplin, 20, q);
   const nirgends = q.length >= 2 && !eigene.length && !programme.length && !regeln.length;
 
@@ -22352,7 +22370,7 @@ function TrainingWahl({ data, setData, selectedAthleteId = null, myUserId = null
           <ErfassenKarte titel={liste.heute.length || liste.zuletzt.length ? t('picker.more') : t('picker.exercises')}>{liste.rest.map(z => zeile(z, ''))}</ErfassenKarte>
         )}
       </>)}
-      <ReglementSearchModal open={sucheOffen} onClose={() => setSucheOffen(false)} onPick={(u) => nimm(ausReglement(u))} existingByCode={existingByCode} t={t} />
+      <ReglementSearchModal open={sucheOffen} onClose={() => setSucheOffen(false)} onPick={(u) => nimm(ausReglement(u))} existingByCode={existingByCode} uebungen={seine} t={t} />
     </div>
   );
 }
@@ -22673,7 +22691,7 @@ function ProgrammeView({ data, setData, uebungenUmhaengen, myUserId = null, dbAt
     const editing = editId ? (data.programs || []).find(p => p.id === editId) : (dupProgram || null);
     return <ProgrammEditor
       program={editing}
-      competitions={data.competitions} bloeckeFrei={data._bloecke}
+      competitions={data.competitions} uebungen={data.exercises} bloeckeFrei={data._bloecke}
       athletes={sportlerZurWahl(betreut, dbAthletes, editing?.athlete_id, data._viewingAthleteId)}
       defaultAthleteId={data._viewingAthleteId || null}
       onSave={(p, kopie) => { if (upsert(p, kopie) === false) return; setShowNew(false); setEditId(null); setDupProgram(null); }}
@@ -23020,7 +23038,7 @@ function regelText(t, f) {
   return text + (f.positions?.length ? ' (' + t('rule.line', { n: f.positions.join(', ') }) + ')' : '');
 }
 
-function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], defaultAthleteId = null, competitions = [], bloeckeFrei: frei = false }) {
+function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], defaultAthleteId = null, competitions = [], uebungen = [], bloeckeFrei: frei = false }) {
   const { t } = useI18n();
   const [confirmDel, setConfirmDel] = useState(false);
   const [name, setName] = useState((program && program.name) || '');
@@ -23039,6 +23057,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   // eines Besitzers dieselben Programme (Paritaet zur nativen App).
   // Neues Programm: gehört wie nativ dem oben gewählten Sportler.
   const [athleteId, setAthleteId] = useState(program ? (program.athlete_id || null) : defaultAthleteId);
+  const seineUebungen = useMemo(() => exercisesForAthlete(uebungen, athleteId), [uebungen, athleteId]);
   // Altersklasse für Reglement-Validierung. Wird mit dem Programm
   // gespeichert, damit der Validator beim Bearbeiten konsistent prüft.
   // Alt-Programme trugen „schueler" fuer alle drei Schuelerklassen — auf eine
@@ -23316,7 +23335,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
                     (hasError ? 'bg-rose-50/60' : (e.marked ? 'bg-[#3B82F6]/15' : ''))
                   }>
                     <ProgrammExerciseRow
-                      ex={e}
+                      ex={e} uebungen={seineUebungen}
                       discipline={discipline}
                       /* Welche Uebungsnummer die ANDEREN Zeilen belegen — und WOMIT.
                          Aus jeder Nummer darf nur eine Uebung gewaehlt werden (8.1.019),
@@ -23556,7 +23575,7 @@ function BlockEditSheet({ block, uebungen = [], onSave, onClose }) {
   );
 }
 
-function ProgrammExerciseRow({ ex, discipline, usedCodes, zeilen, zielIndex, ageClass,
+function ProgrammExerciseRow({ ex, discipline, usedCodes, zeilen, zielIndex, ageClass, uebungen,
                                onUci, onUpdate, onToggleMark, onRemove }) {
   const { t } = useI18n();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -23597,7 +23616,7 @@ function ProgrammExerciseRow({ ex, discipline, usedCodes, zeilen, zielIndex, age
 
       {pickerOpen && (
         <div className="px-4 pb-4 pt-1 border-t border-[#C6C6C8]/40 bg-[#F2F2F7]/40">
-          <UciPicker discipline={discipline}
+          <UciPicker discipline={discipline} uebungen={uebungen}
             onSelect={(u) => { onUci(u); setPickerOpen(false); }}
             usedCodes={usedCodes}
             zeilen={zeilen} zielIndex={zielIndex} ageClass={ageClass}
