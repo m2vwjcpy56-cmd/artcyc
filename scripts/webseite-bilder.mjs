@@ -2,7 +2,7 @@
 //
 //   node scripts/webseite-bilder.mjs
 //
-// Liest docs/webseite-aufnahmen/*.png (1320 × 2868, iPhone 17 Pro Max) und schreibt
+// Liest docs/webseite-aufnahmen/*.png (1206 × 2622, iPhone 17) und schreibt
 // public/webseite/iphone-*.webp (952 × 1972, durchsichtiger Rand). An den Aufnahmen
 // selbst wird nichts geändert. Rahmen und Maße sind dieselben wie auf der
 // Zählbrett-Seite (zaehlbrett/scripts/store-screenshots.mjs, Teil „web“), nur
