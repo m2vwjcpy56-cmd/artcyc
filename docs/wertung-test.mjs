@@ -42,6 +42,12 @@ t('ohne Programm ebenso', [compFinalScore(null, nur([[], []])), compTotalDeducti
 t('mit Zeichen rechnet der Bogen', ende(nur([k(5), k(5)])), 7);
 t('mit Pauschale auch', ende(nur([leer, leer], { t2_schwierigkeit: 1 })), 7.5);
 t('weder Ergebnis noch Programm', [compFinalScore(null, bogen(2, [[], []])), nurEndergebnis(bogen(2, [[], []], { pdf_ref: { endergebnis: null } }))], [null, false]);
+{
+  const kahl = { exercises: [] }, mitEnde = nur([k(1), leer]), ohneEnde = bogen(2, [k(1), leer]), abzug = (c) => [compFinalScore(kahl, c), compTotalDeduction(kahl, c), compExerciseDeductions(kahl, c), compAvgDeductionPerExercise(kahl, c)];
+  t('Programm ohne Übungen zählt wie keines: Endergebnis oder nichts, nie −0,1', [abzug(mitEnde), abzug(ohneEnde)], [[7.35, null, [], null], [null, null, [], null]]);
+  const drei = [{ points: 5, cross: 3 }, { points: 3 }];
+  t('Übungen nur auf dem dritten oder vierten Bogen', [compFinalScore(null, bogen(3, [[], [], drei])), compFinalScore(null, bogen(4, [[], [], [], drei]))], [7.8, 7.85]);
+}
 t('drei KG, Zeichen nur auf dem dritten Bogen: gerechnet', ende(nur([[], [], k(5)], { kampfgerichte: 3 })), 7.67);
 t('Zeichen nur auf einem Bogen, der nicht zählt: das eingetragene Ergebnis gilt', [ende(nur([leer, leer, k(5)])), ende(nur([leer, leer, k(5)], { kampfgerichte: 4, abzug_gesamt: true })), compTotalDeduction(p, nur([leer, leer, k(5)]))], [7.35, 7.35, null]);
 t('ein KG, Zeichen auf dem zweiten Bogen: weiter gerechnet', ende(nur([leer, k(5)], { kampfgerichte: 1 })), 7);

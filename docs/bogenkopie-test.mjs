@@ -1,5 +1,5 @@
 // node docs/bogenkopie-test.mjs — welche Übungen ein Wertungsbogen hat, ohne Browser.
-import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, alterPlatz, alsPaar, zurKopie } from '../src/lib/bogenkopie.js';
+import { kopieVon, programForCompetition, mitAltenZeilen, mitKopie, uebungsnummer, gleicheUebungen, alterPlatz, alsPaar, zurKopie } from '../src/lib/bogenkopie.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const ex = (...c) => c.map(x => ({ code: x, name: 'N' + x, points: Number(x[0]) }));
 const codes = (p) => p && p.exercises.map(e => e.code).join();
@@ -16,9 +16,20 @@ t('das Programm selbst bleibt unberührt', codes(prog) === '2a,1a,3a');
 t('Programm gelöscht: Kopie mit ihrem Namen', codes(programForCompetition(bogen, new Map())) === '1a,2a,3a' && programForCompetition(bogen, null).name === 'Kür alt');
 t('leere Kopie zählt nicht', codes(programForCompetition({ program_id: 'p', pdf_ref: { program_snapshot: [] } }, map)) === '2a,1a,3a');
 t('keine Kopie: das Programm', programForCompetition({ program_id: 'p', pdf_ref: null }, map) === prog);
-const zeilen = [{ code: '4a', name: 'x', points: 4 }, { nr: '5a', name: 'y', points: 5 }, { edge: 'pre' }, { edge: 'post', cross: 1 }];
-t('nur Zeilen: ohne die Randabzüge', codes(programForCompetition({ table1: [], table2: zeilen }, map)) === '4a,5a');
-t('leeres Programm: die Zeilen', codes(programForCompetition({ program_id: 'leer', table1: zeilen }, map)) === '4a,5a');
+const zeilen = [{ code: '4a', name: 'x', points: 4 }, { nr: '1005a', name: 'y', points: 5 }, { edge: 'pre' }, { edge: 'post', cross: 1 }];
+t('nur Zeilen: ohne die Randabzüge', codes(programForCompetition({ table1: [], table2: zeilen }, map)) === '4a,1005a');
+const ausLeer = programForCompetition({ program_id: 'leer', table1: zeilen }, map);
+t('leeres Programm: die Zeilen, Name und Kennung vom Programm', codes(ausLeer) === '4a,1005a' && ausLeer.id === 'leer' && ausLeer.name === 'Leer');
+t('Zeilen nur auf dem dritten oder vierten Bogen', codes(programForCompetition({ table1: [{}], table2: null, table3: zeilen }, map)) === '4a,1005a' && codes(programForCompetition({ table4: zeilen }, map)) === '4a,1005a');
+t('ein Randabzug mit Punkten ist keine Übung', programForCompetition({ table1: [{ edge: 'pre', points: 3 }] }, map) === null);
+t('nirgends Punkte: das leere Programm', programForCompetition({ program_id: 'leer', table1: [{ cross: 1 }] }, map) === map.get('leer'));
+t('Übungsnummer: code zuerst, nr nur als Text mit Nummer', [{ code: '1103a', nr: 1 }, { code: ' ', nr: '1103a' }, { nr: ' 2070aa ' }, { nr: 1103 }, { nr: '7' }, { nr: 'Übung' }, { code: '', nr: 2 }, null].map(uebungsnummer).join() === '1103a,1103a,2070aa,,,,,');
+{
+  // Leeres Programm: der Editor zeigt nur die Ränder. Beim Sichern bleiben die Zeilen, die er nicht zeigt.
+  const war = [{ cross: 1 }, null, { bar: 1 }, { edge: 'pre' }], jetzt = [{ edge: 'pre', cross: 2 }, { edge: 'post' }];
+  t('leeres Programm: alte Zeilen bleiben', JSON.stringify(mitAltenZeilen(map.get('leer'), war, jetzt)) === JSON.stringify([{ cross: 1 }, null, { bar: 1 }, ...jetzt]));
+  t('… sonst gilt, was der Editor hat', mitAltenZeilen(prog, war, jetzt) === jetzt && mitAltenZeilen(map.get('leer'), war, zeilen) === zeilen && mitAltenZeilen(map.get('leer'), null, null).length === 0);
+}
 t('nichts da', programForCompetition({ table1: [{}], pdf_ref: { endergebnis: 180 } }, map) === null && programForCompetition(null, map) === null);
 t('alte Ablage direkt am Bogen', kopieVon({ program_snapshot: kopie }) === kopie && kopieVon({}) === null && kopieVon(undefined) === null);
 

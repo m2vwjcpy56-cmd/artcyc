@@ -158,9 +158,12 @@ export const nurEndergebnis = (c) => eingetragenesErgebnis(c) != null
 export const ohneBogen = (c) => nurEndergebnis(c)
   || ![c.table1, c.table2, c.table3, c.table4].some(t => t?.length > 0);
 
+/** Ein Programm ohne Übungen zählt wie keines: Es bliebe nur der Abzug übrig, als Ergebnis −0,1. */
+const mitUebungen = (program, c) => [program, programForCompetition(c, null)].find(p => p?.exercises?.length > 0) || null;
+
 /** Endergebnis: Schnitt der Kampfgerichte, bei „Gesamt" anerkannt − Abzug ÷ Anzahl. null, wenn unbekannt. */
 export function compFinalScore(program, c) {
-  program = program || programForCompetition(c, null);
+  program = mitUebungen(program, c);
   if (!program || ohneBogen(c)) return eingetragenesErgebnis(c);
   const n = kgZahl(c), b = zaehlendeBoegen(c);
   const r = b.map(x => calcTableResult(program, x.zeilen, x.pauschal));
@@ -169,7 +172,7 @@ export function compFinalScore(program, c) {
 
 /** Abzug, wie er ins Endergebnis eingeht. null, wenn keiner erfasst ist. */
 export function compTotalDeduction(program, c) {
-  program = program || programForCompetition(c, null);
+  program = mitUebungen(program, c);
   if (!program || ohneBogen(c)) return null;
   return r2(zaehlendeBoegen(c).reduce((s, x) => s + calcTableResult(program, x.zeilen, x.pauschal).abzugGesamt, 0) / kgZahl(c));
 }

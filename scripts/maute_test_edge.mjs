@@ -15,9 +15,9 @@ const tpl = readFileSync(new URL('../public/wettkampfstatistik-vorlage.xlsm', im
 const comps = [{
   name: 'Randabzug-Test', date: '2026-08-03', kampfgerichte: 2,
   exercises: [
-    { id: 'e1', nr: '1186a', name: 'Maute-Sprung', points: 5 },
-    { id: 'e2', nr: '1102d', name: 'Sattelstand', points: 4 },
-    { id: 'e3', nr: '1249d', name: 'Kehrstandsteiger', points: 6 },
+    { id: 'e1', code: '1186a', name: 'Maute-Sprung', points: 5 },
+    { id: 'e2', code: '1102d', name: 'Sattelstand', points: 4 },
+    { id: 'e3', code: '1249d', name: 'Kehrstandsteiger', points: 6 },
   ],
   table1: [
     { exerciseId: 'e1', cross: 1 },

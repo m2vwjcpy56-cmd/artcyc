@@ -17,7 +17,7 @@ import {
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
   CheckCircle2, Circle, CirclePlus, Layers, Play, Square, SquarePen, Timer, Undo2, WifiOff
 } from 'lucide-react';
-import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
+import { kopieVon, programForCompetition, mitAltenZeilen, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
 import { ohneBlockVersuche, abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
 import { IMPORT_FEHLER, loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
@@ -46,7 +46,7 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
 import { archivierteZu, chatUebung, erfassenListe, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, reglementTreffer, seineUebung, suchwortKurz, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
-import { abweichungen, csvText, exportMauteVorlage, layoutMaute, MAX_COMPS, tabellenZeilen } from './lib/mauteExport.js';
+import { abweichungen, csvText, exportMauteVorlage, fuerExport, layoutMaute, MAX_COMPS, tabellenZeilen } from './lib/mauteExport.js';
 import { sichtbareSportler } from './lib/sichtbar.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, regelArtikel, REGEL_TEXT } from './lib/uciRules.js';
 
@@ -2224,7 +2224,7 @@ function localizedExerciseName(ex) {
   // Übungs-Einträge) — beide Schemata kommen im Code vor.
   const code = ex.uci_code || ex.code;
   if (code) {
-    const hit = activeUciByCode.get(code);
+    const hit = activeUciByCode.get(code) || activeUciByCode.get(String(code).trim().toLowerCase());
     if (hit && hit.n) return hit.n;
   }
   // Reparatur-Fallback für generische Namen ("Übung 18") aus PDF-Imports,
@@ -25624,7 +25624,8 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     // Unberührte Tabellen gehen nicht hinaus: das Öffnen ergänzt leere Felder, und damit
     // überschriebe ein neuer Ort, was am iPhone inzwischen eingetragen ist.
     const tabelle = (k, jetzt) => (!kopieNeu
-      && JSON.stringify(jetzt) === JSON.stringify(initEntriesFor(program, geoeffnet.current[k])) ? competition[k] : jetzt);
+      && JSON.stringify(jetzt) === JSON.stringify(initEntriesFor(program, geoeffnet.current[k])) ? competition[k]
+      : kopieNeu ? jetzt : mitAltenZeilen(program, geoeffnet.current[k], jetzt));
     const gesichert = await onSave({
       competition: {
         // replaceTargetId gesetzt → vorhandenen Eintrag überschreiben (Parent upsertet nach ID).
@@ -25802,7 +25803,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                   : kgResults.slice(0, N).map((r, k) => (
                       <span key={k}>
                         {k > 0 && <span className="text-slate-500 mx-1">·</span>}
-                        {r ? zahlText(r.ergebnis) : '–'}
+                        {r && program.exercises?.length ? zahlText(r.ergebnis) : '–'}
                       </span>
                     ))}
               </div>
@@ -29201,8 +29202,7 @@ function ExportWettkampf({ data, sportler }) {
   const programs = data.programs || [];
   const competitions = data.competitions || [];
   const programMap = new Map(programs.map(p => [p.id, p]));
-  const exercisesFor = (c) => programForCompetition(c, programMap)?.exercises || [];
-  const mitUebungen = (comps) => comps.map(c => ({ ...c, exercises: exercisesFor(c) }));
+  const mitUebungen = (comps) => fuerExport(comps, programMap, localizedExerciseName);
 
   // Neueste zuerst — die aktuellen Wettkämpfe stehen oben (Parität zu iOS).
   const filtered = useMemo(() => [...competitions].sort((a, b) => aelter(b, a)), [competitions]);
@@ -29224,7 +29224,8 @@ function ExportWettkampf({ data, sportler }) {
   };
 
   const tabelle = () => tabellenZeilen(mitUebungen(selected),
-    { titel: ['ArtCyc Coach', sportler].filter(Boolean).join(' · '), punkte: t('common.ptsShort') });
+    { titel: ['ArtCyc Coach', sportler].filter(Boolean).join(' · '), punkte: t('common.ptsShort'),
+      worte: [t('export.rowRecognized'), t('export.rowDifficulty'), t('export.rowExecution'), t('export.rowDeduction'), t('export.rowResult'), t('export.rowFinal')] });
 
   const exportMauteCSV = () => {
     if (selected.length === 0) return;
@@ -29411,7 +29412,7 @@ function ExportWettkampf({ data, sportler }) {
               <div className="max-h-48 overflow-y-auto">
                 {layoutReport.anders.slice(0, alleAnderen ? undefined : 3).map((x, i) => (
                   <div key={i} className="mt-1">
-                    <span className="font-medium">{x.name || t('nav.wettkampf')}{x.date ? ' · ' + formatDateShort(x.date) : ''}</span>
+                    <span className="font-medium">{wertungsName(x)}{x.date ? ' · ' + formatDateShort(x.date) : ''}</span>
                     <span className="block text-[#8E8E93]">{t('export.otherScoreRow', { app: x.app == null ? '–' : zahlText(x.app), blatt: zahlText(x.blatt) })}</span>
                   </div>
                 ))}
@@ -29537,7 +29538,7 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
   const final = compFinalScore(program, c);
   // Niemand hat gewertet, oder nur das Endergebnis ist bekannt: Abzug und Ergebnis je
   // Kampfgericht bleiben leer statt „0,00" und voller Punkte.
-  const gewertet = (v) => (ohneBogen(c) ? '' : num(v));
+  const gewertet = (v) => (ohneBogen(c) || !exercises.length ? '' : num(v));
   const rowCount = Math.max(30, exercises.length);
   const fullDate = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : (iso || ''); };
   const today = fullDate(heuteISO());
@@ -29765,12 +29766,13 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
   // Von Hand eingetragen steht nur das Endergebnis da, aus einem PDF kommt immer mehr mit.
   const ausPdf = !!ref && Object.entries(ref).some(([k, v]) => v != null && /^(aufgestellt|kg\d_)/.test(k));
   const effProgram = programForCompetition(competition, new Map(programs.map(p => [p.id, p])));
+  const hatUebungen = effProgram?.exercises?.length > 0;   // ohne Übungen gibt es nichts zu rechnen
 
   // Die Bögen, wie sie gewertet werden: bei „Gesamt" einer, sonst je Kampfgericht einer.
   const kgN = kgZahl(competition);
   const boegen = zaehlendeBoegen(competition);
   const gesamt = boegen[0].kg === null;
-  const kgRes = effProgram ? boegen.map(b => calcTableResult(effProgram, b.zeilen, b.pauschal)) : [];
+  const kgRes = hatUebungen ? boegen.map(b => calcTableResult(effProgram, b.zeilen, b.pauschal)) : [];
   const t1 = kgRes[0] || null;
   const finalScore = compFinalScore(effProgram, competition);
   // Nur das Endergebnis oder gar nichts eingetragen: dann gibt es keine Abzüge zu zeigen, auch keine Nullen.
@@ -29842,7 +29844,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
               <div className="font-medium truncate">{competition.host}</div>
             </div>
           )}
-          {effProgram && (
+          {hatUebungen && (
             <div>
               <div className="text-xs text-slate-500">{t('detail.program')}</div>
               <div className="font-medium truncate">{effProgram.name || t('detail.savedProgram')}</div>
@@ -29893,7 +29895,7 @@ function WettkampfDetail({ competition, athlete, competitions = [], programs = [
       )}
 
       {/* Programm fehlt: Endergebnis trotzdem aus dem PDF-Import wiederherstellen */}
-      {!effProgram && (
+      {!hatUebungen && (
         ref && finalScore != null ? (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
