@@ -56,7 +56,7 @@ function parseCells(xml, shared) {
     const isMatch = /<is>[\s\S]*?<t[^>]*>([\s\S]*?)<\/t>[\s\S]*?<\/is>/.exec(inner);
     if (isMatch) val = unescapeXml(isMatch[1]);
     else {
-      const vMatch = /<v>([\s\S]*?)<\/v>/.exec(inner);
+      const vMatch = /<v[^>]*>([\s\S]*?)<\/v>/.exec(inner);
       if (vMatch) {
         val = vMatch[1];
         if (/t="s"/.test(attrs)) val = shared[Number(val)] ?? '';

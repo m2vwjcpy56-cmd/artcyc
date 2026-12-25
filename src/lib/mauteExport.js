@@ -33,17 +33,20 @@ function colLetter(n) {
   while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
   return s;
 }
+// Steuerzeichen außer Tabulator und Umbruch sind in XML verboten: Mit einem davon ginge die ganze Datei nicht auf.
 function xmlEsc(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // eslint-disable-next-line no-control-regex
+  return String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 function dateShort(iso) {
   const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? m[3] + '.' + m[2] + '.' + m[1].slice(2) : (iso || '');
 }
 
-// Normalisierter Übungs-Schlüssel (wie im Statistiken-Tab): Übungsnummer/Code, sonst Name.
+// Der Name zum Vergleichen: ohne Groß/klein, ohne Punkte am Rand, und ein „Ü“ aus zwei Zeichen ist dasselbe wie
+// eins aus einem (am iPhone vergleicht Swift von allein so).
 function normName(s) {
-  return String(s || '').toLowerCase().replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim();
+  return String(s || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '');
 }
 const punkteVon = (ex) => Math.round(Number(ex.points || 0) * 1000) / 1000;
 
@@ -114,9 +117,9 @@ function orderedSelection(comps, max) {
 const compLabel = (c) => (anzeigeName(c) || c.date || '?');
 
 /** Der Name ohne das angehängte Datum („Kür · 01.05.26“). Eine Feldbeschriftung („Ort:“) ist keiner. Leer, wenn
- *  nichts bleibt. Am iPhone `displayName`. */
+ *  nichts bleibt. Am iPhone `anzeigename`. */
 export function anzeigeName(c) {
-  const name = String(c?.name || '').trim().replace(/ · \d{1,2}\.\d{1,2}\.(\d{2}|\d{4})$/, '').trim();
+  const name = String(c?.name || '').trim().replace(/(^|\s+)·\s+\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})$/, '');
   return name.endsWith(':') ? '' : name;
 }
 /** Im Blatt steht immer ein Name, sonst übergeht der Import den Wettkampf. Nicht übersetzt: An „Training“ erkennt er,

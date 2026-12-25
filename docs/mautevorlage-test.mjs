@@ -96,8 +96,8 @@ fall('4: zwei Abzüge am selben Rand', eins([A], [{}, { edge: 'pre', cross: 1 },
 {
   // 5. Der Name im Blatt ist nie leer, und jeder Wettkampf kommt wieder zurück
   const kopf = (name, kind) => { const z = zellen([wk(name, '2026-05-01', [A], { kind, table1: [{ cross: 1 }] })]); return [z.E1, ...competitionsFromCells(z).map(w => w.name)]; };
-  t('5: Name im Blatt und nach dem Einlesen', ['', '   ', null, 'Ort:', ' Ort: ', 'Pokal · 01.05.2026', ' Pokal · 1.5.26 ', 'Ort: · 01.05.26', 'Wettkampf 2', 'Pokal'].map(x => kopf(x)),
-    ['Wettkampf', 'Wettkampf', 'Wettkampf', 'Wettkampf', 'Wettkampf', 'Pokal', 'Pokal', 'Wettkampf', 'Wettkampf 2', 'Pokal'].map(x => [x, x]));
+  t('5: Name im Blatt und nach dem Einlesen', ['', '   ', null, 'Ort:', ' Ort: ', 'Pokal · 01.05.2026', ' Pokal · 1.5.26 ', 'Ort: · 01.05.26', 'Wettkampf 2', 'Pokal', '· 01.05.2026', 'Pokal  ·  1.5.26', 'A · B'].map(x => kopf(x)),
+    ['Wettkampf', 'Wettkampf', 'Wettkampf', 'Wettkampf', 'Wettkampf', 'Pokal', 'Pokal', 'Wettkampf', 'Wettkampf 2', 'Pokal', 'Wettkampf', 'Pokal', 'A · B'].map(x => [x, x]));
   t('5: Trainings-Durchlauf ohne Namen', ['', 'Datum/Ort:', 'Kür · 01.05.26'].map(x => kopf(x, 'training')), [['Training', 'Training'], ['Training', 'Training'], ['Kür', 'Kür']]);
   const ohneTag = (table1) => competitionsFromCells(zellen([wk('Wettkampf 2', null, [A], { table1 })])).map(w => w.name);
   t('5: „Wettkampf 2“ ohne Datum: mit Zeichen gelesen, ohne ist es ein leerer Block', [ohneTag([{ cross: 1 }]), ohneTag([{}])], [['Wettkampf 2'], []]);
@@ -128,6 +128,13 @@ fall('6: echte Aufwertung, beim anderen keine Zeile', eins([A], [{ taktischePunk
   fall('11: beide erkennen 5 statt 5,7 an', eins([A], [{ taktischePunkte: 5 }], [{ taktischePunkte: 5 }]), { D4: '0' }, { ergebnis: [5], blatt: [5.7], anders: true });
   t('11: … mit beiden Zahlen im Hinweis', abweichungen(eins([A], [{ taktischePunkte: 5 }], [{ taktischePunkte: 5 }])).map(x => [x.app, x.blatt]), [[5, 5.7]]);
   t('11: ein negativer Zuschlag im Blatt zählt beim Einlesen nicht', competitionsFromCells({ C3: 'i.P.', E1: 'X 01.05.2026', A4: '1103a. A', B4: '5.7', C4: '1', D4: '-0.7' }).map(w => wertungAus(w).table1[0].taktischePunkte), [null]);
+}
+{
+  // Dieselbe Übung ohne Nummer, nur anders geschrieben: Punkt davor, Umlaut als ein Zeichen oder als zwei.
+  const zwei = (a, b) => layoutMaute([wk('1', '2026-04-01', [ue('', a, 5)]), wk('2', '2026-05-01', [ue('', b, 5)])]).rows.length;
+  t('gleicher Name, anders geschrieben: eine Zeile', [zwei('A', '.A'), zwei('Übersteiger', 'U\u0308bersteiger'), zwei('A', 'B')], [1, 1, 2]);
+  // Ein Zeichen, das in einer Excel-Datei nicht stehen darf, machte die ganze Datei unlesbar.
+  const z = zellen([wk('Po\u0001kal', '2026-05-01', [ue('1103a', 'A\u000b B\nC', 5)])]); t('Steuerzeichen fallen weg, ein Umbruch bleibt', [z.E1, z.A4], ['Pokal', '1103a. A B\nC']);
 }
 t('Nummer mit zwei Buchstaben (2er)', [splitName('2070aa. Kehrlenkersitz'), splitName('1104o. Dreh'), splitName('7. Stand'), splitName('Stand')].map(x => x.code), ['2070aa', '1104o', null, null]);
 {
