@@ -10390,7 +10390,7 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
     setPendingRemove(null);
     setBusy(true); setErr(''); setInfo('');
     const { error } = await removeAthleteCoach(athlete.id, coachId);
-    if (error) setErr(t(gruppenFehler(error)));
+    if (error) setErr(t(keineVerbindung(error) ? 'fb.offline' : 'coaches.removeFailed'));
     else setInfo(t('coaches.removed'));
     await reload();
     if (onRefresh) await onRefresh();
@@ -19820,8 +19820,6 @@ function BlockStatistik({ data, selectedAthleteId = null, onOeffneLaeufe, onDone
     );
   };
 
-  const gesamtMit = bloecke.reduce((su, b) => su + b.mitAbzuegen.length, 0);
-
   return (
     <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
       <div className="max-w-2xl mx-auto space-y-5 pb-24">
@@ -19838,17 +19836,11 @@ function BlockStatistik({ data, selectedAthleteId = null, onOeffneLaeufe, onDone
             <div className="font-semibold text-[17px]">{t('block.noRuns')}</div>
           </div>
         ) : (<>
-          {/* Seit dem 21.12.2026 gibt es keine Abzüge mehr zu erfassen — ein
-              Block zählt nie mehr bei den einzelnen Übungen mit. Die Kachel
-              steht nur noch für Durchläufe von davor. */}
-          <IOSList footer={gesamtMit === 0
-            ? t('block.stats.ownHint')
-            : (gesamtMit === laeufe.length
-              ? t('block.stats.allCounted') : t('block.stats.countedHint'))}>
+          {/* Kein Block zählt bei den einzelnen Übungen mit, auch keiner von vor dem 21.12.2026. */}
+          <IOSList footer={t('block.stats.ownHint')}>
             <div className="px-4 py-3 flex">
               {kennzahl(t('block.stats.blocks'), bloecke.length)}
               {kennzahl(t('block.runCount'), laeufe.length)}
-              {gesamtMit > 0 && kennzahl(t('block.stats.counted'), gesamtMit)}
             </div>
           </IOSList>
 

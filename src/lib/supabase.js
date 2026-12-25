@@ -1676,16 +1676,21 @@ export async function removeAthleteCoach(athleteId, coachId) {
   // Der Haupttrainer steht zusätzlich am Sportler selbst und behielte darüber vollen Zugriff. Diese
   // Stelle zuerst: Scheitert einer der Schritte, steht der Trainer noch in der Liste, und man kann
   // es noch einmal versuchen. (Die Datenbank zieht es seit 20261225_trainer_entfernen.sql selbst nach.)
+  // Ohne eigenes Konto ist der Haupttrainer der einzige Besitzer: Dann bleibt er stehen, sonst gehörte
+  // der Sportler niemandem mehr.
   const haupt = await supabase.from('athletes')
     .update({ created_by_coach_id: null })
     .eq('id', athleteId)
-    .eq('created_by_coach_id', coachId);
+    .eq('created_by_coach_id', coachId)
+    .not('auth_user_id', 'is', null);
   if (haupt.error) return { error: haupt.error };
-  const { error } = await supabase.from('athlete_coaches')
+  // Nur eine zurückgegebene Zeile heißt „entfernt“. Ohne Treffer hat der Trainer noch Zugriff.
+  const { data, error } = await supabase.from('athlete_coaches')
     .delete()
     .eq('athlete_id', athleteId)
-    .eq('coach_id', coachId);
-  return { error };
+    .eq('coach_id', coachId)
+    .select('coach_id');
+  return { error: error || (data?.length ? null : { code: 'keine-zeile' }) };
 }
 
 /** Worum geht es bei diesem Sportler- oder Trainer-Code? Für die Frage vor dem Einlösen, ändert nichts.

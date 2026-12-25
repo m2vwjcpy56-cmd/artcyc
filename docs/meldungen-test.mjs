@@ -75,11 +75,13 @@ antworten.push(...listen({ 4: { data: null, error: { message: 'Failed to fetch' 
 antworten.push(...listen({ 11: { data: null, error: { message: 'Failed to fetch' } } })); t('… auch die der Betreuten: nicht geladen, statt etwas zu verschweigen', await sb.fetchTrash(), null);
 
 // Trainer entfernen: zuerst als Haupttrainer, dann die Zeile. Scheitert ein Schritt, sagt es die App.
-rufe.length = 0; antworten.push({ error: null }, { error: null });
+rufe.length = 0; antworten.push({ error: null }, { data: [{ coach_id: 'T' }] });
 t('Trainer entfernt', [(await sb.removeAthleteCoach('A', 'T')).error, rufe.filter(r => ['update', 'delete'].includes(r[1])).map(r => r.slice(0, 2))], [null, [['athletes', 'update'], ['athlete_coaches', 'delete']]]);
 rufe.length = 0; antworten.push({ error: { code: '42501' } });
 t('… der erste Schritt scheitert: Fehler, und die Zeile bleibt für den nächsten Versuch', [(await sb.removeAthleteCoach('A', 'T')).error?.code, rufe.some(r => r[1] === 'delete')], ['42501', false]);
 antworten.push({ error: null }, { error: netz }); t('… der zweite scheitert: Fehler', gruppenFehler((await sb.removeAthleteCoach('A', 'T')).error), 'fb.offline');
+antworten.push({ error: null }, { data: [] }); t('… der Server trifft keine Zeile: nicht entfernt', !!(await sb.removeAthleteCoach('A', 'T')).error, true);
+t('… ohne eigenes Konto behält der Sportler seinen Haupttrainer', rufe.some(r => r[0] === 'athletes' && r[1] === 'not' && r[2] === 'auth_user_id' && r[3] === 'is' && r[4] === null), true);
 
 // Sportler- und Trainer-Code
 rufe.length = 0; antworten.push({ data: { status: 'offen', art: 'sportler', name: 'Lena' } }, { data: [] });
