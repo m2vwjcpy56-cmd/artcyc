@@ -18,10 +18,10 @@ import {
   Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
   CheckCircle2, Circle, CirclePlus, Layers, Play, Square, SquarePen, Undo2, WifiOff,
-  ArrowUpDown, CalendarCheck, ClipboardList, ListFilter, SquarePlay, ListOrdered, FlagTriangleRight
+  ArrowUpDown, CalendarCheck, ClipboardList, ListFilter, SquarePlay, ArrowRight, ListOrdered, FlagTriangleRight
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
-import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, kgZahl, zaehlendeBoegen, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, entryMarks, marksAny, nameOhneDatum, uebungsZeilen, wertungsbild, wettkampfAbzug, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
+import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, kgZahl, zaehlendeBoegen, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, entryMarks, marksAny, nameOhneDatum, uebungsZeilen, wertungsbild, wettkampfAbzug, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows, uebungImWettkampf } from './lib/wertung.js';
 import { IMPORT_FEHLER, loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -35,11 +35,11 @@ import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeit
 import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen, uebungMitId } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, wochentagDatum, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
-import { SegmentedControl, MetricCard, EmptyState, DisclosureToggle, Raster, Spalten, BreiteKachel, GrosseKachel, KleineWerte, Zeile, ListenAbschnitt, Menue, Wischzeile, HakenKreuz } from './ui/primitives.jsx';
+import { SegmentedControl, MetricCard, EmptyState, DisclosureToggle, Raster, Spalten, BreiteKachel, GrosseKachel, KleineWerte, Zeile, ListenAbschnitt, Menue, Wischzeile, HakenKreuz, Pfeil } from './ui/primitives.jsx';
 import { blockZahlen, einzelne, erstesBestes, filtereTage, gruppiert, nachUebung, quoteAus, tagVon, tagesZahlen, trainingstage, ueberblick, uebungenAmTag } from './lib/trainingstage.js';
 import { juengsterTag } from './lib/gruppen';
 import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
-import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem, videoUndNoten } from './lib/feedbackeintrag.js';
+import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem, videoUndNoten, videoVon, einschaetzung, uebungZumFeedback } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
 import { parseProgramFile } from './lib/programImport.js';
@@ -4985,7 +4985,7 @@ function useRollstand(nr, view) {
     if (vorher.nr === nr && vorher.view === view) return;
     if (vonOben === view) { vonOben = null; gerolltBis.delete(nr); }
     const da = gerolltBis.get(nr);
-    if (da != null || vorher.view !== view) window.scrollTo(0, da || 0);
+    window.scrollTo(0, da || 0);
   }, [nr, view]);
 }
 
@@ -6323,7 +6323,7 @@ export default function App() {
   useEffect(() => {
     const vorher = sportlerVorher.current;
     sportlerVorher.current = selectedAthleteId;
-    if (vorher && vorher !== selectedAthleteId && view === 'rueckmeldungen' && unterpfad?.startsWith('ue-')) geheZurueck('-', 'rueckmeldungen');
+    if (vorher && vorher !== selectedAthleteId && view === 'rueckmeldungen' && /^(ue|fb)-/.test(unterpfad || '')) geheZurueck('-', 'rueckmeldungen');
   }, [selectedAthleteId]);
 
   // Ob dieses Konto statt des Dashboards seine Gruppe sieht (`trainerOhneSportler`), steht erst
@@ -6956,20 +6956,19 @@ export default function App() {
 
   // Wer eine Übung aus einem Training oder dem Plan heraus öffnet, kommt mit dem Pfeil dorthin zurück,
   // nicht in die Liste aller Übungen.
-  const oeffneUebung = (id) => {
-    const woher = window.history.state?.darunter;
-    if (id == null && woher && woher !== 'uebungen') geheZurueck(null, 'uebungen'); else setUnterpfad(id);
-  };
+  const oeffneUebung = (id) => { if (id == null) geheZurueck(null, 'uebungen'); else setUnterpfad(id); };
   // Dasselbe beim Feedback zu einer Übung.
-  const oeffneFeedback = (id) => {
-    const woher = window.history.state?.darunter;
-    if (id == null && woher && woher !== 'rueckmeldungen') geheZurueck(null, 'rueckmeldungen'); else setUnterpfad(id);
-  };
+  const oeffneFeedback = (id) => { if (id == null) geheZurueck(null, 'rueckmeldungen'); else setUnterpfad(id); };
+  // Vom Feedback zur Übung und zu ihren Wettkämpfen. Nur für den gerade gewählten Sportler, und nur für den eigenen
+  // oder einen betreuten: Von anderen, etwa aus einer Gruppe, sind Wettkämpfe hier nichts, was jemand sehen soll.
+  const zurUebung = { data: effectiveData, setView, da: uebungGeladen,
+    darf: (id) => !!id && id === effectiveData._viewingAthleteId && (id === myAthleteId || availableAthletes.some(a => a.id === id)) };
+  const uebungenGeladen = !!geladen.exercise || !data.migrated_to_tables || wartenVorbei;
 
   let viewEl;
-  if (heimIstGruppe && view === 'dashboard') viewEl = <FeedbackView myUserId={session?.user?.id || null}
+  if (heimIstGruppe && view === 'dashboard') viewEl = <SeitenName.Provider value={eintragNr + ':'}><FeedbackView myUserId={session?.user?.id || null}
     exercises={dbExercises} setView={setView} istTrainer istAdmin={profile?.role === 'admin'}
-    onAngelegt={refreshAthletes} sportlerStand={sportlerStand} titel={t('nav.dashboard')} heim heimTipp={heimTipp} />;
+    onAngelegt={refreshAthletes} sportlerStand={sportlerStand} titel={t('nav.dashboard')} heim heimTipp={heimTipp} /></SeitenName.Provider>;
   else if (heimIstGruppe && sportlerSeiten.includes(view)) viewEl = (
     <div className="space-y-4">
       <header className="pt-2 px-1">
@@ -7037,18 +7036,18 @@ export default function App() {
       planUmhaengen(von, nach);
     }} />;
   else if (view === 'mauteimport') viewEl = <MauteImportView data={effectiveData} setData={save} setView={setView} athleteId={selectedAthleteId || myAthleteId || null} />;
-  else if (view === 'rueckmeldungen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
+  else if (view === 'rueckmeldungen') viewEl = <SeitenName.Provider value={eintragNr + ':'}><FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
     meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} istAdmin={profile?.role === 'admin'} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
     fremd={!!(selectedAthleteId && myAthleteId && selectedAthleteId !== myAthleteId)} onBack={() => setView('dashboard')}
-    offeneId={unterpfad} setOffeneId={oeffneFeedback} heim={heimIstGruppe} heimTipp={heimTipp} />;
+    offeneId={unterpfad} setOffeneId={oeffneFeedback} heim={heimIstGruppe} heimTipp={heimTipp} uebungenDa={uebungenGeladen} zurUebung={zurUebung} /></SeitenName.Provider>;
   // 'gruppen' bleibt als Einstieg bestehen: aus den Einstellungen und aus
   // älteren Verweisen führt der Weg weiter hierher — jetzt aber in denselben
   // zusammengelegten Punkt, mit dem Streifen auf der Gruppen-Seite.
-  else if (view === 'gruppen') viewEl = <FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
+  else if (view === 'gruppen') viewEl = <SeitenName.Provider value={eintragNr + ':'}><FeedbackView myUserId={session?.user?.id || null} myAthleteId={myAthleteId}
     athleteId={selectedAthleteId || myAthleteId || null} exercises={dbExercises}
     meineSportler={availableAthletes} onWaehleSportler={chooseAthlete} setView={setView} istTrainer={isCoach} istAdmin={profile?.role === 'admin'} onAngelegt={refreshAthletes} sportlerStand={sportlerStand}
-    fremd={false} startWahl="verwalten" onBack={() => setView('einstellungen')} />;
+    fremd={false} startWahl="verwalten" onBack={() => setView('einstellungen')} /></SeitenName.Provider>;
   else if (view === 'export') viewEl = <ExportView data={effectiveData} setView={setView}
     sportler={!isOwnAthlete && selectedAthlete ? vollerName(selectedAthlete) : [profile?.display_name, profile?.last_name].filter(Boolean).join(' ')} />;
   else if (view === 'kuer' || view === 'video') {
@@ -8846,6 +8845,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
             <div className="text-[15px] font-semibold">{t('fb.title')}</div>
             <div className="text-[13px] text-slate-500 leading-snug">{t('fb.docTitle')}</div>
           </div>
+          <FbZahl athleteId={data._viewingAthleteId || null} />
           <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />
         </button>
         <div className="h-2" />
@@ -8993,6 +8993,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
           <div className="text-[15px] font-semibold">{t('fb.title')}</div>
           <div className="text-[13px] text-[#8E8E93] leading-snug">{t('fb.docTitle')}</div>
         </div>
+        <FbZahl athleteId={data._viewingAthleteId || null} />
         <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC] shrink-0" />
       </button>
 
@@ -9760,7 +9761,7 @@ function useFeedbackStand(athleteId) {
   const liste = athleteId ? stand.liste : [];
   if (!liste) return { anzahl: null };
   return { anzahl: liste.length, neu: liste.filter(f => istNeu(f, stand.gesehen, currentUserId())).length,
-    zuletzt: liste.map(fbTag).filter(Boolean).sort().pop() || '', video: liste.some(f => (f.dartfish_url || '').trim()) };
+    zuletzt: liste.map(fbTag).filter(Boolean).sort().pop() || '', video: liste.some(videoVon) };
 }
 function FeedbackKachel({ athleteId, onClick }) {
   const { t } = useI18n();
@@ -9769,6 +9770,12 @@ function FeedbackKachel({ athleteId, onClick }) {
     sub={!f.anzahl ? t('fb.listEmpty') : f.neu > 0 ? t(f.neu === 1 ? 'fb.newOne' : 'fb.newMany').replace('{n}', f.neu)
       : t('group.lastFeedback').replace('%@', tagWort(f.zuletzt, t))}
     ecke={f.video ? <SquarePlay size={18} strokeWidth={2.2} role="img" aria-label={t('feedback.video')} className="shrink-0 mb-px text-[#FF7A93]" /> : null} />;
+}
+
+/** Dieselbe Zahl in der Zeile auf dem Dashboard. Solange sie niemand kennt, steht nichts da. */
+function FbZahl({ athleteId }) {
+  const f = useFeedbackStand(athleteId);
+  return f.anzahl ? <FbAnzahl anzahl={f.anzahl} video={f.video} /> : null;
 }
 
 function TrainingView({ data, setData, setView, onErfassen, fremd = '' }) {
@@ -13953,8 +13960,6 @@ function NamenWahl({ titel, leute, gewaehlt, tastatur = true, onWahl, onZu }) {
   );
 }
 
-// Eine Rückmeldung als Zeile — gleiche Darstellung in der Übung, auf dem
-// Dashboard und in der Dokumentations-Liste.
 // Zu welcher Übung gehört die Rückmeldung — aufgelöst, nicht abgelesen. Der
 // gespeicherte Text ist bei den Altzeilen unzuverlässig (68 Schreibweisen),
 // deshalb zuerst die ID, dann die Übungsnummer, erst zum Schluss der Text.
@@ -13995,87 +14000,170 @@ async function feedbackLoeschen(f, t) {
   return !error;
 }
 
-function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeUebung = true, zeigeDatum = true, sportler = null, zeigeGruppe = true, onEdit, onDelete }) {
-  const { t } = useI18n();
-  const tag = fbTag(f);
-  const datumText = tag === heuteIso() ? t('date.today')
-    : tag === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(tag);
-  // In der Gruppe selbst ist der Gruppenname überflüssig — man steht ja drin.
-  // Der Freitext-Anlass der Altdaten bleibt, der sagt etwas anderes.
-  const gruppenName = (gruppen.find(g => g.id === f.group_id) || {}).name || null;
-  const anlass = (zeigeGruppe ? gruppenName : null) || (f.context || '').trim() || null;
-  const geberRoh = (f.given_by_user && namen[f.given_by_user]) || (f.given_by || '').trim() || null;
-  // „Ruben Geyer · Ruben Geyer" sah aus wie ein Fehler: In der Gruppenliste
-  // steht der Sportler vorne, und wer sich selbst notiert, stand zweimal da.
-  const geber = (geberRoh && sportler && geberRoh === sportler) ? null : geberRoh;
-  const meta = [zeigeDatum ? datumText : null, anlass, geber].filter(Boolean).join(' · ');
-  const noten = FB_RATINGS.filter(r => (f[r.key] || 0) > 0);
-  // Um welche Übung geht es? Das ist die erste Frage beim Überfliegen —
-  // deshalb steht sie oben und nicht in der Fußzeile.
-  const u = fbUebung(f, exercises);
-  const nummer = u && u.code ? `${t('prog.noShort')} ${u.code}` : '';
-  const kopfTitel = !u ? t('fb.noExercise') : (u.name || nummer || t('fb.noExercise'));
-  const hatUebung = !!u && !!(u.name || nummer);
-  return (
-    <div className="px-4 py-3.5">
-      {zeigeUebung && (
-        <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
-          {hatUebung
-            ? <Dumbbell size={13} className="text-[#8E8E93] shrink-0" />
-            : <Calendar size={13} className="text-[#8E8E93] shrink-0" />}
-          <span className={`text-[14px] font-semibold truncate ${hatUebung ? '' : 'text-[#8E8E93]'}`}>{kopfTitel}</span>
-          {u && u.name && nummer && (
-            <span className="text-[11px] text-[#8E8E93] bg-slate-500/15 rounded-full px-1.5 py-0.5 shrink-0">{nummer}</span>
-          )}
-        </div>
-      )}
-      {f.fehlerbild && (
-        <div className="text-[14px] leading-snug">
-          <span className="text-[#FF453A] font-medium">✗ </span>{f.fehlerbild}
-        </div>
-      )}
-      {f.handlungsanweisung && (
-        <div className="text-[14px] leading-snug mt-1">
-          <span className="text-[#34C759] font-medium">→ </span>{f.handlungsanweisung}
-        </div>
-      )}
-      {(sportler || meta) && (
-        <div className="text-[12px] text-[#8E8E93] mt-1.5">
-          {/* In der Gruppen-Liste stehen die Sportler untereinander — dann muss
-              der Name mit, sonst weiß man nicht, zu wem der Satz gehört. */}
-          {sportler && <span className="font-semibold text-slate-900 dark:text-white">{sportler}</span>}
-          {sportler && meta ? ' · ' : ''}{meta}
-        </div>
-      )}
-      {f.wartet && (
-        <div className="text-[12px] text-[#8E8E93] mt-1">
-          {t(f.wartet === 'abgelehnt' ? 'offline.rejectedTitle' : 'fb.waiting')}
-        </div>
-      )}
-      {/* Nicht orange. Orange heißt in dieser App „hier ist etwas zu tun" —
-          eine Einschätzung ist aber eine Angabe, keine Aufgabe. Auf einer Zahl
-          trägt Orange nur als Ampelmitte, und eine Ampel gibt es hier nicht. */}
-      {noten.length > 0 && (
-        <div className="text-[12px] text-[#8E8E93] font-medium mt-1">
-          {noten.map(r => `${t(r.label)} ${f[r.key]}/4`).join(' · ')}
-        </div>
-      )}
-      {(f.dartfish_url || onEdit || onDelete) && <div className="flex items-center justify-between mt-2">
-        {f.dartfish_url
-          ? <a href={f.dartfish_url} target="_blank" rel="noreferrer"
-               className="text-[12px] text-[#007AFF] font-medium active:opacity-60">{t('feedback.video')} ↗</a>
-          : <span />}
-        <div className="flex gap-1">
-          {onEdit && <button onClick={() => onEdit(f)}
-            aria-label={t('common.edit')}
-            className="p-1.5 text-[#007AFF] active:bg-[#D1D1D6]/40 rounded-full"><Edit2 size={15} /></button>}
-          {onDelete && <button onClick={() => onDelete(f)}
-            aria-label={t('common.delete')}
-            className="p-1.5 text-[#FF3B30] active:bg-[#D1D1D6]/40 rounded-full"><Trash2 size={15} /></button>}
-        </div>
-      </div>}
-    </div>
+/** Was außer den Sätzen an einem Feedback steht. `gruppen`: ohne sie (in der Gruppe selbst) bleibt der Freitext-Anlass. */
+function fbAngaben(f, { gruppen = [], namen = {}, exercises = [], mitGruppe = true }, t) {
+  const u = fbUebung(f, exercises), nummer = u && u.code ? `${t('prog.noShort')} ${u.code}` : '';
+  return {
+    name: (u && (u.name || nummer)) || t('fb.noExercise'), nummer: u && u.name ? nummer : '',
+    anlass: (mitGruppe && (gruppen.find(g => g.id === f.group_id) || {}).name) || (f.context || '').trim() || null,
+    geber: (f.given_by_user && namen[f.given_by_user]) || (f.given_by || '').trim() || null,
+    noten: FB_RATINGS.filter(r => (f[r.key] || 0) > 0).map(r => [t(r.label), f[r.key]]),
+  };
+}
+const fbTagText = (k, t) => (k === heuteIso() ? t('date.today') : k === isoVorTagen(1) ? t('date.yesterday') : k && k !== '—' ? wochentagDatum(k) : '—');
+const FbNummer = ({ text }) => (text ? <span className="shrink-0 rounded-full bg-white/[0.14] px-2 text-[13px] leading-[18px] font-normal text-[#AEB4C0] tabular-nums">{text}</span> : null);
+
+/** Was war, mit rotem Kreuz, und was zu tun ist, mit grünem Pfeil. */
+function FbSaetze({ f, gross = false }) {
+  const schrift = gross ? 'text-[19px] leading-[26px]' : 'text-[17px] leading-[23px]', hoch = gross ? 'mt-[5px]' : 'mt-1';
+  return [[f.fehlerbild, X, 'text-[#FF453A]'], [f.handlungsanweisung, ArrowRight, 'text-[#30D158]']].map(([satz, Zeichen, farbe], i) => (satz || '').trim() && (
+    <span key={i} className={'flex gap-[9px] ' + schrift}>
+      <Zeichen size={16} strokeWidth={2.9} aria-hidden="true" className={'shrink-0 ' + hoch + ' ' + farbe} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{satz.trim()}</span>
+    </span>
+  ));
+}
+
+/** Das Video am Ende eines Feedbacks: eine eigene Tippfläche, rechts die Seite, zu der es führt. */
+function VideoKnopf({ f, gross = false }) {
+  const { t } = useI18n(), v = videoVon(f);
+  return v && (
+    <a href={v.href} target="_blank" rel="noopener noreferrer"
+      className={'flex items-center gap-2.5 px-2 rounded-[12px] bg-white/10 transition-opacity active:opacity-60 ' + (gross ? 'h-[52px]' : 'h-11')}>
+      <span className="shrink-0 w-7 h-7 rounded-full bg-[#F58C21] flex items-center justify-center"><Play size={12} strokeWidth={2.6} fill="currentColor" aria-hidden="true" className="ml-0.5 text-white" /></span>
+      <span className="flex-1 min-w-0 truncate text-[15px] font-semibold text-white">{t('feedback.videoOpen')}</span>
+      <span className="shrink-0 max-w-[50%] pr-1 truncate text-[13px] text-[#8E8E93]">{v.host}</span>
+    </a>
   );
+}
+
+/** Ein Feedback in einer Liste. Die Karte führt zum einzelnen Feedback, das Video öffnet sich selbst. */
+function FeedbackKarte({ f, zeigeUebung = true, zeigeDatum = true, sportler = null, onClick, ...woraus }) {
+  const { t } = useI18n(), a = fbAngaben(f, woraus, t), tag = fbTag(f);
+  // „Ruben Geyer · Ruben Geyer“ sah aus wie ein Fehler: Wer sich selbst notiert, stand zweimal da.
+  const meta = [zeigeDatum && (fbTagText(tag, t)), a.anlass, a.geber !== sportler && a.geber].filter(Boolean).join(' · ');
+  return (
+    <article className="card-surface rounded-[20px] overflow-hidden">
+      <button type="button" onClick={onClick} className="w-full px-4 py-3.5 flex items-start gap-2.5 text-left transition-opacity active:opacity-60">
+        <span className="flex-1 min-w-0 flex flex-col gap-[5px]">
+          {zeigeUebung && <span className="flex items-center gap-2 min-w-0">
+            <span className={'min-w-0 truncate text-[17px] leading-[22px] font-semibold ' + (a.name === t('fb.noExercise') ? 'text-[#8E8E93]' : '')}>{a.name}</span><FbNummer text={a.nummer} /></span>}
+          <FbSaetze f={f} />
+          {(sportler || meta || f.wartet || a.noten.length > 0) && <span className="block pt-0.5 text-[#8E8E93]">
+            {(sportler || meta) && <span className="block text-[13px] leading-[19px]">{sportler && <b className="font-semibold text-white">{sportler}</b>}{sportler && meta ? ' · ' : ''}{meta}</span>}
+            {f.wartet && <span className="block text-[13px] leading-[19px]">{t(f.wartet === 'abgelehnt' ? 'offline.rejectedTitle' : 'fb.waiting')}</span>}
+            {a.noten.length > 0 && <span className="block text-[12px] leading-[19px]">{a.noten.map(([n, w]) => `${n} ${w}/4`).join(' · ')}</span>}
+          </span>}
+        </span>
+        <span className="shrink-0 h-[23px] flex items-center"><Pfeil /></span>
+      </button>
+      {videoVon(f) && <div className="px-4 pb-3.5 -mt-0.5"><VideoKnopf f={f} /></div>}
+    </article>
+  );
+}
+
+/** Feedback nach Tagen: `[[Tag, Liste], …]`, der neueste zuerst. */
+function FbTage({ tage, onOeffne, sportlerVon = null, ...rest }) {
+  const { t } = useI18n();
+  return tage.map(([k, liste]) => (
+    <section key={k}>
+      <h2 className="px-0.5 pb-2 text-[17px] leading-[22px] font-semibold text-[#8E8E93]">{fbTagText(k, t)}</h2>
+      <div className="space-y-3">{liste.map(f => <FeedbackKarte key={f.id} f={f} zeigeDatum={false} sportler={sportlerVon && sportlerVon(f.athlete_id)} onClick={() => onOeffne(f.id)} {...rest} />)}</div>
+    </section>
+  ));
+}
+/** `[[Tag, Liste], …]`, der neueste Tag zuerst; innerhalb eines Tages bleibt die Reihenfolge. */
+function nachTagen(liste) {
+  const m = new Map();
+  for (const f of liste) { const k = fbTag(f) || '—'; if (!m.has(k)) m.set(k, []); m.get(k).push(f); }
+  return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+}
+
+/** Wie viel Feedback, 17 halbfett; mit Video steht das Zeichen davor. „4×“ läse ein Kunstradtrainer als „4-fach“. */
+function FbAnzahl({ anzahl, video }) {
+  const { t } = useI18n();
+  return (
+    <span className="shrink-0 flex items-center gap-2 text-[17px] font-semibold tabular-nums text-white" aria-label={t(anzahl === 1 ? 'ov.entryCountOne' : 'ov.entryCount').replace('{n}', anzahl) + (video ? ', ' + t('feedback.video') : '')}>
+      {video && <SquarePlay size={16} strokeWidth={2.3} aria-hidden="true" className="text-[#FF7A93]" />}{anzahlText(anzahl)}
+    </span>
+  );
+}
+const ZurUebung = ({ onClick }) => { const { t } = useI18n(); return <Zeile name={t('exercise.open')} onClick={onClick} />; };
+
+/** Ein Feedback zum Lesen (Bauvorlage 13.2). Stift und Löschen nur hier und nur, wer darf. */
+function EinFeedback({ f, sportler = null, onBack, onEdit = null, onLoeschen = null, onUebung = null, ...woraus }) {
+  const { t } = useI18n(), a = fbAngaben(f, woraus, t), tag = fbTag(f);
+  const [menue, setMenue] = useState(null);
+  const knopf = 'w-11 h-11 flex items-center justify-center active:opacity-60 transition';
+  const angaben = [[t('detail.athlete'), sportler], [t('log.date'), formatDateShort(tag)], [t('fb.context'), a.anlass], [t('fb.from'), a.geber]].filter(([, w]) => w);
+  return (
+    <Unterseite breit titel={t('fb.title')} unter={tag ? wochentagDatum(tag) : ''} onBack={onBack}
+      rechts={(onEdit || onLoeschen) && (
+        <span className="flex rounded-full bg-white/[0.09] border border-white/[0.18]">
+          {onEdit && <button type="button" onClick={() => onEdit(f)} aria-label={t('common.edit')} className={knopf}><SquarePen size={20} strokeWidth={2.1} /></button>}
+          {onLoeschen && <button type="button" onClick={e => setMenue(e.currentTarget.getBoundingClientRect())} aria-label={t('common.more')} className={knopf}><MoreHorizontal size={22} strokeWidth={2.3} /></button>}
+        </span>
+      )}>
+      <Spalten>
+        <GrosseKachel art="feedback" titel={a.name} rechts={<FbNummer text={a.nummer} />}>
+          <div className="flex flex-col gap-2.5 pt-2.5"><FbSaetze f={f} gross /></div>
+          {videoVon(f) && <div className="pt-4 pb-0.5"><VideoKnopf f={f} gross /></div>}
+        </GrosseKachel>
+        <div className="space-y-4">
+          {f.wartet && <div className="card-surface rounded-[20px] px-4 py-3 text-[15px] leading-5 text-[#8E8E93]">{t(f.wartet === 'abgelehnt' ? 'offline.rejectedTitle' : 'fb.waiting')}</div>}
+          {a.noten.length > 0 && (
+            <GrosseKachel titel={t('fb.assessment')} rechts={'Ø ' + zahlText(einschaetzung([f], FB_RATINGS.map(r => r.key)).schnitt, 1)} mitZeile>
+              <div className="kachel-linie kachel-zeilen mt-2">
+                {a.noten.map(([name, w]) => (
+                  <div key={name} className="min-h-[44px] flex items-center gap-3 text-[17px] leading-[22px]">
+                    <span className="flex-1 min-w-0 truncate">{name}</span>
+                    <span aria-hidden="true" className="shrink-0 flex gap-[5px]">{[1, 2, 3, 4].map(n => <span key={n} className={'w-[26px] h-2 rounded-[4px] ' + (n <= w ? 'bg-[#FF7A93]' : 'bg-white/[0.16]')} />)}</span>
+                    <span className="shrink-0 w-[42px] text-right tabular-nums"><b className="font-semibold">{w}</b><span className="text-[#8E8E93]">/4</span></span>
+                  </div>
+                ))}
+              </div>
+            </GrosseKachel>
+          )}
+          <div className="card-surface rounded-[20px] px-4 kachel-zeilen">{angaben.map(([was, wert]) => <Angabe key={was} name={was} wert={wert} />)}</div>
+          {onUebung && <div className="card-surface rounded-[20px] px-4"><ZurUebung onClick={onUebung} /></div>}
+        </div>
+      </Spalten>
+      <ActionSheet open={!!menue} anker={menue} onClose={() => setMenue(null)} actions={[{ icon: Trash2, label: t('common.delete'), destructive: true, onClick: () => onLoeschen(f) }]} />
+    </Unterseite>
+  );
+}
+
+/** Wie die Übung im Wettkampf läuft, darunter der Weg zu ihr. Ohne Wettkampf nur der Weg. Eine
+ *  Trainingsquote steht im Feedback nirgends, so von Ruben am 11.12.2026 entschieden. */
+function ImWettkampf({ exercise, data, onUebung }) {
+  const { t } = useI18n();
+  const w = useMemo(() => uebungImWettkampf(exercise, data.programs || [], data.competitions || []), [exercise, data.programs, data.competitions]);
+  if (!w) return <div className="card-surface rounded-[20px] px-4"><ZurUebung onClick={onUebung} /></div>;
+  const zahl = (x) => 'text-[28px] leading-[34px] font-bold tabular-nums ' + (runde(x) > 0 ? abzugCls(x) : 'text-[#30D158]');
+  return (
+    <GrosseKachel art="wettkaempfe" titel={t('scope.inCompetition')} rechts={t('n.competitions', { n: w.n })} mitZeile>
+      <div className="flex gap-[27px] pt-1.5">
+        <div className="shrink-0"><div className={zahl(w.schnitt)}>{zahlText(w.schnitt)}</div><div className="text-[12px] leading-4 text-[#8E8E93]">{t('stats.avgDeduction')}</div></div>
+        <div className="min-w-0"><div className={zahl(w.abzug)}>{zahlText(w.abzug)}</div>
+          <div className="flex text-[12px] leading-4 text-[#8E8E93]"><span className="min-w-0 truncate">{nameOhneDatum(w.letzter.name) || wertungsName({ kind: w.letzter.kind })}</span><span className="shrink-0 whitespace-pre tabular-nums">{' · ' + (formatDateShort(w.letzter.date) || t('common.noDate'))}</span></div></div>
+      </div>
+      <div className="kachel-linie mt-2.5"><ZurUebung onClick={onUebung} /></div>
+    </GrosseKachel>
+  );
+}
+
+/**
+ * Seiten IN einer Ansicht, die keine eigene Adresse haben (in der Gruppe). Jede beginnt oben, danach
+ * steht die Liste wieder, wo sie war. Zurück schließt die oberste. → `{ offen, auf(k), zu, leeren }`
+ */
+function useSeitenDrin() {
+  const [stapel, setStapel] = useState([]), stelle = useRef(null);
+  const zu = () => setStapel(s => { stelle.current = s.at(-1)?.y ?? null; return s.slice(0, -1); });
+  useLayoutEffect(() => { if (stelle.current != null) { window.scrollTo(0, stelle.current); stelle.current = null; } }, [stapel]);
+  useZurueckSchliesst(stapel.length > 0, zu, true);
+  useZurueckSchliesst(stapel.length > 1, zu, true);
+  return { offen: stapel.at(-1)?.k ?? null, zu, leeren: () => setStapel(s => (s.length ? [] : s)),
+    auf: (k) => { const y = window.scrollY; stelle.current = 0; setStapel(s => [...s, { k, y }]); } };
 }
 
 
@@ -14099,7 +14187,7 @@ function RueckmeldungZeile({ f, gruppen = [], namen = {}, exercises = [], zeigeU
 function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = null,
                               mitglieder = [], onWechsel = null, fremd = false, onBack,
                               offeneId = null, setOffeneId = null, nameFallback = null,
-                              nachladen = null, darfAendern = () => true }) {
+                              nachladen = null, darfAendern = () => true, davor = null, uebungenDa = true, zurUebung = null }) {
   const { t, lang } = useI18n();
   // Wessen Feedback hier steht. Für den leeren Zustand das Wichtigste: wer
   // oben versehentlich ein Team ausgewählt hat, soll das sehen statt eine
@@ -14114,7 +14202,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   const loading = !!athleteId && stand.von !== athleteId;
   const [gruppen, setGruppen] = useState([]);
   const [namen, setNamen] = useState({});
-  const [q, setQ] = useState('');
+  const [q, setQ] = useSeitenStand('fb-suche:' + athleteId, '');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
   // Sportler-Wechsel in der Überschrift (löste früher Safaris eigenes
@@ -14138,22 +14226,19 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // völlig ohne Zeitstrahl … ich möchte zumindest, dass der Lehrgangsleiter
   // immer irgendwie eine Übersicht hat, wenn neue Feedbacks reinkommen."
   // Standardmäßig die letzten acht; „alle ansehen" klappt den Rest auf.
-  const [alleZeigen, setAlleZeigen] = useState(false);
+  const [alleZeigen, setAlleZeigen] = useSeitenStand('fb-alle:' + athleteId, false);
   // Wann dieser NUTZER hier zuletzt hingeschaut hat (aus der Datenbank, nicht
   // aus dem Gerät — zwei Leiter haben zwei verschiedene Stände).
   const [gesehenBis, setGesehenBis] = useState(null);
-  const [lokalOffen, setLokalOffen] = useState(null);
-  // Der Block-Schlüssel ist `nr:1186a` oder `nm:drehsprung`. In der Adresse
-  // wird aus dem Doppelpunkt ein Bindestrich — sonst steht dort `nr%3A1186a`,
+  // Der Block-Schlüssel ist `nr:1186a` oder `nm:drehsprung`, ein einzelnes Feedback `fb-<Kennung>`. In der
+  // Adresse wird aus dem Doppelpunkt ein Bindestrich — sonst steht dort `nr%3A1186a`,
   // und ein Link, den man verschickt, sieht nach Fehler aus.
-  const uebungOffen = setOffeneId
-    ? (offeneId ? offeneId.replace(/^(nr|nm)-/, '$1:') : null)
-    : lokalOffen;
-  const setUebungOffen = useCallback((k) => {
-    const wert = typeof k === 'function' ? k(uebungOffen) : k;
-    if (setOffeneId) setOffeneId(wert ? wert.replace(/^(nr|nm):/, '$1-') : null);
-    else setLokalOffen(wert ?? null);
-  }, [setOffeneId, uebungOffen]);
+  const drin = useSeitenDrin();
+  const offen = setOffeneId ? (offeneId ? offeneId.replace(/^(nr|nm)-/, '$1:') : null) : drin.offen;
+  const oeffne = (k) => (setOffeneId ? setOffeneId(k.replace(/^(nr|nm):/, '$1-')) : drin.auf(k));
+  const zuSeite = () => (setOffeneId ? setOffeneId(null) : drin.zu());
+  const uebungOffen = offen?.startsWith('fb-') ? null : offen;
+  const einzelnes = offen?.startsWith('fb-') ? alle.find(f => 'fb-' + f.id === offen) || null : null;
 
   const athletRef = useRef(athleteId), standRef = useRef(stand);
   athletRef.current = athleteId; standRef.current = stand;
@@ -14183,15 +14268,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     ? alle.filter(f => [f.fehlerbild, f.handlungsanweisung, f.exercise_name, f.context, f.given_by]
         .some(v => (v || '').toLowerCase().includes(suche)))
     : alle;
-  const tage = useMemo(() => {
-    const m = new Map();
-    for (const f of treffer) {
-      const k = fbTag(f);
-      if (!m.has(k)) m.set(k, []);
-      m.get(k).push(f);
-    }
-    return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
-  }, [treffer]);
+  const tage = useMemo(() => nachTagen(treffer), [treffer]);
 
   /// Nach Übung gruppiert.
   // Bewusst über ALLE Zeilen, nicht über die Suchtreffer: Die Übungsliste ist
@@ -14199,20 +14276,15 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   // gesucht wird flach (siehe unten), und wer eine Übung offen hat, soll dort
   // ihre ganze Geschichte sehen, nicht einen Ausschnitt.
   const alsBlock = useCallback((b) => {
-    let summe = 0, anzahl = 0;
-    const noten = [];
-    for (const r of FB_RATINGS) {
-      let s = 0, n = 0;
-      for (const f of b.eintraege) { const w = f[r.key] || 0; if (w > 0) { s += w; n += 1; } }
-      if (n > 0) { noten.push({ label: t(r.label), wert: s / n }); summe += s; anzahl += n; }
-    }
+    const e = einschaetzung(b.eintraege, FB_RATINGS.map(r => r.key));
     const nummer = b.code ? `${t('prog.noShort')} ${b.code}` : '';
     return {
       ...b,
       titel: b.name || nummer || t('fb.noExercise'),
       nummer: b.name && nummer ? nummer : '',
-      schnitt: anzahl ? summe / anzahl : 0,
-      noten,
+      schnitt: e.schnitt,
+      noten: e.noten.map(n => ({ label: t(FB_RATINGS.find(r => r.key === n.key).label), wert: n.wert })),
+      video: b.eintraege.some(videoVon),
       letzter: juengsterTag(b.eintraege, fbTag),
     };
   }, [t]);
@@ -14288,23 +14360,13 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     return alleZeigen ? sortiert : sortiert.slice(0, 8);
   }, [alle, alleZeigen]);
 
-  const chronikTage = useMemo(() => {
-    const m = new Map();
-    for (const f of chronik) {
-      const k = fbTag(f) || '—';
-      if (!m.has(k)) m.set(k, []);
-      m.get(k).push(f);
-    }
-    return [...m.entries()];
-  }, [chronik]);
+  const chronikTage = useMemo(() => nachTagen(chronik), [chronik]);
 
   const del = async (f) => {
     if (await feedbackLoeschen(f, t)) load();
   };
   // Stift und Papierkorb nur, wo die Datenbank es auch zulässt.
-  const knoepfe = (f) => (darfAendern(f) ? {
-    onEdit: (x) => { setEditEntry(x); setEditorExercise(null); setEditorOpen(true); }, onDelete: del,
-  } : {});
+  const bearbeite = (f) => { setEditEntry(f); setEditorExercise(null); setEditorOpen(true); };
   const tagText = (k) => (k === heuteIso() ? t('date.today')
     : k === isoVorTagen(1) ? t('date.yesterday') : formatDateShort(k));
 
@@ -14323,8 +14385,21 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
   const zuUebung = useMemo(() => (uebungsEx ? feedbackDerUebung(alle, uebungsEx) : null), [alle, uebungsEx, grundDa]);
   const offeneUebung = zuUebung ? alsBlock({ key: uebungOffen, name: localizedExerciseName(uebungsEx), code: (uebungsEx.uci_code || '').trim(), eintraege: zuUebung.eigene })
     : uebungOffen ? bloecke.find(b => b.key === uebungOffen) : null;
-  // Mit eigener Adresse steht die Übung schon im Verlauf, in der Gruppe nicht.
-  useZurueckSchliesst(!setOffeneId && !!offeneUebung, () => setLokalOffen(null), true);
+  // Ist das letzte Feedback weg oder die Adresse alt, geht die Seite zu, sobald das feststeht.
+  const bereit = !loading && uebungenDa && (!uebungsEx || grundDa), ungewiss = stand.fehler && alle.length === 0;
+  const da = einzelnes || (offeneUebung && (offeneUebung.eintraege.length > 0 || zuUebung?.allgemein.length > 0));
+  useFehlt(!!athleteId && bereit && !ungewiss && !da && offen, zuSeite);
+  // Von hier zur Übung und ihre Wettkämpfe: nur für den gerade gewählten, eigenen oder betreuten Sportler und
+  // nur, wenn sie in seiner Liste steht. In der Gruppe nie: Die Leitung sieht dort Feedback, sonst nichts.
+  const seine = !group && zurUebung?.da && zurUebung.darf(athleteId) ? zurUebung.data : null;
+  const weiter = useMemo(() => {
+    if (!seine || !offen || offen === '__ohne') return null;
+    const liste = uebungenVon(seine);
+    if (uebungsEx) return uebungZumFeedback(liste, { id: uebungsEx.id });
+    const u = einzelnes ? fbUebung(einzelnes, exercises) : offeneUebung;
+    return u ? uebungZumFeedback(liste, { eintraege: einzelnes ? [einzelnes] : u.eintraege, code: u.code, name: u.name }, localizedExerciseName) : null;
+  }, [seine, offen, uebungsEx, einzelnes, offeneUebung?.key, alle, exercises]);
+  const zurSeite = weiter ? () => zurUebung.setView('uebungen', weiter.id) : null;
 
   // Die Grundübung der offenen Übung, und ihr Feedback. `nummer` trägt in der
   // Anzeige ein Präfix („Nr. 1175b") — zum Nachschlagen taugt nur der Code.
@@ -14335,22 +14410,20 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       .sort((a, b) => String(b.given_on || '').localeCompare(String(a.given_on || '')));
   }, [alle, grundCodeOffen, zuUebung]);
 
-  // Der Zeitstrahl — derselbe wie früher im Reiter, nur auf EINE Übung
-  // eingegrenzt. Genau das war die Vorgabe: „Das muss immer auf die Übung
-  // bezogen sein."
-  const uebungsTage = useMemo(() => {
-    if (!offeneUebung) return [];
-    const m = new Map();
-    for (const f of offeneUebung.eintraege) {
-      const k = fbTag(f);
-      if (!m.has(k)) m.set(k, []);
-      m.get(k).push(f);
-    }
-    return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
-  }, [offeneUebung]);
+  const woraus = { gruppen, namen, exercises };
+  const blatt = <FeedbackEditor open={editorOpen} athleteId={athleteId} fuer={andererName} exercise={editorExercise} entry={editEntry}
+    group={group} exercises={exercises} namen={namen}
+    onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />;
+
+  if (offen && athleteId && !da) return <Unterseite titel={t('fb.title')} unter={andererName || ''} onBack={zuSeite}>{ungewiss ? hinweis : <SeiteLaedt />}</Unterseite>;
+  if (einzelnes) return (<>
+    <EinFeedback key={einzelnes.id} f={einzelnes} sportler={andererName} onBack={zuSeite} onUebung={zurSeite} {...woraus}
+      onEdit={darfAendern(einzelnes) ? bearbeite : null} onLoeschen={darfAendern(einzelnes) ? del : null} />
+    {blatt}
+  </>);
 
   // ---------------------------------------------------------------
-  // EINE ÜBUNG — alles, was je zu ihr gesagt wurde, auf einer Seite.
+  // EINE ÜBUNG — alles, was je zu ihr gesagt wurde, auf einer Seite (Bauvorlage 13.1).
   // ---------------------------------------------------------------
   if (offeneUebung) {
     const b = offeneUebung;
@@ -14358,86 +14431,40 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
     // trägt — auch wenn es sie nur als Name am Feedback gibt.
     const exZeile = uebungsEx || uebungAusBuendel(b, exercises, athleteId);
     return (
-      <div className="space-y-5">
-        <header className="pt-2 px-1">
-          <button onClick={() => setUebungOffen(null)}
-            className="max-w-full text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
-            <ChevronLeft size={20} strokeWidth={2.6} className="text-[#FF9500] shrink-0" />
-            <span className="truncate">{uebungsEx ? t('common.back') : andererName || t('fb.title')}</span>
-          </button>
-          {/* So breit wie das längste Wort: Nur wenn das nicht neben den Knopf passt, rutscht
-              der Knopf darunter. Vorher schoben lange Namen ihn aus dem Bild. */}
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h1 className="w-min grow min-w-0 break-words text-[28px] font-bold tracking-tight leading-tight">{b.titel}</h1>
-            {athleteId && (
-              <button onClick={() => { setEditEntry(null); setEditorExercise(exZeile); setEditorOpen(true); }}
-                className="px-3.5 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold flex items-center gap-1 active:scale-95 transition shrink-0 mb-0.5">
-                <Plus size={15} strokeWidth={2.6} /> {t('fb.new')}
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-2 text-[13px] text-[#8E8E93] mt-1.5 flex-wrap">
-            {b.nummer && (
-              <span className="text-[11px] text-[#8E8E93] bg-slate-500/15 rounded-full px-1.5 py-0.5">{b.nummer}</span>
-            )}
-            {!(uebungsEx && loading) && <span className="tabular-nums">
-              {t(b.eintraege.length === 1 ? 'ov.entryCountOne' : 'ov.entryCount')
-                .replace('{n}', b.eintraege.length)}
-            </span>}
-            {b.schnitt > 0 && (
-              <span className="font-medium tabular-nums">Ø {zahlText(b.schnitt, 1)}</span>
-            )}
-          </div>
-        </header>
-
+      <Unterseite breit zweiZeilig titel={b.titel} unter={andererName || t('fb.title')} onBack={zuSeite}
+        rechts={athleteId && <button type="button" onClick={() => { setEditEntry(null); setEditorExercise(exZeile); setEditorOpen(true); }} aria-label={t('fb.new')} className={KOPF_PLUS}><Plus size={22} strokeWidth={2.6} /></button>}>
         {hinweis}
-
-        {b.noten.length > 0 && (
-          <div className="card-surface rounded-2xl px-4 py-3 text-[13px] text-[#8E8E93]">
-            {b.noten.map(n => `${n.label} Ø ${zahlText(n.wert, 1)}`).join(' · ')}
+        <Spalten>
+          <div className="space-y-4">
+            <BreiteKachel art="feedback" label={t('fb.title')} value={anzahlText(b.eintraege.length)} rechts={<FbNummer text={b.nummer} />}
+              sub={!b.eintraege.length && t('feedback.noneForExercise')}
+              ecke={b.letzter && <span className="shrink-0 text-right"><b className="block text-[17px] leading-[22px] font-bold text-white tabular-nums">{formatDateShort(b.letzter)}</b>
+                <span className="kennkachel-neben block text-[12px] leading-4">{t('n.last', { date: '' }).trim()}</span></span>}
+              nebenwerte={b.schnitt > 0 ? [[t('fb.assessment'), 'Ø ' + zahlText(b.schnitt, 1)], ...b.noten.slice(0, 3).map(n => [n.label, zahlText(n.wert, 1)])] : []} />
+            {weiter && <ImWettkampf exercise={weiter} data={seine} onUebung={zurSeite} />}
           </div>
-        )}
-
-        {uebungsEx && loading ? <LadeKarte /> : uebungsEx && !b.eintraege.length && !stand.fehler && (
-          <div className="card-surface rounded-[20px] px-4 py-4 text-[15px] leading-5 text-[#8E8E93]">{t('feedback.noneForExercise')}</div>
-        )}
-
-        {uebungsTage.map(([k, liste]) => (
-          <IOSList key={k} header={tagText(k)}>
-            {liste.map(f => (
-              <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
-                zeigeDatum={false} zeigeUebung={false}
-                {...knoepfe(f)} />
-            ))}
-          </IOSList>
-        ))}
-
-        {/* Was allgemein zur GRUNDÜBUNG gesagt wurde. Abgesetzt, nicht
-            untergemischt: „gilt für jeden Drehsprung" ist etwas anderes als
-            „gilt für 2-fach". Aus demselben Grund zählt es oben nicht mit. */}
-        {grundEintraege.length > 0 && (
-          <IOSList
-            header={t('ov.generalFor').replace('{name}', grunduebungName(grundCodeOffen))}
-            footer={t('ov.generalHint')}>
-            {grundEintraege.map(f => (
-              <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
-                zeigeUebung={false}
-                {...knoepfe(f)} />
-            ))}
-          </IOSList>
-        )}
-
-        {!group && b.key !== '__ohne' && <KiZusammenfassung athleteId={athleteId} name={uebungsEx?.name || b.titel} eintraege={b.eintraege} fremd={fremd} />}
-
-        <FeedbackEditor open={editorOpen} athleteId={athleteId} fuer={andererName} exercise={editorExercise} entry={editEntry}
-          group={group} exercises={exercises} namen={namen}
-          onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
-      </div>
+          <div className="space-y-4">
+            <FbTage tage={nachTagen(b.eintraege)} onOeffne={id => oeffne('fb-' + id)} zeigeUebung={false} {...woraus} />
+            {/* Was allgemein zur GRUNDÜBUNG gesagt wurde. Abgesetzt, nicht untergemischt: „gilt für jeden
+                Drehsprung" ist etwas anderes als „gilt für 2-fach". Aus demselben Grund zählt es oben nicht mit. */}
+            {grundEintraege.length > 0 && (
+              <section>
+                <h2 className="px-0.5 pb-2 text-[17px] leading-[22px] font-semibold text-[#8E8E93]">{t('ov.generalFor').replace('{name}', grunduebungName(grundCodeOffen))}</h2>
+                <div className="space-y-3">{grundEintraege.map(f => <FeedbackKarte key={f.id} f={f} zeigeUebung={false} onClick={() => oeffne('fb-' + f.id)} {...woraus} />)}</div>
+                <p className="px-0.5 pt-2 text-[13px] leading-[18px] text-[#8E8E93]">{t('ov.generalHint')}</p>
+              </section>
+            )}
+            {!group && b.key !== '__ohne' && <KiZusammenfassung athleteId={athleteId} name={uebungsEx?.name || b.titel} eintraege={b.eintraege} fremd={fremd} />}
+          </div>
+        </Spalten>
+        {blatt}
+      </Unterseite>
     );
   }
 
   return (
     <div className="space-y-5">
+      {davor}
       <header className="pt-2 px-1">
         {onBack && (
           <button onClick={onBack} className="text-[15px] text-[#007AFF] flex items-center -ml-1 active:opacity-60 mb-1">
@@ -14546,14 +14573,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
         // aufmachen müssen. Deshalb hier flach und chronologisch.
         treffer.length === 0 ? (
           <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">{t('fb.noHits')}</div>
-        ) : tage.map(([k, liste]) => (
-          <IOSList key={k} header={tagText(k)}>
-            {liste.map(f => (
-              <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises} zeigeDatum={false}
-                {...knoepfe(f)} />
-            ))}
-          </IOSList>
-        ))
+        ) : <FbTage tage={tage} onOeffne={id => oeffne('fb-' + id)} {...woraus} />
       ) : bloecke.length === 0 ? (
         // Vorher stand hier nur „Noch kein Feedback." in einer grauen Zeile.
         // Ruben am 17.12.2026: „da muss doch irgend 'ne Info hin, das sieht so
@@ -14583,36 +14603,25 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       ) : (
         // Eine Zeile je Übung, zuletzt Besprochenes oben, mit dem letzten Satz darunter.
         // Antippen öffnet die Übung mit ihrem eigenen Zeitstrahl.
-        <IOSList header={uebungszahl > 0 && t('n.exercises', { n: uebungszahl })}>
+        <ListenAbschnitt titel={uebungszahl > 0 && t('n.exercises', { n: uebungszahl })}>
           {bloecke.map(b => (
-            <button key={b.key} onClick={() => setUebungOffen(b.key)}
-              className="w-full text-left px-4 py-3 active:opacity-60 flex items-center gap-3">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[15px] font-semibold leading-snug line-clamp-2">{b.titel}</span>
-                  {b.nummer && (
-                    <span className="text-[11px] text-[#8E8E93] bg-slate-500/15 rounded-full px-1.5 py-0.5 shrink-0">
-                      {b.nummer}
-                    </span>
-                  )}
-                </div>
-                <div className="truncate text-[12px] text-[#8E8E93] mt-0.5">
+            <button key={b.key} type="button" onClick={() => oeffne(b.key)} className="w-full min-h-[58px] py-2.5 text-left active:opacity-60 transition-opacity flex items-center gap-3">
+              <span className="flex-1 min-w-0">
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="min-w-0 text-[17px] leading-[22px] line-clamp-2">{b.titel}</span><FbNummer text={b.nummer} />
+                </span>
+                <span className="block truncate text-[13px] leading-[18px] text-[#8E8E93] mt-0.5">
                   {[
                     b.letzter && tagText(b.letzter),
                     b.schnitt > 0 && `Ø ${zahlText(b.schnitt, 1)}`,
                     b.eintraege[0].fehlerbild || b.eintraege[0].handlungsanweisung,
                   ].filter(Boolean).join(' · ')}
-                </div>
-              </div>
-              {/* „4×“ liest ein Kunstradtrainer als „4-fach“. */}
-              <span className="shrink-0 text-[13px] text-[#8E8E93] tabular-nums"
-                aria-label={t(b.eintraege.length === 1 ? 'ov.entryCountOne' : 'ov.entryCount').replace('{n}', b.eintraege.length)}>
-                {b.eintraege.length}
+                </span>
               </span>
-              <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />
+              <FbAnzahl anzahl={b.eintraege.length} video={b.video} /><Pfeil />
             </button>
           ))}
-        </IOSList>
+        </ListenAbschnitt>
       )}
 
       {/* Der Zeitstrahl. Bis zum 15.12.2026 war er ein eigener Reiter neben
@@ -14623,30 +14632,21 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
       {!suche && !loading && chronikTage.length > 0 && (
         <div className="space-y-1.5" id="fb-chronik">
           <div className="flex items-center justify-between px-1">
-            <span className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium pl-3">
+            <h2 className="min-w-0 text-[20px] leading-[25px] font-bold text-white">
               {alleZeigen ? t('fb.timelineAll') : t('fb.timelineRecent')}
-            </span>
+            </h2>
             {alle.length > 8 && (
               <button onClick={() => { setAlleZeigen(v => !v); if (!alleZeigen) alsGesehen(); }}
-                className="text-[13px] text-[#007AFF] font-medium active:opacity-60 pr-1">
+                className="shrink-0 min-h-[44px] pl-3 text-[15px] text-[#FF9500] font-medium active:opacity-60">
                 {alleZeigen ? t('common.showLess') : t('fb.showAll').replace('{n}', alle.length)}
               </button>
             )}
           </div>
-          {chronikTage.map(([k, liste]) => (
-            <IOSList key={k} header={tagText(k)}>
-              {liste.map(f => (
-                <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={namen} exercises={exercises}
-                  zeigeDatum={false} {...knoepfe(f)} />
-              ))}
-            </IOSList>
-          ))}
+          <div className="pt-1.5 space-y-4"><FbTage tage={chronikTage} onOeffne={id => oeffne('fb-' + id)} {...woraus} /></div>
         </div>
       )}
 
-      <FeedbackEditor open={editorOpen} athleteId={athleteId} fuer={andererName} exercise={editorExercise} entry={editEntry}
-        group={group} exercises={exercises} namen={namen}
-        onClose={() => setEditorOpen(false)} onSaved={() => { setEditorOpen(false); load(); }} />
+      {blatt}
 
       {wechselOffen && (
         <NamenWahl
@@ -15314,7 +15314,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
                         meineSportler = [], onWaehleSportler = null, setView = null,
                         istTrainer = false, onAngelegt = null, sportlerStand = 'da',
                         istAdmin = false, titel = null, heim = false, heimTipp = 0,
-                        startWahl = 'eigene', offeneId = null, setOffeneId = null }) {
+                        startWahl = 'eigene', offeneId = null, setOffeneId = null, uebungenDa = true, zurUebung = null }) {
   const { t } = useI18n();
   const [gruppen, setGruppen] = useState(null);   // null = noch nie geladen
   const [ladeFehler, setLadeFehler] = useState(false);
@@ -15489,9 +15489,8 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
     // anderen Sportler stehen bleiben.
     const aktiv = leute.find(a => a.id === athleteId) || leute[0];
     return (
-      <div className="space-y-4">
-        {streifen}
-        <RueckmeldungenView athleteId={aktiv.id} titel={aktiv.name} exercises={exercises}
+      <div>
+        <RueckmeldungenView davor={streifen} uebungenDa={uebungenDa} zurUebung={zurUebung} athleteId={aktiv.id} titel={aktiv.name} exercises={exercises}
           mitglieder={leute.map(a => ({ athleteId: a.id, name: a.name }))}
           onWechsel={onWaehleSportler ? (m) => onWaehleSportler(m.athleteId) : null}
           fremd onBack={onBack} nachladen={nachladen}
@@ -15502,7 +15501,8 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
 
   if (wahl === 'eigene') {
     return (
-      <div className="space-y-4">
+      <div>
+        <RueckmeldungenView davor={<>
         {streifen}
         {offeneNamen > 0 && (
           <button onClick={() => setZuordnen(true)}
@@ -15517,7 +15517,7 @@ function FeedbackView({ myUserId, myAthleteId = null, exercises = [],
             <ChevronRight size={18} className="text-[#C7C7CC] shrink-0" />
           </button>
         )}
-        <RueckmeldungenView athleteId={athleteId} exercises={exercises}
+        </>} uebungenDa={uebungenDa} zurUebung={zurUebung} athleteId={athleteId} exercises={exercises}
           fremd={fremd} onBack={onBack} nachladen={nachladen}
           nameFallback={(meineSportler.find(a => a && a.id === athleteId) || {}).name || null}
           offeneId={offeneId} setOffeneId={setOffeneId} />
@@ -15686,6 +15686,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   const rueck = useMemo(() => (rueckStand.von === offen ? rueckStand.liste : []), [rueckStand, offen]);
   const [profilNamen, setProfilNamen] = useState({});
   const [zeigeFeed, setZeigeFeed] = useState(false);
+  const einzeln = useSeitenDrin();   // ein Feedback der Gruppe zum Lesen, seine Kennung
   // Wann DIESER Leiter zuletzt in die Rückmeldungen der Gruppe geschaut hat.
   // Aus der Datenbank, damit zwei Leiter zwei Stände haben — Ruben am
   // 15.12.2026: „wenn es der eine Leiter schon gesehen hat, der andere
@@ -15844,7 +15845,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
   useZurueckSchliesst(zeigeFeed, () => setZeigeFeed(false), true);
   useEffect(() => {
     if (zeigeSportler) sportlerZu();
-    setZeigeFeed(false);
+    einzeln.leeren(); setZeigeFeed(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heimTipp]);
 
@@ -15873,15 +15874,9 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     (fbTag(b) || '').localeCompare(fbTag(a) || '') ||
     (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 8), [rueck]);
 
-  const gruppenChronikTage = useMemo(() => {
-    const m = new Map();
-    for (const f of gruppenChronik) {
-      const k = fbTag(f) || '—';
-      if (!m.has(k)) m.set(k, []);
-      m.get(k).push(f);
-    }
-    return [...m.entries()];
-  }, [gruppenChronik]);
+  const gruppenChronikTage = useMemo(() => nachTagen(gruppenChronik), [gruppenChronik]);
+  const einzelnes = einzeln.offen ? rueck.find(f => f.id === einzeln.offen) || null : null;
+  useFehlt(rueckDa && !einzelnes && einzeln.offen, einzeln.zu);
 
   const mitgliederVon = (gid) => mitglieder.filter(m => m.group_id === gid);
   const meine = (g) => mitgliederVon(g.id).find(m => m.user_id === myUserId) || null;
@@ -15996,15 +15991,21 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
       darfAendern={darfAendern} onBack={sportlerZu} />;
   }
 
-  // Stift nur, wo die Datenbank es zulässt: Eine Leitung sieht das Feedback der Gruppe,
-  // ändern darf sie, was sie selbst geschrieben hat.
-  const aendern = (f) => (darfAendern(f) ? (x) => { setEditEntry(x); setEditorOpen(true); } : undefined);
   const aenderBlatt = (
     <FeedbackEditor open={editorOpen} athleteId={editEntry?.athlete_id || null} exercise={null}
       entry={editEntry} group={gruppen.find(x => x.id === offen) || null} exercises={exercises} namen={profilNamen}
       onClose={() => setEditorOpen(false)}
       onSaved={() => { setEditorOpen(false); ladeRueck(offen, mitglieder); }} />
   );
+
+  // Ein Feedback der Gruppe zum Lesen. Stift und Löschen nur, wo die Datenbank es zulässt: Eine Leitung sieht
+  // das Feedback der Gruppe, ändern darf sie, was sie selbst geschrieben hat. Zur Übung führt hier nichts.
+  if (einzelnes) return (<>
+    <EinFeedback key={einzelnes.id} f={einzelnes} sportler={sportlerName(einzelnes.athlete_id)} onBack={einzeln.zu} gruppen={gruppen} namen={profilNamen} exercises={exercises}
+      onEdit={darfAendern(einzelnes) ? (x) => { setEditEntry(x); setEditorOpen(true); } : null}
+      onLoeschen={darfAendern(einzelnes) ? async (f) => { if (await feedbackLoeschen(f, t)) ladeRueck(offen, mitglieder); } : null} />
+    {aenderBlatt}
+  </>);
 
   // ── Alle Rückmeldungen der Gruppe, chronologisch ─────────────────────────
   // Die Einzelsicht beantwortet „was hat Lena bekommen?". Ein Lehrgangsleiter
@@ -16017,12 +16018,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
                            f.context, f.given_by, sportlerName(f.athlete_id)]
           .some(v => (v || '').toLowerCase().includes(suche)))
       : rueck;
-    const tage = [];
-    for (const f of treffer) {
-      const k = fbTag(f);
-      const letzte = tage[tage.length - 1];
-      if (letzte && letzte[0] === k) letzte[1].push(f); else tage.push([k, [f]]);
-    }
+    const tage = nachTagen(treffer);
     return (
       <div className="space-y-5">
         <header className="pt-2 px-1">
@@ -16042,14 +16038,7 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
           <div className="card-surface rounded-2xl px-4 py-4 text-[13px] text-[#8E8E93]">
             {suche ? t('fb.noHits') : t('fb.listEmpty')}
           </div>
-        ) : tage.map(([k, liste]) => (
-          <IOSList key={k} header={tagText(k)}>
-            {liste.map(f => (
-              <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={profilNamen} exercises={exercises}
-                zeigeDatum={false} sportler={sportlerName(f.athlete_id)} onEdit={aendern(f)} />
-            ))}
-          </IOSList>
-        ))}
+        ) : <FbTage tage={tage} onOeffne={einzeln.auf} sportlerVon={sportlerName} gruppen={gruppen} namen={profilNamen} exercises={exercises} />}
 
         {aenderBlatt}
       </div>
@@ -16216,16 +16205,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
             Zeile — sonst weiß man nicht, zu wem die Rückmeldung gehört. */}
         {gruppenChronik.length > 0 && (
           <div className="space-y-1.5">
-            <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium px-4">{t('fb.timelineRecent')}</div>
-            {gruppenChronikTage.map(([k, liste]) => (
-              <IOSList key={k} header={tagText(k)}>
-                {liste.map(f => (
-                  <RueckmeldungZeile key={f.id} f={f} gruppen={gruppen} namen={profilNamen}
-                    exercises={exercises} zeigeDatum={false} sportler={sportlerName(f.athlete_id)}
-                    zeigeGruppe={false} onEdit={aendern(f)} />
-                ))}
-              </IOSList>
-            ))}
+            <h2 className="px-0.5 text-[20px] leading-[25px] font-bold text-white">{t('fb.timelineRecent')}</h2>
+            <div className="pt-1.5 space-y-4"><FbTage tage={gruppenChronikTage} onOeffne={einzeln.auf} sportlerVon={sportlerName} gruppen={gruppen} namen={profilNamen} exercises={exercises} mitGruppe={false} /></div>
           </div>
         )}
 
@@ -17055,7 +17036,7 @@ function useUebungsFeedback(athleteId, exercise) {
     const geladen = stand.von === athleteId, { eigene, allgemein, grund } = feedbackDerUebung(stand.liste, exercise);
     const nach = [...eigene].sort((a, b) => (fbTag(b) || '').localeCompare(fbTag(a) || '') || (b.created_at || '').localeCompare(a.created_at || ''));
     return { geladen, laden, anzahl: geladen && stand.liste ? eigene.length : null, neuestes: nach[0], zuletzt: nach.map(fbTag).find(Boolean) || '',
-      video: eigene.some(f => (f.dartfish_url || '').trim()), allgemein: allgemein.length, grundName: grund ? grunduebungName(grund) : '' };
+      video: eigene.some(videoVon), allgemein: allgemein.length, grundName: grund ? grunduebungName(grund) : '' };
   }, [stand, athleteId, exercise, laden, grundDa]);
 }
 /** `{ eigene, allgemein, grund }` zu einer Übung. */

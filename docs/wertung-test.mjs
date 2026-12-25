@@ -1,5 +1,5 @@
 // node docs/wertung-test.mjs — Punkte und Abzüge eines Bogens, ohne Browser.
-import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit, nameOhneDatum, bogenZeichen, wettkampfAbzug, wertungsbild, uebungsZeilen } from '../src/lib/wertung.js';
+import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit, nameOhneDatum, bogenZeichen, wettkampfAbzug, wertungsbild, uebungsZeilen, uebungImWettkampf } from '../src/lib/wertung.js';
 import { aelter } from '../src/lib/datum.js';
 import { layoutMaute, fillMauteTemplateBytes } from '../src/lib/mauteExport.js';
 import { strFromU8, unzipSync } from 'fflate';
@@ -146,6 +146,16 @@ t('Vorlage: 10 und 50 einzeln', [zg('I4'), zg('J4')], [1, 1]);
   t('zusammen erfasst: der ganze Abzug', uebungsZeilen(p, bogen(4, [[{ wave: 1 }, {}]], { abzug_gesamt: true })).uebungen.map(x => x.abzug), [0.5, 0]);
   t('nichts gewertet: Übungen ohne Zahl', uebungsZeilen(p, ohne()).uebungen.map(x => [x.nr, x.abzug, x.zeilen]), [[1, null, []], [2, null, []]]);
   t('Name ohne Datum', ['Kür 2026 · 20.12.26', 'Pokal 2026', 'Datum/Ort:', ' Kür · Finale ', null].map(nameOhneDatum), ['Kür 2026', 'Pokal 2026', '', 'Kür · Finale', '']);
+}
+
+// Auf der Feedback-Seite einer Übung: nur Wettkämpfe, der letzte für sich
+{
+  const A = { id: 'x', name: 'Übung A', uci_code: '1001a' }, am = (date, kreuze, mehr = {}) => ({ ...bogen(1, [k(kreuze)]), id: date, date, program_id: 'p1', programId: 'p1', ...mehr });
+  const drei = [am('2026-10-01', 4), am('2026-12-01', 1), am('2026-12-20', 9, { kind: 'training' })], w = uebungImWettkampf(A, [p], drei);
+  t('Anzahl, Schnitt und letzter ohne das Training', [w.n, +w.schnitt.toFixed(2), +w.abzug.toFixed(2), w.letzter.id], [2, 0.5, 0.2, '2026-12-01']);
+  t('nur Trainings oder nichts: nichts', [uebungImWettkampf(A, [p], [drei[2]]), uebungImWettkampf(A, [p], []), uebungImWettkampf(A, [p], null)], [null, null, null]);
+  const zweimal = { ...p, exercises: [p.exercises[0], p.exercises[0]] }, z = uebungImWettkampf(A, [zweimal], [{ ...drei[1], table1: [{ cross: 1 }, { cross: 1 }] }]);
+  t('zweimal im Programm: ein Wettkampf, beide Abzüge', [z.n, +z.abzug.toFixed(2)], [1, 0.4]);
 }
 
 console.log(ok + '/' + n + (ok === n ? ' gut' : ' — FEHLER'));

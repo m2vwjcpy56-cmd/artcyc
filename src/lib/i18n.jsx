@@ -49,6 +49,7 @@ export const SUPPORTED_LANG_CODES = LANGUAGES.map(l => l.code);
 
 const dict = {
   de: {
+    'fb.context': 'Anlass',
     'feedback.coachingAdd': 'Feedback hinzufügen',
     'wettkampf.search': 'Wettkampf suchen',
     'scope.title': 'Bereich',
@@ -1938,6 +1939,7 @@ const dict = {
   },
 
   en: {
+    'fb.context': 'Occasion',
     'feedback.coachingAdd': 'Add feedback',
     'wettkampf.search': 'Search competition',
     'scope.title': 'Scope',
@@ -3814,6 +3816,7 @@ const dict = {
     },
 
   fr: {
+    'fb.context': 'Occasion',
     'feedback.coachingAdd': 'Ajouter un retour',
     'wettkampf.search': 'Chercher une compétition',
     'scope.title': 'Portée',
@@ -5685,6 +5688,7 @@ const dict = {
     },
 
   it: {
+    'fb.context': 'Occasione',
     'feedback.coachingAdd': 'Aggiungi un riscontro',
     'wettkampf.search': 'Cerca gara',
     'scope.title': 'Ambito',
@@ -7556,6 +7560,7 @@ const dict = {
     },
 
   es: {
+    'fb.context': 'Ocasión',
     'feedback.coachingAdd': 'Añadir comentario',
     'wettkampf.search': 'Buscar competición',
     'scope.title': 'Ámbito',
@@ -9427,6 +9432,7 @@ const dict = {
     },
 
   cs: {
+    'fb.context': 'Příležitost',
     'feedback.coachingAdd': 'Přidat zpětnou vazbu',
     'wettkampf.search': 'Hledat závod',
     'scope.title': 'Rozsah',
@@ -11259,6 +11265,7 @@ const dict = {
   },
 
   hu: {
+    'fb.context': 'Alkalom',
     'feedback.coachingAdd': 'Visszajelzés hozzáadása',
     'wettkampf.search': 'Verseny keresése',
     'scope.title': 'Kör',
@@ -13091,6 +13098,7 @@ const dict = {
   },
 
   ja: {
+    'fb.context': '機会',
     'feedback.coachingAdd': 'フィードバックを追加',
     'wettkampf.search': '大会を探す',
     'scope.title': '範囲',

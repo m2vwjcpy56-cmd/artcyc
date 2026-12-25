@@ -117,3 +117,37 @@ export function mitWartendem(liste, ops, ids, jetzt = new Date().toISOString()) 
  *  Ersteller, aber niemanden in `given_by_user`. */
 export const istNeu = (f, gesehenBis, ich) => !!gesehenBis && (f.created_at || '') > gesehenBis
   && !(ich && f.created_by === ich && f.given_by_user === ich);
+
+/**
+ * Das Video zu einem Feedback: `{ href, host }`, oder null. Überall dieselbe Prüfung wie am iPhone:
+ * nur ganze Adressen mit http oder https. Alles andere öffnete etwas anderes, als dasteht.
+ */
+export function videoVon(f) {
+  try {
+    const u = new URL(text(f?.dartfish_url));
+    return ['http:', 'https:'].includes(u.protocol) && u.hostname ? { href: u.href, host: u.hostname.replace(/^www\./, '') } : null;
+  } catch { return null; }
+}
+
+/** Die Einschätzung zu einem oder mehreren Feedbacks: Schnitt je Kategorie und über alle Noten.
+ *  Nicht vergebene zählen nicht. `noten`: `[{ key, wert }]`. */
+export function einschaetzung(eintraege, kategorien) {
+  const werte = kategorien.map(key => [key, eintraege.map(f => f[key] || 0).filter(w => w > 0)]).filter(([, w]) => w.length);
+  const mittel = (w) => w.reduce((a, b) => a + b, 0) / w.length;
+  return { noten: werte.map(([key, w]) => ({ key, wert: mittel(w) })), schnitt: werte.length ? mittel(werte.flatMap(([, w]) => w)) : 0 };
+}
+
+/**
+ * Wohin „Zur Übung“ führt: zu der Übung aus der Liste DIESES Sportlers, sonst null. Zuerst die Kennung,
+ * dann die Nummer, zuletzt der ganze Name. Nennen die Einträge verschiedene Übungen, ist es keine:
+ * Ihre Wettkämpfe stünden sonst unter dem Namen einer anderen.
+ */
+export function uebungZumFeedback(liste, { id = null, eintraege = [], code = '', name = '' }, nameVon = (e) => e.name) {
+  const klein = (x) => text(x).toLowerCase(), da = liste.filter(e => !e.deleted_at);
+  const eine = (treffer) => treffer.find(e => e.active !== false) || treffer[0] || null;
+  if (id) return da.find(e => e.id === id) || null;
+  const genannt = new Set(eintraege.map(f => f.exercise_ref).filter(Boolean)), seine = da.filter(e => genannt.has(e.id));
+  if (seine.length) return seine.length === 1 ? seine[0] : code ? eine(seine.filter(e => klein(e.uci_code) === klein(code))) : null;
+  if (text(code)) return eine(da.filter(e => klein(e.uci_code) === klein(code)));
+  return text(name) ? eine(da.filter(e => [e.name, nameVon(e)].some(x => klein(x) === klein(name)))) : null;
+}

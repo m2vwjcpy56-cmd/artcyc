@@ -70,7 +70,7 @@ function usePasst(gross, klein, text) {
 }
 
 /** Pfeil „hier geht es weiter“, in Zeilen und neutralen Kacheln immer derselbe. */
-const Pfeil = ({ size = 16 }) => <ChevronRight size={size} strokeWidth={2.6} aria-hidden="true" className="shrink-0 -mr-0.5 text-white/30" />;
+export const Pfeil = ({ size = 16 }) => <ChevronRight size={size} strokeWidth={2.6} aria-hidden="true" className="shrink-0 -mr-0.5 text-white/30" />;
 
 /**
  * Raster für Kennzahl-Kacheln: zwei Spalten, ab 700 Breite der Fläche vier (`spalten={3}` in den
@@ -138,11 +138,22 @@ export function MetricCard({ art, label, value, zusatz, sub, subLines = 1, ecke 
   );
 }
 
+function Nebenwert({ name, wert, farbe }) {
+  const [text] = usePasst(12, 9.5, name);
+  return (
+    <span className="flex-1 min-w-0">
+      <span className={'block text-[19px] leading-6 font-bold tabular-nums truncate ' + (farbe || 'text-white')}>{wert}</span>
+      <span ref={text} className="kennkachel-neben block text-[12px] leading-4 truncate">{name}</span>
+    </span>
+  );
+}
+
 /**
  * Breite Kennzahl-Kachel mit der großen Zahl (Endergebnis, Feedback, Zeit eines Blocks).
  * `nebenwerte`: bis zu vier `[Beschriftung, Wert, Farbklasse?]`, gleich breit unter der Trennlinie.
+ * `ecke` steht rechts neben der Zahl (das Datum des letzten Feedbacks).
  */
-export function BreiteKachel({ art, label, value, sub, rechts = null, nebenwerte = [], onClick }) {
+export function BreiteKachel({ art, label, value, sub, rechts = null, ecke = null, nebenwerte = [], onClick }) {
   const wert = value ?? '–';
   const [zahl] = usePasst(54, 32, wert);
   const { kachel, hell, Symbol } = kennzahl(art);
@@ -156,16 +167,14 @@ export function BreiteKachel({ art, label, value, sub, rechts = null, nebenwerte
         {rechts}
         {onClick && <ChevronRight size={14} strokeWidth={3} aria-hidden="true" className="shrink-0 -mr-1 opacity-75" />}
       </span>
-      <span ref={zahl} className="block text-[54px] leading-[60px] font-bold text-white tabular-nums whitespace-nowrap overflow-hidden">{wert}</span>
+      <span className="flex items-center gap-3">
+        <span ref={zahl} className="block flex-1 min-w-0 text-[54px] leading-[60px] font-bold text-white tabular-nums whitespace-nowrap overflow-hidden">{wert}</span>
+        {ecke}
+      </span>
       {sub && <span className="kennkachel-neben block text-[12px] leading-4">{sub}</span>}
       {nebenwerte.length > 0 && (
         <span className="mt-[11px] pt-[11px] border-t border-white/[0.16] flex gap-3">
-          {nebenwerte.map(([name, w, farbe]) => (
-            <span key={name} className="flex-1 min-w-0">
-              <span className={'block text-[19px] leading-6 font-bold tabular-nums truncate ' + (farbe || 'text-white')}>{w}</span>
-              <span className="kennkachel-neben block text-[12px] leading-4 truncate">{name}</span>
-            </span>
-          ))}
+          {nebenwerte.map(([name, w, farbe]) => <Nebenwert key={name} name={name} wert={w} farbe={farbe} />)}
         </span>
       )}
     </Huelle>

@@ -374,6 +374,17 @@ export function exerciseCompRows(exercise, programs, comps) {
   return result.sort((a, b) => aelter(b.competition, a.competition));
 }
 
+/** Eine Übung im Wettkampf, für ihre Feedback-Seite: Anzahl, Ø Abzug und der letzte. Trainings zählen
+ *  nicht. null ohne Wettkampf. Steht die Übung zweimal im Programm, zählt der Wettkampf einmal. */
+export function uebungImWettkampf(exercise, programs, competitions) {
+  const nur = (competitions || []).filter(c => (c.kind || 'wettkampf') !== 'training');
+  const je = (liste) => { const s = calcExerciseCompetitionStats(exercise, programs, liste); return s.wettkaempfe ? abzugVon(s) / s.wettkaempfe : 0; };
+  const zeilen = exerciseCompRows(exercise, programs, nur);
+  if (!zeilen.length) return null;
+  const letzter = zeilen[0].competition;
+  return { n: new Set(zeilen.map(z => z.competition)).size, schnitt: je(nur), letzter, abzug: je([letzter]) };
+}
+
 /** Der Name ohne das Datum, das die App an gefahrene Programme hängt („Kür · 20.12.26“). Im Kopf steht
  *  es schon in der zweiten Zeile. */
 export function nameOhneDatum(name) {

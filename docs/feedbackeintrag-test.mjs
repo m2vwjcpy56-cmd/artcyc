@@ -1,5 +1,5 @@
 // node docs/feedbackeintrag-test.mjs — Feedback ändern sendet nur, was angefasst wurde. Ohne Browser.
-import { GESPEICHERT, entwurfAus, formularAus, geaendertesFeedback, istNeu, mitEntwurf, mitWartendem, neuesFeedback, uebungFuer, videoUndNoten } from '../src/lib/feedbackeintrag.js';
+import { GESPEICHERT, entwurfAus, formularAus, geaendertesFeedback, istNeu, mitEntwurf, mitWartendem, neuesFeedback, uebungFuer, videoUndNoten, videoVon, einschaetzung, uebungZumFeedback } from '../src/lib/feedbackeintrag.js';
 import { abarbeiten, einreihen } from '../src/lib/warteschlange.js';
 let ok = 0, n = 0; const t = (name, w, mehr) => { n++; if (w) ok++; else console.log('FALSCH', name, mehr === undefined ? '' : JSON.stringify(mehr)); };
 const gleich = (name, a, b) => t(name, JSON.stringify(a) === JSON.stringify(b), a);
@@ -90,4 +90,24 @@ t('das eigene ist nie neu', !am('2026-12-21T10:00:00Z', ICH));
 // Über den Aushang (QR-Code) bin ich der Ersteller, geschrieben hat es jemand ohne Konto.
 t('über den Aushang ist es neu, auch wenn ich ihn angelegt habe', am('2026-12-21T10:00:00Z', ICH, null) && !am('2026-12-19T10:00:00Z', ICH, null));
 t('beim ersten Besuch ist nichts neu', !istNeu({ created_at: '2026-12-21T10:00:00Z' }, null, ICH));
+
+// Video: nur ganze Adressen mit http oder https (Bauvorlage 13.1)
+const v = (dartfish_url) => videoVon({ dartfish_url });
+gleich('Video mit Adresse der Seite', [v(' https://www.youtube.com/watch?v=1 '), v('http://dartfish.tv/v/12')], [{ href: 'https://www.youtube.com/watch?v=1', host: 'youtube.com' }, { href: 'http://dartfish.tv/v/12', host: 'dartfish.tv' }]);
+gleich('kein Video: leer, ohne http, anderes', [v(''), v(null), videoVon(null), v('vimeo.com/7'), v('javascript:alert(1)'), v('data:text/html,x'), v('ftp://a.de/x'), v('https://'), v('siehe Handy')], Array(9).fill(null));
+gleich('gezeigt wird, wohin es wirklich geht', v('https://youtube.com@example.org/x').host, 'example.org');
+
+// Einschätzung
+const KAT = ['r_technik', 'r_ausfuehrung', 'r_programm'];
+gleich('Schnitt über alle Noten, nicht über die Kategorien', einschaetzung([{ r_technik: 4, r_ausfuehrung: 1 }, { r_technik: 4 }, { r_technik: 0, r_ausfuehrung: null }], KAT), { noten: [{ key: 'r_technik', wert: 4 }, { key: 'r_ausfuehrung', wert: 1 }], schnitt: 3 });
+gleich('ohne Noten: nichts', [einschaetzung([{}], KAT), einschaetzung([], KAT)], Array(2).fill({ noten: [], schnitt: 0 }));
+
+// Zur Übung: nur eine aus der Liste dieses Sportlers
+const L = [{ id: 'alt', name: 'Steiger', uci_code: '1100a', active: false }, { id: 'a', name: 'Steiger', uci_code: '1100a' }, { id: 'b', name: 'Eigene links' }, { id: 'c', name: 'Eigene rechts' }, { id: 'weg', name: 'Gelöscht', deleted_at: 'x' }];
+const zur = (x) => uebungZumFeedback(L, x)?.id ?? null, mit = (...refs) => refs.map(exercise_ref => ({ exercise_ref }));
+gleich('Kennung der Seite, sonst nichts', [zur({ id: 'b' }), zur({ id: 'fremd', code: '1100a' })], ['b', null]);
+gleich('Kennung am Feedback vor Nummer', [zur({ eintraege: mit('alt'), code: '1100a' }), zur({ eintraege: mit('b', null, 'b') })], ['alt', 'b']);
+gleich('Nummer: die aktive', [zur({ code: ' 1100A ' }), zur({ eintraege: mit('fremd'), code: '1100a' })], ['a', 'a']);
+gleich('zwei verschiedene Übungen in einem Bündel: keine', zur({ eintraege: mit('b', 'c'), name: 'Eigene' }), null);
+gleich('Name nur ganz', [zur({ name: 'eigene links' }), zur({ name: 'Eigene' }), zur({ name: 'Gelöscht' }), zur({})], ['b', null, null, null]);
 console.log(ok + '/' + n + ' bestanden'); process.exit(ok === n ? 0 : 1);
