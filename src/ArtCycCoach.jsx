@@ -46,7 +46,7 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
 import { archivierteZu, chatUebung, erfassenListe, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, reglementTreffer, seineUebung, suchwortKurz, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
-import { csvText, exportMauteVorlage, layoutMaute, MAX_COMPS, tabellenZeilen } from './lib/mauteExport.js';
+import { abweichungen, csvText, exportMauteVorlage, layoutMaute, MAX_COMPS, tabellenZeilen } from './lib/mauteExport.js';
 import { sichtbareSportler } from './lib/sichtbar.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, regelArtikel, REGEL_TEXT } from './lib/uciRules.js';
 
@@ -29254,11 +29254,14 @@ function ExportWettkampf({ data, sportler }) {
   // Fehler — aber man soll vorher wissen, was drinsteht (Paritaet zur nativen App).
   const layoutReport = useMemo(() => {
     if (selected.length === 0) return null;
-    try { return layoutMaute(mitUebungen(selected), exportFormat === 'xlsm' ? undefined : Infinity); }
+    const comps = mitUebungen(selected);
+    // In der Tabelle steht je Bogen ein Block und das Ergebnis der App, da weicht nichts ab.
+    try { return exportFormat === 'xlsm' ? { ...layoutMaute(comps), anders: abweichungen(comps) } : { ...layoutMaute(comps, Infinity), anders: [] }; }
     catch { return null; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, exportFormat]);
   const [showChanges, setShowChanges] = useState(false);
+  const [alleAnderen, setAlleAnderen] = useState(false);
   // In die Vorlage passen 15 Wettkämpfe, die neuesten. Das vorher sagen, nicht still weglassen.
   const zuViele = exportFormat === 'xlsm' ? Math.max(0, selected.length - MAX_COMPS) : 0;
 
@@ -29395,6 +29398,25 @@ function ExportWettkampf({ data, sportler }) {
             <div className="px-1 pb-2 text-[12px] text-amber-600">
               {t('export.dropped', { n: layoutReport.dropped.length })}
               {' ' + layoutReport.dropped.map(d => d.name || t('log.exercise')).join(', ')}
+            </div>
+          )}
+          {/* Nicht alles aus der App passt in die Vorlage. Welche Wettkämpfe, mit beiden Zahlen; ab vier zum Aufklappen. */}
+          {layoutReport && layoutReport.anders.length > 0 && (
+            <div className="px-1 pb-2 text-[12px]" role="status">
+              <button onClick={() => setAlleAnderen(v => !v)} disabled={layoutReport.anders.length < 4} aria-expanded={layoutReport.anders.length < 4 || alleAnderen}
+                className="w-full flex items-start gap-1.5 text-left text-amber-600 active:opacity-60">
+                <span className="flex-1">{t('export.otherScore', { n: layoutReport.anders.length })}</span>
+                {layoutReport.anders.length > 3 && <ChevronRight size={12} className={'shrink-0 mt-1 transition-transform ' + (alleAnderen ? 'rotate-90' : '')} />}
+              </button>
+              <div className="max-h-48 overflow-y-auto">
+                {layoutReport.anders.slice(0, alleAnderen ? undefined : 3).map((x, i) => (
+                  <div key={i} className="mt-1">
+                    <span className="font-medium">{x.name || t('nav.wettkampf')}{x.date ? ' · ' + formatDateShort(x.date) : ''}</span>
+                    <span className="block text-[#8E8E93]">{t('export.otherScoreRow', { app: x.app == null ? '–' : zahlText(x.app), blatt: zahlText(x.blatt) })}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1 text-[#8E8E93]">{t('export.otherScoreHint')}</div>
             </div>
           )}
           {zuViele > 0 && (

@@ -267,10 +267,10 @@ export function programSnapshot(c) {
 
 // ---- Text-Helfer --------------------------------------------------------
 
-/// „1104o. Frontlenkerstanddrehung" → (1104o, Frontlenkerstanddrehung);
+/// „1104o. Frontlenkerstanddrehung" → (1104o, Frontlenkerstanddrehung), auch „2070aa.“;
 /// „7. Sattelstand" (ohne Nummer exportiert) → (null, Sattelstand).
 export function splitName(a) {
-  let m = /^([0-9]{3,4}[a-zA-Z]?)\.\s*/.exec(a);
+  let m = /^([0-9]{3,4}[a-zA-Z]{0,2})\.\s*/.exec(a);
   if (m) return { code: m[1], name: a.slice(m[0].length).trim() };
   m = /^\d{1,2}\.\s*/.exec(a);
   if (m) return { code: null, name: a.slice(m[0].length).trim() };
