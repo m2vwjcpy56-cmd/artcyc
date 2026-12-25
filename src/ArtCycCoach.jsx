@@ -9761,7 +9761,7 @@ function FeedbackKachel({ athleteId, onClick }) {
   const f = useFeedbackStand(athleteId);
   return <MetricCard art="feedback" label={t('ov.openOverview')} value={f.anzahl == null ? null : String(f.anzahl)} onClick={onClick}
     sub={f.anzahl == null ? null : !f.anzahl ? t('fb.listEmpty') : f.neu > 0 ? t(f.neu === 1 ? 'fb.newOne' : 'fb.newMany').replace('{n}', f.neu)
-      : t('group.lastFeedback').replace('%@', tagWort(f.zuletzt, t))}
+      : t('group.lastFeedback').replace('%@', formatDateShort(f.zuletzt))}
     ecke={f.video ? <SquarePlay size={18} strokeWidth={2.2} role="img" aria-label={t('feedback.video')} className="shrink-0 mb-px text-[#FF7A93]" /> : null} />;
 }
 
