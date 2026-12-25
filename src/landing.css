@@ -159,7 +159,6 @@ html.lp-html.lp-unten, html.lp-html.lp-unten body { background: #E6ECF6; }
 .lp-versuche { display: flex; gap: 8px; margin: 26px 0 14px; }
 .lp-versuche span { flex: 0 1 52px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 14px; background: #047857; color: #fff; font: 700 21px var(--kopfschrift); font-variant-numeric: tabular-nums; }
 .lp-versuche .lp-daneben { background: #E11D48; }
-.lp .lp-text .lp-dazu { font-size: 16px; }
 
 /* Wettkampf: der Bogen liegt hinter dem Handy, Übungen und Zeichen schauen heraus. */
 .lp-paar { position: relative; justify-self: stretch; display: grid; }

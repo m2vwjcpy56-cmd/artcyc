@@ -138,7 +138,7 @@ function Bogen() {
   const aufgestellt = BOGEN.reduce((s, z) => s + z[1], 0), ab = [abzug(2), abzug(3)], ende = aufgestellt - (ab[0] + ab[1]) / 2;
   const zeichen = (i, x, y, k = .56) => <path key={`${i}/${x}/${y}`} d={ZEICHEN[i].d} transform={`translate(${x - 12 * k} ${y - 12 * k}) scale(${k})`} />;
   return (
-    <svg className="lp-bogen" viewBox="0 0 376 660" role="img" aria-label="Wertungsbogen mit Beispieldaten: 24 Übungen, daneben die Zeichen beider Kampfgerichte">
+    <svg className="lp-bogen" viewBox="0 0 376 660" role="img" aria-label="Wertungsbogen mit Beispieldaten: 24 Übungen, daneben die Abzüge beider Kampfgerichte">
       <rect width="376" height="660" rx="5" className="lp-bogen-papier" />
       <text x="16" y="34" className="lp-bogen-titel">Wertungsbogen</text>
       <text x="16" y="53">Vereinspokal, 28.11.2026</text>
@@ -213,7 +213,7 @@ function Start() {
             <div className="lp-kopf-text">
               <p className="lp-vorzeile">Die App für den Kunstradsport</p>
               <h1>Training und<br />Wettkampf<br />im Blick.</h1>
-              <p className="lp-lead">Mit ArtCyc siehst du bei jeder Übung, wie oft sie im Training klappt und wie viele Punkte sie dich im Wettkampf kostet.</p>
+              <p className="lp-lead">Mit ArtCyc siehst du bei jeder Übung, wie oft sie im Training klappt und wie viele Abzüge du dafür im Wettkampf bekommst.</p>
             </div>
             <div className="lp-kopf-tun">
               <Knoepfe />
@@ -231,11 +231,10 @@ function Start() {
             <div className="lp-text">
               <p className="lp-oben">Training</p>
               <h2>Geklappt oder nicht?<br />Einfach antippen.</h2>
-              <p>Wähl eine Übung aus oder öffne sie direkt aus deinem Trainingsplan. Nach dem Training weißt du, wie oft dein Lenkerhandstand geklappt hat, und nach ein paar Wochen siehst du, ob er sicherer wird.</p>
+              <p>Wähl eine Übung aus oder öffne sie direkt aus deinem Trainingsplan. So hast du jederzeit im Überblick, wie gut deine Übungen klappen und welche Fortschritte du machst.</p>
               <div className="lp-versuche" role="img" aria-label="Sechs Versuche: fünf geklappt, der dritte nicht">
                 {[1, 1, 0, 1, 1, 1].map((ok, i) => <span key={i} className={ok ? undefined : 'lp-daneben'}>{i + 1}</span>)}
               </div>
-              <p className="lp-dazu">Versuche mit Seil kannst du getrennt zählen.</p>
             </div>
             <Handy bild="erfassen" alt="Training erfassen in ArtCyc: Lenkerhandstand S, 5 Versuche geklappt, 1 nicht geklappt" />
           </div>
@@ -246,8 +245,8 @@ function Start() {
             <div className="lp-text">
               <p className="lp-oben">Wettkampf</p>
               <h2>ArtCyc liest deinen<br />Wertungsbogen ein.</h2>
-              <p>Wenn du den Bogen als PDF hast, übernimmt ArtCyc daraus Übungen, Abzüge und Endergebnis. Du schaust kurz drüber und speicherst.</p>
-              <p>Du kannst die Zeichen auch selbst eintragen, für jedes Kampfgericht einzeln.</p>
+              <p>Wenn du den Wertungsbogen vom Wettkampf als PDF hast, übernimmt ArtCyc daraus Übungen, Abzüge und Endergebnis. Du schaust kurz drüber und speicherst.</p>
+              <p>Du kannst die Abzüge auch selbst eintragen, für jedes Kampfgericht einzeln.</p>
               <ul className="lp-zeichen">
                 {ZEICHEN.map(z => (
                   <li key={z.name}>
@@ -269,8 +268,8 @@ function Start() {
             <div className="lp-text">
               <p className="lp-oben">Statistik</p>
               <h2>Jede Übung hat<br />ihre eigene Seite.</h2>
-              <p>Dort siehst du die Erfolgsquote im Training, den Abzug im Wettkampf und den Verlauf über Wochen und Monate.</p>
-              <p>Setz dir ein Ziel, zum Beispiel 85 Prozent bis zur Meisterschaft. ArtCyc zeigt dir, ob du gut in der Zeit liegst.</p>
+              <p>Dort siehst du die Erfolgsquote im Training, die Abzüge im Wettkampf und das Feedback von deinen Trainern. Der Verlauf zeigt dir, wie sich die Übung über Wochen und Monate entwickelt.</p>
+              <p>Setz dir ein Ziel, zum Beispiel 85 % Erfolgsquote bis zum Meldeschluss einer Meisterschaft. ArtCyc zeigt dir, ob du gut in der Zeit liegst.</p>
             </div>
             <Handy bild="uebung" alt="Seite einer Übung in ArtCyc: Lenkerhandstand S mit 83 Prozent, Ziel 85 Prozent, noch 58 Tage, darunter die Erfolgsquote aus allen Trainings" />
           </div>
