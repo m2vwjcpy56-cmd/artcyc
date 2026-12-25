@@ -23,6 +23,18 @@ export function calcExerciseDeduction(w) {
   return zahl(w.cross) * 0.2 + zahl(w.wave) * 0.5 + zahl(w.bar) * 1.0 + zahl(w.circle) * 2.0;
 }
 
+/**
+ * Der Randabzug eines Bogens vor der ersten (`pre`) oder nach der letzten Übung (`post`). Stehen auf
+ * einer Seite mehrere Zeilen, zählen sie zusammen, so wie calcTableResult sie auch rechnet. Eine
+ * abgewählte Zeile kommt nur heraus, wenn es keine andere gibt; sie trägt dann included: false.
+ */
+export function randzeile(entries, art) {
+  const alle = (entries || []).filter(e => e && e.edge === art), an = alle.filter(e => e.included !== false);
+  if (an.length < 2) return an[0] || alle[0] || null;
+  const summe = (k) => an.reduce((s, e) => s + zahl(e[k]), 0);
+  return { ...an[0], cross: summe('cross'), wave: summe('wave'), bar: summe('bar'), circle: summe('circle') };
+}
+
 /** Schwierigkeit in Punkten: 10, 50 oder 100 % vom anerkannten Wert (taktische Aufwertung). */
 export function calcExerciseSchwierigkeit(w, exercise) {
   if (!w || !exercise) return 0;
@@ -484,6 +496,6 @@ export function uebungsZeilen(program, c) {
     const takt = w.map(({ e }) => zahl(e?.taktischePunkte)).find(v => v > 0 && v !== zahl(ex?.points)) || null;
     return { abzug: ohne ? null : r2(summe / (viele ? kgZahl(c) : 1)), takt, zeilen: einzeln.filter(x => x.abzug > 0) };
   };
-  const rand = (art) => { const x = eine(b => b.zeilen.find(e => e && e.edge === art && e.included !== false), null); return x.abzug > 0 ? x : null; };
+  const rand = (art) => { const x = eine(b => { const e = randzeile(b.zeilen, art); return e?.included === false ? null : e; }, null); return x.abzug > 0 ? x : null; };
   return { uebungen: (program?.exercises || []).map((ex, i) => ({ ex, nr: Number(ex.nr) || i + 1, ...eine(b => zeileZu(b, i), ex) })), pre: rand('pre'), post: rand('post') };
 }

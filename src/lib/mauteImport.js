@@ -174,10 +174,10 @@ export function competitionsFromCells(cells) {
   const out = [];
   for (let k = 0; ; k++) {
     const base = 3 + 9 * k;   // i.P.; +1 T, +2 X, +3 ~, +4 |, +5 ○, +6/7/8 = 10/50/100 %
-    const roh = s(base + 2, 1), [, stamm, kgText] = /^(.*) \((KG[1-4]|alle KG)\)$/.exec(roh) || [];
+    // Ohne Namen heißt der Block wie in der leeren Vorlage. Ob er zählt, entscheiden Datum und Zeichen.
+    const roh = s(base + 2, 1) || `Wettkampf ${k + 1}`, [, stamm, kgText] = /^(.*) \((KG[1-4]|alle KG)\)$/.exec(roh) || [];
     const rawName = stamm ?? roh, kgNr = Number(kgText?.slice(2)) || 0;
     if (k >= MAX_COMPS && !kgText) break;   // nur unsere Tabelle hat mehr Blöcke als die Vorlage
-    if (!rawName) continue;
     // Das Datum steht als Excel-Zahl DIREKT UNTER dem Namen (Zeile 2, gleiche Spalte);
     // zur Sicherheit auch die Zelle rechts daneben ansehen.
     const { name, iso } = splitDate(rawName, s(base + 2, 2), s(base + 3, 2));

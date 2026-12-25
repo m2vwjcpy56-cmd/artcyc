@@ -22,7 +22,7 @@ import {
   ArrowUpRight, ArrowDownRight, SlidersHorizontal
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitAltenZeilen, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
-import { ohneBlockVersuche, abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, kgZahl, zaehlendeBoegen, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, entryMarks, marksAny, nameOhneDatum, uebungsZeilen, wertungsbild, wettkampfAbzug, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows, uebungImWettkampf } from './lib/wertung.js';
+import { randzeile, ohneBlockVersuche, abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, kgZahl, zaehlendeBoegen, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, entryMarks, marksAny, nameOhneDatum, uebungsZeilen, wertungsbild, wettkampfAbzug, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows, uebungImWettkampf } from './lib/wertung.js';
 import { IMPORT_FEHLER, loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -2742,9 +2742,8 @@ function edgeIndex(program, kind) {
 
 // Eintrag über den Marker suchen, nicht über die Position — so wird er auch in
 // Alt-Daten mit anderer Länge gefunden.
-function edgeRowOf(entries, kind) {
-  return (entries || []).find(e => e && e.edge === kind) || null;
-}
+// Zwei Zeilen auf derselben Seite zählen zusammen.
+const edgeRowOf = randzeile;
 
 // Hängt die zwei Randabzug-Plätze hinten an und übernimmt vorhandene Werte.
 function withEdgeRows(rows, existing) {
@@ -2752,7 +2751,7 @@ function withEdgeRows(rows, existing) {
   for (const s of EDGE_SLOTS) {
     const prev = edgeRowOf(existing, s.kind) || edgeRowOf(rows, s.kind);
     out.push({
-      edge: s.kind, included: true,
+      edge: s.kind, included: prev?.included !== false,
       cross: Number((prev && prev.cross) || 0), wave: Number((prev && prev.wave) || 0),
       bar: Number((prev && prev.bar) || 0), circle: Number((prev && prev.circle) || 0),
     });
@@ -2762,7 +2761,8 @@ function withEdgeRows(rows, existing) {
 
 // Summe der Randabzüge einer Tabelle (nur Fehlerzeichen).
 function edgeDeduction(entries, kind) {
-  return calcExerciseDeduction(edgeRowOf(entries, kind));
+  const e = edgeRowOf(entries, kind);
+  return e?.included === false ? 0 : calcExerciseDeduction(e);
 }
 
 // Taktische Punkte-Skala aus dem Übungstext lesen, z. B. Lenkerdrehungen

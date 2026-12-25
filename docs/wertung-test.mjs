@@ -1,5 +1,5 @@
 // node docs/wertung-test.mjs — Punkte und Abzüge eines Bogens, ohne Browser.
-import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, ohneBlockVersuche, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit, nameOhneDatum, bogenZeichen, wettkampfAbzug, wertungsbild, uebungsZeilen, uebungImWettkampf } from '../src/lib/wertung.js';
+import { randzeile, zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, ohneBlockVersuche, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit, nameOhneDatum, bogenZeichen, wettkampfAbzug, wertungsbild, uebungsZeilen, uebungImWettkampf } from '../src/lib/wertung.js';
 import { aelter } from '../src/lib/datum.js';
 import { layoutMaute, fillMauteTemplateBytes, MAX_COMPS } from '../src/lib/mauteExport.js';
 import { strFromU8, unzipSync } from 'fflate';
@@ -194,6 +194,12 @@ t('Vorlage: 10 und 50 einzeln', [zg('I4'), zg('J4')], [1, 1]);
   t('ohne Block-Versuche', [ohneBlockVersuche(s).length, ohneBlockVersuche(null), s.length], [1, [], 3]);
   const quote = (x) => calcDeductionRanking([p], [bogen(1, [k(1)], { date: '2026-10-01', program_id: 'p1' })], [{ id: 'E', name: 'Übung A', uci_code: '1001a' }], x)[0].trainingRate;
   t('… auch nicht in „Höchste Abzüge“', quote(s), 100);
+}
+{
+  // Zwei Randabzüge auf derselben Seite zählen zusammen, ein abgewählter gar nicht
+  const c = bogen(1, [[...k(0), { edge: 'post', cross: 1 }, { edge: 'post', cross: 1, wave: 1 }, { edge: 'pre', bar: 1, included: false }]]), z = uebungsZeilen(p, c);
+  t('zwei Randabzüge nach der letzten Übung: beide zählen', [ende(c), z.post.abzug, z.pre], [7.1, 0.9, null]);
+  t('… als eine Zeile', [randzeile(c.table1, 'post'), randzeile(c.table1, 'pre').included, randzeile(k(0), 'pre')], [{ edge: 'post', cross: 2, wave: 1, bar: 0, circle: 0 }, false, null]);
 }
 console.log(ok + '/' + n + (ok === n ? ' gut' : ' — FEHLER'));
 process.exit(ok === n ? 0 : 1);

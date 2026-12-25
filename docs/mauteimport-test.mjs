@@ -32,6 +32,11 @@ t('hinten nicht gefahren: kein Hinweis', competitionsFromCells(blatt(dreissig.ma
 t('leere Position dazwischen: kein Hinweis', competitionsFromCells(blatt(dreissig.map((x, i) => (i === 6 ? [null, null] : x))))[0].luecken, []);
 t('je Wettkampf für sich', competitionsFromCells(blatt(dreissig.map((x, i) => [u(i + 1, 1, i === 2 ? 0 : 1)]), { N1: 'Cup 01.04.2026' })).map(w => w.luecken), [[], [3]]);
 
+// Ein Block ohne Namen, aber mit Abzügen, fiel ohne Hinweis weg.
+const ohneNamen = blatt(dreissig.map((x, i) => [u(i + 1, 1, 1)]));
+t('zweiter Block ohne Namen, ohne Abzug: unbenutzt', competitionsFromCells(ohneNamen).map(w => w.name), ['Pokal']);
+t('… mit Abzug: heißt „Wettkampf 2“', competitionsFromCells({ ...ohneNamen, N4: '1' }).map(w => w.name), ['Pokal', 'Wettkampf 2']);
+
 // Unsere eigene Tabelle: Bei einem Umbruch oder einem Leerzeichen am Ende schreibt sie <v xml:space="preserve">.
 // Bis 25.12.2026 las der Import diese Zelle nicht, und die Übung fehlte ohne Hinweis.
 {
