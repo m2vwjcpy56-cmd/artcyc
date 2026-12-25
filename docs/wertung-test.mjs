@@ -1,7 +1,7 @@
 // node docs/wertung-test.mjs — Punkte und Abzüge eines Bogens, ohne Browser.
-import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit, nameOhneDatum, bogenZeichen, wettkampfAbzug, wertungsbild, uebungsZeilen, uebungImWettkampf } from '../src/lib/wertung.js';
+import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, ohneBlockVersuche, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit, nameOhneDatum, bogenZeichen, wettkampfAbzug, wertungsbild, uebungsZeilen, uebungImWettkampf } from '../src/lib/wertung.js';
 import { aelter } from '../src/lib/datum.js';
-import { layoutMaute, fillMauteTemplateBytes } from '../src/lib/mauteExport.js';
+import { layoutMaute, fillMauteTemplateBytes, MAX_COMPS } from '../src/lib/mauteExport.js';
 import { strFromU8, unzipSync } from 'fflate';
 import fs from 'node:fs';
 let ok = 0, n = 0; const t = (name, ist, soll) => { n++; const a = JSON.stringify(ist), b = JSON.stringify(soll); if (a === b) ok++; else console.log('FALSCH', name, '→', a, 'statt', b); };
@@ -42,6 +42,12 @@ t('ohne Programm ebenso', [compFinalScore(null, nur([[], []])), compTotalDeducti
 t('mit Zeichen rechnet der Bogen', ende(nur([k(5), k(5)])), 7);
 t('mit Pauschale auch', ende(nur([leer, leer], { t2_schwierigkeit: 1 })), 7.5);
 t('weder Ergebnis noch Programm', [compFinalScore(null, bogen(2, [[], []])), nurEndergebnis(bogen(2, [[], []], { pdf_ref: { endergebnis: null } }))], [null, false]);
+{
+  const kahl = { exercises: [] }, mitEnde = nur([k(1), leer]), ohneEnde = bogen(2, [k(1), leer]), abzug = (c) => [compFinalScore(kahl, c), compTotalDeduction(kahl, c), compExerciseDeductions(kahl, c), compAvgDeductionPerExercise(kahl, c)];
+  t('Programm ohne Übungen zählt wie keines: Endergebnis oder nichts, nie −0,1', [abzug(mitEnde), abzug(ohneEnde)], [[7.35, null, [], null], [null, null, [], null]]);
+  const drei = [{ points: 5, cross: 3 }, { points: 3 }];
+  t('Übungen nur auf dem dritten oder vierten Bogen', [compFinalScore(null, bogen(3, [[], [], drei])), compFinalScore(null, bogen(4, [[], [], [], drei]))], [7.8, 7.85]);
+}
 t('drei KG, Zeichen nur auf dem dritten Bogen: gerechnet', ende(nur([[], [], k(5)], { kampfgerichte: 3 })), 7.67);
 t('Zeichen nur auf einem Bogen, der nicht zählt: das eingetragene Ergebnis gilt', [ende(nur([leer, leer, k(5)])), ende(nur([leer, leer, k(5)], { kampfgerichte: 4, abzug_gesamt: true })), compTotalDeduction(p, nur([leer, leer, k(5)]))], [7.35, 7.35, null]);
 t('ein KG, Zeichen auf dem zweiten Bogen: weiter gerechnet', ende(nur([leer, k(5)], { kampfgerichte: 1 })), 7);
@@ -129,6 +135,10 @@ t('Vorlage: 10 und 50 einzeln', [zg('I4'), zg('J4')], [1, 1]);
   t('nur Endergebnis: keine Nullen', (({ taktisch, abzug, richter, bogen: b }) => [taktisch, abzug, richter, b])(bild(nur([leer, leer]))), [null, null, [], null]);
   t('Programm ohne Zeilen: aufgestellt ja, Ergebnis nein', (({ aufgestellt, ergebnis, abzug }) => [aufgestellt, ergebnis, abzug])(bild(ohne())), [8, null, null]);
   t('Ziel nur, wenn eines eingetragen ist', [bild(bogen(1, [k(1)], { target_score: '7.5' })).ziel, bild(bogen(1, [k(1)], { target_score: 0 })).ziel, bild(bogen(1, [k(1)])).ziel], [7.5, null, null]);
+  // Ein Programm ohne Übungen zählt wie keines: nie −0,1 und kein Abzug auf der Seite.
+  const ohneUebungen = { id: 'p0', name: 'Leer', exercises: [] };
+  t('Programm ohne Übungen', [art(bogen(2, [k(1), k(2)]), ohneUebungen), bild(bogen(2, [k(1), k(2)]), ohneUebungen).abzug, art(nur([k(1)]), ohneUebungen), bild(nur([k(1)]), ohneUebungen).aufgestellt], ['leer', null, 'ergebnis', null]);
+  t('nr ist der Listenplatz, eine Übungsnummer dort nicht', uebungsZeilen({ exercises: [{ nr: '1103a', points: 1 }, { nr: 7, points: 1 }] }, bogen(1, [k(1)])).uebungen.map(x => x.nr), [1, 7]);
   const pdf = { pdf_ref: { endergebnis: 120.5, kg1_ausgefahren: 120, kg1_gesamt: 5, kg2_ausgefahren: 121, kg2_gesamt: 4.5 } };
   t('aus dem PDF ohne Programm', [bild(pdf, null).richter, bild(pdf, null).aufgestellt, wettkampfAbzug(null, pdf)], [[{ nr: 1, ergebnis: 120, abzug: 5 }, { nr: 2, ergebnis: 121, abzug: 4.5 }], null, 4.75]);
 
@@ -158,5 +168,32 @@ t('Vorlage: 10 und 50 einzeln', [zg('I4'), zg('J4')], [1, 1]);
   t('zweimal im Programm: ein Wettkampf, beide Abzüge', [z.n, +z.abzug.toFixed(2)], [1, 0.4]);
 }
 
+{
+  // Position 30 hat in der Vorlage keine Zweitzeile, dort stehen die Summen (Zeile 63).
+  const ue = (nr, points = 5) => ({ code: nr + 'a', name: 'Übung ' + nr, points });
+  const alt = Array.from({ length: 30 }, (_, i) => ue(1001 + i)), neu = [...alt.slice(0, 29), ue(1100, 7)];
+  const w = (name, date, exercises) => ({ name, date, kampfgerichte: 1, exercises, table1: exercises.map((_, i) => (i === 29 ? { cross: 3 } : i === 0 ? { cross: 1 } : {})) });
+  const comps = [w('Zwei', '2026-04-01', neu), w('Eins', '2026-03-01', alt)], L = layoutMaute(comps);
+  t('Übung 30 ersetzt: nichts in Zeile 63, nichts fällt heraus', [L.rows.some(r => r.row > 62), L.dropped.length, L.displaced.map(d => d.wanted)], [false, 0, [30]]);
+  const blatt = strFromU8(unzipSync(fillMauteTemplateBytes(fs.readFileSync(new URL('../public/wettkampfstatistik-vorlage.xlsm', import.meta.url)), { competitions: comps }))['xl/worksheets/sheet1.xml']);
+  const vorlage = strFromU8(unzipSync(new Uint8Array(fs.readFileSync(new URL('../public/wettkampfstatistik-vorlage.xlsm', import.meta.url))))['xl/worksheets/sheet1.xml']);
+  const zelle = (x, ref) => new RegExp('<c r="' + ref + '"[^>]*?(?:/>|>([\\s\\S]*?)</c>)').exec(x)?.[1] || '';
+  const formel = (x, ref) => /<f[\s\S]*?(?:\/>|<\/f>)/.exec(zelle(x, ref))?.[0] || '', wert = (ref) => Number(/<v>(.*?)<\/v>/.exec(zelle(blatt, ref))?.[1]);
+  t('… A63, C63 und die Summe B63 bleiben, wie sie in der Vorlage stehen', [zelle(blatt, 'A63'), zelle(blatt, 'C63'), formel(blatt, 'B63'), formel(blatt, 'E63'), !!formel(vorlage, 'B63')],
+    [zelle(vorlage, 'A63'), zelle(vorlage, 'C63'), formel(vorlage, 'B63'), formel(vorlage, 'E63'), true]);
+  t('… das Ergebnis im Blatt ist das der App', [wert('J64'), wert('S64')], [comps[1], comps[0]].map(c => compFinalScore({ exercises: c.exercises }, c)));
+  // 59 Zeilen sind das Ende: 30 und 29 andere passen, eine mehr nicht
+  const viele = (n) => layoutMaute([w('B', '2026-04-01', Array.from({ length: 30 }, (_, i) => ue(2001 + i)).slice(0, n)), w('A', '2026-03-01', alt)]);
+  t('59 Übungen passen, die 60. wird gemeldet', [viele(29).dropped.length, viele(30).dropped.map(d => d.name), viele(30).rows.length], [0, ['Übung 2030'], 59]);
+  const lang = Array.from({ length: 17 }, (_, i) => w('W' + (17 - i), `2026-05-${String(17 - i).padStart(2, '0')}`, alt));
+  t('17 gewählt: die 15 neuesten, zwei älteste fehlen', [MAX_COMPS, layoutMaute(lang).selected.length, layoutMaute(lang).selected[0].name], [15, 15, 'W3']);
+}
+{
+  // Versuche aus einem gefahrenen Block zählen nicht bei der einzelnen Übung (21.12.2026)
+  const s = [{ exerciseId: 'E', entries: ['success'] }, { exerciseId: 'E', entries: ['fail'], blockRunId: 'b' }, { exerciseId: 'E', entries: ['fail'], block_run_id: 'b' }];
+  t('ohne Block-Versuche', [ohneBlockVersuche(s).length, ohneBlockVersuche(null), s.length], [1, [], 3]);
+  const quote = (x) => calcDeductionRanking([p], [bogen(1, [k(1)], { date: '2026-10-01', program_id: 'p1' })], [{ id: 'E', name: 'Übung A', uci_code: '1001a' }], x)[0].trainingRate;
+  t('… auch nicht in „Höchste Abzüge“', quote(s), 100);
+}
 console.log(ok + '/' + n + (ok === n ? ' gut' : ' — FEHLER'));
 process.exit(ok === n ? 0 : 1);

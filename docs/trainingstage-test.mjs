@@ -33,6 +33,7 @@ const tage = trainingstage({ sessions, programme, bloecke });
 ist('Tage, neuester zuerst', tage.map(t => t.tag), ['2026-12-24', '2026-12-22', '2026-12-20', '2026-12-19', '2026-12-18']);
 ist('Sessions in der Reihenfolge des Trainings', tage[1].sessions.map(x => x.id), ['a', 'c', 'b']);
 ist('Programme und Blöcke: neueste zuerst', [tage[2].programme.map(x => x.id), tage[0].bloecke.map(x => x.id)], [['p2', 'p1'], ['b3', 'b2']]);
+ist('… auch in der Schreibweise der Datenbank', einzelne([{ block_run_id: 'b' }, { blockRunId: 'b' }, {}, { blockRunId: null }]).length, 2);
 ist('Versuche aus Blöcken zählen bei keiner Übung', [einzelne(sessions).length, tage[2].sessions], [7, []]);
 ist('Ohne Daten kein Tag', [trainingstage({}), trainingstage({ sessions: [{ id: 'x' }] })], [[], []]);
 ist('Eingaben bleiben, wie sie sind', sessions.map(x => x.id).join(''), 'abcdefgh');

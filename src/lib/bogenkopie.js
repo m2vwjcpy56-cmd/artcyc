@@ -10,13 +10,19 @@
 
 const voll = (x) => Array.isArray(x) && x.length > 0;
 
+/** Die Übungsnummer. Sie steht in `code`; `nr` ist als Zahl der Listenplatz und zählt nur, wenn dort als Text
+ *  eine Nummer steht („1103a“). Am iPhone ebenso (`liesKopie`). */
+export const uebungsnummer = (e) => String(e?.code || '').trim()
+  || (typeof e?.nr === 'string' && /^\d{3,4}[a-z]{0,2}$/i.test(e.nr.trim()) ? e.nr.trim() : '');
+
 /** Die Übungen, die am Bogen selbst stehen, sonst null. */
 export const kopieVon = (c) => [c?.program_snapshot, c?.pdf_ref?.program_snapshot].find(voll) || null;
 
 /**
  * Programm, mit dem ein Wettkampf gewertet und angezeigt wird: zuerst seine Kopie, dann
- * das verknüpfte Programm, dann die Wertungszeilen (jede kann Name, Nummer und Punkte
- * tragen). Name und Kennung kommen weiter vom verknüpften Programm.
+ * das verknüpfte Programm, wenn es Übungen hat, dann die Wertungszeilen des ersten Bogens mit
+ * Punkten (jede kann Name, Nummer und Punkte tragen), zuletzt das leere Programm. Name, Kennung
+ * und Disziplin kommen weiter vom verknüpften Programm.
  */
 export function programForCompetition(c, programMap) {
   if (!c) return null;
@@ -24,11 +30,15 @@ export function programForCompetition(c, programMap) {
   const kopie = kopieVon(c);
   if (kopie) return linked ? { ...linked, exercises: kopie } : { id: null, name: c.program_name || c.pdf_ref?.program_name || null, exercises: kopie };
   if (voll(linked?.exercises)) return linked;
-  const src = [c.table1, c.table2].find(tb => voll(tb) && tb.some(e => e && Number(e.points) > 0));
+  const src = [c.table1, c.table2, c.table3, c.table4].find(tb => voll(tb) && tb.some(e => e && !e.edge && Number(e.points) > 0));
   // Ohne die Randabzüge am Ende: die sind keine Übung.
-  if (src) return { id: null, name: linked?.name || null, exercises: src.filter(e => !e?.edge).map(e => ({ name: e && e.name, code: (e && (e.code || e.nr)) || undefined, points: Number(e && e.points) || 0 })) };
+  if (src) return { ...(linked || { id: null, name: null }), exercises: src.filter(e => !e?.edge).map(e => ({ name: e && e.name, code: uebungsnummer(e) || undefined, points: Number(e && e.points) || 0 })) };
   return linked;
 }
+
+/** Hat das Programm keine Übungen, zeigt der Editor keine Zeilen. Was auf dem Bogen schon steht, bleibt beim Sichern. */
+export const mitAltenZeilen = (program, vorher, jetzt) => (voll(program?.exercises) || (jetzt || []).some(e => e && !e.edge) ? jetzt
+  : [...(vorher || []).filter(e => !e?.edge), ...(jetzt || [])]);
 
 /** pdf_ref mit neu geschriebener Kopie; alles andere darin bleibt. `alt`: letzter Zeitpunkt. */
 export const mitKopie = (ref, program, alt = ref?.program_snapshot_at) => ({

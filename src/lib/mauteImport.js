@@ -56,7 +56,7 @@ function parseCells(xml, shared) {
     const isMatch = /<is>[\s\S]*?<t[^>]*>([\s\S]*?)<\/t>[\s\S]*?<\/is>/.exec(inner);
     if (isMatch) val = unescapeXml(isMatch[1]);
     else {
-      const vMatch = /<v>([\s\S]*?)<\/v>/.exec(inner);
+      const vMatch = /<v[^>]*>([\s\S]*?)<\/v>/.exec(inner);
       if (vMatch) {
         val = vMatch[1];
         if (/t="s"/.test(attrs)) val = shared[Number(val)] ?? '';
@@ -177,7 +177,7 @@ export function competitionsFromCells(cells) {
     const roh = s(base + 2, 1), [, stamm, kgText] = /^(.*) \((KG[1-4]|alle KG)\)$/.exec(roh) || [];
     const rawName = stamm ?? roh, kgNr = Number(kgText?.slice(2)) || 0;
     if (k >= MAX_COMPS && !kgText) break;   // nur unsere Tabelle hat mehr Blöcke als die Vorlage
-    if (!rawName || /^Wettkampf \d+$/.test(roh)) continue;
+    if (!rawName) continue;
     // Das Datum steht als Excel-Zahl DIREKT UNTER dem Namen (Zeile 2, gleiche Spalte);
     // zur Sicherheit auch die Zelle rechts daneben ansehen.
     const { name, iso } = splitDate(rawName, s(base + 2, 2), s(base + 3, 2));
@@ -199,7 +199,8 @@ export function competitionsFromCells(cells) {
         p100: Math.round(n(base + 8, row.row)),
       });
     }
-    if (!exercises.length) continue;
+    // „Wettkampf 2“ ohne Datum und ohne Zeichen ist ein leerer Block der Vorlage. Mit einem von beiden heißt er so.
+    if (!exercises.length || (/^Wettkampf \d+$/.test(roh) && !iso && !hasMarks({ exercises }))) continue;
     // Der nächste Bogen desselben Wettkampfs
     const davor = out[out.length - 1];
     if (kgNr > 1 && davor?.boegen?.length === kgNr - 1 && davor.block === k - 1 && davor.name === name && davor.dateISO === iso) {
@@ -267,10 +268,10 @@ export function programSnapshot(c) {
 
 // ---- Text-Helfer --------------------------------------------------------
 
-/// „1104o. Frontlenkerstanddrehung" → (1104o, Frontlenkerstanddrehung);
+/// „1104o. Frontlenkerstanddrehung" → (1104o, Frontlenkerstanddrehung), auch „2070aa.“;
 /// „7. Sattelstand" (ohne Nummer exportiert) → (null, Sattelstand).
 export function splitName(a) {
-  let m = /^([0-9]{3,4}[a-zA-Z]?)\.\s*/.exec(a);
+  let m = /^([0-9]{3,4}[a-zA-Z]{0,2})\.\s*/.exec(a);
   if (m) return { code: m[1], name: a.slice(m[0].length).trim() };
   m = /^\d{1,2}\.\s*/.exec(a);
   if (m) return { code: null, name: a.slice(m[0].length).trim() };
@@ -280,16 +281,18 @@ export function splitName(a) {
 /// Datum aus dem Namen („Kreismeisterschaft 14.06.26", so exportiert die App) oder aus
 /// der Zelle darunter (Text oder Excel-Seriennummer). Fehlt beides: null.
 export function splitDate(raw, alt, alt2 = '') {
+  // „Pokal · 01.05.2026“: Der Punkt davor geht mit dem Datum.
+  const ohnePunkt = (name) => name.trim().replace(/\s+·$/, '');
   const m = /\s+(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(raw);
   if (m) {
     const iso = parseGermanDate(m[0].trim());
-    if (iso) return { name: raw.slice(0, m.index).trim(), iso };
+    if (iso) return { name: ohnePunkt(raw.slice(0, m.index)), iso };
   }
   for (const cand of [alt, alt2]) {
     const iso = parseGermanDate(cand) || parseISODate(cand) || parseSerial(cand);
-    if (iso) return { name: raw, iso };
+    if (iso) return { name: ohnePunkt(raw), iso };
   }
-  return { name: raw, iso: null };
+  return { name: ohnePunkt(raw), iso: null };
 }
 
 function pad(v) { return String(v).padStart(2, '0'); }

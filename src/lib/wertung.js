@@ -158,9 +158,12 @@ export const nurEndergebnis = (c) => eingetragenesErgebnis(c) != null
 export const ohneBogen = (c) => nurEndergebnis(c)
   || ![c.table1, c.table2, c.table3, c.table4].some(t => t?.length > 0);
 
+/** Ein Programm ohne Übungen zählt wie keines: Es bliebe nur der Abzug übrig, als Ergebnis −0,1. */
+const mitUebungen = (program, c) => [program, programForCompetition(c, null)].find(p => p?.exercises?.length > 0) || null;
+
 /** Endergebnis: Schnitt der Kampfgerichte, bei „Gesamt" anerkannt − Abzug ÷ Anzahl. null, wenn unbekannt. */
 export function compFinalScore(program, c) {
-  program = program || programForCompetition(c, null);
+  program = mitUebungen(program, c);
   if (!program || ohneBogen(c)) return eingetragenesErgebnis(c);
   const n = kgZahl(c), b = zaehlendeBoegen(c);
   const r = b.map(x => calcTableResult(program, x.zeilen, x.pauschal));
@@ -169,7 +172,7 @@ export function compFinalScore(program, c) {
 
 /** Abzug, wie er ins Endergebnis eingeht. null, wenn keiner erfasst ist. */
 export function compTotalDeduction(program, c) {
-  program = program || programForCompetition(c, null);
+  program = mitUebungen(program, c);
   if (!program || ohneBogen(c)) return null;
   return r2(zaehlendeBoegen(c).reduce((s, x) => s + calcTableResult(program, x.zeilen, x.pauschal).abzugGesamt, 0) / kgZahl(c));
 }
@@ -224,6 +227,14 @@ function zeichenVon(boegen, n, ex, i) {
 // (sonst taucht dieselbe Übung doppelt auf).
 // Abzug heißt hier wie im Endergebnis: Ausführung und Schwierigkeit.
 const OHNE_NAMEN = 'übung';   // sammelt Zeilen ohne Namen, hinaus geht ein leerer Name
+
+/**
+ * Trainings für Quoten. Versuche, die beim Fahren eines Blocks entstanden, zählen nur im Block und
+ * nicht bei der einzelnen Übung (Festlegung vom 21.12.2026). Zum Löschen, Speichern und für den
+ * Papierkorb immer die volle Liste nehmen.
+ */
+export const ohneBlockVersuche = (sessions) => (sessions || []).filter(s => !s.blockRunId && !s.block_run_id);
+
 export function calcDeductionRanking(programs, competitions, exercises, sessions) {
   const isPlaceholder = (n) => /^übung\s*\d+$/i.test((n || '').trim());
   const programMap = new Map((programs || []).map(p => [p.id, p]));
@@ -290,7 +301,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
     if (key && !exByKey.has(key)) exByKey.set(key, e);
   });
   const bySessions = new Map();
-  (sessions || []).forEach(s => {
+  ohneBlockVersuche(sessions).forEach(s => {
     if (!s.exerciseId) return;
     let r = bySessions.get(s.exerciseId);
     if (!r) { r = { total: 0, success: 0 }; bySessions.set(s.exerciseId, r); }
@@ -434,7 +445,7 @@ export function wettkampfAbzug(program, c) {
  * ohne Eintrag ist `ergebnis` null; es zählt im Endergebnis trotzdem mit. `bogen`: der eine Bogen.
  */
 export function wertungsbild(program, c) {
-  const p = program || programForCompetition(c, null), ergebnis = compFinalScore(p, c), n = kgZahl(c);
+  const p = mitUebungen(program, c), ergebnis = compFinalScore(p, c), n = kgZahl(c);
   const ref = c.pdf_ref || {}, da = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
   const basis = { ergebnis, n, aufgestellt: null, taktisch: null, abzug: null, ziel: zahl(c.target_score) || null, richter: [], bogen: null };
   if (!p) {
@@ -474,5 +485,5 @@ export function uebungsZeilen(program, c) {
     return { abzug: ohne ? null : r2(summe / (viele ? kgZahl(c) : 1)), takt, zeilen: einzeln.filter(x => x.abzug > 0) };
   };
   const rand = (art) => { const x = eine(b => b.zeilen.find(e => e && e.edge === art && e.included !== false), null); return x.abzug > 0 ? x : null; };
-  return { uebungen: (program?.exercises || []).map((ex, i) => ({ ex, nr: ex.nr || i + 1, ...eine(b => zeileZu(b, i), ex) })), pre: rand('pre'), post: rand('post') };
+  return { uebungen: (program?.exercises || []).map((ex, i) => ({ ex, nr: Number(ex.nr) || i + 1, ...eine(b => zeileZu(b, i), ex) })), pre: rand('pre'), post: rand('post') };
 }

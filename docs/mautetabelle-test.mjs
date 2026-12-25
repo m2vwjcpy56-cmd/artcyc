@@ -5,7 +5,7 @@ import { competitionsFromCells, hasMarks, programSnapshot, readLocalCells, wertu
 import { compFinalScore } from '../src/lib/wertung.js';
 let ok = 0, n = 0; const t = (name, ist, soll) => { n++; const a = JSON.stringify(ist), b = JSON.stringify(soll); if (a === b) ok++; else console.log('FALSCH', name, '→', a, 'statt', b); };
 
-const exercises = [[1103, 5.0], [1186, 6.4], [1124, 8.8], [1271, 11.0], [1006, 4.0], [1104, 10.0]].map(([nr, points], i) => ({ nr: nr + 'a', name: 'Übung ' + (i + 1), points }));
+const exercises = [[1103, 5.0], [1186, 6.4], [1124, 8.8], [1271, 11.0], [1006, 4.0], [1104, 10.0]].map(([nr, points], i) => ({ code: nr + 'a', name: 'Übung ' + (i + 1), points }));
 const leer = () => exercises.map(() => ({}));
 const mit = (platz) => { const z = leer(); for (const [i, e] of Object.entries(platz)) z[i] = e; return z; };
 const datei = (comps) => { const wb = xlsx.utils.book_new(); xlsx.utils.book_append_sheet(wb, xlsx.utils.aoa_to_sheet(tabellenZeilen(comps)), 'Wettkampfstatistik'); return competitionsFromCells(readLocalCells(xlsx.write(wb, { type: 'array', bookType: 'xlsx' }))); };
@@ -20,7 +20,7 @@ const c = { name: 'Kreisfinale', date: '2026-03-01', kampfgerichte: 2, exercises
   t('zwei Kampfgerichte: ein Wettkampf', w.map(x => [x.name, x.dateISO, x.kampfgerichte, x.luecken]), [['Kreisfinale', '2026-03-01', 2, []]]);
   t('… dasselbe Endergebnis', punkte(w[0]), soll);
   t('… dieselben Zeichen', [zeichen(wertungAus(w[0]).table1), zeichen(wertungAus(w[0]).table2)], [zeichen(c.table1), zeichen(c.table2)]);
-  t('… dieselben Übungen, keine Summenzeile darunter', w[0].exercises.map(e => [e.code, e.name, e.points]), exercises.map(e => [e.nr, e.name, e.points]));
+  t('… dieselben Übungen, keine Summenzeile darunter', w[0].exercises.map(e => [e.code, e.name, e.points]), exercises.map(e => [e.code, e.name, e.points]));
 }
 {
   // „Gesamt“: ein Bogen für alle drei Kampfgerichte
@@ -31,7 +31,7 @@ const c = { name: 'Kreisfinale', date: '2026-03-01', kampfgerichte: 2, exercises
 }
 {
   const ein = { ...c, kampfgerichte: 1, table2: [] }, vier = { ...c, date: '2026-04-01', kampfgerichte: 4, table3: mit({ 5: { circle: 1 } }), table4: mit({ 5: { wave: 2 } }) };
-  const wechsel = { ...c, name: 'Pokal', date: '2026-05-01', exercises: exercises.map((e, i) => (i === 1 ? { nr: '1200a', name: 'Neu', points: 7 } : e)) };
+  const wechsel = { ...c, name: 'Pokal', date: '2026-05-01', exercises: exercises.map((e, i) => (i === 1 ? { code: '1200a', name: 'Neu', points: 7 } : e)) };
   const w = datei([wechsel, vier, ein, c]);
   t('ein, zwei und vier Kampfgerichte, Programmwechsel', w.map(x => [x.name, x.dateISO, x.kampfgerichte, punkte(x), hasMarks(x)]), [ein, c, vier, wechsel].map(x => [x.name, x.date, x.kampfgerichte, compFinalScore({ exercises: x.exercises }, x), true]));
   t('die neue Übung steht an ihrem Platz', w[3].exercises.map(e => e.code), ['1103a', '1200a', '1124a', '1271a', '1006a', '1104a']);
@@ -62,5 +62,46 @@ const c = { name: 'Kreisfinale', date: '2026-03-01', kampfgerichte: 2, exercises
   // Reste und Lücken: allein stehende (KG2), gleicher Name am anderen Tag
   const zellen = { C3: 'i.P.', A4: '1103a. Übung 1', B4: '5', C4: '1', L4: '1', E1: 'Cup (KG1)', E2: '2026-01-01', E4: '1', N1: 'Cup (KG2)', N2: '2026-01-02', N4: '1' };
   t('anderer Tag bleibt ein eigener Wettkampf', competitionsFromCells(zellen).map(x => [x.name, x.dateISO, x.kampfgerichte]), [['Cup', '2026-01-01', 1], ['Cup', '2026-01-02', 1]]);
+}
+// ── Fälle vom 25.12.2026, mit derselben Eingabe am iPhone (MauteSelfCheck.swift) ──
+const csv = (comps) => competitionsFromCells(readLocalCells(new TextEncoder().encode(csvText(tabellenZeilen(comps)))));
+const A = { code: '1103a', name: 'A', points: 5.7 }, B = { code: '1124c', name: 'B', points: 8.8 };
+const wk = (exercises, mehr) => ({ name: 'Pokal', date: '2026-05-01', kampfgerichte: 2, exercises, table1: [{}], table2: [{}], ...mehr });
+/** Die sechs Zeilen unter den Übungen: [Beschriftung, Werte über x] */
+const summen = (comps, mehr) => tabellenZeilen(comps, mehr).slice(-6).map(z => [z[0], ...z.filter((_, i) => i % 9 === 4)]);
+{
+  // Fall 1: nr ist der Listenplatz
+  const w = [wk([{ nr: 1, ...A }, { nr: 2, ...B }])];
+  t('Fall 1, CSV: Übungsnummer statt Listenplatz', tabellenZeilen(w).map(z => z[0]).filter(x => /^\d/.test(x)), ['1103a. A', '1124c. B']);
+  t('… und nach dem Einlesen sind sie da', [csv(w), datei(w)].map(l => l[0].exercises.map(e => e.code)), [['1103a', '1124c'], ['1103a', '1124c']]);
+}
+{
+  // Fall 5: Was im Kopf steht, kommt aus Tabelle und CSV wieder zurück, je Kampfgericht
+  const je = (name, kind) => wk([A], { name, kind, table1: [{ cross: 1 }], table2: [{ bar: 1 }] });
+  const l = ['', '   ', 'Ort:', 'Pokal · 01.05.2026', 'Wettkampf 2'].map(x => je(x)).concat(je('', 'training'), je('Ort: ', 'training'));
+  const soll = ['Wettkampf', 'Wettkampf', 'Wettkampf', 'Pokal', 'Wettkampf 2', 'Training', 'Training'].map(x => [x, 2, 5.1]);
+  t('Fall 5: Namen in der Tabelle', l.map(x => tabellenZeilen([x])[0].filter((_, i) => i % 9 === 4)), soll.map(([x]) => [x + ' (KG1)', x + ' (KG2)']));
+  t('… kein Wettkampf geht beim Einlesen verloren', [csv, datei].map(f => l.map(x => f([x]).map(w => [w.name, w.kampfgerichte, punkte(w)])[0])), [soll, soll]);
+}
+{
+  // Fall 9: Ohne Übungen gibt es nichts zu rechnen. Bis 25.12.2026 stand −0,1 da, auch bei eingetragenem Ergebnis
+  const ohne = (mehr) => wk([], { table1: [{ cross: 1 }], ...mehr });
+  t('Fall 9: ohne Übungen kein −0,1', [summen([ohne()]), summen([ohne({ pdf_ref: { endergebnis: 50 } })])].map(s => s.map(z => z[1])), [[null, null, null, null, null, null], [null, null, null, null, null, 50]]);
+}
+{
+  // Fall 10: Rundung wie im Endergebnis, Zuschlag mit drei Stellen, Beschriftung in der Sprache der App
+  const halb = wk([{ code: '1103a', name: 'A', points: 2.3 }], { abzug_gesamt: true, table1: [{ schwPct: 50 }], table2: [] });
+  t('Fall 10: ein halbes Hundertstel wird aufgerundet', summen([halb]), [['Anerkannt', 2.3], ['Abzug Schwierigkeit', 0.58], ['Abzug Ausführung', 0], ['Gesamtabzug', 0.58], ['Ergebnis', 1.73], ['Endergebnis', 1.73]]);
+  const fein = wk([A, B], { table1: [{ taktischePunkte: 5.867 }, { cross: 1 }], table2: [{ taktischePunkte: 5.867 }, {}] });
+  t('… der Zuschlag behält drei Stellen und kommt genauso zurück', [tabellenZeilen([fein])[3][3], csv([fein]).map(punkte), datei([fein]).map(punkte)], [0.167, [14.57], [14.57]]);
+  const einer = wk([A, B], { table1: [{}, { taktischePunkte: 9.8 }], table2: [{ bar: 1 }, {}] }), app = compFinalScore({ exercises: [A, B] }, einer);
+  t('… nur ein Kampfgericht wertet auf: mit dem Ergebnis der App zurück', [app, summen([einer]).at(-1), csv([einer]).map(punkte)], [14.5, ['Endergebnis', 14.5, null], [14.5]]);
+  const worte = ['Recognized', 'Difficulty deduction', 'Execution deduction', 'Total deduction', 'Result', 'Final score'];
+  t('… andere Sprache, gleicher Inhalt', [summen([einer], { worte }).map(z => z[0]), competitionsFromCells(readLocalCells(new TextEncoder().encode(csvText(tabellenZeilen([einer], { worte, punkte: 'pts' }))))).map(punkte)], [worte, [14.5]]);
+}
+{
+  // Fall 11 je Bogen: unter dem Programmwert steht kein Zuschlag, das Endergebnis bleibt das der App
+  const w = wk([A], { table1: [{ taktischePunkte: 5, cross: 1 }], table2: [{ taktischePunkte: 5 }] }), z = tabellenZeilen([w]);
+  t('Fall 11: kein negativer Zuschlag', [z[3][3], z[3][12], summen([w]).at(-1)[1]], [null, null, 4.9]);
 }
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

@@ -21,8 +21,8 @@ import {
   ArrowUpDown, CalendarCheck, ClipboardList, ListFilter, SquarePlay, ArrowRight, ListOrdered, FlagTriangleRight,
   ArrowUpRight, ArrowDownRight, SlidersHorizontal
 } from 'lucide-react';
-import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
-import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, kgZahl, zaehlendeBoegen, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, entryMarks, marksAny, nameOhneDatum, uebungsZeilen, wertungsbild, wettkampfAbzug, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows, uebungImWettkampf } from './lib/wertung.js';
+import { kopieVon, programForCompetition, mitAltenZeilen, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
+import { ohneBlockVersuche, abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, kgZahl, zaehlendeBoegen, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, entryMarks, marksAny, nameOhneDatum, uebungsZeilen, wertungsbild, wettkampfAbzug, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows, uebungImWettkampf } from './lib/wertung.js';
 import { IMPORT_FEHLER, loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -33,14 +33,14 @@ import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, li
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planKacheln, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen, uebungMitId } from './lib/supabase';
+import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, athleteCodeInfo, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen, uebungMitId } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, wochentagDatum, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, EmptyState, DisclosureToggle, Raster, Spalten, BreiteKachel, GrosseKachel, KleineWerte, Zeile, ListenAbschnitt, Menue, Wischzeile, HakenKreuz, Pfeil } from './ui/primitives.jsx';
 import { blockZahlen, einzelne, erstesBestes, filtereTage, gruppiert, nachUebung, quoteAus, tagVon, tagesZahlen, trainingstage, ueberblick, uebungenAmTag, vierWochen } from './lib/trainingstage.js';
 import { abfrageAusWahl, liegtDrin, ordneUebungen, wahlAusAbfrage, wertungsListe, zeitraumAb } from './lib/statistik.js';
 import { juengsterTag } from './lib/gruppen';
-import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
+import { abgelehntGrund, anmeldeFehler, beitrittFehler, codeBelegt, codeFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem, videoUndNoten, videoVon, einschaetzung, uebungZumFeedback } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
@@ -51,7 +51,8 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
 import { archivierteZu, chatUebung, erfassenListe, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, reglementTreffer, seineUebung, suchwortKurz, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
-import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
+import { abweichungen, csvText, exportMauteVorlage, fuerExport, layoutMaute, MAX_COMPS, tabellenZeilen } from './lib/mauteExport.js';
+import { sichtbareSportler } from './lib/sichtbar.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, regelArtikel, REGEL_TEXT } from './lib/uciRules.js';
 
 // =============================================================
@@ -2228,7 +2229,7 @@ function localizedExerciseName(ex) {
   // Übungs-Einträge) — beide Schemata kommen im Code vor.
   const code = ex.uci_code || ex.code;
   if (code) {
-    const hit = activeUciByCode.get(code);
+    const hit = activeUciByCode.get(code) || activeUciByCode.get(String(code).trim().toLowerCase());
     if (hit && hit.n) return hit.n;
   }
   // Reparatur-Fallback für generische Namen ("Übung 18") aus PDF-Imports,
@@ -2310,6 +2311,15 @@ const exerciseMatches = (query, name, code) => {
   if (!words.length) return false;
   return words.every(w => n.includes(w) || c.includes(w));
 };
+// Passt eine Übung (oder eine Programmzeile) zum Suchwort? Gesucht wird im eigenen Namen, im Namen aus
+// dem Reglement und in der Nummer. Bis 25.12.2026 zählte beim Verknüpfen nur der eigene: Wer eine Übung
+// umbenannt hatte, fand sie unter dem Reglement-Namen nirgends. (iPhone: `passt`)
+const uebungMatches = (query, ex) => exerciseMatches(query, ex.name, ex.uci_code || ex.code)
+  || exerciseMatches(query, localizedExerciseName(ex), ex.uci_code || ex.code);
+// Nummern, die zum Suchwort gehören, weil er die Übung selbst so genannt hat, auch archivierte: Damit
+// findet die Suche im Reglement sie auch unter seinem Namen. (iPhone: `benannteNummern`)
+const benannteNummern = (query, uebungen) => new Set((uebungen || []).filter(e => exerciseMatches(query, e.name, ''))
+  .map(e => String(e.uci_code || '').trim().toLowerCase()).filter(Boolean));
 
 // gibt es ab iOS Safari 15.4 und in allen aktuellen Browsern; der manuelle
 // Fallback ist für sehr alte Umgebungen (eigentlich nicht mehr nötig).
@@ -3055,7 +3065,7 @@ function mergeDuplicates(data, myUserId, exIdMap) {
 function calcExerciseTrainingStats(exercise, sessions, ropeFilter = null) {
   const stats = { total: 0, success: 0, fail: 0, third: 0, rate: 0, sessions: 0 };
   if (!exercise || !sessions) return stats;
-  let exSessions = sessions.filter(s => s.exerciseId === exercise.id);
+  let exSessions = ohneBlockVersuche(sessions).filter(s => s.exerciseId === exercise.id);
   if (ropeFilter !== null) {
     exSessions = exSessions.filter(s => s.withRope === ropeFilter);
   }
@@ -3516,7 +3526,7 @@ function coachExerciseStats(exercises, sessions) {
     return { quote: Math.round((gut / alle.length) * 100), versuche: alle.length };
   };
   return (exercises || []).map(e => {
-    const seine = sessions.filter(s => s.exerciseId === e.id);
+    const seine = ohneBlockVersuche(sessions).filter(s => s.exerciseId === e.id);
     // Nie trainiert = keine Zeile (siehe iOS-Fassung: 14 von 125).
     if (!seine.length) return null;
     const alle = seine.flatMap(s => s.entries || []);
@@ -5251,53 +5261,6 @@ export default function App() {
     return () => { weg = true; };
   }, [inviteToken, gruppenLink]);
 
-  // Sportler-Link einlösen, sobald jemand angemeldet ist. Die Anmeldung liegt
-  // fast immer dazwischen: Wer den Link bekommt, hat oft noch kein Konto.
-  //
-  // Der Code wird in JEDEM Fall weggeräumt — auch wenn das Einlösen scheitert.
-  // Sonst versucht die App es bei jedem Seitenaufruf erneut und zeigt dieselbe
-  // Fehlermeldung wieder und wieder, ohne dass der Nutzer sie loswird.
-  useEffect(() => {
-    if (!sportlerLink || !session) return;
-    let weg = false;
-    (async () => {
-      const code = sportlerLink.toUpperCase().replace(/[\s-]/g, '');
-      const { data, error } = await redeemAthleteCode(code);
-      clearAthleteLinkCode();
-      if (weg) return;
-      setSportlerLink(null);
-      setView('dashboard');   // der Link selbst zeigt auf die Gruppenseite
-      setSportlerLinkInfo(error
-        ? { ok: false, text: error.message }
-        : { ok: true, text: data?.athlete_name || '' });
-      if (!error) await refreshAthletes();
-    })();
-    return () => { weg = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sportlerLink, session]);
-
-  // Trainer-Link einlösen (?trainer=…). Derselbe Weg wie oben, nur die andere
-  // Richtung: hier bekommt der Angemeldete Zugriff auf einen fremden
-  // Sportler, statt einen eigenen abzugeben. Eingelöst wird über dieselbe
-  // Datenbank-Funktion — sie kennt beide Code-Arten.
-  useEffect(() => {
-    if (!trainerLink || !session) return;
-    let weg = false;
-    (async () => {
-      const code = trainerLink.toUpperCase().replace(/[\s-]/g, '');
-      const { data, error } = await redeemAthleteCode(code);
-      clearCoachLinkCode();
-      if (weg) return;
-      setTrainerLink(null);
-      setSportlerLinkInfo(error
-        ? { ok: false, text: error.message }
-        : { ok: true, text: data?.athlete_name || '' });
-      if (!error) await refreshAthletes();
-    })();
-    return () => { weg = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trainerLink, session]);
-
   // Systemweit: Eine neu geöffnete Seite erbt nie die Stelle der vorigen
   // (Einstellungen → Export öffnete sonst mittendrin).
   useRollstand(eintragNr, view);
@@ -6234,31 +6197,10 @@ export default function App() {
   // Liste aller Athleten, auf die ich Zugriff habe — eigener + via athlete_coaches
   // oder als Haupt-Coach + (für Admin: alle). Eigener immer zuerst.
   const availableAthletes = useMemo(() => {
-    const list = [];
-    const own = dbAthletes.find(a => a.auth_user_id === session?.user?.id);
-    if (own) list.push(own);
-    const seen = new Set(list.map(a => a.id));
-    dbAthletes.forEach(a => {
-      if (seen.has(a.id)) return;
-      const isManaged = a.created_by_coach_id === session?.user?.id
-        || (dbAthleteCoaches || []).some(ac => ac.athlete_id === a.id && ac.coach_id === session?.user?.id);
-      if (isManaged) { list.push(a); seen.add(a.id); }
-    });
-    // Teams, in denen ICH (als Sportler) Mitglied bin – auch wenn ich sie nicht selbst
-    // angelegt/mitbetreue. Analog iOS: als Sportler interessiert primär das eigene Team.
-    if (own) {
-      (dbTeamMembers || []).forEach(tm => {
-        if (tm.athlete_id !== own.id || seen.has(tm.team_id)) return;
-        const team = dbAthletes.find(a => a.id === tm.team_id && a.type === 'team');
-        if (team) { list.push(team); seen.add(team.id); }
-      });
-    }
-    // Auch als Admin/Owner NUR eigene Sportler im Picker: eigenes Profil, selbst angelegt,
-    // mitbetreut (inkl. selbst angelegter/mitbetreuter Teams — bereits über den managed-Block
-    // oben abgedeckt). KEIN pauschales type==='team' und KEIN Admin-Alle-Zweig mehr.
-    // Fremdzugriff läuft ausschließlich über Einstellungen → Admin (AdminAccountsView).
-    return list;
-  }, [dbAthletes, dbAthleteCoaches, dbTeamMembers, session?.user?.id, profile?.role]);
+    // Auch als Admin NUR eigene Sportler im Picker: eigenes Profil, selbst angelegt, mitbetreut, eigene
+    // Teams. Fremdzugriff läuft ausschließlich über Einstellungen → Admin (AdminAccountsView).
+    return sichtbareSportler(dbAthletes, dbAthleteCoaches, dbTeamMembers, session?.user?.id);
+  }, [dbAthletes, dbAthleteCoaches, dbTeamMembers, session?.user?.id]);
 
   /** Darf dieser Sportler überhaupt ausgewählt sein?
    *
@@ -6840,6 +6782,25 @@ export default function App() {
       onAbbruch={aufraeumen} />;
   }
 
+  // Was an einem Sportler hängt, soweit es schon hier ist: auch vor dem Laden und auch, was noch wartet.
+  const eigenesHier = (id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions }, { session: true, competition: true, blockrun: true });
+
+  // Sportler-Link (?sportler=…) und Trainer-Link (?trainer=…). Nach der Anmeldung kommt erst die
+  // Frage, eingelöst wird auf Tippen: Öffnet ein Elternteil den Link, gehörte ihm sonst der Sportler.
+  if ((sportlerLink || trainerLink) && session) {
+    const aufraeumen = () => {
+      if (sportlerLink) { clearAthleteLinkCode(); setSportlerLink(null); } else { clearCoachLinkCode(); setTrainerLink(null); }
+      setView('dashboard');   // der Sportler-Link selbst zeigt auf die Gruppenseite
+    };
+    return <CodeAnnehmen code={sportlerLink || trainerLink} art={sportlerLink ? 'sportler' : 'trainer'} hier={eigenesHier}
+      onAbbruch={aufraeumen}
+      onFertig={(data) => {
+        aufraeumen();
+        setSportlerLinkInfo(t(data?.role_granted === 'coach' ? 'athletes.linkedCoach' : 'athletes.linkRedeemed', { name: data?.athlete_name || '' }));
+        refreshAthletes();
+      }} />;
+  }
+
   // Nicht eingeloggt → AuthScreen
   if (!session) return <><AuthScreen linkError={recoveryLinkError} onClearLinkError={() => setRecoveryLinkError(null)} einladung={inviteInfo} />{rueckmeldeBlatt}</>;
 
@@ -7060,7 +7021,7 @@ export default function App() {
     <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} setView={setView} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} da={trainingsSeite.da} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} onZurueck={() => geheZurueck(null, 'wettkampf')} sportler={trainingsSeite.sportler} />
   </SeitenName.Provider>;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} wartet={wartetNoch()} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
-  else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions }, geladen)} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
+  else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} eigenesHier={eigenesHier} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions }, geladen)} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
     onGeloescht={(id) => writeOutbox(ohneSportler(readOutbox(), id))}
     onZusammengefuehrt={(von, nach) => {
       const neu = schreibeUm(readOutbox(), von, nach);
@@ -7126,14 +7087,9 @@ export default function App() {
           es wegklickt: Es ist die einzige Rückmeldung darüber, ob die
           Übergabe geklappt hat — der Link selbst ist dann schon weg. */}
       {sportlerLinkInfo && (
-        <div className={'fixed top-0 inset-x-0 z-50 px-3 py-2 flex items-center gap-2 text-white text-[13px] font-semibold '
-          + (sportlerLinkInfo.ok ? 'bg-[#34C759]' : 'bg-[#FF3B30]')}
+        <div className="fixed top-0 inset-x-0 z-50 px-3 py-2 flex items-center gap-2 text-white text-[13px] font-semibold bg-[#34C759]"
              style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.5rem)' }}>
-          <span className="flex-1 leading-snug">
-            {sportlerLinkInfo.ok
-              ? t('athletes.linkRedeemed').replace('{name}', sportlerLinkInfo.text)
-              : sportlerLinkInfo.text}
-          </span>
+          <span className="flex-1 leading-snug">{sportlerLinkInfo}</span>
           <button onClick={() => setSportlerLinkInfo(null)} aria-label={t('common.close')}
             className="p-1 shrink-0 active:opacity-60"><X size={15} /></button>
         </div>
@@ -7582,6 +7538,63 @@ const EinladungRahmen = ({ children }) => (
     <div className="card-surface rounded-3xl w-full max-w-sm p-6 space-y-4">{children}</div>
   </div>
 );
+
+/** Die Seite hinter einem Sportler- oder Trainer-Link und hinter dem getippten Code: worum es geht, und
+ *  erst auf Tippen einlösen. `hier`: was am eigenen Profil hängt, soweit dieses Gerät es weiß. */
+function CodeAnnehmen({ code, art, hier, onFertig, onAbbruch }) {
+  const { t } = useI18n();
+  const [info, setInfo] = useState(null);
+  const [versuch, setVersuch] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState('');
+  const sauber = code.toUpperCase().replace(/[\s-]/g, '');
+  useEffect(() => {
+    let weg = false;
+    athleteCodeInfo(sauber, art, hier).then(i => { if (!weg) setInfo(i); });
+    return () => { weg = true; };
+  }, [sauber, art, versuch]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const einloesen = async () => {
+    setBusy(true); setFehler('');
+    // Noch einmal nachsehen: Seit der Frage kann ein Training dazugekommen sein.
+    const jetzt = await athleteCodeInfo(sauber, art, hier);
+    if (jetzt.status !== 'offen' || jetzt.belegt) { setBusy(false); setInfo(jetzt); return; }
+    const { data, error } = await redeemAthleteCode(sauber);
+    setBusy(false);
+    if (error) setFehler(codeFehler(error, t)); else onFertig(data);
+  };
+
+  if (!info) return <EinladungRahmen><div className="flex items-center gap-2 text-[15px] text-[#8E8E93]">
+    <Loader2 size={18} className="animate-spin" /> {t('common.loading')}
+  </div></EinladungRahmen>;
+
+  const wofuer = info.art ?? art, trainer = wofuer === 'trainer';   // bei „abgelaufen“ und Fehlern nennt die Auskunft keine Art
+  const nochmal = { ohne_netz: 'fb.offline', fehler: 'group.changeFailed' }[info.status];
+  const problem = nochmal ? t(nochmal) : info.belegt ? codeBelegt(info, t)
+    : info.status !== 'offen' && t({ abgelaufen: 'invite.expired', gesperrt: 'group.linkBlocked', eigener: 'code.own', vergeben: 'code.taken' }[info.status] || 'code.wrong');
+  return (
+    <EinladungRahmen>
+      <div>
+        <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">{t(trainer ? 'code.coachTitle' : wofuer ? 'code.takeTitle' : 'athletes.redeemModalTitle')}</div>
+        {info.name && <h1 className="text-[26px] font-bold leading-tight mt-1">{info.name}</h1>}
+      </div>
+      <p className="text-[15px] text-[#8E8E93] leading-snug">{problem || t(trainer ? 'code.coachText' : 'code.takeText')}</p>
+      {!problem && info.ersetzt && <p className="text-[15px] leading-snug">{t('code.replacesEmpty')}</p>}
+      {!problem && info.von && <p className="text-[13px] text-[#8E8E93] leading-snug">{t('invite.byWhom', { name: info.von })}</p>}
+      {fehler && <p className="text-[14px] text-[#FF3B30] leading-snug" role="alert">{fehler}</p>}
+      {(nochmal || !problem) && (
+        <button disabled={busy} onClick={nochmal ? () => { setInfo(null); setVersuch(v => v + 1); } : einloesen}
+          className="w-full py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
+          {busy ? '…' : t(nochmal ? 'feedback.retry' : trainer ? 'invite.accept' : 'code.takeGo')}
+        </button>
+      )}
+      <button disabled={busy} onClick={onAbbruch}
+        className="w-full py-3 rounded-xl bg-[#78788014] font-medium text-[15px]">
+        {t(problem ? 'invite.toApp' : 'common.cancel')}
+      </button>
+    </EinladungRahmen>
+  );
+}
 
 // =============================================================
 // EINLADUNG ANNEHMEN — die Seite hinter dem Link aus der Mail.
@@ -8572,7 +8585,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
   // Alte Trainings an der gleichen Übung des Trainers zählen bei seiner mit.
   const trainExOptions = useMemo(() => {
     const sessions = (data.sessions || []).filter(s => season === 'all' ? true : inRange(s.date));
-    return trainierteUebungen(data.exercises, sessions, werIst(data._viewingAthleteId))
+    return trainierteUebungen(data.exercises, ohneBlockVersuche(sessions), werIst(data._viewingAthleteId))
       .map(({ ex, trainings }) => ({ id: ex.id, name: ex.name, trainings }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.sessions, data.exercises, data._viewingAthleteId, season]);
@@ -8600,7 +8613,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
   // Pro Übung: Quote + Trend über letzte 4 Wochen
   const perExercise = useMemo(() => {
     return data.exercises.filter(ex => ex.active).map(ex => {
-      const sessions = data.sessions.filter(s => s.exerciseId === ex.id);
+      const sessions = ohneBlockVersuche(data.sessions).filter(s => s.exerciseId === ex.id);
       const allEntries = sessions.flatMap(s => s.entries);
       const total = allEntries.length;
       const success = allEntries.filter(e => e === 'success').length;
@@ -8641,7 +8654,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
 
   // Gesamt-Trainingserfolg der Saison (für DashboardV2-Hero/Trend) + 4-Wochen-Delta.
   const overall = useMemo(() => {
-    const sessions = (data.sessions || []).filter(s => season === 'all' ? true : inRange(s.date));
+    const sessions = ohneBlockVersuche(data.sessions).filter(s => season === 'all' ? true : inRange(s.date));
     let success = 0, third = 0, fail = 0, total = 0;
     const monthly = new Map();
     for (const s of sessions) {
@@ -8654,7 +8667,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
       }
     }
     const comp = [...monthly.keys()].sort().map(k => monthly.get(k));
-    const all = data.sessions || [];
+    const all = ohneBlockVersuche(data.sessions);
     const now = Date.now();
     const cut4 = tagISO(new Date(now - 28 * 86400000));
     const cut8 = tagISO(new Date(now - 56 * 86400000));
@@ -9966,7 +9979,7 @@ function AlleTrainings({ data, setData, setView, onErfassen, onBack, da, fremd =
     else if (zeit !== 'all') d.setDate(d.getDate() - parseInt(zeit, 10) + 1);
     const q = suche.trim(), tagText = (x) => tagVon(x) + ' ' + wochentagDatum(tagVon(x));
     return filtereTage(tage, { von: zeit === 'all' ? '' : tagISO(d), uebung: nur, passt: q ? (x, art) => exerciseMatches(q,
-      art === 'sessions' ? [name(x), x.exerciseName, x.notes, tagText(x)].join(' ') : art === 'programme' ? [x.name, x.c.name, tagText(x)].join(' ')
+      art === 'sessions' ? [name(x), x.exerciseName, uebung(x.exerciseId)?.name, x.notes, tagText(x)].join(' ') : art === 'programme' ? [x.name, x.c.name, tagText(x)].join(' ')
         : [blockLaufName(x, t), x.notes, tagText(x)].join(' '), art === 'sessions' ? uebung(x.exerciseId)?.uci_code : '') : null });
   }, [tage, zeit, nur, suche, name, uebung, t]);
 
@@ -10377,7 +10390,7 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
     setPendingRemove(null);
     setBusy(true); setErr(''); setInfo('');
     const { error } = await removeAthleteCoach(athlete.id, coachId);
-    if (error) setErr(error.message);
+    if (error) setErr(t(gruppenFehler(error)));
     else setInfo(t('coaches.removed'));
     await reload();
     if (onRefresh) await onRefresh();
@@ -11628,7 +11641,7 @@ function ChangePasswordRow() {
 // Papierkorb — „zuletzt gelöscht". Zeigt soft-gelöschte Einträge (30 Tage) und
 // erlaubt Wiederherstellen bzw. endgültiges Löschen. Nach dem Wiederherstellen
 // wird neu geladen, damit der Eintrag überall wieder auftaucht.
-function TrashSettings({ bare = false }) {
+function TrashSettings({ bare = false, admin = false }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -11637,10 +11650,10 @@ function TrashSettings({ bare = false }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const da = await fetchTrash().catch(() => null);
+    const da = await fetchTrash({ admin }).catch(() => null);
     if (da) setItems(da);   // sonst bleibt null: nicht geladen ist nicht leer
     setLoading(false);
-  }, []);
+  }, [admin]);
 
   // Zurückholen lädt die Seite neu. Danach steht der Papierkorb wieder offen da, wo er war.
   useEffect(() => {
@@ -12029,7 +12042,7 @@ function SettingsView({ data, setData, planAendern, profile, setProfile, session
           </span>
         </IOSListRow>
         <BackupSettings data={data} setData={setData} planAendern={planAendern} />
-        <TrashSettings bare />
+        <TrashSettings bare admin={isAppOwner(session) || profile?.role === 'admin'} />
       </IOSList>
 
       {/* Profile und Trainer — eine Sektion, wie in der nativen App */}
@@ -13737,9 +13750,10 @@ function UebungsWahl({ athleteId, exercises, onWahl, onZu }) {
 
   const q = suche.trim();
   const passt = (name, nr) => !q || exerciseMatches(q, name, nr);
+  const passtUebung = (u) => !q || uebungMatches(q, u);
   const schonDa = new Set(zuletzt.map(u => u.id).filter(Boolean));
   const eigene = uebungenFuerFeedback(exercises, athleteId)
-    .filter(e => e.active !== false && !schonDa.has(e.id) && passt(e.name, e.uci_code));
+    .filter(e => e.active !== false && !schonDa.has(e.id) && passtUebung(e));
   // Gebräuchliche Namen mitsuchen: „Lenkerdrehung“ steht in keinem Reglement.
   const grundTreffer = (grund || []).filter(b => (!b.discipline || b.discipline === disziplin)
     && passt([b.name_de, b.name_en, b.name_fr, ...(b.aliases || [])].filter(Boolean).join(' '), ''));
@@ -13750,7 +13764,7 @@ function UebungsWahl({ athleteId, exercises, onWahl, onZu }) {
       {u.uci_code && <span className="text-[12px] text-[#8E8E93] shrink-0">{t('prog.noShort')} {u.uci_code}</span>}
     </button>
   );
-  const zuletztTreffer = zuletzt.filter(u => passt(localizedExerciseName(u), u.uci_code));
+  const zuletztTreffer = zuletzt.filter(passtUebung);
 
   return (
     <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -13904,6 +13918,14 @@ function fbUebung(f, exercises = []) {
     return { name: localizedExerciseName(ex), code };
   }
   return text ? { name: text, code } : null;
+}
+
+/** Passt ein Feedback zum Suchwort? In einem seiner `texte` am Stück, oder die Übung unter einem ihrer
+ *  Namen: dem gespeicherten, dem eigenen und dem aus dem Reglement. */
+function feedbackPasst(f, suche, exercises, texte) {
+  const u = fbUebung(f, exercises), eigene = f.exercise_ref && (exercises || []).find(e => e.id === f.exercise_ref);
+  return texte.some(v => (v || '').toLowerCase().includes(suche))
+    || (!!u && exerciseMatches(suche, [u.name, f.exercise_name, eigene?.name].filter(Boolean).join(' '), u.code));
 }
 
 /** Was schiefging, in der Sprache der App statt als Meldung der Datenbank. `verboten`: was
@@ -14190,8 +14212,7 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
 
   const suche = q.trim().toLowerCase();
   const treffer = suche
-    ? alle.filter(f => [f.fehlerbild, f.handlungsanweisung, f.exercise_name, f.context, f.given_by]
-        .some(v => (v || '').toLowerCase().includes(suche)))
+    ? alle.filter(f => feedbackPasst(f, suche, exercises, [f.fehlerbild, f.handlungsanweisung, f.exercise_name, f.context, f.given_by]))
     : alle;
   const tage = useMemo(() => nachTagen(treffer), [treffer]);
 
@@ -15939,9 +15960,8 @@ function GruppenView({ myUserId, myAthleteId = null, exercises = [], onBack,
     const g = gruppen.find(x => x.id === offen) || null;
     const suche = feedQ.trim().toLowerCase();
     const treffer = suche
-      ? rueck.filter(f => [f.fehlerbild, f.handlungsanweisung, f.exercise_name, f.exercise_code,
-                           f.context, f.given_by, sportlerName(f.athlete_id)]
-          .some(v => (v || '').toLowerCase().includes(suche)))
+      ? rueck.filter(f => feedbackPasst(f, suche, exercises, [f.fehlerbild, f.handlungsanweisung, f.exercise_name, f.exercise_code,
+                           f.context, f.given_by, sportlerName(f.athlete_id)]))
       : rueck;
     const tage = nachTagen(treffer);
     return (
@@ -17662,6 +17682,7 @@ function ExerciseEditor({ exercise, onSave, onVorhandene, onCancel, existingCode
   const virtual = exercise && (exercise._feedbackOnly || String(exercise.id || '').startsWith('fbx:'));
   const neu = !exercise || virtual;
   const [athleteId, setAthleteId] = useState((neu ? defaultAthleteId : exercise.athlete_id) || '');
+  const seineUebungen = useMemo(() => exercisesForAthlete(vorhandene, athleteId || null), [vorhandene, athleteId]);
   // Neu für einen Sportler mit eigenem Konto: Die Datenbank legt sie dort nach dem Reglement
   // an, die Einstellungen darunter macht er selbst.
   const fremd = neu && fremdesKonto(werIst(athleteId));
@@ -17835,7 +17856,7 @@ function ExerciseEditor({ exercise, onSave, onVorhandene, onCancel, existingCode
               <ChevronRight size={16} className="text-[#C7C7CC] rotate-90 shrink-0" />
             </div>
             <div className="px-4 py-3">
-              <UciPicker discipline={uciDisc} onSelect={handleUciSelect} selectedCode={uciCode} existingCodes={existingCodes} />
+              <UciPicker discipline={uciDisc} onSelect={handleUciSelect} selectedCode={uciCode} existingCodes={existingCodes} uebungen={seineUebungen} />
             </div>
           </IOSList>
         )}
@@ -18140,7 +18161,7 @@ function programmTreffer(programs, athleteId, q, belegt) {
     if (!programmBei(p, athleteId)) continue;
     for (const e of (p.exercises || [])) {
       const c = String(e.code || '').trim(), n = String(e.name || '').trim(), k = c.toLowerCase();
-      if (!c || !n || gesehen.has(k) || !exerciseMatches(q, n, c)) continue;
+      if (!c || !n || gesehen.has(k) || !uebungMatches(q, { name: n, code: c })) continue;
       gesehen.add(k);
       raus.push({ c, n, p: e.points, d: p.discipline || '1er' });
     }
@@ -18158,7 +18179,7 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
   const q = query.trim().toLowerCase();
   const mine = (exercises || [])
     .filter(e => e.active !== false)
-    .filter(e => !q || exerciseMatches(q, e.name, e.uci_code));
+    .filter(e => !q || uebungMatches(q, e));
   // Eine archivierte ist aus dem Reglement zu haben und kommt dann zurück (holeUebung). Bis
   // 24.12.2026 stand sie in keiner der Listen.
   const myCodes = new Set((exercises || []).filter(e => e.active !== false).map(e => (e.uci_code || '').toLowerCase()).filter(Boolean));
@@ -18168,8 +18189,9 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
   // 143 von 229. Ein Programm ist das, was gefahren wird.
   const ausProgramm = programmTreffer(programs, athleteId, q, myCodes);
   const programmCodes = new Set(ausProgramm.map(x => x.c.toLowerCase()));
+  const benannt = benannteNummern(q, exercises);
   const uci = q.length >= 2
-    ? getUciDb().filter(e => exerciseMatches(q, e.n, e.c)
+    ? getUciDb().filter(e => (exerciseMatches(q, e.n, e.c) || benannt.has(e.c.toLowerCase()))
         && !myCodes.has((e.c || '').toLowerCase())
         && !programmCodes.has((e.c || '').toLowerCase())).slice(0, 30)
     : [];
@@ -18244,8 +18266,9 @@ function ExercisePickerSheet({ open, onClose, onPick, exercises, programs = [], 
 }
 
 // `suche`: Das Suchfeld steht schon außen (Übung zum Feedback). Dann bleibt hier nur die Liste.
+// `uebungen`: die des Sportlers. Was er selbst anders genannt hat, findet sich auch unter seinem Namen.
 function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, usedCodes = null,
-                     zeilen = null, zielIndex = -1, ageClass = 'elite', suche = null }) {
+                     zeilen = null, zielIndex = -1, ageClass = 'elite', suche = null, uebungen = null }) {
   const { t } = useI18n();
   const [eingabe, setQuery] = useState('');
   const query = suche ?? eingabe;
@@ -18348,8 +18371,9 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
     const inDiscipline = getUciDb().filter(e => e.d === discipline).filter(passt);
     if (!query.trim()) return sortiere(inDiscipline);   // ganze Disziplin, Liste scrollt (Paritaet zu iOS)
     const q = query.toLowerCase();
-    return sortiere(inDiscipline.filter(e => exerciseMatches(q, e.n, e.c))).slice(0, 50);
-  }, [query, discipline, sortBy, radFilter, nurTaktisch, nurFreie, usedCodes]);
+    const benannt = benannteNummern(q, uebungen);
+    return sortiere(inDiscipline.filter(e => exerciseMatches(q, e.n, e.c) || benannt.has(e.c.toLowerCase()))).slice(0, 50);
+  }, [query, uebungen, discipline, sortBy, radFilter, nurTaktisch, nurFreie, usedCodes]);
 
   // Einmal fuer die ganze Liste statt einmal je Neuzeichnen: ohne Suchtext stehen
   // hier ueber 400 Zeilen, und jede kostet einen Pruefdurchlauf.
@@ -18502,7 +18526,7 @@ function UciPicker({ discipline, onSelect, selectedCode, existingCodes = null, u
 // Reglement-Suche — durchsucht das KOMPLETTE UCI-Reglement (alle Disziplinen),
 // gruppiert nach Disziplin. Auswahl legt die Übung an (oder wählt eine bereits
 // vorhandene) und übernimmt sie. Vollbild-Overlay mit Safe-Area-Header.
-function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
+function ReglementSearchModal({ open, onClose, onPick, existingByCode, uebungen = null, t }) {
   const [q, setQ] = useState('');
   const inputRef = useRef(null);
   useZurueckSchliesst(open, onClose);
@@ -18531,8 +18555,9 @@ function ReglementSearchModal({ open, onClose, onPick, existingByCode, t }) {
     if (idx >= 0) return 600 - Math.min(idx, 500);
     return 0; // nur Code-Teiltreffer
   };
+  const benannt = benannteNummern(q, uebungen);
   const filtered = needle
-    ? db.filter(e => norm(e.n).includes(needle) || norm(e.c).includes(needle))
+    ? db.filter(e => norm(e.n).includes(needle) || norm(e.c).includes(needle) || exerciseMatches(q, e.n, e.c) || benannt.has(e.c.toLowerCase()))
         .map(e => ({ e, s: relevance(e) }))
         .sort((a, b) => b.s - a.s || a.e.n.length - b.e.n.length || a.e.c.localeCompare(b.e.c))
         .map(x => x.e)
@@ -18632,6 +18657,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
   // Ein bestehender Name ist seiner, kein Vorschlag von mir.
   const [nameSelbstGetippt, setNameSelbstGetippt] = useState(!!existing);
   const [pickerOffen, setPickerOffen] = useState(false);
+  const seineUebungen = useMemo(() => exercisesForAthlete(data.exercises, athleteId), [data.exercises, athleteId]);
 
   // Programme, aus denen sich ein Ausschnitt schneiden laesst — Huellen zaehlen nicht.
   const programme = (data.programs || []).filter(p =>
@@ -18890,7 +18916,7 @@ function BlockAnlegen({ data, setData, athleteId = null, myUserId = null,
                 </div>
                 {/* Ein Block ist kein Programm: die Regel „nur eine Uebung je
                     Nummer" gilt hier nicht — darum ohne belegte Nummern. */}
-                <UciPicker discipline={(programme[0] && programme[0].discipline) || ''}
+                <UciPicker discipline={(programme[0] && programme[0].discipline) || ''} uebungen={seineUebungen}
                   onSelect={(u) => {
                     setFreie(prev => {
                       const next = [...prev, { name: u.n, code: u.c, points: u.p }];
@@ -20033,10 +20059,11 @@ function TrainingWahl({ data, setData, selectedAthleteId = null, myUserId = null
 
   const q = suche.trim(), wort = suchwortKurz(suche);
   const nummern = new Set(uebungen.map(e => String(e.uci_code || '').trim().toLowerCase()).filter(Boolean));
-  const eigene = q ? liste.zeilen.filter(({ ex }) => exerciseMatches(q, localizedExerciseName(ex), ex.uci_code) || exerciseMatches(q, ex.name, ex.uci_code)) : [];
+  const eigene = q ? liste.zeilen.filter(({ ex }) => uebungMatches(q, ex)) : [];
   const programme = programmTreffer(data.programs, selectedAthleteId, q, nummern);
   const disziplin = disciplineKey(dbAthletes.find(a => a.id === selectedAthleteId)?.discipline) || '1er';
-  const regeln = q.length < 2 ? [] : reglementTreffer(getUciDb(), u => exerciseMatches(q, u.n, u.c),
+  const seine = exercisesForAthlete(data.exercises || [], selectedAthleteId), benannt = benannteNummern(q, seine);
+  const regeln = q.length < 2 ? [] : reglementTreffer(getUciDb(), u => exerciseMatches(q, u.n, u.c) || benannt.has(u.c.toLowerCase()),
     new Set([...nummern, ...programme.map(u => u.c.toLowerCase())]), disziplin, 20, q);
   const nirgends = q.length >= 2 && !eigene.length && !programme.length && !regeln.length;
 
@@ -20155,7 +20182,7 @@ function TrainingWahl({ data, setData, selectedAthleteId = null, myUserId = null
           <ErfassenKarte titel={liste.heute.length || liste.zuletzt.length ? t('picker.more') : t('picker.exercises')}>{liste.rest.map(z => zeile(z, ''))}</ErfassenKarte>
         )}
       </>)}
-      <ReglementSearchModal open={sucheOffen} onClose={() => setSucheOffen(false)} onPick={(u) => nimm(ausReglement(u))} existingByCode={existingByCode} t={t} />
+      <ReglementSearchModal open={sucheOffen} onClose={() => setSucheOffen(false)} onPick={(u) => nimm(ausReglement(u))} existingByCode={existingByCode} uebungen={seine} t={t} />
     </div>
   );
 }
@@ -20442,7 +20469,7 @@ function ProgrammeView({ data, setData, setView, uebungenUmhaengen, myUserId = n
     const editing = editId ? (data.programs || []).find(p => p.id === editId) : (dupProgram || null);
     return <ProgrammEditor
       program={editing}
-      competitions={data.competitions} bloeckeFrei={data._bloecke}
+      competitions={data.competitions} uebungen={data.exercises} bloeckeFrei={data._bloecke}
       athletes={sportlerZurWahl(betreut, dbAthletes, editing?.athlete_id, data._viewingAthleteId)}
       defaultAthleteId={data._viewingAthleteId || null}
       onSave={(p, kopie) => { if (upsert(p, kopie) === false) return; setShowNew(false); setEditId(null); setDupProgram(null); }}
@@ -20746,7 +20773,7 @@ function regelText(t, f) {
   return text + (f.positions?.length ? ' (' + t('rule.line', { n: f.positions.join(', ') }) + ')' : '');
 }
 
-function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], defaultAthleteId = null, competitions = [], bloeckeFrei: frei = false }) {
+function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], defaultAthleteId = null, competitions = [], uebungen = [], bloeckeFrei: frei = false }) {
   const { t } = useI18n();
   const [confirmDel, setConfirmDel] = useState(false);
   const [name, setName] = useState((program && program.name) || '');
@@ -20765,6 +20792,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
   // eines Besitzers dieselben Programme (Paritaet zur nativen App).
   // Neues Programm: gehört wie nativ dem oben gewählten Sportler.
   const [athleteId, setAthleteId] = useState(program ? (program.athlete_id || null) : defaultAthleteId);
+  const seineUebungen = useMemo(() => exercisesForAthlete(uebungen, athleteId), [uebungen, athleteId]);
   // Altersklasse für Reglement-Validierung. Wird mit dem Programm
   // gespeichert, damit der Validator beim Bearbeiten konsistent prüft.
   // Alt-Programme trugen „schueler" fuer alle drei Schuelerklassen — auf eine
@@ -21042,7 +21070,7 @@ function ProgrammEditor({ program, onSave, onCancel, onDelete, athletes = [], de
                     (hasError ? 'bg-rose-50/60' : (e.marked ? 'bg-[#3B82F6]/15' : ''))
                   }>
                     <ProgrammExerciseRow
-                      ex={e}
+                      ex={e} uebungen={seineUebungen}
                       discipline={discipline}
                       /* Welche Uebungsnummer die ANDEREN Zeilen belegen — und WOMIT.
                          Aus jeder Nummer darf nur eine Uebung gewaehlt werden (8.1.019),
@@ -21282,7 +21310,7 @@ function BlockEditSheet({ block, uebungen = [], onSave, onClose }) {
   );
 }
 
-function ProgrammExerciseRow({ ex, discipline, usedCodes, zeilen, zielIndex, ageClass,
+function ProgrammExerciseRow({ ex, discipline, usedCodes, zeilen, zielIndex, ageClass, uebungen,
                                onUci, onUpdate, onToggleMark, onRemove }) {
   const { t } = useI18n();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -21323,7 +21351,7 @@ function ProgrammExerciseRow({ ex, discipline, usedCodes, zeilen, zielIndex, age
 
       {pickerOpen && (
         <div className="px-4 pb-4 pt-1 border-t border-[#C6C6C8]/40 bg-[#F2F2F7]/40">
-          <UciPicker discipline={discipline}
+          <UciPicker discipline={discipline} uebungen={uebungen}
             onSelect={(u) => { onUci(u); setPickerOpen(false); }}
             usedCodes={usedCodes}
             zeilen={zeilen} zielIndex={zielIndex} ageClass={ageClass}
@@ -23169,7 +23197,8 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     // Unberührte Tabellen gehen nicht hinaus: das Öffnen ergänzt leere Felder, und damit
     // überschriebe ein neuer Ort, was am iPhone inzwischen eingetragen ist.
     const tabelle = (k, jetzt) => (!kopieNeu
-      && JSON.stringify(jetzt) === JSON.stringify(initEntriesFor(program, geoeffnet.current[k])) ? competition[k] : jetzt);
+      && JSON.stringify(jetzt) === JSON.stringify(initEntriesFor(program, geoeffnet.current[k])) ? competition[k]
+      : kopieNeu ? jetzt : mitAltenZeilen(program, geoeffnet.current[k], jetzt));
     const gesichert = await onSave({
       competition: {
         // replaceTargetId gesetzt → vorhandenen Eintrag überschreiben (Parent upsertet nach ID).
@@ -23347,7 +23376,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
                   : kgResults.slice(0, N).map((r, k) => (
                       <span key={k}>
                         {k > 0 && <span className="text-slate-500 mx-1">·</span>}
-                        {r ? zahlText(r.ergebnis) : '–'}
+                        {r && program.exercises?.length ? zahlText(r.ergebnis) : '–'}
                       </span>
                     ))}
               </div>
@@ -24247,7 +24276,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
   // Top-Übungs-Statistik (Quote pro Übung)
   const exerciseStats = useMemo(() => {
     const exMap = new Map();
-    for (const s of sessions) {
+    for (const s of ohneBlockVersuche(sessions)) {
       const exId = s.exerciseId || s.exercise_id;
       const exName = s.exerciseName || '';
       if (!exMap.has(exId)) exMap.set(exId, { id: exId, name: exName, total: 0, success: 0, fail: 0, third: 0 });
@@ -24856,7 +24885,7 @@ function AdminAccountsView({ open, onClose, initialFilter = '', autoOpenUserId =
   );
 }
 
-function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt, onGeloescht, planUmhaengen, anhang }) {
+function SportlerView({ eigenesHier, profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt, onGeloescht, planUmhaengen, anhang }) {
   const { t } = useI18n();
   // ALLE Hooks MÜSSEN vor dem ersten conditional return aufgerufen werden
   // (Rules-of-Hooks). Nach dem viewingAthlete-Early-Return waren ehemals
@@ -24874,6 +24903,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const [showRedeemModal, setShowRedeemModal] = useState(false);
   useZurueckSchliesst(showRedeemModal, () => setShowRedeemModal(false));
   const [redeemCode, setRedeemCode] = useState('');
+  const [codeFrage, setCodeFrage] = useState(false);   // der getippte Code wird gerade erfragt
   // Owner-only Admin-UI State
   const [showAdminAccounts, setShowAdminAccounts] = useState(false);
   const [adminPrefilter, setAdminPrefilter] = useState('');
@@ -25046,22 +25076,12 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   // Einstellungen abgelöst — der „Trainer verwalten"-Button im Sportler-
   // Tab springt jetzt direkt in MyCoachesSection.)
 
-  const onRedeemCode = async () => {
-    if (!redeemCode.trim()) return;
-    setBusy(true); setErr(''); setInfo('');
-    // Wie serverseitig normalisieren (Großschreibung, ohne Leer-/Bindestriche),
-    // damit Copy-&-Paste mit Formatierung nicht fälschlich „ungültig" meldet.
-    const normalized = redeemCode.toUpperCase().replace(/[\s-]/g, '');
-    const { data, error } = await redeemAthleteCode(normalized);
-    if (error) {
-      setErr(error.message);
-    } else if (data) {
-      setInfo('✓ ' + t(data.role_granted === 'coach' ? 'athletes.linkedCoach' : 'athletes.linkedSelf', { name: data.athlete_name }));
-      setShowRedeemModal(false);
-      setRedeemCode('');
-    }
-    await refreshAthletes();
-    setBusy(false);
+  // Erst die Frage, dann das Einlösen, wie beim Link (CodeAnnehmen).
+  const codeEingeloest = (data) => {
+    setInfo('✓ ' + t(data?.role_granted === 'coach' ? 'athletes.linkedCoach' : 'athletes.linkedSelf', { name: data?.athlete_name || '' }));
+    setShowRedeemModal(false);
+    setRedeemCode('');
+    refreshAthletes();
   };
 
   const onSaveAthlete = async (formData) => {
@@ -25399,7 +25419,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
           <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('athletes.title')}</h1>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <button onClick={() => { setShowRedeemModal(true); setRedeemCode(''); }}
+          <button onClick={() => { setShowRedeemModal(true); setRedeemCode(''); setCodeFrage(false); }}
             className="bg-white border border-slate-300 px-4 py-2 rounded-full font-semibold text-sm flex items-center gap-1.5 active:scale-95 transition">
             <KeyRound size={16} /> {t('athletes.redeemCode')}
           </button>
@@ -25615,7 +25635,12 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
       )}
 
       {/* Redeem-Code Modal */}
-      {showRedeemModal && (
+      {showRedeemModal && codeFrage && (
+        <div className="fixed inset-0 !mt-0 z-50 overflow-y-auto bg-[#F2F2F7]" role="dialog" aria-modal="true">
+          <CodeAnnehmen code={redeemCode} hier={eigenesHier} onFertig={codeEingeloest} onAbbruch={() => setCodeFrage(false)} />
+        </div>
+      )}
+      {showRedeemModal && !codeFrage && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40"
           onClick={() => setShowRedeemModal(false)}>
           <div className="bg-white rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md" onClick={e => e.stopPropagation()}>
@@ -25638,22 +25663,12 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                 autoCapitalize="characters"
                 style={{ fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
                 className="w-full px-3 py-3 text-center text-xl tracking-widest border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 uppercase" />
-              {err && (
-                <div className="bg-rose-50 border border-rose-200 text-rose-900 text-sm rounded-xl p-3">
-                  ✗ {err}
-                  {/^Code ung/i.test(err) && (
-                    <div className="text-[12px] text-rose-700/90 mt-1.5 leading-snug">
-                      {t('athletes.codeHint')}
-                    </div>
-                  )}
-                </div>
-              )}
               <div className="flex gap-2">
                 <button onClick={() => setShowRedeemModal(false)}
                   className="flex-1 bg-white border border-slate-300 px-5 py-3 rounded-xl font-medium">
                   {t('common.cancel')}
                 </button>
-                <button onClick={onRedeemCode} disabled={busy || !redeemCode.trim()}
+                <button onClick={() => { setErr(''); setInfo(''); setCodeFrage(true); }} disabled={busy || !redeemCode.trim()}
                   className="flex-1 bg-emerald-600 text-white px-5 py-3 rounded-xl font-medium disabled:opacity-50">
                   {busy ? '…' : t('athletes.redeem')}
                 </button>
@@ -26745,8 +26760,7 @@ function ExportWettkampf({ data, sportler }) {
   const programs = data.programs || [];
   const competitions = data.competitions || [];
   const programMap = new Map(programs.map(p => [p.id, p]));
-  const exercisesFor = (c) => programForCompetition(c, programMap)?.exercises || [];
-  const mitUebungen = (comps) => comps.map(c => ({ ...c, exercises: exercisesFor(c) }));
+  const mitUebungen = (comps) => fuerExport(comps, programMap, localizedExerciseName);
 
   // Neueste zuerst — die aktuellen Wettkämpfe stehen oben (Parität zu iOS).
   const filtered = useMemo(() => [...competitions].sort((a, b) => aelter(b, a)), [competitions]);
@@ -26768,7 +26782,8 @@ function ExportWettkampf({ data, sportler }) {
   };
 
   const tabelle = () => tabellenZeilen(mitUebungen(selected),
-    { titel: ['ArtCyc Coach', sportler].filter(Boolean).join(' · '), punkte: t('common.ptsShort') });
+    { titel: ['ArtCyc Coach', sportler].filter(Boolean).join(' · '), punkte: t('common.ptsShort'),
+      worte: [t('export.rowRecognized'), t('export.rowDifficulty'), t('export.rowExecution'), t('export.rowDeduction'), t('export.rowResult'), t('export.rowFinal')] });
 
   const exportMauteCSV = () => {
     if (selected.length === 0) return;
@@ -26798,11 +26813,16 @@ function ExportWettkampf({ data, sportler }) {
   // Fehler — aber man soll vorher wissen, was drinsteht (Paritaet zur nativen App).
   const layoutReport = useMemo(() => {
     if (selected.length === 0) return null;
-    try { return layoutMaute(mitUebungen(selected), exportFormat === 'xlsm' ? undefined : Infinity); }
+    const comps = mitUebungen(selected);
+    // In der Tabelle steht je Bogen ein Block und das Ergebnis der App, da weicht nichts ab.
+    try { return exportFormat === 'xlsm' ? { ...layoutMaute(comps), anders: abweichungen(comps) } : { ...layoutMaute(comps, Infinity), anders: [] }; }
     catch { return null; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, exportFormat]);
   const [showChanges, setShowChanges] = useState(false);
+  const [alleAnderen, setAlleAnderen] = useState(false);
+  // In die Vorlage passen 15 Wettkämpfe, die neuesten. Das vorher sagen, nicht still weglassen.
+  const zuViele = exportFormat === 'xlsm' ? Math.max(0, selected.length - MAX_COMPS) : 0;
 
   const exportVorlage = async () => {
     if (selected.length === 0) return;
@@ -26939,13 +26959,35 @@ function ExportWettkampf({ data, sportler }) {
               {' ' + layoutReport.dropped.map(d => d.name || t('log.exercise')).join(', ')}
             </div>
           )}
+          {/* Nicht alles aus der App passt in die Vorlage. Welche Wettkämpfe, mit beiden Zahlen; ab vier zum Aufklappen. */}
+          {layoutReport && layoutReport.anders.length > 0 && (
+            <div className="px-1 pb-2 text-[12px]" role="status">
+              <button onClick={() => setAlleAnderen(v => !v)} disabled={layoutReport.anders.length < 4} aria-expanded={layoutReport.anders.length < 4 || alleAnderen}
+                className="w-full flex items-start gap-1.5 text-left text-amber-600 active:opacity-60">
+                <span className="flex-1">{t('export.otherScore', { n: layoutReport.anders.length })}</span>
+                {layoutReport.anders.length > 3 && <ChevronRight size={12} className={'shrink-0 mt-1 transition-transform ' + (alleAnderen ? 'rotate-90' : '')} />}
+              </button>
+              <div className="max-h-48 overflow-y-auto">
+                {layoutReport.anders.slice(0, alleAnderen ? undefined : 3).map((x, i) => (
+                  <div key={i} className="mt-1">
+                    <span className="font-medium">{wertungsName(x)}{x.date ? ' · ' + formatDateShort(x.date) : ''}</span>
+                    <span className="block text-[#8E8E93]">{t('export.otherScoreRow', { app: x.app == null ? '–' : zahlText(x.app), blatt: zahlText(x.blatt) })}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1 text-[#8E8E93]">{t('export.otherScoreHint')}</div>
+            </div>
+          )}
+          {zuViele > 0 && (
+            <div className="px-1 pb-2 text-[12px] text-amber-600" role="status">{t('export.tooMany', { n: zuViele, max: MAX_COMPS })}</div>
+          )}
           <button onClick={runExport}
             disabled={selected.length === 0 || vorlageBusy}
             className="w-full bg-[#FF9500] text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-3 rounded-xl font-semibold flex items-center gap-2 justify-center active:scale-[0.99] transition">
             {vorlageBusy ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
             {vorlageBusy ? t('export.busy')
               : selected.length === 0 ? t('export.go')
-              : t('export.go') + ' · ' + t('n.competitions', { n: selected.length })}
+              : t('export.go') + ' · ' + t('n.competitions', { n: selected.length - zuViele })}
           </button>
           {vorlageErr && <p className="text-[13px] text-rose-600 mt-2 text-center">{vorlageErr}</p>}
           {selected.length === 0 && (
@@ -27054,7 +27096,7 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
   const final = compFinalScore(program, c);
   // Niemand hat gewertet, oder nur das Endergebnis ist bekannt: Abzug und Ergebnis je
   // Kampfgericht bleiben leer statt „0,00" und voller Punkte.
-  const gewertet = (v) => (ohneBogen(c) ? '' : num(v));
+  const gewertet = (v) => (ohneBogen(c) || !exercises.length ? '' : num(v));
   const rowCount = Math.max(30, exercises.length);
   const fullDate = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : (iso || ''); };
   const today = fullDate(heuteISO());
@@ -27376,7 +27418,8 @@ function WettkampfDetail({ competition: c, athlete, competitions = [], programs 
   const [blatt, setBlatt] = useState(null);       // 'bogen' oder die Nummer des Kampfgerichts
   const [bogenOffen, setBogenOffen] = useState(false);
   const [menue, setMenue] = useState(null);
-  const programm = useMemo(() => programForCompetition(c, new Map(programs.map(p => [p.id, p]))), [c, programs]);
+  // Ein Programm ohne Übungen zählt wie keines: Es gibt nichts zu zeigen und nichts zu rechnen.
+  const programm = useMemo(() => { const p = programForCompetition(c, new Map(programs.map(x => [x.id, x]))); return p?.exercises?.length > 0 ? p : null; }, [c, programs]);
   const b = useMemo(() => wertungsbild(programm, c), [programm, c]);
 
   const training = istTraining(c), name = listenName(c, programs), tag = formatDateShort(c.date);

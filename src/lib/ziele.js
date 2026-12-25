@@ -9,6 +9,7 @@
 //
 // Muss zu ArtCyc/Goals.swift passen, sonst zeigen die zwei Apps Verschiedenes.
 import { gleicherWert, istAblehnung } from './warteschlange.js';
+import { ohneBlockVersuche } from './wertung.js';
 
 export const ZIEL_PLAETZE = [null, true, false];
 export const zielPlatz = (g) => (g.rope === true ? true : g.rope === false ? false : null);
@@ -18,7 +19,7 @@ export const zielPlatz = (g) => (g.rope === true ? true : g.rope === false ? fal
  * Training ohne Seil-Angabe gehört nur zu „egal", nicht zu „ohne Seil".
  */
 export function zielSessions(sessions, exerciseId, rope) {
-  return (sessions || [])
+  return ohneBlockVersuche(sessions)
     .filter(s => s.exerciseId === exerciseId)
     .filter(s => rope == null || s.withRope === rope);
 }

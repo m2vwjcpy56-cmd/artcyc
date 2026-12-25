@@ -20,59 +20,93 @@
 
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
 import { aelter } from './datum.js';
+import { programForCompetition, uebungsnummer } from './bogenkopie.js';
 import { calcTableResult, compFinalScore, kgZahl, ohneBogen, schwStufen, zaehlendeBoegen, zeileZu } from './wertung.js';
+import { runde, zahlText } from './zahl.js';
 
 const VORLAGE_URL = ((typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/') + 'wettkampfstatistik-vorlage.xlsm';
 const MAX_EXERCISES = 30;
-const MAX_COMPS = 15;
+export const MAX_COMPS = 15;
 
 function colLetter(n) {
   let s = '';
   while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
   return s;
 }
+// Steuerzeichen außer Tabulator und Umbruch sind in XML verboten: Mit einem davon ginge die ganze Datei nicht auf.
 function xmlEsc(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // eslint-disable-next-line no-control-regex
+  return String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 function dateShort(iso) {
   const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? m[3] + '.' + m[2] + '.' + m[1].slice(2) : (iso || '');
 }
 
-// Normalisierter Übungs-Schlüssel (wie im Statistiken-Tab): Übungsnummer/Code, sonst Name.
+// Der Name zum Vergleichen: ohne Groß/klein, ohne Punkte am Rand, und ein „Ü“ aus zwei Zeichen ist dasselbe wie
+// eins aus einem (am iPhone vergleicht Swift von allein so).
 function normName(s) {
-  return String(s || '').toLowerCase().replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim();
+  return String(s || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '');
 }
-function exKey(ex) {
-  const c = String(ex.nr || ex.code || '').trim();
-  return c ? c.toLowerCase() : normName(ex.name);
+const punkteVon = (ex) => Math.round(Number(ex.points || 0) * 1000) / 1000;
+
+// Woran eine Zeile im Blatt hängt, je Übung der gewählten Wettkämpfe: Übung, Punkte und die
+// wievielte gleiche im Programm. Bis 25.12.2026 zählte nur die Übung. Änderten sich ihre Punkte
+// von einem Jahr zum nächsten, rechnete das Blatt alle Wettkämpfe mit denen des ersten, und von
+// zwei gleichen im selben Programm fehlte eine. Gegenstück: `zeilenSchluessel` in MauteExport.swift.
+//
+// Mal mit, mal ohne Nummer erfasst ist dieselbe Übung, aber nur, wenn der Name zu genau einer
+// Nummer gehört. Stehen beide im selben Programm, sind es zwei.
+function zeilenSchluessel(listen) {
+  const nummern = new Map();
+  listen.flat().forEach((ex) => {
+    const c = uebungsnummer(ex).toLowerCase(), n = normName(ex.name);
+    if (c && n) nummern.set(n, (nummern.get(n) || new Set()).add(c));
+  });
+  return listen.map((exs) => {
+    const hier = new Set(exs.map(ex => uebungsnummer(ex).toLowerCase())), gleiche = new Map();
+    return exs.map((ex, i) => {
+      const n = normName(ex.name), punkte = punkteVon(ex), treffer = [...(nummern.get(n) || [])];
+      let nr = uebungsnummer(ex), uebung = nr.toLowerCase();
+      if (!nr && treffer.length === 1 && !hier.has(treffer[0])) nr = uebung = treffer[0];
+      // Ohne Nummer und Namen bleibt nur der Platz. Ohne Punkte ist es eine leere Zeile.
+      if (!nr) uebung = n || (punkte ? '#' + i : '');
+      if (!uebung) return null;
+      const mal = (gleiche.get(uebung + '|' + punkte) || 0) + 1;
+      gleiche.set(uebung + '|' + punkte, mal);
+      return { key: uebung + '|' + punkte + '|' + mal, uebung, nr, name: ex.name || '', points: punkte };
+    });
+  });
 }
 
 // Baut die Map ref → { kind:'n'|'s', val } der zu setzenden Zellen.
 //
 // NEU (Maute-konform): Die Übungs-Zeilen sind die VEREINIGUNG aller in den
-// gewählten Wettkämpfen tatsächlich geturnten Übungen (per Übungsnummer/Name,
+// gewählten Wettkämpfen tatsächlich geturnten Übungen (siehe `zeilenSchluessel`,
 // Reihenfolge egal). Pro Wettkampf wird die Spalte „i.P." (im Programm) gezielt
 // auf 1/0 gesetzt — 1, wenn die Übung im Programm DIESES Wettkampfs war, sonst 0.
 // So bildet der Export Programmwechsel über die Saison korrekt ab (statt alles an
 // EIN gewähltes Programm zu binden). Jeder Wettkampf `c` trägt sein eigenes
 // `c.exercises` (Programm-Übungen, index-treu zu table1..4).
-// Zeilen-Belegung: 30 Positionen × 2 Zeilen (Parität zur nativen App, MauteExport.layout).
+// Zeilen-Belegung: 30 Positionen, bis auf die letzte × 2 Zeilen (Parität zur nativen App, MauteExport.layout).
 //
 // Die Vorlage hat pro Position ZWEI Zeilen: die Hauptzeile (4, 6, … 62) für die
-// Übung, mit der die Saison begann, und darunter (5, 7, … 63) eine Zweitzeile für
+// Übung, mit der die Saison begann, und darunter (5, 7, … 61) eine Zweitzeile für
 // die Übung, die sie später ersetzt hat. Welche der beiden pro Wettkampf gilt, sagt
 // die 1 in „i.P." — so bildet Maute Programmwechsel ab. Beide Zeilen sind
 // vollwertig (eigene Formeln, Summen, Schwierigkeitsblock).
+// ⚠️ Position 30 hat KEINE Zweitzeile: In Zeile 63 stehen die Summen. Eine Übung dort überschriebe
+// sie, und ihre Punkte und Abzüge fehlten im Ergebnis.
 //
 // Regeln, die erste die greift gilt:
 //  a) an der eigenen Programmposition wurde eine Übung ersetzt → deren Zweitzeile
 //  b) die eigene Position ist noch leer (erstes Programm) → Hauptzeile
 //  c) irgendeine Position, deren Übung in diesem Wettkampf fehlt → deren Zweitzeile
 //  d) irgendeine freie Zeile — Hauptsache, die Übung hat eine (gemeldet)
-//  e) alle 60 Zeilen belegt → fällt heraus (gemeldet)
+//  e) alle 59 Zeilen belegt → fällt heraus (gemeldet)
 const primaryRow = (i) => 4 + 2 * i;
 const secondaryRow = (i) => 5 + 2 * i;
+const hatZweitzeile = (i) => i < MAX_EXERCISES - 1;
 
 // Chronologisch, ältester zuerst — so liest Maute das Blatt, ohne Datum ans Ende. Erst kappen,
 // dann sortieren, sonst fielen bei >15 gewählten die neuesten heraus.
@@ -80,39 +114,60 @@ function orderedSelection(comps, max) {
   const mitTag = (c) => ({ date: c.date || '9999', created: c.created });
   return (comps || []).slice(0, max).sort((a, b) => aelter(mitTag(a), mitTag(b)));
 }
-const compLabel = (c) => (String(c.name || '').trim() || c.date || '?');
+const compLabel = (c) => (anzeigeName(c) || c.date || '?');
+
+/** Der Name ohne das angehängte Datum („Kür · 01.05.26“). Eine Feldbeschriftung („Ort:“) ist keiner. Leer, wenn
+ *  nichts bleibt. Am iPhone `anzeigename`. */
+export function anzeigeName(c) {
+  const name = String(c?.name || '').trim().replace(/(^|\s+)·\s+\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})$/, '');
+  return name.endsWith(':') ? '' : name;
+}
+/** Im Blatt steht immer ein Name, sonst übergeht der Import den Wettkampf. Nicht übersetzt: An „Training“ erkennt er,
+ *  dass es keiner ist. */
+const blattName = (c) => anzeigeName(c) || (c.kind === 'training' ? 'Training' : 'Wettkampf');
+
+/** Die Wettkämpfe für den Export: jeder mit seinen Übungen, und mit Nummer heißen sie wie im Reglement.
+ *  `reglementName(übung)` liefert den Namen in der Sprache der App. */
+export const fuerExport = (comps, programMap, reglementName) => comps.map(c => ({ ...c,
+  exercises: (programForCompetition(c, programMap)?.exercises || []).map(e => {
+    const code = uebungsnummer(e);
+    return code ? { ...e, name: reglementName({ ...e, code }) || e.name } : e;
+  }) }));
 
 export function layoutMaute(comps, max = MAX_COMPS) {
   const selected = orderedSelection(comps, max);
   const slots = Array.from({ length: MAX_EXERCISES }, () => ({ primary: null, secondary: null }));
   const placed = new Map();
   const compsOf = new Map();
-  const replaced = [], displaced = [], droppedKeys = [];
-  selected.forEach((c) => {
-    const exs = c.exercises || [];
-    const keys = new Set(exs.map(exKey).filter(Boolean));
+  const replaced = [], displaced = [], droppedUs = [];
+  const jeWettkampf = zeilenSchluessel(selected.map(c => c.exercises || []));
+  // Hat dieselbe Übung mehrere Punktwerte, gehören sie in den Hinweisen dazu, sonst stünde da „A → A“.
+  const werte = new Map();
+  jeWettkampf.flat().forEach(u => u && werte.set(u.uebung, (werte.get(u.uebung) || new Set()).add(u.points)));
+  const anzeige = (u) => (werte.get(u.uebung).size > 1 ? `${u.name} (${zahlText(u.points, Number.isInteger(runde(u.points * 10)) ? 1 : 2)})`.trim() : u.name);
+  selected.forEach((c, w) => {
+    const keys = new Set(jeWettkampf[w].map(u => u?.key));
     const cname = compLabel(c);
-    exs.forEach((ex, pos) => {
-      const k = exKey(ex);
-      if (!k) return;
+    jeWettkampf[w].forEach((u, pos) => {
+      if (!u) return;
+      const k = u.key;
       if (!compsOf.has(k)) compsOf.set(k, []);
       compsOf.get(k).push(cname);
       if (placed.has(k)) return;
-      const u = { key: k, nr: ex.nr || ex.code || '', name: ex.name || '', points: Number(ex.points || 0) };
       const gone = (j) => !!slots[j].primary && !keys.has(slots[j].primary.key);
       const n = MAX_EXERCISES;
-      if (pos < n && !slots[pos].secondary && gone(pos)) {                               // a
+      if (pos < n && hatZweitzeile(pos) && !slots[pos].secondary && gone(pos)) {   // a
         slots[pos].secondary = u; placed.set(k, pos);
-        replaced.push({ pos: pos + 1, from: slots[pos].primary.name, to: u.name, since: cname }); return;
+        replaced.push({ pos: pos + 1, from: anzeige(slots[pos].primary), to: anzeige(u), since: cname }); return;
       }
       if (pos < n && !slots[pos].primary) { slots[pos].primary = u; placed.set(k, pos); return; }   // b
-      let j = slots.findIndex((s, i) => !s.secondary && gone(i));                          // c
-      if (j >= 0) { slots[j].secondary = u; placed.set(k, j); replaced.push({ pos: j + 1, from: slots[j].primary.name, to: u.name, since: cname }); return; }
+      let j = slots.findIndex((s, i) => hatZweitzeile(i) && !s.secondary && gone(i));   // c
+      if (j >= 0) { slots[j].secondary = u; placed.set(k, j); replaced.push({ pos: j + 1, from: anzeige(slots[j].primary), to: anzeige(u), since: cname }); return; }
       j = slots.findIndex(s => !s.primary);                                                // d
-      if (j >= 0) { slots[j].primary = u; placed.set(k, j); displaced.push({ name: u.name, pos: j + 1, wanted: pos + 1 }); return; }
-      j = slots.findIndex(s => !s.secondary);                                              // d
-      if (j >= 0) { slots[j].secondary = u; placed.set(k, j); displaced.push({ name: u.name, pos: j + 1, wanted: pos + 1 }); return; }
-      placed.set(k, -1); droppedKeys.push({ key: k, name: u.name || '' });            // e
+      if (j >= 0) { slots[j].primary = u; placed.set(k, j); displaced.push({ name: anzeige(u), pos: j + 1, wanted: pos + 1 }); return; }
+      j = slots.findIndex((s, i) => hatZweitzeile(i) && !s.secondary);   // d
+      if (j >= 0) { slots[j].secondary = u; placed.set(k, j); displaced.push({ name: anzeige(u), pos: j + 1, wanted: pos + 1 }); return; }
+      placed.set(k, -1); droppedUs.push(u);            // e
     });
   });
   const rows = [];
@@ -120,8 +175,8 @@ export function layoutMaute(comps, max = MAX_COMPS) {
     if (s.primary) rows.push({ row: primaryRow(i), ex: s.primary });
     if (s.secondary) rows.push({ row: secondaryRow(i), ex: s.secondary });
   });
-  const dropped = droppedKeys.map(d => ({ name: d.name, comps: compsOf.get(d.key) || [] }));
-  return { selected, rows, replaced, displaced, dropped, total: placed.size };
+  const dropped = droppedUs.map(u => ({ name: anzeige(u), comps: compsOf.get(u.key) || [] }));
+  return { selected, uebungen: new Map(selected.map((c, w) => [c, jeWettkampf[w]])), rows, replaced, displaced, dropped, total: placed.size };
 }
 
 // Zeilen und Spalten A, B: welche Übungen im Blatt stehen.
@@ -146,7 +201,7 @@ function blockZellen(map, L, k, c, boegen, n, zusatz = '') {
   const anzCol = colLetter(base + 1);     // D, M, …
   // Name in Zeile 1, Datum als Excel-Seriennummer in die Datumszelle darunter (Zeile 2,
   // Datumsformat der Vorlage) — so führen es die echten Maute-Dateien. Parität zu iOS.
-  map.set(nameCol + '1', { kind: 's', val: (c.name || 'Wettkampf') + zusatz });
+  map.set(nameCol + '1', { kind: 's', val: blattName(c) + zusatz });
   const serial = excelSerial(c.date);
   if (serial != null) map.set(nameCol + '2', { kind: 'n', val: serial });
   map.set(anzCol + '2', { kind: 'n', val: n });
@@ -156,34 +211,23 @@ function blockZellen(map, L, k, c, boegen, n, zusatz = '') {
     J = colLetter(base + 7), K = colLetter(base + 8);
 
   // Übungen DIESES Wettkampfs: Schlüssel → { ex, j } (j = Index in table1..4).
-  const idxByKey = new Map();
-  (c.exercises || []).forEach((ex, j) => {
-    const kk = exKey(ex);
-    if (kk && !idxByKey.has(kk)) idxByKey.set(kk, { ex, j });
-  });
+  const own = c.exercises || [], schluessel = L.uebungen.get(c);
+  const idxByKey = new Map(own.map((ex, j) => [schluessel[j]?.key, { ex, j }]));
 
-  // Randabzüge (vor der ersten / nach der letzten Übung) haben in der offiziellen
-  // Statistik KEINE eigene Zeile. Sie werden auf die erste bzw. letzte Übung DIESES
-  // Wettkampfs angerechnet — sonst fehlten sie im Blatt und die Summe läge unter dem
-  // Ergebnis in der App. Randeinträge tragen nur Fehlerzeichen, keine Schwierigkeit
-  // und keine Aufwertung; die %-Spalten bleiben also unberührt.
+  // Zeichen ohne eigene Zeile: Randabzüge (alle, nicht nur der erste), Zeichen hinter der letzten
+  // Übung und auf einer leeren Programmzeile. Die App zählt sie, also stehen sie bei der letzten Übung
+  // DIESES Wettkampfs, die eine Zeile hat, die vor der ersten Übung bei der ersten. Sie tragen keine
+  // Schwierigkeit, die %-Spalten bleiben unberührt. Hatte eine Übung im Blatt keinen Platz mehr,
+  // fehlen ihre Zeichen mit ihr.
+  const imBlatt = new Set(L.rows.map(x => x.ex.key)), mitZeile = schluessel.filter(u => imBlatt.has(u?.key));
   const extra = new Map();                       // Übungs-Schlüssel → { cross, wave, bar, circle }
-  const edgeRow = (t, kind) => (t || []).find(e => e && e.edge === kind) || null;
-  const addEdge = (kind, ex) => {
-    const kk = ex ? exKey(ex) : '';
-    if (!kk) return;
+  boegen.forEach(b => b.zeilen.forEach((e, i) => {
+    if (!e || e.included === false || (!e.edge && schluessel[i])) return;
+    const kk = (e.edge === 'pre' ? mitZeile[0] : mitZeile.at(-1))?.key;
     const acc = extra.get(kk) || { cross: 0, wave: 0, bar: 0, circle: 0 };
-    boegen.forEach((b) => {
-      const e = edgeRow(b.zeilen, kind);
-      if (!e) return;
-      acc.cross += Number(e.cross || 0); acc.wave += Number(e.wave || 0);
-      acc.bar += Number(e.bar || 0); acc.circle += Number(e.circle || 0);
-    });
+    for (const f of Object.keys(acc)) acc[f] += Number(e[f] || 0);
     extra.set(kk, acc);
-  };
-  const own = c.exercises || [];
-  addEdge('pre', own[0]);
-  addEdge('post', own[own.length - 1]);
+  }));
 
   // Jede belegte Zeile bekommt pro Wettkampf ihre 1 oder 0 — auch die Zweitzeile.
   L.rows.forEach(({ row: r, ex: u }) => {
@@ -191,24 +235,19 @@ function blockZellen(map, L, k, c, boegen, n, zusatz = '') {
     if (!hit) { map.set(iPcol + r, { kind: 'n', val: 0 }); return; } // nicht im Programm → i.P.=0
     map.set(iPcol + r, { kind: 'n', val: 1 });                       // im Programm → i.P.=1
     const ex = hit.ex, idx = hit.j;
-    // Nur über die ID zuordnen, wenn die Übung eine HAT — sonst ist
-    // `undefined === undefined` wahr und jede Zeile bekäme die Abzüge der
-    // ersten Zeile (so bei gescannten Wettkämpfen ohne Übungs-IDs).
-    const entries = boegen.map(b => {
-      const platz = ex.id ? b.zeilen.findIndex(e => e && e.exerciseId === ex.id) : -1;
-      return zeileZu(b, platz >= 0 ? platz : idx) || {};
-    });
+    // Eine Bogenzeile gehört zur Übung an ihrem Platz: So rechnet die App. Kennung und Nummer der
+    // Zeile zählen hier nicht.
+    const entries = boegen.map(b => zeileZu(b, idx) || {});
     const sum = (kp) => entries.reduce((acc, e) => acc + Number(kp(e) || 0), 0);
-    const bonus = (e) => {
-      const tp = Number(e.taktischePunkte || 0);
-      return (tp > 0 && tp !== Number(ex.points || 0)) ? (tp - Number(ex.points || 0)) : 0;
-    };
+    // Der größte Zuschlag gilt. Eine fehlende Zeile gibt keinen, und einen negativen kennt das Reglement
+    // nicht. Er zählt auch auf einer abgewählten Zeile, wie in der App.
+    const zuschlag = (e) => (Number(e?.taktischePunkte) > 0 ? Number(e.taktischePunkte) - Number(ex.points || 0) : 0);
     const stufen = entries.flatMap(schwStufen);
     const pctCount = (p) => stufen.filter(v => v === p).length;
-    const setN = (col, v) => { if (v) map.set(col + r, { kind: 'n', val: Math.round(v * 1000) / 1000 }); };
-    setN(D, Math.max(0, ...entries.map(bonus)));
+    const setN = (col, v) => { if (v) map.set(col + r, { kind: 'n', val: runde(v, 3) }); };
+    setN(D, Math.max(0, ...boegen.map(b => zuschlag(b.zeilen[idx]))));
     const add = extra.get(u.key) || { cross: 0, wave: 0, bar: 0, circle: 0 };
-    setN(E, sum(e => e.cross) + add.cross); // X (inkl. Randabzug)
+    setN(E, sum(e => e.cross) + add.cross); // X (inkl. Zeichen ohne eigene Zeile)
     setN(F, sum(e => e.wave) + add.wave);   // ~
     setN(G, sum(e => e.bar) + add.bar);     // |
     setN(H, sum(e => e.circle) + add.circle); // ○
@@ -218,17 +257,32 @@ function blockZellen(map, L, k, c, boegen, n, zusatz = '') {
   });
 }
 
-function buildCellMap(comps) {
-  const map = new Map(), L = layoutMaute(comps);
+function buildCellMap(comps, L = layoutMaute(comps)) {
+  const map = new Map();
   stammZellen(map, L);
   L.selected.forEach((c, k) => blockZellen(map, L, k, c, zaehlendeBoegen(c), kgZahl(c)));
   addCachedResults(map, L.selected.length);
   return map;
 }
 
+/// Wettkämpfe, bei denen die Vorlage ein anderes Ergebnis zeigt als die App. Sie rechnet selbst und kennt
+/// nur eine Aufwertung für alle Kampfgerichte, keine Pauschale und keinen Wettkampf ohne Bogen. `app` ist null,
+/// wenn auch die App kein Ergebnis hat. Ein Hundertstel kommt vom Runden je Kampfgericht und zählt nicht.
+/// Am iPhone `LayoutReport.abweichend`. Die Tabelle betrifft es hier nicht, sie bekommt das Ergebnis der App.
+export function abweichungen(comps) {
+  const L = layoutMaute(comps), map = buildCellMap(comps, L);
+  return L.selected.map((c, k) => ({
+    name: anzeigeName(c), kind: c.kind, date: c.date || null,
+    app: compFinalScore(c.exercises?.length ? { exercises: c.exercises } : null, c),
+    blatt: runde(map.get(colLetter(10 + 9 * k) + '64').val),
+  })).filter(x => x.app == null || Math.abs(x.app - x.blatt) > 0.015);
+}
+
+const SUMMEN = ['Anerkannt', 'Abzug Schwierigkeit', 'Abzug Ausführung', 'Gesamtabzug', 'Ergebnis', 'Endergebnis'];
 /// „Tabelle“ und „CSV“: dieselben Zellen an denselben Plätzen wie in der Vorlage, nur je Bogen
-/// ein Block. So liest der Import beider Apps sie zurück, ohne dass etwas verrutscht.
-export function tabellenZeilen(comps, { titel = 'ArtCyc Coach', punkte = 'Pkt.' } = {}) {
+/// ein Block. So liest der Import beider Apps sie zurück, ohne dass etwas verrutscht. `worte` beschriftet
+/// die Summen in der Sprache der App, der Import liest sie nicht.
+export function tabellenZeilen(comps, { titel = 'ArtCyc Coach', punkte = 'Pkt.', worte = SUMMEN } = {}) {
   const map = new Map(), L = layoutMaute(comps, Infinity);
   stammZellen(map, L);
   const bloecke = L.selected.flatMap(c => zaehlendeBoegen(c).map((b, i) => ({ c, b, erster: i === 0, n: b.kg === null ? kgZahl(c) : 1 })));
@@ -242,19 +296,19 @@ export function tabellenZeilen(comps, { titel = 'ArtCyc Coach', punkte = 'Pkt.' 
   });
   // Summen unter der letzten Übung, über x: in der Spalte „i.P.“ hielte sie der Import für Übungen.
   let r = Math.max(3, ...L.rows.map(x => x.row)) + 2;
-  const summe = (name, wert) => {
-    text('A' + r, name);
-    bloecke.forEach((x, k) => { const v = wert(x); if (v != null) map.set(colLetter(5 + 9 * k) + r, { kind: 'n', val: Math.round(v * 100) / 100 }); });
+  const summe = (i, wert) => {
+    text('A' + r, worte[i]);
+    bloecke.forEach((x, k) => { const v = wert(x); if (v != null) map.set(colLetter(5 + 9 * k) + r, { kind: 'n', val: runde(v) }); });
     r += 1;
   };
   const prog = (c) => ({ exercises: c.exercises || [] });
-  const bogen = (fn) => ({ c, b, n }) => (ohneBogen(c) ? null : fn(calcTableResult(prog(c), b.zeilen, b.pauschal), n));
-  summe('Aufgestellte Punkte', bogen(e => e.anerkannt));
-  summe('Abzug Schwierigkeit', bogen((e, n) => e.abzugSchwierigkeit / n));
-  summe('Abzug Ausführung', bogen((e, n) => e.abzugAusfuehrung / n));
-  summe('Gesamtabzug', bogen((e, n) => e.abzugGesamt / n));
-  summe('Ergebnis je KG', bogen((e, n) => e.anerkannt - e.abzugGesamt / n));
-  summe('Endergebnis', ({ c, erster }) => (erster ? compFinalScore(prog(c), c) : null));
+  const bogen = (fn) => ({ c, b, n }) => (ohneBogen(c) || !c.exercises?.length ? null : fn(calcTableResult(prog(c), b.zeilen, b.pauschal), n));
+  summe(0, bogen(e => e.anerkannt));
+  summe(1, bogen((e, n) => e.abzugSchwierigkeit / n));
+  summe(2, bogen((e, n) => e.abzugAusfuehrung / n));
+  summe(3, bogen((e, n) => e.abzugGesamt / n));
+  summe(4, bogen((e, n) => e.anerkannt - e.abzugGesamt / n));
+  summe(5, ({ c, erster }) => (erster ? compFinalScore(prog(c), c) : null));
   return Array.from({ length: r - 1 }, (_, z) => Array.from({ length: 2 + 9 * bloecke.length }, (_, sp) => map.get(colLetter(sp + 1) + (z + 1))?.val ?? null));
 }
 

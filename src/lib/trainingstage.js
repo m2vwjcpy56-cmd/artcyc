@@ -3,12 +3,13 @@
 // Geprüft in docs/trainingstage-test.mjs. Gegenstück am iPhone: `trainingstag(datum:athleteId:)`.
 import { aelter } from './datum.js';
 import { neuesteZuerst } from './bloecke.js';
+import { ohneBlockVersuche } from './wertung.js';
 
 /** Der Kalendertag eines Eintrags, `JJJJ-MM-TT`, ohne Datum ''. */
 export const tagVon = (x) => String(x?.date || '').slice(0, 10);
 
 /** Einzelne Trainings. Was aus einem Block entstanden ist, gehört zum Block und zählt nie bei einer Übung. */
-export const einzelne = (sessions) => (sessions || []).filter(s => !s.blockRunId);
+export const einzelne = ohneBlockVersuche;
 
 /** Älteste Uhrzeit zuerst. Ohne Uhrzeit ist der Eintrag hier gerade erst entstanden, also der jüngste. */
 const nachUhrzeit = (a, b) => String(a.created || '~').localeCompare(String(b.created || '~'));
