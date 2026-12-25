@@ -1,8 +1,8 @@
 import { aelter, heuteISO, tagISO } from './lib/datum.js';
 import { achse, anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
 import { feedbackEntwurf, sichereFeedbackEntwurf, entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
-         uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, laeufeGesichert, entwuerfe, neueKennung } from './lib/entwurf.js';
-import { Fragment, createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
+         uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, laeufeGesichert, entwuerfe, neueKennung, sendet, beimSenden, sendeStand } from './lib/entwurf.js';
+import { Fragment, createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Trophy, Dumbbell, Plus, ChevronLeft, ChevronRight, Save, Check, X, Edit2, Trash2,
@@ -21068,10 +21068,12 @@ function BlockListe({ data, setData, selectedAthleteId = null, myUserId = null, 
   const [menue, setMenue] = useState(null);       // { karte, anker }
   const [loeschen, setLoeschen] = useState(null);
   // Einmal lesen, nicht je Karte. Was schon als Lauf dasteht, ist nicht mehr offen, und von einer
-  // vergessenen Uhr allein ist nichts weiterzuführen.
+  // vergessenen Uhr allein ist nichts weiterzuführen. Kommt ein Speichern nicht an, steht er wieder da.
+  const gesendet = useSyncExternalStore(beimSenden, sendeStand);
   const offen = useMemo(() => entwuerfe(myUserId, athleteId)
     .filter(e => e.art === 'block' && !laeufeGesichert(e, data.blockRuns) && !nurVergesseneUhr(e)).map(e => e.zielId),
-    [myUserId, athleteId, data.blockRuns]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [myUserId, athleteId, data.blockRuns, gesendet]);
   const karten = useMemo(() => blockListe(data.programs, data.blockRuns, athleteId, offen),
     [data.programs, data.blockRuns, athleteId, offen]);
 
@@ -21086,8 +21088,7 @@ function BlockListe({ data, setData, selectedAthleteId = null, myUserId = null, 
         : alle.map(p => p.id === paar.programm.id
           ? { ...p, blocks: (p.blocks || []).filter(b => b.id !== paar.block.id) } : p),
     });
-    const e = entwurfFuer(myUserId, athleteId, 'block', paar.block.id);
-    if (e) loescheEntwurf(myUserId, athleteId, e.id);
+    for (const e of entwuerfe(myUserId, athleteId)) if (e.art === 'block' && e.zielId === paar.block.id) loescheEntwurf(myUserId, athleteId, e.id);
     setLoeschen(null);
   };
 
@@ -21372,8 +21373,12 @@ function BlockFahren({ data, setData, onListe, selectedAthleteId = null, myUserI
     // Mit Konto: die Zeile gehört in die eigene Tabelle. Ein Fehler wird NICHT
     // still geschluckt — am 12.12.2026 ging so ein Training verloren.
     if (data.migrated_to_tables) {
+      // Bis zur Antwort gilt der Entwurf nicht als angefangen: Wer inzwischen zurückgeht und denselben
+      // Block wieder öffnet, zählt in einem neuen, und der bleibt stehen.
+      sendet(entwurfId, true);
       const { error } = await insertBlockRuns(laeufe);
       if (error) {
+        sendet(entwurfId, false);
         // Ohne Code kam die Anfrage gar nicht an: verständlich sagen statt „Failed to fetch".
         setFehler(error.code ? (error.message || String(error)) : t('offline.kept'));
         setSichert(false);
@@ -21384,6 +21389,7 @@ function BlockFahren({ data, setData, onListe, selectedAthleteId = null, myUserI
 
     gesichert.current = true;
     loescheEntwurf(myUserId, athleteId, entwurfId);
+    sendet(entwurfId, false);
     setData({ ...data, blockRuns: [...(data.blockRuns || []), ...laeufe.map(({ created_at, ...lauf }) => ({ ...lauf, created: created_at }))] });
     // Der Durchlauf steht in seiner eigenen Tabelle — `setData` schreibt nur den
     // Blob. Ohne diese Meldung wäre er in der Liste sofort wieder verschwunden.

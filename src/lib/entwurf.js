@@ -41,9 +41,24 @@ const gleich = (a, b) => {
 /** So lange bleibt ein gesicherter Entwurf unsichtbar liegen, bis sein Training da ist. */
 const PARKZEIT = 120;
 
-/** Neueste zuerst; Abgelaufenes und gerade Gesichertes fällt still heraus. */
+/**
+ * „Speichern“ ist getippt, die Antwort steht noch aus. So lange gilt der Entwurf nicht als angefangen:
+ * Wer zurückgeht und denselben Block wieder öffnet, zählte sonst in ihm weiter, und mit der Antwort
+ * wäre das weg. Er bleibt aber liegen. Geht die Seite vorher zu, ist er beim nächsten Mal wieder da.
+ * Die Blockliste hört mit: Kommt nichts an, steht er dort sofort wieder. Spiegel von `sendet` (Swift).
+ */
+const unterwegs = new Set(), hoerer = new Set();
+let sendeNr = 0;
+export const sendet = (id, ja) => {
+  if (ja) unterwegs.add(id); else unterwegs.delete(id);
+  sendeNr++; hoerer.forEach(f => f());
+};
+export const beimSenden = (f) => { hoerer.add(f); return () => { hoerer.delete(f); }; };
+export const sendeStand = () => sendeNr;
+
+/** Neueste zuerst; Abgelaufenes, gerade Gesichertes und was gerade hinausgeht fällt still heraus. */
 export const entwuerfe = (uid, ath, jetzt = jetztSek()) =>
-  lies(uid, ath, jetzt).filter(e => !(e.gesichert && jetzt - e.gesichert < PARKZEIT));
+  lies(uid, ath, jetzt).filter(e => !unterwegs.has(e.id) && !(e.gesichert && jetzt - e.gesichert < PARKZEIT));
 
 function lies(uid, ath, jetzt = jetztSek()) {
   try {
@@ -78,7 +93,10 @@ export function sichereEntwurf(uid, ath, e, jetzt = jetztSek()) {
   // Nur angesehen, nichts geändert: dann altert er weiter. Sonst ginge ein alter
   // Entwurf bei jedem Öffnen von Neuem 24 Stunden lang von selbst auf.
   if (da && gleich(da, e)) return true;
-  const rest = alle.filter(x => x.id !== e.id && !(x.art === e.art && x.zielId === e.zielId));
+  // Je Ziel einer. Ein Block, bei dem „Speichern“ schon getippt war, bleibt daneben stehen: Ob seine
+  // Läufe angekommen sind, weiß hier niemand. Sind sie es, räumt `laeufeGesichert` ihn weg.
+  const getippt = (x) => (x.laufIds || []).length + (x.laufIdsOk || []).length > 0;
+  const rest = alle.filter(x => x.id !== e.id && (getippt(x) || !(x.art === e.art && x.zielId === e.zielId)));
   return schreibe(uid, ath, hatInhalt(e) ? [{ ...e, geaendert: jetzt }, ...rest] : rest);
 }
 

@@ -58,6 +58,20 @@ t('löschen trifft genau einen', E.entwuerfe('U1', 'a1', J + 40).length === 29);
     && !E.laeufeGesichert(b({ modus: 'geklappt', versuche: ['success', 'fail'] }), da) && E.laeufeGesichert(b({ modus: 'geklappt', versuche: ['success'], laufIdsOk: ['o1'] }), da));
   t('… ein Versuch dazu, oder noch nie gesichert: offen', !E.laeufeGesichert(b({ modus: 'geklappt', versuche: ['success', 'fail'], laufIdsOk: ['o1'] }), da) && !E.laeufeGesichert(b({ laufIds: [] }), da) && !E.laeufeGesichert(null, da)); }
 
+// Langsames Netz: „Speichern“, zurück, derselbe Block noch einmal. Der vierte Versuch landete im Entwurf,
+// der gerade hinausging, und war mit der Antwort weg.
+{ S.clear(); const b = (id, versuche, laufIdsOk = []) => ({ id, art: 'block', zielId: 'X', datum: '2026-12-25', modus: 'geklappt', versuche, laufIdsOk });
+  let gehoert = 0; const auf = E.beimSenden(() => { gehoert++; });
+  E.sichereEntwurf('U1', 'a1', b('1', ['success', 'fail', 'success'], ['o1', 'o2', 'o3'])); E.sendet('1', true);
+  t('Block unterwegs: gilt nicht als angefangen', !E.entwurfFuer('U1', 'a1', 'block', 'X') && !E.neuesterEntwurf('U1', 'a1') && gehoert === 1 && E.sendeStand() === 1);
+  E.sichereEntwurf('U1', 'a1', b('2', ['success'])); E.loescheEntwurf('U1', 'a1', '1'); E.sendet('1', false);
+  t('… die Antwort ist da: der neue bleibt stehen', E.entwuerfe('U1', 'a1').map(e => e.id).join() === '2');
+  S.clear(); E.sichereEntwurf('U1', 'a1', b('1', ['success', 'fail', 'success'], ['o1', 'o2', 'o3'])); E.sendet('1', true);
+  E.sichereEntwurf('U1', 'a1', b('2', ['success'])); E.sendet('1', false); E.sichereEntwurf('U1', 'a1', b('2', ['success', 'fail']));
+  t('… nicht angekommen: beide liegen da, auch wenn im neuen weitergezählt wird', E.entwuerfe('U1', 'a1').map(e => e.id + e.versuche.length).sort().join() === '13,22');
+  E.sichereEntwurf('U1', 'a1', b('3', ['fail'])); t('… sonst gilt weiter: je Block einer', E.entwuerfe('U1', 'a1').map(e => e.id).sort().join() === '1,3');
+  auf(); E.sendet('1', true); E.sendet('1', false); t('… abgemeldet hört niemand mehr mit', gehoert === 4); }
+
 S.clear(); E.sichereEntwurf('U1', 'q', u('q', 'A')); E.sichereEntwurf('U1', 'q', u('q2', 'C')); E.sichereEntwurf('U1', 'z', u('z', 'A'));
 E.verschiebeEntwuerfe('U1', 'q', 'z');
 t('Zusammenführen: Ziel gewinnt, Rest kommt mit', E.entwurfFuer('U1', 'z', 'uebung', 'A').id === 'z' && E.entwurfFuer('U1', 'z', 'uebung', 'C').id === 'q2' && !E.entwuerfe('U1', 'q').length);
