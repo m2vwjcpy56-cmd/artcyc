@@ -4789,7 +4789,8 @@ const PFAD_VIEWS = {
   statistiken: 'uebungen',                // so heißt der Punkt in der Leiste
 };
 /** Unterseiten gehören zu einem Punkt der Leiste: Der bleibt markiert, solange eine davon offen ist. */
-const TAB_VON = Object.fromEntries(Object.entries(VIEW_PFADE).filter(([, p]) => p.includes('/')).map(([v, p]) => [v, PFAD_VIEWS[p.split('/')[0]]]));
+const TAB_VON = { trainingsplan: 'training', blockstats: 'training',
+  ...Object.fromEntries(Object.entries(VIEW_PFADE).filter(([, p]) => p.includes('/')).map(([v, p]) => [v, PFAD_VIEWS[p.split('/')[0]]])) };
 
 /** Ansichten, deren Unterpunkt hinter dem Fragezeichen steht: `zeitraum=m6&auswahl=wettkampf`. */
 const ABFRAGE = { wertungen: ['zeitraum', 'auswahl'] };
@@ -7282,7 +7283,7 @@ export default function App() {
       {/* Mobile Bottom-Nav — iOS 26 Liquid Glass Pill mit Finger-Drag */}
       <BottomNav
         items={nav.filter(n => !n.soon && !n.desktopOnly).slice(0, 5)}
-        view={TAB_VON[view] || view}
+        view={view === 'rueckmeldungen' ? 'training' : TAB_VON[view] || view}
         setView={zuPunkt} />
 
       {/* KI-Coach Chat-Sheet — Trigger sitzt im Header/Sidebar */}
