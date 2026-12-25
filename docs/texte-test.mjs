@@ -50,6 +50,10 @@ ist('1 Session insgesamt', translate('de', 'training.totalSessions', { n: 1 }), 
 ist('noch 1 Tag', translate('de', 'goal.daysLeft', { n: 1 }), 'noch 1 Tag');
 ist('ohne Einzahl-Form bleibt der Text', translate('de', 'date.daysAgo', { n: 1 }), 'vor 1 Tagen');
 ist('Text ohne Zahl', translate('de', 'trash.title'), 'Zuletzt gelöscht');
+// Punkte sind im Kunstrad die Wertung: Der Abstand zum Plan heißt wie beim Trend (hu gebeugt: „-tal“).
+ist('Abstand zum Plan', [1, 2].map(n => translate('de', 'goal.aheadOfPlan', { n })), ['1 %-Punkt vor Plan', '2 %-Punkte vor Plan']);
+for (const l of SPRACHEN) for (const k of ['goal.aheadOfPlan', 'goal.behindPlan']) ist(`${l} ${k}`, translate(l, k, { n: 2 }).includes(translate(l, 'exercise.trendPoints')));
+ist('Zeitraum und Bereich heißen verschieden', SPRACHEN.filter(l => ['scope.total', 'scope.title'].some(k => dict[l]['scope.all'] === dict[l][k])), []);
 // Datum und Monat in der Sprache der App
 ist('Monate kurz', ['de', 'en', 'ja'].map(l => monatKurz(10, l)), ['Okt', 'Oct', '10月']);
 ist('Monat und Jahr', ['de', 'en'].map(l => monatUndJahr('2026-05', l)), ['Mai 2026', 'May 2026']);

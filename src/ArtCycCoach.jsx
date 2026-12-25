@@ -12863,7 +12863,7 @@ function useZiele(athleteId) {
 const zielDatum = (iso, lang) => datumLang(String(iso).length > 10 ? tagISO(new Date(iso)) : iso, lang);
 const zielRest = (goal, p, t) => (goal.achieved_at ? t('goal.achieved') : p.daysLeft === 0 ? t('goal.dueToday')
   : p.daysLeft < 0 ? t('goal.overdue', { n: -p.daysLeft }) : t('goal.daysLeft', { n: p.daysLeft }));
-/** „10 Punkte vor Plan“ und die Farbe dazu, null ohne Plan. */
+/** „10 %-Punkte vor Plan“ und die Farbe dazu, null ohne Plan. */
 const zielPlan = (p, t) => (p.rate == null || p.deltaToPlan == null ? null
   : p.deltaToPlan > 0 ? [t('goal.aheadOfPlan', { n: p.deltaToPlan }), 'text-[#30D158]']
   : p.deltaToPlan < 0 ? [t('goal.behindPlan', { n: -p.deltaToPlan }), 'text-[#FF453A]'] : [t('goal.onPlan'), 'text-[#30D158]']);
@@ -17242,7 +17242,7 @@ function AlleWertungen({ id, data, setView, onBack, da, mit = null }) {
   if (!ex) return <Unterseite titel="" onBack={onBack}><SeiteLaedt /></Unterseite>;
   return (
     <Unterseite titel={t('exercise.allScores')} unter={localizedExerciseName(ex)} onBack={onBack}
-      kopf={<div className="pt-2.5 flex flex-wrap gap-2">{f.zeitPille}<Menue pille symbol={ListFilter} label={t('scope.title')} wert={f.bereich} gesetzt={f.bereich !== 'gesamt'} onWahl={f.setBereich} optionen={ABZUG_BEREICHE.map(([x, k]) => [x, t(k)])} /></div>}>
+      kopf={<div className="pt-2.5 flex flex-wrap gap-2">{f.zeitPille}<Menue pille symbol={ListFilter} label={t('scope.title')} wert={f.bereich} gesetzt={f.bereich !== 'gesamt'} onWahl={f.setBereich} optionen={ABZUG_BEREICHE.map(([x, k]) => [x, t(x === 'gesamt' ? 'scope.all' : k)])} /></div>}>
       {!w.zeilen.length ? (da ? <div className="card-surface rounded-[20px] px-4 py-6 text-center text-[15px] text-[#8E8E93]">{t(f.zeit === 'total' ? 'common.noScoresScope' : 'common.noDataRange')}</div> : <SeiteLaedt />)
         : gruppiert(w.zeilen, x => String(x.competition.date || '').slice(0, 4)).map(g => (
           <ListenAbschnitt key={g.schluessel} titel={g.schluessel || t('common.noDate')} rechts={t('stats.scoredTimes', { n: g.eintraege.length })}>
@@ -21858,7 +21858,7 @@ function useAbzuege(data, bereich) {
 }
 function AbzugZeile({ r, rang, onClick }) {
   const { t } = useI18n();
-  const name = r.name || t('log.exercise'), gewertet = t('stats.scoredTimes', { n: r.competitions });
+  const name = ohneStufen(r.name) || t('log.exercise'), gewertet = t('stats.scoredTimes', { n: r.competitions });
   return <Zeile umbruch name={<span className="whitespace-normal">{name}</span>} onClick={onClick}
     vorn={<span className="shrink-0 min-w-[14px] text-[15px] text-[#8E8E93] tabular-nums">{rang}</span>}
     zweite={<>{gewertet}{r.trainingRate != null && <> · {t('nav.training')} <span className={rateCls(r.trainingRate)}>{prozent(r.trainingRate)}</span></>}</>}
@@ -21872,7 +21872,7 @@ function AbzugBlatt({ r, programs, onClose, onUebung }) {
   const { t } = useI18n();
   const n = Math.max(1, r.competitions), zahlen = Object.fromEntries(ZEICHEN.map(k => [k, r[k]]));
   return (
-    <Blatt titel={r.name || t('log.exercise')} onClose={onClose}>
+    <Blatt titel={ohneStufen(r.name) || t('log.exercise')} onClose={onClose}>
       <div className="space-y-4 pt-1">
         <BreiteKachel art="abzug" label={t('exercise.avgDeduction')} value={zahlText(r.avgDeduction)}
           sub={[t('stats.scoredTimes', { n: r.competitions }), r.trainingRate != null && t('nav.training') + ' ' + prozent(r.trainingRate)].filter(Boolean).join(' · ')} />
