@@ -14468,10 +14468,10 @@ function RueckmeldungenView({ athleteId, exercises = [], group = null, titel = n
             {wiederkehr.map((w, i) => (
               <li key={i} className="text-[14px] leading-snug">
                 <span className="font-semibold">{w.uebung}</span>
-                {': „'}{w.text}{'" — '}
+                {': „'}{w.text}{'“ — '}
                 <span className="text-[#8E8E93]">
                   {t('ov.recurringGap', {
-                    frueher: kurzDatum(w.frueher, lang),
+                    frueher: formatDateShort(w.frueher),
                     dauer: zeitraumText(w.tage, t),
                   })}
                 </span>
@@ -14803,7 +14803,7 @@ function NamenZuordnen({ onBack }) {
               {eindeutige.map(e => (
                 <div key={e.name} className="px-4 py-2.5 flex items-start gap-3">
                   <div className="flex-1 min-w-0">
-                    <div className="text-[15px] truncate">„{e.name}"</div>
+                    <div className="text-[15px] truncate">„{e.name}“</div>
                     <div className="text-[13px] text-[#8E8E93] truncate">→ {e.ziel}</div>
                   </div>
                   <span className="text-[13px] text-[#8E8E93] tabular-nums shrink-0">{e.anzahl}×</span>
