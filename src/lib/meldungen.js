@@ -32,13 +32,19 @@ export const einladungFehler = (f) => nach(f, [
   ['Einladung schon angenommen', 'invite.already'], ['Einladung zurueckgezogen', 'invite.revoked'],
   ['Die Gruppe gibt es nicht mehr', 'invite.groupGone'], ['Zu viele', 'group.linkBlocked'], ['Code unbekannt', 'group.joinFailed'],
 ], eigenerSatz(f, 'group.changeFailed'));
+/** Das eigene Profil hat Einträge. Die Klammer mit den Zahlen fällt weg, wenn sie niemand kennt oder
+ *  beide null sind (dann hängen etwa nur Ziele daran): „0 Trainings“ neben „hat schon Einträge“ verwirrt. */
+export function codeBelegt({ trainings, competitions }, t) {
+  const satz = t('code.hasData', { trainings: trainings ?? 0, competitions: competitions ?? 0 });
+  return trainings || competitions ? satz : satz.replace(/\s*[(（][^)）]*[)）]/, '');
+}
 /** Einen Sportler- oder Trainer-Code einlösen. Gibt den fertigen Satz zurück: Bei AC001 nennt er,
  *  was im eigenen Profil liegt. Die Kennungen kommen aus redeem_athlete_code(). */
 export function codeFehler(f, t) {
   if (keineVerbindung(f)) return t('fb.offline');
   if (f.code === 'AC001') {
     let n = {}; try { n = JSON.parse(f.details) || {}; } catch { /* dann ohne Zahlen */ }
-    return t('code.hasData', { trainings: n.trainings ?? '?', competitions: n.competitions ?? '?' });
+    return codeBelegt(n, t);
   }
   const satz = { AC002: 'code.wrong', AC003: 'invite.expired', AC004: 'group.linkBlocked' }[f.code];
   return t(satz || nach(f, [['Du kannst deinen eigenen Code', 'code.own'], ['Sportler ist bereits verknüpft', 'code.taken']], eigenerSatz(f, 'group.changeFailed')));

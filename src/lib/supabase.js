@@ -7,6 +7,7 @@ import { meineGruppen, namenAusZeilen } from './gruppen.js';
 import { kiErlaubt } from './kierlaubnis.js';
 import { keineVerbindung, linkFehler } from './meldungen.js';
 import { meinPapierkorb, sichtbareSportler } from './sichtbar.js';
+import { darfZiele } from './ziele.js';
 import { createDemoClient, demoRequested } from './demoBackend.js';
 
 // Anon-Key ist explizit als public gedacht und durch Row Level Security
@@ -1499,8 +1500,9 @@ export const TRASH_RETENTION_DAYS = 30;
 
 /** Alles Gelöschte der letzten 30 Tage, das Jüngste zuerst. Arten und Zeiten schreibt die
  *  Ansicht in der Sprache der App. Scheitert auch nur eine der Listen, kommt null: „leer“ hieße,
- *  es gäbe nichts zurückzuholen. */
-export async function fetchTrash() {
+ *  es gäbe nichts zurückzuholen.
+ *  @param admin  Verwaltung: darf auch Ziele und Block-Läufe aller ihrer Sportler zurückholen */
+export async function fetchTrash({ admin = false } = {}) {
   const ich = currentUserId();
   if (!ich) return null;   // ohne Konto ließe sich nicht sagen, was meins ist
   const cutoff = new Date(Date.now() - TRASH_RETENTION_DAYS * 24 * 3600 * 1000).toISOString();
@@ -1516,25 +1518,27 @@ export async function fetchTrash() {
     q('programs', 'id, owner_id, athlete_id, name, deleted_at'),
     q('feedback_entries', 'id, athlete_id, exercise_name, created_by, deleted_at'),
     q('goals', 'id, athlete_id, exercise_id, target_rate, due_date, deleted_at'),
-    q('block_runs', 'id, athlete_id, block_name, date, seconds, ok, deleted_at'),
+    q('block_runs', 'id, athlete_id, block_name, date, seconds, ok, created_by, created_at, deleted_at'),
     q('groups', 'id, name, created_by, deleted_at'),
     supabase.from('group_members').select('group_id').eq('user_id', ich).eq('role', 'leiter'),
     supabase.from('athletes').select('id, name, last_name, type, auth_user_id, created_by_coach_id'),
     supabase.from('exercises').select('id, name'),
-    supabase.from('athlete_coaches').select('athlete_id, coach_id').eq('coach_id', ich),
+    supabase.from('athlete_coaches').select('athlete_id, coach_id, is_admin').eq('coach_id', ich),
     supabase.from('team_members').select('team_id, athlete_id'),
   ]);
   const fehler = antworten.find(a => a.error)?.error;
   if (fehler) { console.warn('Papierkorb:', fehler.message); return null; }
   const [se, co, ex, pr, fb, zi, bl, gr, leite, ath, alleEx, trainer, teams] = antworten;
   // Die Regeln der Datenbank zeigen mehr, als man zurückholen kann oder darf.
-  const meine = new Set(sichtbareSportler(ath.data, trainer.data, teams.data, ich).map(a => a.id));
+  const auswahl = sichtbareSportler(ath.data, trainer.data, teams.data, ich);
+  const meine = new Set(auswahl.map(a => a.id));
+  const verwaltet = new Set(auswahl.filter(sportler => darfZiele({ admin, sportler, trainer: trainer.data, ich })).map(a => a.id));
   const exName = new Map((alleEx.data || []).map(e => [e.id, e.name]));
   // Wessen Eintrag ist das? Die Regeln lassen einen Trainer auch Gelöschtes seiner
   // Sportler sehen — ohne Namen war nicht erkennbar, zu wem ein Eintrag gehört.
   const athName = new Map((ath.data || []).map(a => [a.id, [a.name, a.last_name].filter(Boolean).join(' ')]));
   const items = [];
-  const dazu = (antwort, kind, table, rest) => (antwort.data || []).filter(r => table === 'groups' || meinPapierkorb(table, r, ich, meine)).forEach(r => items.push({
+  const dazu = (antwort, kind, table, rest) => (antwort.data || []).filter(r => table === 'groups' || meinPapierkorb(table, r, ich, meine, verwaltet)).forEach(r => items.push({
     kind, table, id: r.id, deleted_at: r.deleted_at, date: r.date || null,
     athlete: (r.athlete_id && athName.get(r.athlete_id)) || null, ...rest(r) }));
   // Versuche, die mit ihrem Block-Lauf gelöscht wurden, stehen nicht einzeln da: sie kommen
@@ -1686,13 +1690,48 @@ export async function removeAthleteCoach(athleteId, coachId) {
 
 /** Worum geht es bei diesem Sportler- oder Trainer-Code? Für die Frage vor dem Einlösen, ändert nichts.
  *  { status, art: 'sportler' | 'trainer', name, von, belegt, trainings, competitions }
- *  Kennt die Datenbank die Auskunft noch nicht, wird ohne Namen gefragt, statt den Link zu sperren.
- *  @param art  woran der Link zu erkennen war */
-export async function athleteCodeInfo(code, art) {
-  const { data, error } = await supabase.rpc('sportler_code_info', { input_code: code });
-  if (!error) return data || { status: 'unbekannt' };
-  if (error.code === 'PGRST202') return { status: 'offen', art, name: '' };
-  return { status: keineVerbindung(error) ? 'ohne_netz' : 'fehler' };
+ *  art '' = noch nicht bekannt. ersetzt: Das eigene Profil ist leer und verschwindet beim Einlösen.
+ *  Kennt die Datenbank die Auskunft noch nicht, löscht sie beim Einlösen auch noch das eigene Profil
+ *  samt allen Trainings. Dann sieht das Web wie das iPhone (codeInfo) selbst nach, ob etwas daran
+ *  hängt. Lässt es sich nicht nachsehen, gilt es nie als leer.
+ *  @param art   woran der Link zu erkennen war, leer beim getippten Code
+ *  @param hier  (id) => haengtAn(…): was dieses Gerät schon weiß, auch was noch auf das Senden wartet */
+export async function athleteCodeInfo(code, art, hier = () => null) {
+  const daneben = (error) => ({ status: keineVerbindung(error) ? 'ohne_netz' : 'fehler' });
+  const neu = await supabase.rpc('sportler_code_info', { input_code: code });
+  let info = neu.data || { status: 'unbekannt' };
+  const alt = !!neu.error;
+  if (alt) {
+    if (!['PGRST202', '42883'].includes(neu.error.code)) return daneben(neu.error);
+    const { data, error } = await supabase.rpc('coach_invite_info', { input_code: code });
+    if (error) return daneben(error);
+    if (data?.status === 'abgelaufen') return { status: 'abgelaufen' };
+    info = data?.status === 'offen' ? { status: 'offen', art: 'trainer', name: data.athlete || '', von: data.inviter }
+      : { status: 'offen', art: art === 'sportler' ? art : '', name: '' };
+  }
+  if (info.status !== 'offen' || info.art === 'trainer' || info.belegt) return info;
+
+  const ich = currentUserId();
+  if (!ich) return { status: 'fehler' };
+  const profil = await supabase.from('athletes').select('id').eq('auth_user_id', ich).limit(1);
+  if (profil.error) return daneben(profil.error);
+  const id = profil.data?.[0]?.id;
+  if (!id) return info;
+  const da = hier(id);
+  if (da && da.trainings + da.wettkaempfe > 0) return { ...info, belegt: true, trainings: da.trainings, competitions: da.wettkaempfe };
+  if (alt) {
+    // Dieselben Listen wie `sportlerprofil_eintraege` in der Datenbank, auch der Papierkorb zählt.
+    const mit = (t, spalte = 'athlete_id') => supabase.from(t).select(spalte).eq(spalte, id).limit(1);
+    const haengt = await Promise.all([...['sessions', 'competitions', 'exercises', 'programs', 'goals', 'feedback_entries', 'block_runs',
+      'group_members', 'team_members'].map(t => mit(t)), mit('team_members', 'team_id')]);
+    const error = haengt.find(a => a.error)?.error;
+    if (error) return daneben(error);
+    if (haengt.some(a => a.data?.length)) {
+      const [s, c] = await Promise.all(['sessions', 'competitions'].map(t => supabase.from(t).select('id', { count: 'exact' }).eq('athlete_id', id).is('deleted_at', null).limit(1)));
+      return { ...info, belegt: true, trainings: s.count, competitions: c.count };   // scheitert das Zählen, fehlen nur die Zahlen
+    }
+  }
+  return { ...info, ersetzt: true };
 }
 
 // Bidirektionaler Code-Einlöser (Phase 9b):

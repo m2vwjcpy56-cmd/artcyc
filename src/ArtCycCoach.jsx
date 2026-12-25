@@ -35,7 +35,7 @@ import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
-import { abgelehntGrund, anmeldeFehler, beitrittFehler, codeFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
+import { abgelehntGrund, anmeldeFehler, beitrittFehler, codeBelegt, codeFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem, videoUndNoten } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
@@ -7065,6 +7065,9 @@ export default function App() {
       onAbbruch={aufraeumen} />;
   }
 
+  // Was an einem Sportler hängt, soweit es schon hier ist: auch vor dem Laden und auch, was noch wartet.
+  const eigenesHier = (id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions }, { session: true, competition: true, blockrun: true });
+
   // Sportler-Link (?sportler=…) und Trainer-Link (?trainer=…). Nach der Anmeldung kommt erst die
   // Frage, eingelöst wird auf Tippen: Öffnet ein Elternteil den Link, gehörte ihm sonst der Sportler.
   if ((sportlerLink || trainerLink) && session) {
@@ -7072,7 +7075,7 @@ export default function App() {
       if (sportlerLink) { clearAthleteLinkCode(); setSportlerLink(null); } else { clearCoachLinkCode(); setTrainerLink(null); }
       setView('dashboard');   // der Sportler-Link selbst zeigt auf die Gruppenseite
     };
-    return <CodeAnnehmen code={sportlerLink || trainerLink} art={sportlerLink ? 'sportler' : 'trainer'}
+    return <CodeAnnehmen code={sportlerLink || trainerLink} art={sportlerLink ? 'sportler' : 'trainer'} hier={eigenesHier}
       onAbbruch={aufraeumen}
       onFertig={(data) => {
         aufraeumen();
@@ -7260,7 +7263,7 @@ export default function App() {
   else if (view === 'uebungen') viewEl = <UebungenView betreut={availableAthletes} data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} focusExerciseId={focusExerciseId} onFocusConsumed={() => setFocusExerciseId(null)} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} wartet={wartetNoch()} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
-  else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions }, geladen)} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
+  else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} eigenesHier={eigenesHier} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions }, geladen)} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
     onGeloescht={(id) => writeOutbox(ohneSportler(readOutbox(), id))}
     onZusammengefuehrt={(von, nach) => {
       const neu = schreibeUm(readOutbox(), von, nach);
@@ -7778,8 +7781,9 @@ const EinladungRahmen = ({ children }) => (
   </div>
 );
 
-/** Die Seite hinter einem Sportler- oder Trainer-Link: worum es geht, und erst auf Tippen einlösen. */
-function CodeAnnehmen({ code, art, onFertig, onAbbruch }) {
+/** Die Seite hinter einem Sportler- oder Trainer-Link und hinter dem getippten Code: worum es geht, und
+ *  erst auf Tippen einlösen. `hier`: was am eigenen Profil hängt, soweit dieses Gerät es weiß. */
+function CodeAnnehmen({ code, art, hier, onFertig, onAbbruch }) {
   const { t } = useI18n();
   const [info, setInfo] = useState(null);
   const [versuch, setVersuch] = useState(0);
@@ -7788,12 +7792,15 @@ function CodeAnnehmen({ code, art, onFertig, onAbbruch }) {
   const sauber = code.toUpperCase().replace(/[\s-]/g, '');
   useEffect(() => {
     let weg = false;
-    athleteCodeInfo(sauber, art).then(i => { if (!weg) setInfo(i); });
+    athleteCodeInfo(sauber, art, hier).then(i => { if (!weg) setInfo(i); });
     return () => { weg = true; };
-  }, [sauber, art, versuch]);
+  }, [sauber, art, versuch]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const einloesen = async () => {
     setBusy(true); setFehler('');
+    // Noch einmal nachsehen: Seit der Frage kann ein Training dazugekommen sein.
+    const jetzt = await athleteCodeInfo(sauber, art, hier);
+    if (jetzt.status !== 'offen' || jetzt.belegt) { setBusy(false); setInfo(jetzt); return; }
     const { data, error } = await redeemAthleteCode(sauber);
     setBusy(false);
     if (error) setFehler(codeFehler(error, t)); else onFertig(data);
@@ -7803,17 +7810,18 @@ function CodeAnnehmen({ code, art, onFertig, onAbbruch }) {
     <Loader2 size={18} className="animate-spin" /> {t('common.loading')}
   </div></EinladungRahmen>;
 
-  const trainer = (info.art || art) === 'trainer';   // bei „abgelaufen“ und Fehlern nennt die Auskunft keine Art
+  const wofuer = info.art ?? art, trainer = wofuer === 'trainer';   // bei „abgelaufen“ und Fehlern nennt die Auskunft keine Art
   const nochmal = { ohne_netz: 'fb.offline', fehler: 'group.changeFailed' }[info.status];
-  const problem = nochmal ? t(nochmal) : info.belegt ? t('code.hasData', { trainings: info.trainings, competitions: info.competitions })
+  const problem = nochmal ? t(nochmal) : info.belegt ? codeBelegt(info, t)
     : info.status !== 'offen' && t({ abgelaufen: 'invite.expired', gesperrt: 'group.linkBlocked', eigener: 'code.own', vergeben: 'code.taken' }[info.status] || 'code.wrong');
   return (
     <EinladungRahmen>
       <div>
-        <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">{t(trainer ? 'code.coachTitle' : 'code.takeTitle')}</div>
+        <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">{t(trainer ? 'code.coachTitle' : wofuer ? 'code.takeTitle' : 'athletes.redeemModalTitle')}</div>
         {info.name && <h1 className="text-[26px] font-bold leading-tight mt-1">{info.name}</h1>}
       </div>
       <p className="text-[15px] text-[#8E8E93] leading-snug">{problem || t(trainer ? 'code.coachText' : 'code.takeText')}</p>
+      {!problem && info.ersetzt && <p className="text-[15px] leading-snug">{t('code.replacesEmpty')}</p>}
       {!problem && info.von && <p className="text-[13px] text-[#8E8E93] leading-snug">{t('invite.byWhom', { name: info.von })}</p>}
       {fehler && <p className="text-[14px] text-[#FF3B30] leading-snug" role="alert">{fehler}</p>}
       {(nochmal || !problem) && (
@@ -12695,7 +12703,7 @@ function ChangePasswordRow() {
 // Papierkorb — „zuletzt gelöscht". Zeigt soft-gelöschte Einträge (30 Tage) und
 // erlaubt Wiederherstellen bzw. endgültiges Löschen. Nach dem Wiederherstellen
 // wird neu geladen, damit der Eintrag überall wieder auftaucht.
-function TrashSettings({ bare = false }) {
+function TrashSettings({ bare = false, admin = false }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -12704,10 +12712,10 @@ function TrashSettings({ bare = false }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const da = await fetchTrash().catch(() => null);
+    const da = await fetchTrash({ admin }).catch(() => null);
     if (da) setItems(da);   // sonst bleibt null: nicht geladen ist nicht leer
     setLoading(false);
-  }, []);
+  }, [admin]);
 
   // Zurückholen lädt die Seite neu. Danach steht der Papierkorb wieder offen da, wo er war.
   useEffect(() => {
@@ -13096,7 +13104,7 @@ function SettingsView({ data, setData, planAendern, profile, setProfile, session
           </span>
         </IOSListRow>
         <BackupSettings data={data} setData={setData} planAendern={planAendern} />
-        <TrashSettings bare />
+        <TrashSettings bare admin={isAppOwner(session) || profile?.role === 'admin'} />
       </IOSList>
 
       {/* Profile und Trainer — eine Sektion, wie in der nativen App */}
@@ -27318,7 +27326,7 @@ function AdminAccountsView({ open, onClose, initialFilter = '', autoOpenUserId =
   );
 }
 
-function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt, onGeloescht, planUmhaengen, anhang }) {
+function SportlerView({ eigenesHier, profile, session, athletes, profiles, athleteCoaches = [], refreshAthletes, ownData, onPickAthlete, myAthleteId, setView, onZusammengefuehrt, onGeloescht, planUmhaengen, anhang }) {
   const { t } = useI18n();
   // ALLE Hooks MÜSSEN vor dem ersten conditional return aufgerufen werden
   // (Rules-of-Hooks). Nach dem viewingAthlete-Early-Return waren ehemals
@@ -27336,6 +27344,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   const [showRedeemModal, setShowRedeemModal] = useState(false);
   useZurueckSchliesst(showRedeemModal, () => setShowRedeemModal(false));
   const [redeemCode, setRedeemCode] = useState('');
+  const [codeFrage, setCodeFrage] = useState(false);   // der getippte Code wird gerade erfragt
   // Owner-only Admin-UI State
   const [showAdminAccounts, setShowAdminAccounts] = useState(false);
   const [adminPrefilter, setAdminPrefilter] = useState('');
@@ -27508,22 +27517,12 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
   // Einstellungen abgelöst — der „Trainer verwalten"-Button im Sportler-
   // Tab springt jetzt direkt in MyCoachesSection.)
 
-  const onRedeemCode = async () => {
-    if (!redeemCode.trim()) return;
-    setBusy(true); setErr(''); setInfo('');
-    // Wie serverseitig normalisieren (Großschreibung, ohne Leer-/Bindestriche),
-    // damit Copy-&-Paste mit Formatierung nicht fälschlich „ungültig" meldet.
-    const normalized = redeemCode.toUpperCase().replace(/[\s-]/g, '');
-    const { data, error } = await redeemAthleteCode(normalized);
-    if (error) {
-      setErr(codeFehler(error, t));
-    } else if (data) {
-      setInfo('✓ ' + t(data.role_granted === 'coach' ? 'athletes.linkedCoach' : 'athletes.linkedSelf', { name: data.athlete_name }));
-      setShowRedeemModal(false);
-      setRedeemCode('');
-    }
-    await refreshAthletes();
-    setBusy(false);
+  // Erst die Frage, dann das Einlösen, wie beim Link (CodeAnnehmen).
+  const codeEingeloest = (data) => {
+    setInfo('✓ ' + t(data?.role_granted === 'coach' ? 'athletes.linkedCoach' : 'athletes.linkedSelf', { name: data?.athlete_name || '' }));
+    setShowRedeemModal(false);
+    setRedeemCode('');
+    refreshAthletes();
   };
 
   const onSaveAthlete = async (formData) => {
@@ -27861,7 +27860,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
           <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('athletes.title')}</h1>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <button onClick={() => { setShowRedeemModal(true); setRedeemCode(''); }}
+          <button onClick={() => { setShowRedeemModal(true); setRedeemCode(''); setCodeFrage(false); }}
             className="bg-white border border-slate-300 px-4 py-2 rounded-full font-semibold text-sm flex items-center gap-1.5 active:scale-95 transition">
             <KeyRound size={16} /> {t('athletes.redeemCode')}
           </button>
@@ -28077,7 +28076,12 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
       )}
 
       {/* Redeem-Code Modal */}
-      {showRedeemModal && (
+      {showRedeemModal && codeFrage && (
+        <div className="fixed inset-0 !mt-0 z-50 overflow-y-auto bg-[#F2F2F7]" role="dialog" aria-modal="true">
+          <CodeAnnehmen code={redeemCode} hier={eigenesHier} onFertig={codeEingeloest} onAbbruch={() => setCodeFrage(false)} />
+        </div>
+      )}
+      {showRedeemModal && !codeFrage && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40"
           onClick={() => setShowRedeemModal(false)}>
           <div className="bg-white rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md" onClick={e => e.stopPropagation()}>
@@ -28100,22 +28104,12 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
                 autoCapitalize="characters"
                 style={{ fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
                 className="w-full px-3 py-3 text-center text-xl tracking-widest border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 uppercase" />
-              {err && (
-                <div className="bg-rose-50 border border-rose-200 text-rose-900 text-sm rounded-xl p-3">
-                  ✗ {err}
-                  {/^Code ung/i.test(err) && (
-                    <div className="text-[12px] text-rose-700/90 mt-1.5 leading-snug">
-                      {t('athletes.codeHint')}
-                    </div>
-                  )}
-                </div>
-              )}
               <div className="flex gap-2">
                 <button onClick={() => setShowRedeemModal(false)}
                   className="flex-1 bg-white border border-slate-300 px-5 py-3 rounded-xl font-medium">
                   {t('common.cancel')}
                 </button>
-                <button onClick={onRedeemCode} disabled={busy || !redeemCode.trim()}
+                <button onClick={() => { setErr(''); setInfo(''); setCodeFrage(true); }} disabled={busy || !redeemCode.trim()}
                   className="flex-1 bg-emerald-600 text-white px-5 py-3 rounded-xl font-medium disabled:opacity-50">
                   {busy ? '…' : t('athletes.redeem')}
                 </button>

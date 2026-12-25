@@ -1,7 +1,7 @@
 // node docs/meldungen-test.mjs — was dasteht, wenn etwas nicht ging, und wohin die Links zeigen. Ohne Browser.
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { abgelehntGrund, anmeldeFehler, beitrittFehler, codeFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, linkFehlt, nachnameFehler } from '../src/lib/meldungen.js';
+import { abgelehntGrund, anmeldeFehler, beitrittFehler, codeBelegt, codeFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, linkFehlt, nachnameFehler } from '../src/lib/meldungen.js';
 let ok = 0, n = 0; const t = (name, a, b = true) => { n++; if (JSON.stringify(a) === JSON.stringify(b)) ok++; else console.log('FALSCH', name, JSON.stringify(a), 'statt', JSON.stringify(b)); };
 const pfad = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 const lade = async (datei, rest = {}) => {
@@ -36,7 +36,7 @@ const speicher = { getItem: (k) => (k.endsWith('-auth-token') ? '{"refresh_token
 Object.assign(globalThis, { localStorage: speicher, sessionStorage: speicher, window: { location: new URL('https://beispiel.test/web/feedback'), history: { replaceState() {} }, addEventListener() {} } });
 const antworten = []; const rufe = [];
 globalThis.__rpc = async (name, p) => { rufe.push([name, p]); return antworten.shift(); };
-globalThis.__von = (tabelle) => { const o = {}; for (const k of ['select', 'eq', 'update', 'delete', 'insert', 'limit', 'not', 'gte', 'order']) o[k] = (...a) => { rufe.push([tabelle, k, ...a]); return o; }; o.then = (f) => f(antworten.shift()); return o; };
+globalThis.__von = (tabelle) => { const o = {}; for (const k of ['select', 'eq', 'is', 'update', 'delete', 'insert', 'limit', 'not', 'gte', 'order']) o[k] = (...a) => { rufe.push([tabelle, k, ...a]); return o; }; o.then = (f) => f(antworten.shift()); return o; };
 const sb = await lade('src/lib/supabase.js', { plugins: [{ name: 'ersatz', setup(b) {
   b.onResolve({ filter: /^@supabase\/supabase-js$/ }, () => ({ path: 'ersatz', namespace: 'ersatz' }));
   b.onLoad({ filter: /.*/, namespace: 'ersatz' }, () => ({ contents: `export const createClient = () => ({ rpc: (...a) => globalThis.__rpc(...a), from: (x) => globalThis.__von(x),
@@ -66,6 +66,11 @@ t('Papierkorb: das eigene Training, nicht das fremde', (await sb.fetchTrash()).m
 antworten.push(...listen({ 2: [['u1', null], ['u2', 'andere'], ['u3', 'ich']].map(([id, owner_id]) => ({ id, owner_id, athlete_id: 'A', name: id, ...weg })), 9: ath }));
 t('… Übungen nur aus dem eigenen Konto', (await sb.fetchTrash()).map(x => x.id), ['u3']);
 antworten.push(...listen()); t('… wirklich leer', await sb.fetchTrash(), []);
+const team = [...ath, { id: 'T', name: 'Team', type: 'team', created_by_coach_id: 'andere' }], imTeam = [{ team_id: 'T', athlete_id: 'A' }], eins = (id) => [{ id, athlete_id: 'T', created_by: 'andere', ...weg }];
+const korb = { 0: [{ id: 'v', athlete_id: 'T', block_run_id: 'r', ...weg }, ...eins('s')], 1: eins('c'), 4: eins('f'), 5: eins('g'), 6: eins('r'), 9: team, 12: imTeam };
+antworten.push(...listen(korb)); t('… aus dem Team als Mitglied: was die Datenbank zurückgibt, Ziel und Lauf nicht, auch nicht dessen Versuche', (await sb.fetchTrash()).map(x => x.id), ['s', 'c', 'f']);
+antworten.push(...listen({ ...korb, 11: [{ athlete_id: 'T', coach_id: 'ich', is_admin: true }] })); t('… mit vollen Rechten auch Ziel und Lauf', (await sb.fetchTrash()).map(x => x.id), ['s', 'c', 'f', 'g', 'r']);
+antworten.push(...listen(korb)); t('… die Verwaltung ebenso', (await sb.fetchTrash({ admin: true })).map(x => x.id), ['s', 'c', 'f', 'g', 'r']);
 antworten.push(...listen({ 4: { data: null, error: { message: 'Failed to fetch' } } })); t('… eine Liste scheitert: nicht geladen', await sb.fetchTrash(), null);
 antworten.push(...listen({ 11: { data: null, error: { message: 'Failed to fetch' } } })); t('… auch die der Betreuten: nicht geladen, statt etwas zu verschweigen', await sb.fetchTrash(), null);
 
@@ -77,13 +82,28 @@ t('… der erste Schritt scheitert: Fehler, und die Zeile bleibt für den nächs
 antworten.push({ error: null }, { error: netz }); t('… der zweite scheitert: Fehler', gruppenFehler((await sb.removeAthleteCoach('A', 'T')).error), 'fb.offline');
 
 // Sportler- und Trainer-Code
-rufe.length = 0; antworten.push({ data: { status: 'offen', art: 'sportler', name: 'Lena' } });
-t('Auskunft vor dem Einlösen, eingelöst wird dabei nichts', [(await sb.athleteCodeInfo('ABC', 'sportler')).name, rufe.map(r => r[0])], ['Lena', ['sportler_code_info']]);
-antworten.push({ error: { code: 'PGRST202', message: 'x' } }); t('… die Datenbank kennt sie noch nicht: ohne Namen fragen', await sb.athleteCodeInfo('ABC', 'trainer'), { status: 'offen', art: 'trainer', name: '' });
+rufe.length = 0; antworten.push({ data: { status: 'offen', art: 'sportler', name: 'Lena' } }, { data: [] });
+t('Auskunft vor dem Einlösen, eingelöst wird dabei nichts', [(await sb.athleteCodeInfo('ABC', 'sportler')).name, rufe.filter(r => r.length < 3 && r[1]?.input_code).map(r => r[0]), rufe.some(r => ['update', 'insert', 'delete'].includes(r[1]))], ['Lena', ['sportler_code_info'], false]);
+const offen = { status: 'offen', art: 'sportler', name: 'Lena' }, frag = (a, art, hier) => { antworten.length = 0; antworten.push(...a); rufe.length = 0; return sb.athleteCodeInfo('ABC', art, hier); };
+t('… ein leeres eigenes Profil wird ersetzt, das sagt die Seite', (await frag([{ data: offen }, { data: [{ id: 'A' }] }])).ersetzt, true);
+t('… Einträge, die nur dieses Gerät kennt', await frag([{ data: offen }, { data: [{ id: 'A' }] }], '', (id) => (id === 'A' ? { trainings: 1, wettkaempfe: 2 } : null)), { ...offen, belegt: true, trainings: 1, competitions: 2 });
+t('… beim Trainer-Code spielt das eigene Profil keine Rolle', [await frag([{ data: { ...offen, art: 'trainer' } }], '', () => ({ trainings: 9, wettkaempfe: 9 })), rufe.length], [{ ...offen, art: 'trainer' }, 1]);
+// Die Datenbank kennt die Auskunft noch nicht. Dann löscht sie beim Einlösen auch das eigene Profil samt Inhalt.
+const fehlt = { error: { code: 'PGRST202', message: 'x' } }, keine = { data: { status: 'unbekannt' } }, meins = { data: [{ id: 'A' }] }, leer = { data: [] }, zehn = (i, was) => Array.from({ length: 10 }, (_, k) => (k === i ? was : leer));
+t('alte Datenbank: Trainer-Einladung mit Namen', await frag([fehlt, { data: { status: 'offen', athlete: 'Lena', inviter: 'Kim' } }]), { status: 'offen', art: 'trainer', name: 'Lena', von: 'Kim' });
+t('… abgelaufen', await frag([fehlt, { data: { status: 'abgelaufen' } }]), { status: 'abgelaufen' });
+t('… ohne eigenes Profil wird ohne Namen gefragt', [await frag([fehlt, keine, leer], 'sportler'), await frag([fehlt, keine, leer], 'trainer')], [{ status: 'offen', art: 'sportler', name: '' }, { status: 'offen', art: '', name: '' }]);
+for (let i = 0; i < 10; i++) t('… hängt etwas am eigenen Profil, geht es nicht weiter (Liste ' + i + ')', await frag([fehlt, keine, meins, ...zehn(i, { data: [{}] }), { count: 12 }, { count: 3 }], 'sportler'), { status: 'offen', art: 'sportler', name: '', belegt: true, trainings: 12, competitions: 3 });
+t('… nachgesehen wird überall, wo die Datenbank zählt', [...new Set(rufe.filter(r => r[1] === 'limit').map(r => r[0]))], ['athletes', 'sessions', 'competitions', 'exercises', 'programs', 'goals', 'feedback_entries', 'block_runs', 'group_members', 'team_members']);
+t('… wirklich leer: ersetzen und es sagen', await frag([fehlt, keine, meins, ...zehn()], 'sportler'), { status: 'offen', art: 'sportler', name: '', ersetzt: true });
+t('… nicht nachsehbar gilt nie als leer', [await frag([fehlt, keine, meins, ...zehn(6, { error: netz })]), await frag([fehlt, keine, { error: { code: '42501' } }]), await frag([fehlt, { error: netz }])], [{ status: 'ohne_netz' }, { status: 'fehler' }, { status: 'ohne_netz' }]);
+antworten.length = 0;
 antworten.push({ error: netz }, { error: { code: '42501', message: 'x' } }); t('… kein Netz, anderer Fehler', [await sb.athleteCodeInfo('A'), await sb.athleteCodeInfo('A')], [{ status: 'ohne_netz' }, { status: 'fehler' }]);
 const code = (c, message = 'x', details) => codeFehler({ code: c, message, details }, de);
 t('eigenes Profil hat Einträge: mit Zahlen und dem Weg', [/Trainings: 12, Wettkämpfe: 3/, /Meine Trainer/].map(r => r.test(code('AC001', 'x', '{"trainings":12,"competitions":3}'))), [true, true]);
-t('… ohne Zahlen nie ein leerer Platzhalter', /Trainings: \?, Wettkämpfe: \?/.test(code('AC001')));
+const SPRACHEN = ['de', 'en', 'fr', 'it', 'es', 'cs', 'hu', 'ja'], ohne = SPRACHEN.map(s => codeBelegt({ trainings: 0, competitions: 0 }, (k, v) => translate(s, k, v)));
+t('… ohne Zahlen ein ganzer Satz, in jeder Sprache', [code('AC001').startsWith('Dein Sportlerprofil hat schon Einträge. Damit'), ohne.filter(s => /[(（{0]/.test(s) || /\s[.。]/.test(s))], [true, []]);
+t('… und mit Zahlen stehen sie da', SPRACHEN.filter(s => !/12.*3/.test(codeBelegt({ trainings: 12, competitions: 3 }, (k, v) => translate(s, k, v)))), []);
 t('Code: falsch, abgelaufen, gesperrt, eigener, vergeben, kein Netz', [code('AC002'), code('AC003'), code('AC004'), code('P0001', 'Du kannst deinen eigenen Code nicht einlösen'), code('P0001', 'Sportler ist bereits verknüpft'), codeFehler(netz, de)],
   ['code.wrong', 'invite.expired', 'group.linkBlocked', 'code.own', 'code.taken', 'fb.offline'].map(k => de(k)));
 t('… Unbekanntes nie im Rohtext', code('42501', 'permission denied'), de('group.changeFailed'));
