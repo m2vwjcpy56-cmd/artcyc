@@ -10241,10 +10241,11 @@ function EinTag({ tag, data, setData, setView, onErfassen, onBack, da, fremd = '
               <section key={u.id} className={'card-surface rounded-[20px] pt-3 px-4 ' + (u.teile.length ? 'pb-0.5' : 'pb-1')}>
                 <Kopf {...(ex ? { type: 'button', onClick: () => setView('uebungen', ex.id) } : {})} className={'w-full flex items-center gap-3 text-left ' + (ex ? 'transition-opacity active:opacity-60' : '')}>
                   <span className="flex-1 min-w-0">
-                    <span className="flex items-center gap-2">
-                      <span className="min-w-0 text-[17px] leading-[22px] font-semibold line-clamp-2">{u.name}</span>
-                      {u.nurSeil && <span className="shrink-0 px-1.5 h-[17px] rounded-full bg-[#0A84FF]/25 text-[#64B0FF] text-[11px] leading-[17px] font-semibold">{t('exercise.rope')}</span>}
-                      {ex && <ChevronRight size={16} strokeWidth={2.6} aria-hidden="true" className="shrink-0 text-white/30" />}
+                    {/* Im Fluss, damit Schild und Pfeil auch hinter einem zweizeiligen Namen direkt am Text stehen. */}
+                    <span className="block text-[17px] leading-[22px] font-semibold [overflow-wrap:anywhere]">
+                      {u.name}
+                      {u.nurSeil && <span className="inline-block align-[2px] ml-2 px-1.5 h-[17px] rounded-full bg-[#0A84FF]/25 text-[#64B0FF] text-[11px] leading-[17px]">{t('exercise.rope')}</span>}
+                      {ex && <span className="whitespace-nowrap">{'\u2060'}<ChevronRight size={16} strokeWidth={2.6} aria-hidden="true" className="inline-block align-[-2px] ml-2 text-white/30" /></span>}
                     </span>
                     <span className="block text-[13px] leading-[18px] text-[#8E8E93]">{t('n.madeOf', { a: u.geklappt, b: u.versuche })}</span>
                   </span>
