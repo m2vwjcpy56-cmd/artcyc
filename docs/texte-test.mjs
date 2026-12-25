@@ -55,7 +55,7 @@ ist('Monate kurz', ['de', 'en', 'ja'].map(l => monatKurz(10, l)), ['Okt', 'Oct',
 ist('Monat und Jahr', ['de', 'en'].map(l => monatUndJahr('2026-05', l)), ['Mai 2026', 'May 2026']);
 ist('Datum lang', ['de', 'en', 'ja'].map(l => datumLang('2026-12-05', l)), ['05. Dez 2026', '5 Dec 2026', '2026年12月5日']);
 setzeTextSprache('en'); ist('Helfer ohne Komponente', tJetzt('log.success'), dict.en['log.success']); setzeTextSprache('de');
-for (const l of SPRACHEN) for (const k of ['sessions', 'attempts', 'series', 'exercises', 'trainingDays', 'days', 'competitions', 'trainings', 'variants', 'entries']) {
+for (const l of SPRACHEN) for (const k of ['sessions', 'attempts', 'series', 'exercises', 'trainingDays', 'days', 'competitions', 'variants', 'entries']) {
   ist(`${l} n.${k}`, [1, 3].map(n => translate(l, 'n.' + k, { n })).map(s => /\{|undefined|^n\./.test(s) || !/[13]/.test(s)), [false, false]);
 }
 

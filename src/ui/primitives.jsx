@@ -285,9 +285,12 @@ export function Menue({ label, wert, onWahl, optionen, symbol: Symbol = null, pi
  * Eine Zeile, die sich nach links wischen lässt und dann „Löschen“ zeigt. Langer Druck und Rechtsklick
  * fragen gleich. Ohne `onLoeschen` ist sie eine gewöhnliche
  * Zeile: So bleibt das Schreibrecht an der Aufrufstelle eine einzige Bedingung.
+ *
+ * `archiv`: „Archivieren“ in Orange, mit `zurueck` „Aktivieren“ in Grün. Das geschieht ohne Rückfrage,
+ * deshalb decken langer Druck und Rechtsklick den Knopf nur auf.
  */
-export function Wischzeile({ onLoeschen, label, children }) {
-  const BREIT = 92;
+export function Wischzeile({ onLoeschen, label, archiv = false, zurueck = false, children }) {
+  const BREIT = archiv ? 116 : 92;
   const [dx, setDx] = useState(0);
   const griff = useRef(null);      // { x, y, von, quer }
   const gewischt = useRef(false);
@@ -308,14 +311,14 @@ export function Wischzeile({ onLoeschen, label, children }) {
   const los = () => { if (griff.current?.quer) setDx(v => (v < -BREIT / 2 ? -BREIT : 0)); griff.current = null; };
   return (
     <div className="wischzeile relative -mx-4 overflow-hidden" data-no-swipe="true" style={{ touchAction: 'pan-y' }}
-      onContextMenu={e => { e.preventDefault(); griff.current = null; setDx(0); onLoeschen(); }}
+      onContextMenu={e => { e.preventDefault(); griff.current = null; if (archiv) setDx(-BREIT); else { setDx(0); onLoeschen(); } }}
       onTouchStart={start} onTouchMove={zieh} onTouchEnd={los} onTouchCancel={los}
       // Wer gewischt hat, will nicht öffnen. Und ist „Löschen“ offen, schließt ein Tipp daneben es nur.
       onClickCapture={e => { if ((gewischt.current || dx) && !e.target.closest('[data-loeschen]')) { e.stopPropagation(); e.preventDefault(); if (!gewischt.current) setDx(0); gewischt.current = false; } }}>
       <div className="px-4 transition-transform" style={{ transform: dx ? `translateX(${dx}px)` : undefined, transitionDuration: griff.current ? '0ms' : '180ms' }}>{children}</div>
       {dx < 0 && (
         <button type="button" data-loeschen="" onClick={() => { setDx(0); onLoeschen(); }}
-          className="absolute right-0 inset-y-0 bg-[#FF3B30] text-white text-[15px] font-semibold overflow-hidden whitespace-nowrap" style={{ width: -dx }}>{label}</button>
+          className={'absolute right-0 inset-y-0 text-white text-[15px] font-semibold overflow-hidden whitespace-nowrap ' + (!archiv ? 'bg-[#FF3B30]' : zurueck ? 'bg-[#248A3D]' : 'bg-[#FF9500]')} style={{ width: -dx }}>{label}</button>
       )}
     </div>
   );

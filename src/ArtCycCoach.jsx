@@ -18,7 +18,8 @@ import {
   Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
   CheckCircle2, Circle, CirclePlus, Layers, Play, Square, SquarePen, Undo2, WifiOff,
-  ArrowUpDown, CalendarCheck, ClipboardList, ListFilter, SquarePlay, ArrowRight, ListOrdered, FlagTriangleRight
+  ArrowUpDown, CalendarCheck, ClipboardList, ListFilter, SquarePlay, ArrowRight, ListOrdered, FlagTriangleRight,
+  ArrowUpRight, ArrowDownRight
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
 import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, kgZahl, zaehlendeBoegen, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, entryMarks, marksAny, nameOhneDatum, uebungsZeilen, wertungsbild, wettkampfAbzug, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows, uebungImWettkampf } from './lib/wertung.js';
@@ -36,7 +37,8 @@ import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL,
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, wochentagDatum, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, EmptyState, DisclosureToggle, Raster, Spalten, BreiteKachel, GrosseKachel, KleineWerte, Zeile, ListenAbschnitt, Menue, Wischzeile, HakenKreuz, Pfeil } from './ui/primitives.jsx';
-import { blockZahlen, einzelne, erstesBestes, filtereTage, gruppiert, nachUebung, quoteAus, tagVon, tagesZahlen, trainingstage, ueberblick, uebungenAmTag } from './lib/trainingstage.js';
+import { blockZahlen, einzelne, erstesBestes, filtereTage, gruppiert, nachUebung, quoteAus, tagVon, tagesZahlen, trainingstage, ueberblick, uebungenAmTag, vierWochen } from './lib/trainingstage.js';
+import { abfrageAusWahl, liegtDrin, ordneUebungen, wahlAusAbfrage, wertungsListe, zeitraumAb } from './lib/statistik.js';
 import { juengsterTag } from './lib/gruppen';
 import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem, videoUndNoten, videoVon, einschaetzung, uebungZumFeedback } from './lib/feedbackeintrag.js';
@@ -4766,6 +4768,9 @@ const VIEW_PFADE = {
   uebungsessions: 'uebungen/sessions',
   uebungwertungen: 'uebungen/wertungen',
   uebungeinstellen: 'uebungen/einstellen',
+  // Zeitraum und Auswahl stehen im Abfrageteil, siehe `abfrageFuerOrt`.
+  wertungen: 'statistiken/wertungen',
+  uebungenarchiv: 'statistiken/archiv',
   wettkampf: 'wettkampf',
   wettkampfalle: 'wettkampf/alle',
   wettkampfabzuege: 'wettkampf/abzuege',
@@ -4781,9 +4786,22 @@ const VIEW_PFADE = {
 const PFAD_VIEWS = {
   ...Object.fromEntries(Object.entries(VIEW_PFADE).filter(([, p]) => p).map(([v, p]) => [p, v])),
   blockdurchlaeufe: 'blockdurchlaeufe',   // so hieß die Adresse bis 25.12.2026
+  statistiken: 'uebungen',                // so heißt der Punkt in der Leiste
 };
 /** Unterseiten gehören zu einem Punkt der Leiste: Der bleibt markiert, solange eine davon offen ist. */
 const TAB_VON = Object.fromEntries(Object.entries(VIEW_PFADE).filter(([, p]) => p.includes('/')).map(([v, p]) => [v, PFAD_VIEWS[p.split('/')[0]]]));
+
+/** Ansichten, deren Unterpunkt hinter dem Fragezeichen steht: `zeitraum=m6&auswahl=wettkampf`. */
+const ABFRAGE = { wertungen: ['zeitraum', 'auswahl'] };
+/** Der Abfrageteil zu einem Ort. Was sonst dort steht (`?demo`), geht überall mit, der Unterpunkt nur dort, wo er gilt. */
+function abfrageFuerOrt(v, unter) {
+  const q = new URLSearchParams(window.location.search), weg = Object.values(ABFRAGE).flat().filter(k => q.has(k));
+  if (!ABFRAGE[v] && !weg.length) return window.location.search;
+  weg.forEach(k => q.delete(k));
+  if (ABFRAGE[v]) new URLSearchParams(unter || '').forEach((w, k) => q.set(k, w));
+  const text = q.toString();
+  return text && '?' + text;
+}
 
 /** Basis des App-Pfads — /web oder /app, je nachdem, worüber man kam. */
 function appBasis() {
@@ -4807,6 +4825,10 @@ function ortAusAdresse() {
   // Erst die Seiten mit zwei Teilen („training/alle“), dann die Hauptansichten.
   const zwei = PFAD_VIEWS[teile.slice(0, 2).join('/')], lang = zwei && teile.length > 1 ? 2 : 1;
   const view = (lang === 2 ? zwei : PFAD_VIEWS[teile[0] || '']) || 'dashboard';
+  if (ABFRAGE[view]) {
+    const q = new URLSearchParams(window.location.search), da = ABFRAGE[view].filter(k => q.has(k));
+    return { view, unter: da.length ? da.map(k => k + '=' + encodeURIComponent(q.get(k))).join('&') : null };
+  }
   // Ein Unterpunkt ohne bekannte Ansicht davor ergibt keinen Sinn.
   const unter = (view !== 'dashboard' && teile.length > lang)
     ? decodeURIComponent(teile.slice(lang).join('/'))
@@ -4819,7 +4841,7 @@ function viewAusAdresse() { return ortAusAdresse().view; }
 function adresseFuerOrt(v, unter) {
   const p = VIEW_PFADE[v];
   const basis = appBasis() + (p ? '/' + p : '');
-  if (!unter || !p) return basis;
+  if (!unter || !p || ABFRAGE[v]) return basis;
   return basis + '/' + encodeURIComponent(unter);
 }
 
@@ -4866,10 +4888,10 @@ function useAnsichtAdresse() {
     if (ersetzen) { ersetzt.current = null; ausHistorie.current = false; }
     if (ausHistorie.current) { ausHistorie.current = false; return; }
     if (typeof window === 'undefined') return;
-    const ziel = adresseFuerOrt(ort.view, ort.unter);
-    if (window.location.pathname !== ziel) {
+    const ziel = adresseFuerOrt(ort.view, ort.unter), abfrage = abfrageFuerOrt(ort.view, ort.unter);
+    if (window.location.pathname !== ziel || window.location.search !== abfrage) {
       try {
-        const adresse = ziel + window.location.search + window.location.hash;
+        const adresse = ziel + abfrage + window.location.hash;
         const jetzt = window.history.state;
         // Kommt der Wechsel aus einem Blatt heraus, liegt noch dessen Eintrag
         // obenauf. Der wird ersetzt statt überbaut — sonst bliebe er liegen,
@@ -6895,7 +6917,7 @@ export default function App() {
   // bewusst nicht drin — die gehören dem Konto, nicht einem Sportler (und die
   // Rückmeldungen haben ihren eigenen Streifen).
   const sportlerSeiten = ['dashboard', 'training', 'trainingwahl', 'erfassen', 'blockfahren', 'blockfahrt', 'blockdurchlaeufe', 'blocklauf', 'blockstats', 'trainingsplan',
-                          'trainingalle', 'trainingstag', 'trainingssession', 'trainingprogramme', 'trainingprogramm', 'uebungen', 'wettkampf', 'wettkampfalle', 'wettkampfabzuege', 'uebungsessions', 'uebungwertungen', 'uebungeinstellen', 'mauteimport', 'export'];
+                          'trainingalle', 'trainingstag', 'trainingssession', 'trainingprogramme', 'trainingprogramm', 'uebungen', 'wettkampf', 'wettkampfalle', 'wettkampfabzuege', 'uebungsessions', 'uebungwertungen', 'uebungeinstellen', 'wertungen', 'uebungenarchiv', 'mauteimport', 'export'];
 
   // Wessen Übung ist das? Beim eigenen Sportler steht nichts, sonst sein Name, bei gleichen
   // Vornamen der ganze.
@@ -6948,11 +6970,13 @@ export default function App() {
     trainingprogramm: EinProgramm, blockdurchlaeufe: BlockDurchlaeufe, blocklauf: EinBlock };
   const wettkampfSeiten = { wettkampfalle: AlleWettkaempfe, wettkampfabzuege: HoechsteAbzuege };
   const uebungsSeiten = { uebungsessions: AlleSessions, uebungwertungen: AlleWertungen, uebungeinstellen: UebungEinstellen };
-  const alleSeiten = { ...trainingsSeiten, ...wettkampfSeiten, ...uebungsSeiten };
+  const statistikSeiten = { wertungen: Wertungen, uebungenarchiv: UebungenArchiv };
+  const alleSeiten = { ...trainingsSeiten, ...wettkampfSeiten, ...uebungsSeiten, ...statistikSeiten };
   // Übungen kommen über die Trainings in Sicht, auch die eines anderen Kontos.
   const uebungGeladen = trainingsSeite.da && (!!geladen.exercise || !data.migrated_to_tables || wartenVorbei);
   const nurDort = wettkampfSeiten[view] ? { onBack: () => geheZurueck(null, 'wettkampf'), bereich: mitgebracht?.bereich, dbAthletes }
-    : uebungsSeiten[view] ? { onBack: () => geheZurueck(null, 'uebungen', unterpfad), onListe: () => geheZurueck('-', 'uebungen'), da: uebungGeladen, mit: mitgebracht, dbAthletes, betreut: availableAthletes } : {};
+    : uebungsSeiten[view] ? { onBack: () => geheZurueck(null, 'uebungen', unterpfad), onListe: () => geheZurueck('-', 'uebungen'), da: uebungGeladen, mit: mitgebracht, dbAthletes, betreut: availableAthletes }
+    : statistikSeiten[view] ? { onBack: () => geheZurueck(null, 'uebungen'), dbAthletes, betreut: availableAthletes, da: view === 'uebungenarchiv' ? uebungGeladen : trainingsSeite.da } : {};
 
   // Wer eine Übung aus einem Training oder dem Plan heraus öffnet, kommt mit dem Pfeil dorthin zurück,
   // nicht in die Liste aller Übungen.
@@ -7015,7 +7039,7 @@ export default function App() {
     const Seite = alleSeiten[view];
     viewEl = <SeitenName.Provider key={(selectedAthleteId || 'ohne') + eintragNr} value={eintragNr + ':' + (selectedAthleteId || '')}><Seite {...trainingsSeite} {...nurDort} /></SeitenName.Provider>;
   }
-  else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={(id) => setView('blockdurchlaeufe', id)} onDone={() => setView('training')} />;
+  else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={(id) => setView('blockdurchlaeufe', id)} onDone={() => geheZurueck(null, 'training')} />;
   // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
   // Und die Sportler: ohne sie weiß niemand, wer ein eigenes Konto hat.
   else if (view === 'trainingsplan') viewEl = <TrainingsplanView key={selectedAthleteId || 'ohne'} zuletztBetreut={zuletztBetreut} uebungenDa={!!(geladen.exercise && geladen.session && geladen.athletes) || (!data.migrated_to_tables && isOwnAthlete)}
@@ -9005,58 +9029,6 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
 // =============================================================
 // Wettkampf-Verlauf-Chart — Linie der Endergebnisse über Zeit
 // =============================================================
-// Abzug je Wettkampf über die Zeit — Gegenstück zum Ergebnis-Verlauf. Bewusst
-// schlicht (keine Scrub-Interaktion): der Ergebnis-Chart trägt die Detailarbeit.
-function DeductionTrendChart({ series }) {
-  const { t } = useI18n();
-  if (!series || series.length < 2) {
-    return <div className="text-[13px] text-slate-400 py-6 text-center">{t('stats.tooLittleData')}</div>;
-  }
-  const W = 600, H = 180, PL = 26, PR = 10, PT = 12, PB = 18;
-  const vals = series.map(p => p.ded);
-  const maxY = Math.max(...vals), minY = Math.min(...vals);
-  const pad = Math.max(0.5, (maxY - minY) * 0.15);
-  const yMax = Math.ceil((maxY + pad) * 10) / 10;
-  const yMin = Math.max(0, Math.floor((minY - pad) * 10) / 10);
-  const x = (i) => PL + (i * (W - PL - PR)) / (series.length - 1);
-  const y = (v) => H - PB - ((v - yMin) / Math.max(0.01, yMax - yMin)) * (H - PT - PB);
-  const line = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.ded).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(series.length - 1).toFixed(1)},${H - PB} L${PL},${H - PB} Z`;
-  const jahr = (d) => (d || '').slice(0, 4);
-  return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" preserveAspectRatio="none" role="img"
-        aria-label={t('stats.deductionOverTime')}>
-        <defs>
-          <linearGradient id="dedFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#AF52DE" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#AF52DE" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-        {[yMin, (yMin + yMax) / 2, yMax].map((v, i) => (
-          <g key={i}>
-            <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity="0.08" strokeWidth="1" />
-            <text x={PL - 4} y={y(v) + 3} textAnchor="end" fontSize="9" fill="currentColor" fillOpacity="0.45">
-              {zahlText(v, 1)}
-            </text>
-          </g>
-        ))}
-        <path d={area} fill="url(#dedFill)" />
-        <path d={line} fill="none" stroke="#AF52DE" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round"
-          vectorEffect="non-scaling-stroke" />
-        {series.map((p, i) => (
-          <circle key={i} cx={x(i)} cy={y(p.ded)} r="2.6" fill="#AF52DE" />
-        ))}
-      </svg>
-      <div className="flex justify-between text-[11px] text-slate-400 px-1 mt-1 tabular-nums">
-        <span>{jahr(series[0].date)}</span>
-        <span>{t('n.competitions', { n: series.length })} · Ø {zahlText(vals.reduce((a, b) => a + b, 0) / vals.length)}</span>
-        <span>{jahr(series[series.length - 1].date)}</span>
-      </div>
-    </div>
-  );
-}
-
 function CompetitionTrendChart({ competitions, programs, best, onTapWettkampf, bare = false }) {
   const { t } = useI18n();
   const points = useMemo(() => {
@@ -9947,12 +9919,12 @@ function EinTag({ tag, data, setData, setView, onErfassen, onBack, da, fremd = '
 }
 
 /** Das Suchfeld im Kopf einer Liste. */
-function SuchFeld({ wert, onWert, text }) {
+function SuchFeld({ wert, onWert, text, auto = false }) {
   const { t } = useI18n();
   return (
     <div className="relative mt-2.5">
       <Search size={17} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8E8E93]" />
-      <input value={wert} onChange={e => onWert(e.target.value)} placeholder={text} aria-label={text} enterKeyHint="search"
+      <input value={wert} onChange={e => onWert(e.target.value)} placeholder={text} aria-label={text} enterKeyHint="search" autoFocus={auto}
         className="w-full h-11 pl-10 pr-10 rounded-full bg-white/[0.12] outline-none text-[17px] placeholder:text-[#8E8E93]" />
       {wert && <button type="button" onClick={() => onWert('')} aria-label={t('common.clearSearch')} className="absolute right-0 top-0 w-11 h-11 flex items-center justify-center active:opacity-60">
         <span className="w-5 h-5 rounded-full bg-[#8E8E93]/60 text-white flex items-center justify-center"><X size={12} strokeWidth={3} /></span></button>}
@@ -17404,10 +17376,250 @@ function SessionsImport({ exercise, data, setData }) {
 }
 
 // =============================================================
-// ÜBUNGEN VERWALTEN
+// STATISTIKEN UND ÜBUNGEN
 // =============================================================
-function UebungenView({ data, setData, onOpenView, dbAthletes = [], betreut = [], offeneId = null, setOffeneId, onZurueck, da = true, mit = null }) {
+const STAT_ZEIT = [['m6', 'range.m6'], ['m12', 'range.m12'], ['ytd', 'training.range.thisYear'], ['all', 'range.all']];
+const mittel = (werte) => (werte.length ? werte.reduce((a, b) => a + b, 0) / werte.length : null);
+
+/** Name und Ergebnis jeder Wertung. `mitSymbol`: davor, ob Wettkampf oder gefahrenes Programm. */
+function WertungsZeilen({ liste, setView, mitSymbol = false }) {
   const { t } = useI18n();
+  return liste.map(x => {
+    const Symbol = x.training ? ClipboardList : Trophy, name = x.training ? x.name : wertungsName(x.c), zweite = [formatDateShort(x.date) || t('common.noDate'), abzugText(x, t)].filter(Boolean).join(' · ');
+    return <Zeile key={x.id} name={name} zweite={zweite} wert={zahlText(x.wert)} onClick={() => setView(x.training ? 'trainingprogramm' : 'wettkampf', x.id)}
+      vorn={mitSymbol && <Symbol size={19} strokeWidth={2.3} aria-hidden="true" className="shrink-0 text-[#64B0FF]" />}
+      vorlesetext={[mitSymbol && t(x.training ? 'detail.program' : 'nav.wettkampf'), name, zweite, zahlText(x.wert)].filter(Boolean).join(', ')} />;
+  });
+}
+
+/** Jede Wertung im Zeitraum der Statistiken. Zeitraum und Auswahl stehen in der Adresse. */
+function Wertungen({ data, setView, onBack, da, id }) {
+  const { t } = useI18n();
+  const start = useMemo(() => wahlAusAbfrage(id), [id]), { zeit } = start;
+  const [auswahl, setAuswahl] = useState(start.auswahl);
+  const wettkaempfe = useWettkaempfe(data), { laeufe } = useTraining(data);
+  const liste = wertungsListe({ wettkaempfe, programme: laeufe, auswahl, ab: zeitraumAb(zeit, heuteISO()) }, aelter);
+  const waehle = (w) => {
+    setAuswahl(w);
+    const wahl = abfrageAusWahl({ zeit, auswahl: w });
+    try { window.history.replaceState(window.history.state, '', adresseFuerOrt('wertungen', wahl) + abfrageFuerOrt('wertungen', wahl) + window.location.hash); } catch { /* dann gilt sie, solange die Seite steht */ }
+  };
+  const n = (training) => liste.filter(x => x.training === training).length;
+  const unter = [auswahl !== 'training' && t('n.competitions', { n: n(false) }), auswahl !== 'wettkampf' && t('n.programs', { n: n(true) }),
+    zeit !== 'all' && t(STAT_ZEIT.find(([z]) => z === zeit)[1])].filter(Boolean).join(' · ');
+  return (
+    <Unterseite titel={t('common.scores')} unter={unter} onBack={onBack}
+      kopf={<div className="pt-2.5"><Menue pille label={t('scope.title')} wert={auswahl} gesetzt={auswahl !== 'alle'} onWahl={waehle}
+        optionen={[['alle', t('range.all')], ['wettkampf', t('competition.competitions')], ['training', t('nav.trainings')]]} /></div>}>
+      {liste.length > 0 ? <div className="card-surface rounded-[20px] px-4 kachel-zeilen"><WertungsZeilen liste={liste} setView={setView} mitSymbol={auswahl === 'alle'} /></div>
+        : da ? <div className="card-surface rounded-[20px] px-4 py-6 text-center text-[15px] text-[#8E8E93]">{t('common.noDataRange')}</div> : <SeiteLaedt />}
+    </Unterseite>
+  );
+}
+
+/** Zu jeder Übung, was die Liste zeigt. Dem Zeitraum (`ab`) und dem Bereich folgt nur der Abzug, Quote,
+ *  Sessions und Zähler zählen alles. Versuche aus Blöcken gehören zum Block, nie zur Quote. */
+function useUebungsZeilen(data, ab, bereich) {
+  const { sessions } = useTraining(data);
+  const uebungen = useMemo(() => {
+    const anzahl = new Map();
+    for (const s of data.sessions || []) if (s.exerciseId) anzahl.set(s.exerciseId, (anzahl.get(s.exerciseId) || 0) + 1);
+    return [...uebungenVon(data)].sort((a, b) => (anzahl.get(b.id) || 0) - (anzahl.get(a.id) || 0) || (a.name || '').localeCompare(b.name || '', 'de'));
+  }, [data.exercises, data.sessions, data._viewingAthleteId]);
+  const fest = useMemo(() => {
+    const je = new Map(), heute = heuteISO(), alle = data.competitions || [], wk = alle.filter(c => !istTraining(c)), pr = alle.filter(istTraining);
+    for (const s of sessions) if (s.exerciseId) { const da = je.get(s.exerciseId); if (da) da.push(s); else je.set(s.exerciseId, [s]); }
+    return new Map(uebungen.map(ex => {
+      const seine = je.get(ex.id) || [], z = calcExerciseTrainingStats(ex, seine), mal = (comps) => calcExerciseCompetitionStats(ex, data.programs || [], comps).wettkaempfe;
+      return [ex.id, { sessions: z.sessions, versuche: z.total, quote: z.total > 0 ? z.rate : null, trend: vierWochen(seine, heute).richtung, wettkaempfe: mal(wk), programme: mal(pr) }];
+    }));
+  }, [uebungen, sessions, data.competitions, data.programs]);
+  return useMemo(() => {
+    const comps = (data.competitions || []).filter(c => liegtDrin(c.date, ab) && (bereich === 'gesamt' || istTraining(c) === (bereich === 'training')));
+    return uebungen.map(ex => {
+      const z = calcExerciseCompetitionStats(ex, data.programs || [], comps);
+      return { id: ex.id, ex, name: localizedExerciseName(ex), code: ex.uci_code || '', ...fest.get(ex.id), abzug: z.wettkaempfe ? abzugVon(z) / z.wettkaempfe : null };
+    });
+  }, [uebungen, fest, data.competitions, data.programs, ab, bereich]);
+}
+
+/** Eine Übung in der Liste. Rechts groß steht die Zahl, nach der geordnet ist, darunter die andere. */
+function UebungsZeile({ z, nach, bereich, onClick }) {
+  const { t } = useI18n();
+  const Trend = z.trend > 0 ? ArrowUpRight : ArrowDownRight;
+  const zahl = (wert, cls) => <span className={wert === '–' ? 'text-[#8E8E93]' : cls}>{wert}</span>;
+  // Gewertet und nichts abgezogen ist grün, nicht grau.
+  const abzug = z.abzug == null ? '–' : zahlText(z.abzug), abzugFarbe = runde(z.abzug || 0) > 0 ? abzugCls(z.abzug) : 'text-[#30D158]', quote = prozent(z.quote);
+  const zweite = z.nurFeedback ? t('exercises.feedbackOnly') : [z.code || t('exercise.custom'), z.sessions > 0 && t('n.sessions', { n: z.sessions })].filter(Boolean).join(' · ');
+  const zaehler = z.nurFeedback ? [] : [bereich !== 'training' && z.wettkaempfe > 0 && [Trophy, z.wettkaempfe, 'n.competitions'], bereich !== 'wettkampf' && z.programme > 0 && [ClipboardList, z.programme, 'n.programs']].filter(Boolean);
+  return (
+    <button type="button" onClick={onClick} className="w-full min-h-[66px] py-2 flex items-center gap-3 text-left transition-opacity active:opacity-60"
+      aria-label={[z.name, z.trend > 0 ? t('stats.trendUp') : z.trend < 0 && t('stats.trendDown'), zweite, ...zaehler.map(([, n, k]) => t(k, { n })),
+        !z.nurFeedback && t('stats.avgDeduction') + ' ' + abzug, !z.nurFeedback && t('nav.training') + ' ' + quote].filter(Boolean).join(', ')}>
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-2 text-[17px] leading-[22px] text-white">
+          <span className="min-w-0 truncate">{z.name}</span>
+          {!!z.trend && <Trend size={16} strokeWidth={2.8} aria-hidden="true" className={'shrink-0 ' + (z.trend > 0 ? 'text-[#30D158]' : 'text-[#FF453A]')} />}
+        </span>
+        <span className="mt-0.5 flex items-center gap-2 text-[13px] leading-[18px] text-[#8E8E93] tabular-nums">
+          <span className="min-w-0 truncate">{zweite}</span>
+          {zaehler.map(([Symbol, n, k]) => <span key={k} className="shrink-0 flex items-center gap-1"><Symbol size={12} strokeWidth={2.5} aria-hidden="true" />{anzahlText(n)}</span>)}
+        </span>
+      </span>
+      {!z.nurFeedback && (
+        <span className="shrink-0 text-right tabular-nums">
+          <span className="block text-[22px] leading-[27px] font-bold text-white">{nach !== 'abzug' ? zahl(quote, rateCls(z.quote)) : z.abzug == null ? zahl('–') : <>Ø {zahl(abzug, abzugFarbe)}</>}</span>
+          <span className="block text-[13px] leading-[18px] text-[#8E8E93]">{nach === 'abzug' ? <>{t('nav.training')} {zahl(quote, rateCls(z.quote))}</> : <>Ø {zahl(abzug, abzugFarbe)}</>}</span>
+        </span>
+      )}
+      <Pfeil />
+    </button>
+  );
+}
+
+/** Übungen, zu denen es nur Feedback gibt: Sie führen dorthin, eine eigene Seite haben sie nicht. */
+function useNurFeedback(data) {
+  const wer = data._viewingAthleteId || null;
+  const [liste, setListe] = useState([]);
+  useEffect(() => {
+    let lebt = true;
+    if (!wer) setListe([]); else fetchFeedback(wer).then(l => { if (lebt) setListe(l || []); });
+    return () => { lebt = false; };
+  }, [wer]);
+  const grundDa = useGrunduebungen();
+  return useMemo(() => {
+    // Was auf der Seite einer seiner Übungen steht, auch als „Allgemein zu …“, braucht hier keine eigene Zeile.
+    const dort = new Set(uebungenVon(data).flatMap(ex => { const { eigene, allgemein } = feedbackDerUebung(liste, ex); return [...eigene, ...allgemein]; }));
+    return feedbackNachUebung(liste.filter(f => !dort.has(f)), data.exercises || []).filter(b => b.key !== '__ohne' && b.name)
+      .map(b => ({ id: 'fbx:' + b.key, name: b.name, nurFeedback: true, ziel: b.key.replace(':', '-') })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }, [liste, data.exercises, data.sessions, wer, grundDa]);
+}
+
+/** Der Statistiken-Tab. Quoten stehen nur je Übung, nie über mehrere zusammen. */
+function Statistiken({ data, setView, aendern, da, onNeu }) {
+  const { t } = useI18n();
+  const [zeit, setZeit] = useSeitenStand('zeit', 'm6'), [kurve, setKurve] = useSeitenStand('kurve', 'ergebnis');
+  const [nach, setNach] = useSeitenStand('nach', 'abzug'), [bereich, setBereich] = useSeitenStand('bereich', 'gesamt');
+  const [suche, setSuche] = useSeitenStand('suche', ''), [sucht, setSucht] = useState(!!suche);
+  const [blatt, setBlatt] = useState(null);   // die Kachel, deren Wertungen offen sind
+  const wettkaempfe = useWettkaempfe(data), { laeufe, bloecke } = useTraining(data);
+  const ab = zeitraumAb(zeit, heuteISO()), drin = (x) => liegtDrin(x.date, ab);
+  const alleZeilen = useUebungsZeilen(data, ab, bereich), nurFeedback = useNurFeedback(data);
+
+  const wk = wertungsListe({ wettkaempfe, programme: [], ab }), pr = wertungsListe({ wettkaempfe: [], programme: laeufe, ab });
+  const mitAbzug = wettkaempfe.filter(x => drin(x) && x.bogenAbzug > 0);   // 0 heißt „nicht erfasst“
+  const bestes = erstesBestes(wk, x => x.wert, { eintrag: x => x.c });
+  const sessions = (data.sessions || []).filter(drin), serie = trainingWeekStreak(data.sessions || []);
+  const schnittWk = mittel(wk.map(x => x.wert)), schnittPr = mittel(pr.map(x => x.wert)), schnittAbzug = mittel(mitAbzug.map(x => x.bogenAbzug));
+  const zahl = (v) => (v == null ? null : zahlText(v));
+  const kachel = (art, label, wert, sub, liste) => <MetricCard art={art} label={t(label)} value={zahl(wert)} sub={sub} onClick={wert == null ? undefined : () => setBlatt({ titel: t(label), liste })} />;
+
+  const punkte = (kurve === 'abzug' ? mitAbzug.map(x => ({ ...x, wert: x.bogenAbzug })) : wk).slice().reverse();
+  const d = schnittWk != null && schnittPr != null ? schnittWk - schnittPr : null;
+  const satz = d != null && t('scope.inCompetition') + ' ' + (Math.abs(d) < 0.05 ? t('stats.sameAsTraining') : t(d < 0 ? 'stats.weakerBy' : 'stats.strongerBy', { x: zahlText(Math.abs(d)) }));
+  const gezeichnet = wk.length >= 2 || mitAbzug.length >= 2;
+
+  const zuWertungen = (auswahl) => () => setView('wertungen', abfrageAusWahl({ zeit, auswahl }));
+  const symbol = (S, cls) => <S size={19} strokeWidth={2.3} aria-hidden="true" className={'shrink-0 ' + cls} />;
+  const wege = [
+    wk.length > 0 && <Zeile key="wk" vorn={symbol(Trophy, 'text-[#64B0FF]')} name={t('competition.competitions')} zaehler={anzahlText(wk.length)} onClick={zuWertungen('wettkampf')} />,
+    pr.length > 0 && <Zeile key="pr" vorn={symbol(ClipboardList, 'text-[#64B0FF]')} name={t('training.runs')} zaehler={anzahlText(pr.length)} onClick={zuWertungen('training')} />,
+    bloecke.length > 0 && <Zeile key="bl" vorn={symbol(Layers, 'text-[#5DE6FF]')} name={t('block.runs')} zaehler={anzahlText(bloecke.length)} onClick={() => setView('blockstats')} />,
+  ].filter(Boolean);
+
+  const q = suche.trim(), archiv = alleZeilen.filter(z => z.ex.active === false).length;
+  const alle = [...alleZeilen.filter(z => z.ex.active !== false), ...nurFeedback];
+  const zeilen = ordneUebungen(q ? alle.filter(z => exerciseMatches(q, z.name + ' ' + (z.ex?.name || ''), z.code || '')) : alle, nach);
+  const gibtEs = wettkaempfe.length > 0 || laeufe.length > 0 || (data.sessions || []).length > 0;
+  return (
+    <div className="space-y-4 pb-2">
+      <header className="flex items-center justify-between gap-3 pt-2 px-1">
+        <h1 className="flex-1 min-w-0 text-[34px] font-bold tracking-tight leading-[41px] truncate">{t('nav.statistiken')}</h1>
+        <button type="button" onClick={onNeu} className="shrink-0 min-h-[44px] pl-3 pr-4 rounded-full bg-[#FF9500] text-white text-[15px] font-semibold flex items-center gap-1 active:opacity-80 transition"><Plus size={18} strokeWidth={2.6} /> {t('common.new')}</button>
+      </header>
+
+      {gibtEs && (<>
+        <section>
+          <div className="flex items-center justify-between gap-3 pl-1 pb-3">
+            <h2 className="min-w-0 truncate text-[17px] leading-[22px] font-semibold text-[#8E8E93]">{t('stats.overview')}</h2>
+            <Menue pille symbol={Calendar} label={t('exercise.period')} wert={zeit} onWahl={setZeit} optionen={STAT_ZEIT.map(([w, k]) => [w, t(k)])} />
+          </div>
+          {!wk.length && !pr.length && !sessions.length ? <div className="card-surface rounded-[20px] px-4 py-6 text-center text-[15px] text-[#8E8E93]">{t('common.noDataRange')}</div> : (
+            <Raster spalten={3}>
+              {kachel('bestleistung', 'dashboard.bestScore', bestes?.wert, t('common.points'), wk)}
+              {kachel('schnitt', 'stats.avgCompetition', schnittWk, t('n.competitions', { n: wk.length }), wk)}
+              {kachel('programm', 'stats.avgTraining', schnittPr, t('n.programs', { n: pr.length }), pr)}
+              {kachel('abzug', 'stats.avgDeduction', schnittAbzug, t('common.perCompetition'), wettkaempfe.filter(x => drin(x) && (x.wert != null || x.bogenAbzug > 0)))}
+              <MetricCard art="sessions" label={t('dashboard.sessions')} value={anzahlText(sessions.length)} sub={sessions.length > 0 && t('n.exercises', { n: new Set(sessions.map(s => s.exerciseId).filter(Boolean)).size })} />
+              <MetricCard art="serie" label={t('common.series')} value={serie > 0 ? String(serie) : null} sub={t(serie === 1 ? 'common.week' : 'common.weeks').trim()} />
+            </Raster>
+          )}
+        </section>
+
+        <Spalten>
+          {(gezeichnet || satz) && (
+            <GrosseKachel art="verlauf" titel={t('common.history')}
+              rechts={gezeichnet && <Menue label={t('common.history')} wert={kurve} onWahl={setKurve} optionen={[['ergebnis', t('common.result')], ['abzug', t('common.deduction')]]} />}>
+              {gezeichnet && (punkte.length >= 2 ? <VerlaufKurve key={kurve + zeit} punkte={punkte} bestId={kurve === 'ergebnis' ? bestes?.id : null} farbe={kurve === 'abzug' ? '#FF7A93' : undefined} />
+                : <p className="pt-3 pb-1 text-[15px] text-[#8E8E93]">{t('stats.tooLittleData')}</p>)}
+              {satz && <p className={'text-[15px] leading-5 text-white ' + (gezeichnet ? 'kachel-linie mt-3 pt-3' : 'pt-2')}>{satz}</p>}
+            </GrosseKachel>
+          )}
+          {wege.length > 0 && <div className="card-surface rounded-[20px] px-4 kachel-zeilen">{wege}</div>}
+        </Spalten>
+      </>)}
+
+      {!alle.length && !archiv ? (!da ? <SeiteLaedt /> : (
+        <GrosseKachel art="sessions" titel={t('exercises.none')}><p className="pt-1.5 text-[15px] leading-5 text-[#8E8E93]">{t('exercises.createFirst')}</p></GrosseKachel>
+      )) : (
+        <section>
+          <h2 className="pt-1 px-1 text-[17px] leading-[22px] font-semibold text-[#8E8E93]">{t('exercises.title')}</h2>
+          <div className="flex items-center gap-2 pt-3">
+            <Menue pille symbol={ArrowUpDown} label={t('stats.sortBy')} wert={nach} onWahl={setNach} optionen={[['abzug', t('common.deduction')], ['training', t('sort.byTraining')], ['name', t('sort.byName')]]} />
+            <Menue pille label={t('scope.title')} wert={bereich} gesetzt={bereich !== 'gesamt'} onWahl={setBereich} optionen={ABZUG_BEREICHE.map(([w, k]) => [w, t(k)])} />
+            <button type="button" onClick={() => { setSucht(v => !v); setSuche(''); }} aria-label={t('picker.search')} aria-expanded={sucht}
+              className="relative ml-auto shrink-0 w-10 h-[34px] rounded-full bg-white/[0.12] flex items-center justify-center active:opacity-60 after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-['']">
+              {sucht ? <X size={16} strokeWidth={2.4} aria-hidden="true" /> : <Search size={16} strokeWidth={2.4} aria-hidden="true" />}</button>
+          </div>
+          {sucht && <SuchFeld wert={suche} onWert={setSuche} text={t('picker.search')} auto={!suche} />}
+          {zeilen.length > 0 ? (
+            <div className="mt-4 card-surface rounded-[20px] px-4 overflow-hidden"><div className="kachel-zeilen">
+              {zeilen.map(z => (
+                <Wischzeile key={z.id} archiv label={t('uebungen.archive')} onLoeschen={z.ex && aendern.darf(z.ex) ? () => aendern.archivieren(z.ex) : null}>
+                  <UebungsZeile z={z} nach={nach} bereich={bereich} onClick={() => (z.nurFeedback ? setView('rueckmeldungen', z.ziel) : setView('uebungen', z.id))} />
+                </Wischzeile>
+              ))}
+            </div></div>
+          ) : q && <div className="mt-4 card-surface rounded-[20px] px-4 py-6 text-center text-[15px] text-[#8E8E93]">{t('common.noMatches')}</div>}
+          {zeilen.some(z => z.trend) && <p className="px-1 pt-2 text-[13px] leading-[18px] text-[#8E8E93]">{t('stats.trendFooter')}</p>}
+          {archiv > 0 && <div className="mt-4 card-surface rounded-[20px] px-4"><Zeile name={t('common.archived')} zaehler={anzahlText(archiv)} onClick={() => setView('uebungenarchiv')} /></div>}
+        </section>
+      )}
+      {blatt && <Blatt titel={blatt.titel} onClose={() => setBlatt(null)}><div className="card-surface rounded-[20px] px-4 mt-1 kachel-zeilen"><WertungsZeilen liste={blatt.liste.map(x => ({ ...x, training: istTraining(x.c) }))} setView={setView} /></div></Blatt>}
+    </div>
+  );
+}
+
+/** Die archivierten Übungen. Wischen holt eine zurück. */
+function UebungenArchiv({ data, setData, setView, onBack, da, dbAthletes, betreut }) {
+  const { t } = useI18n();
+  const aendern = useUebungAendern({ data, setData, dbAthletes, betreut });
+  const zeilen = ordneUebungen(useUebungsZeilen(data, null, 'gesamt').filter(z => z.ex.active === false), 'name');
+  useFehlt(!zeilen.length && da, onBack);
+  return (
+    <Unterseite titel={t('common.archived')} unter={zeilen.length ? t('n.exercises', { n: zeilen.length }) : ''} onBack={onBack}>
+      {!zeilen.length ? <SeiteLaedt /> : <ListenAbschnitt>
+        {zeilen.map(z => (
+          <Wischzeile key={z.id} archiv zurueck label={t('uebungen.activate')} onLoeschen={aendern.darf(z.ex) ? () => aendern.archivieren(z.ex) : null}>
+            <UebungsZeile z={z} nach="abzug" bereich="gesamt" onClick={() => setView('uebungen', z.id)} />
+          </Wischzeile>
+        ))}
+      </ListenAbschnitt>}
+    </Unterseite>
+  );
+}
+
+function UebungenView({ data, setData, onOpenView, dbAthletes = [], betreut = [], offeneId = null, setOffeneId, onZurueck, da = true, mit = null }) {
   const [showNew, setShowNew] = useState(false);
   // Die geöffnete Übung steht in der Adresszeile (/web/uebungen/<id>), damit die Zurück-Taste sie
   // schließt und man sie verlinken kann. Abgeleitet, nicht kopiert: Wer sie bearbeitet, sieht hier
@@ -17417,140 +17629,6 @@ function UebungenView({ data, setData, onOpenView, dbAthletes = [], betreut = []
   const aendern = useUebungAendern({ data, setData, dbAthletes, betreut });
   // Gibt es sie nicht (mehr), nimmt die Liste ihren Platz ein.
   useFehlt(!!offeneId && !selected && da, onZurueck);
-
-  const [statRange, setStatRange] = useState('m6'); // Statistik-Überblick Zeitraum (Parität iOS)
-  const [statVerlauf, setStatVerlauf] = useState('ergebnis'); // Verlauf: Ergebnis | Abzug
-  // Übungsliste: nach Abzug absteigend ist die Voreinstellung — die Baustellen zuerst.
-  const [statSort, setStatSort] = useState('abzug');
-
-  // Sortierung wie beim Protokollieren: aktive Übungen zuerst, davon die
-  // häufigst-trainierten oben (= „was ich oft anpacke ist sofort sichtbar"),
-  // dann untrainierte aktive alphabetisch, archivierte ganz unten.
-  //
-  // Nur was für diesen Sportler gilt: seine Übungen und die des Kontos, dazu jede, mit der er
-  // trainiert hat. Geschrieben wird weiter über data.exercises.
-  const viewingAthleteId = data._viewingAthleteId || null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const seineUebungen = useMemo(() => uebungenVon(data), [data.exercises, data.sessions, viewingAthleteId]);
-  const sortedExercises = useMemo(() => {
-    const count = new Map();
-    for (const s of (data.sessions || [])) {
-      if (s.exerciseId) count.set(s.exerciseId, (count.get(s.exerciseId) || 0) + 1);
-    }
-    const cmp = (a, b) => {
-      if (a.active !== b.active) return a.active ? -1 : 1;
-      const ca = count.get(a.id) || 0;
-      const cb = count.get(b.id) || 0;
-      if (ca !== cb) return cb - ca;
-      return (a.name || '').localeCompare(b.name || '', 'de');
-    };
-    return [...seineUebungen].sort(cmp);
-  }, [seineUebungen, data.sessions]);
-
-  // Feedback (Prototyp): zeigen, welche Übungen Feedback haben — und Übungen,
-  // zu denen es Feedback gibt, die aber (noch) nicht in der Liste stehen,
-  // automatisch als „nur Feedback"-Eintrag einblenden.
-  // Einheitliches Tor wie im Übungs-Detail: nur Accounts MIT eigenen Feedback-Daten
-  // sehen die Feedback-Hinweise. Vorher hing die Liste am Prototyp-Schalter, das
-  // Detail an den Daten — dieselbe Übung zeigte je Bildschirm etwas anderes.
-  const proto = true;   // Rollout-Mauer ist weg (29.11.2026)
-  const [feedbackEntries, setFeedbackEntries] = useState([]);
-  useEffect(() => {
-    if (!proto || !viewingAthleteId) { setFeedbackEntries([]); return undefined; }
-    let cancelled = false;
-    fetchFeedback(viewingAthleteId).then(fb => { if (!cancelled) setFeedbackEntries(fb || []); });
-    return () => { cancelled = true; };
-  }, [proto, viewingAthleteId]);
-  const fbByBase = useMemo(() => {
-    const m = new Map();
-    for (const f of feedbackEntries) {
-      const b = exerciseBaseKey(f.exercise_name);
-      if (!b) continue;
-      const e = m.get(b) || { count: 0, names: new Map() };
-      e.count++; e.names.set(f.exercise_name, (e.names.get(f.exercise_name) || 0) + 1);
-      m.set(b, e);
-    }
-    return m;
-  }, [feedbackEntries]);
-  const feedbackOnlyExercises = useMemo(() => {
-    if (!proto) return [];
-    const existing = new Set(seineUebungen.map(e => exerciseBaseKey(e.name)));
-    const rows = [];
-    for (const [base, info] of fbByBase) {
-      if (!base || existing.has(base)) continue;
-      let nm = base, best = -1;
-      for (const [n, c] of info.names) if (c > best) { best = c; nm = n; }
-      rows.push({ id: 'fbx:' + base, name: nm, active: true, points: 0, _feedbackOnly: true });
-    }
-    return rows.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
-  }, [proto, fbByBase, seineUebungen]);
-
-  // Aktive vs. archivierte Übungen getrennt — Archivierte erscheinen in einer
-  // eigenen, standardmäßig eingeklappten Sektion (nicht mehr in „Meine Übungen").
-  // Übungen, zu denen es nur Feedback gibt, werden hinten angehängt.
-  const activeExercises = useMemo(
-    () => [...sortedExercises.filter(e => e.active), ...feedbackOnlyExercises],
-    [sortedExercises, feedbackOnlyExercises]
-  );
-  const archivedExercises = useMemo(() => sortedExercises.filter(e => !e.active), [sortedExercises]);
-  const [showArchived, setShowArchived] = useState(false);
-
-  // Ø Abzug je Übung, null ohne Wertung. Die Liste zeigt ihn und sortiert danach — derselbe Wert:
-  // Bis 23.12.2026 ordnete sie nach einem anderen (nur Wettkämpfe, nur im gewählten Zeitraum).
-  const wertung = useMemo(() => new Map([...seineUebungen, ...feedbackOnlyExercises].map(ex => {
-    const stats = calcExerciseCompetitionStats(ex, data.programs || [], data.competitions || []);
-    return [ex.id, { stats, schnitt: stats.wettkaempfe ? abzugVon(stats) / stats.wettkaempfe : null }];
-  })), [seineUebungen, feedbackOnlyExercises, data.programs, data.competitions]);
-  const wertungVon = (ex) => wertung.get(ex.id) || { stats: { wettkaempfe: 0 }, schnitt: null };
-
-  const renderExerciseRow = (ex) => {
-    const { stats: compStats, schnitt: avgDeduction } = wertungVon(ex);
-    // Gezählt wird über Wettkämpfe UND Trainings-Wertungen — getrennt ausweisen (wie
-    // nativ Pokal/Trainings-Zähler), statt alles „× Wettkampf" zu nennen.
-    const nWk = compStats.wettkaempfe > 0
-      ? calcExerciseCompetitionStats(ex, data.programs || [], (data.competitions || []).filter(c => (c.kind || 'wettkampf') !== 'training')).wettkaempfe
-      : 0;
-    const nTr = compStats.wettkaempfe - nWk;
-    const countLabel = [nWk > 0 ? t('n.inCompetitions', { n: nWk }) : null, nTr > 0 ? t('n.inTraining', { n: nTr }) : null].filter(Boolean).join(' · ');
-    const trainStats = calcExerciseTrainingStats(ex, data.sessions || []);
-    const rateColor = rateCls(trainStats.rate);
-    return (
-      <IOSListRow
-        key={ex.id}
-        onClick={() => setSelected(ex)}
-        className={!ex.active ? 'opacity-60' : ''}
-        trailing={
-          <div className="flex items-center gap-2 shrink-0">
-            {trainStats.total > 0 && (
-              <span className={'text-[13px] font-semibold tabular-nums ' + rateColor}>{trainStats.rate}%</span>
-            )}
-            <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />
-          </div>
-        }>
-        <div className="flex items-center gap-2 min-w-0 flex-wrap">
-          <h3 className="font-medium text-[15px] text-[#000] truncate">{localizedExerciseName(ex)}</h3>
-          {ex.uci_code && <IOSTag color="blue">{ex.uci_code}</IOSTag>}
-          {ex.category_mode === 3 && <IOSTag color="orange">{t('exercise.mode3')}</IOSTag>}
-          {!ex.active && <IOSTag color="gray">{t('exercises.archived')}</IOSTag>}
-          {ex._feedbackOnly && <IOSTag color="purple">{t('exercises.feedbackOnly')}</IOSTag>}
-          {(() => { const n = fbByBase.get(exerciseBaseKey(ex.name))?.count || 0; return n > 0 ? <IOSTag color="green">{t('n.feedbackX', { n: n })}</IOSTag> : null; })()}
-        </div>
-        <div className="text-[13px] text-[#8E8E93] mt-0.5 flex items-center gap-1.5 flex-wrap">
-          {Number(ex.points) > 0 && <span className="font-medium">{zahlText(ex.points, 1)} {t('common.pts')}</span>}
-          {compStats.wettkaempfe > 0 && (
-            <>
-              {Number(ex.points) > 0 && <span>·</span>}
-              <span>{countLabel}</span>
-              <span>·</span>
-              {!avgDeduction
-                ? <span className="text-[#34C759]">{t('stats.avgClean')}</span>
-                : <span>Ø −{zahlText(avgDeduction)} {t('common.pts')}</span>}
-            </>
-          )}
-        </div>
-      </IOSListRow>
-    );
-  };
 
   const upsert = (ex) => {
     const exists = data.exercises.find(e => e.id === ex.id);
@@ -17583,200 +17661,7 @@ function UebungenView({ data, setData, onOpenView, dbAthletes = [], betreut = []
   if (offeneId) return !selected ? <SeiteLaedt /> : aendern.seite
     || <UebungsSeite key={selected.id} exercise={selected} data={data} setView={onOpenView} onBack={() => setOffeneId(null)} aendern={aendern} mit={mit} />;
 
-  // Statistik-Überblick (Parität zu iOS „Statistiken"): 6 KPIs über den gewählten Zeitraum.
-  const statCut = statRange === 'all' ? null
-    : statRange === 'ytd' ? (new Date().getFullYear() + '-01-01')
-    : (() => { const d = new Date(); d.setMonth(d.getMonth() - (statRange === 'm12' ? 12 : 6)); return tagISO(d); })();
-  const inStatRange = (dt) => !statCut || (dt || '') >= statCut;
-  const statPrograms = new Map((data.programs || []).map(p => [p.id, p]));
-  const statFinals = (isTraining) => (data.competitions || [])
-    .filter(c => ((c.kind || 'wettkampf') === 'training') === isTraining && inStatRange(c.date))
-    .map(c => compFinalScore(programForCompetition(c, statPrograms), c))
-    .filter(v => v != null);
-  const statWk = statFinals(false), statTr = statFinals(true);
-  const statAvg = (a) => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
-  const statDeds = (data.competitions || [])
-    .filter(c => (c.kind || 'wettkampf') !== 'training' && inStatRange(c.date))
-    .map(c => compTotalDeduction(programForCompetition(c, statPrograms), c))
-    .filter(v => v > 0);   // 0 heißt „nicht erfasst", wie am iPhone
-  const statSessions = (data.sessions || []).filter(s => inStatRange(s.date));
-  const statStreak = trainingWeekStreak(data.sessions || []);
-  const statFmt = (v) => (v != null ? zahlText(v) : null);
-  const statHasData = statWk.length || statTr.length || statSessions.length;
-  const statGibtEs = (data.competitions || []).length > 0 || (data.sessions || []).length > 0;   // im ganzen Zeitraum
-
-  // Wettkämpfe im Zeitraum — Grundlage für beide Verlaufs-Kurven.
-  const statCompsWk = (data.competitions || [])
-    .filter(c => (c.kind || 'wettkampf') !== 'training' && inStatRange(c.date));
-  // Abzug je Wettkampf über die Zeit (Mittel der Kampfgerichte) — wie nativ „Verlauf · Abzug".
-  const statDedSeries = statCompsWk
-    .map(c => ({ date: c.date || '', created: c.created, name: c.name || '', ded: compTotalDeduction(programForCompetition(c, statPrograms), c) }))
-    .filter(x => x.ded > 0)
-    .sort(aelter);
-  const statEvents = { wk: statWk.length, tr: statTr.length };
-
-  // Sortierung der Übungsliste: Abzug (Voreinstellung, absteigend), Trainingsquote
-  // oder Name. Übungen ohne Wert landen hinten, damit die Liste oben aussagt.
-  const sortForStats = (list) => {
-    const arr = [...list];
-    if (statSort === 'name') return arr.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
-    if (statSort === 'training') {
-      const rate = (ex) => {
-        const st = calcExerciseTrainingStats(ex, data.sessions || []);
-        return st.total > 0 ? st.rate : -1;
-      };
-      return arr.sort((a, b) => rate(b) - rate(a));
-    }
-    return arr.sort((a, b) => (wertungVon(b).schnitt ?? -1) - (wertungVon(a).schnitt ?? -1));
-  };
-
-  return (
-    <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
-      <div className="max-w-3xl mx-auto space-y-1.5 sm:space-y-5">
-        <header className="flex items-end justify-between gap-3 pt-2 mb-3 sm:mb-0">
-          <div className="min-w-0">
-            <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('nav.statistiken')}</h1>
-            <p className="text-[13px] text-[#8E8E93] mt-1">{t('exercises.activeArchived', { active: seineUebungen.filter(e => e.active).length, archived: seineUebungen.filter(e => !e.active).length })}</p>
-          </div>
-          <button onClick={() => setShowNew(true)}
-            className="bg-[#FF9500] text-white px-4 py-2 rounded-full font-semibold text-[14px] flex items-center gap-1.5 shadow-[0_2px_8px_rgba(255,149,0,0.25)] active:scale-95 transition">
-            <Plus size={16} strokeWidth={2.5} /> {t('common.new')}
-          </button>
-        </header>
-
-        {/* ÜBERBLICK — 6 KPIs (Parität zu iOS „Statistiken") */}
-        {statGibtEs && (
-          <section className="space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <div className="text-[12px] uppercase tracking-wide text-slate-400 font-medium">{t('stats.overview')}</div>
-              <select value={statRange} onChange={e => setStatRange(e.target.value)}
-                className="text-[13px] font-semibold text-[#FF9500] bg-transparent outline-none">
-                <option value="m6">{t('range.m6')}</option>
-                <option value="m12">{t('range.m12')}</option>
-                <option value="ytd">{t('training.range.thisYear')}</option>
-                <option value="all">{t('range.all')}</option>
-              </select>
-            </div>
-            {!statHasData ? <EmptyState title={t('common.noDataRange')} /> : <Raster spalten={3}>
-              <MetricCard art="bestleistung" label={t('dashboard.bestScore')} value={statWk.length ? zahlText(Math.max(...statWk)) : null} sub={t('common.points')} />
-              <MetricCard art="schnitt" label={t('stats.avgCompetition')} value={statFmt(statAvg(statWk))} sub={t('n.competitions', { n: statWk.length })} />
-              <MetricCard art="programm" label={t('stats.avgTraining')} value={statFmt(statAvg(statTr))} sub={t('n.trainings', { n: statTr.length })} />
-              <MetricCard art="abzug" label={t('stats.avgDeduction')} value={statFmt(statAvg(statDeds))} sub={t('common.perCompetition')} />
-              <MetricCard art="sessions" label={t('dashboard.sessions')} value={String(statSessions.length)} sub={t('common.inPeriod')} />
-              <MetricCard art="serie" label={t('common.series')} value={statStreak > 0 ? String(statStreak) : null} sub={t(statStreak === 1 ? 'common.week' : 'common.weeks').trim()} />
-            </Raster>}
-            {/* Wettkampf vs. Training — die Zeile, die nativ unter den Kacheln steht. */}
-            {statWk.length > 0 && statTr.length > 0 && (() => {
-              const d = statAvg(statWk) - statAvg(statTr);
-              const txt = Math.abs(d) < 0.05 ? t('stats.sameAsTraining')
-                : d < 0 ? t('stats.weakerBy', { x: zahlText(Math.abs(d)) })
-                : t('stats.strongerBy', { x: zahlText(d) });
-              return (
-                <div className="card-surface rounded-[22px] px-4 py-3 flex items-center gap-3">
-                  <Activity size={17} className="text-[#FF9500] shrink-0" />
-                  <span className="text-[15px] flex-1">{t('scope.inCompetition')}</span>
-                  <span className="text-[15px] font-semibold tabular-nums">{txt}</span>
-                </div>
-              );
-            })()}
-          </section>
-        )}
-
-        {/* VERLAUF — Ergebnis oder Abzug über die Zeit (Parität zu iOS „Verlauf") */}
-        {(statWk.length >= 2) && (
-          <section className="space-y-2 pt-1">
-            <div className="text-[12px] uppercase tracking-wide text-slate-400 font-medium px-1">{t('common.history')}</div>
-            <SegmentedControl value={statVerlauf} onChange={setStatVerlauf}
-              options={[['ergebnis', t('common.result')], ['abzug', t('common.deduction')]]} />
-            <div className="card-surface rounded-[22px] p-3">
-              {statVerlauf === 'ergebnis' ? (
-                <CompetitionTrendChart competitions={statCompsWk} programs={data.programs || []}
-                  best={statWk.length ? Math.max(...statWk) : null} bare />
-              ) : (
-                <DeductionTrendChart series={statDedSeries} />
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* WETTKÄMPFE & TRAININGS — Einstieg in die Einzel-Einträge (wie nativ) */}
-        {(statEvents.wk > 0 || statEvents.tr > 0) && (
-          <section className="space-y-1.5 pt-1">
-            <div className="text-[12px] uppercase tracking-wide text-slate-400 font-medium px-1">{t('scope.compAndTraining')}</div>
-            <IOSList>
-              {statEvents.wk > 0 && (
-                <IOSListRow onClick={() => onOpenView && onOpenView('wettkampf')}>
-                  <div className="flex items-center gap-3">
-                    <Trophy size={17} className="text-[#FF9500] shrink-0" />
-                    <span className="text-[15px] font-medium flex-1">{t('competition.competitions')}</span>
-                    <span className="text-[15px] font-semibold text-[#8E8E93] tabular-nums">{statEvents.wk}</span>
-                  </div>
-                </IOSListRow>
-              )}
-              {statEvents.tr > 0 && (
-                <IOSListRow onClick={() => onOpenView && onOpenView('training')}>
-                  <div className="flex items-center gap-3">
-                    <Dumbbell size={17} className="text-[#0A84FF] shrink-0" />
-                    <span className="text-[15px] font-medium flex-1">{t('training.runs')}</span>
-                    <span className="text-[15px] font-semibold text-[#8E8E93] tabular-nums">{statEvents.tr}</span>
-                  </div>
-                </IOSListRow>
-              )}
-            </IOSList>
-          </section>
-        )}
-
-        {/* iOS-style Inset Grouped List
-            Layout pro Zeile:
-              [Name groß]                           [Code mono + chevron]
-              [stats-zeile sekundär — kompakt]
-            Trainings-Rate wird als farbige Badge rechts gezeigt, damit
-            man auf einen Blick sieht welche Übung sicher sitzt. */}
-        {activeExercises.length === 0 && archivedExercises.length === 0 ? (
-          <EmptyState title={t('exercises.none')} hint={t('exercises.createFirst')} />
-        ) : (
-          <div className="space-y-5">
-            {activeExercises.length > 0 && (
-              <>
-                <div className="flex items-center justify-between px-1 pt-1">
-                  <div className="text-[12px] uppercase tracking-wide text-slate-400 font-medium">
-                    {t('exercises.countHeading', { n: activeExercises.length })}
-                  </div>
-                  <select value={statSort} onChange={e => setStatSort(e.target.value)}
-                    className="text-[13px] font-semibold text-[#FF9500] bg-transparent outline-none">
-                    <option value="abzug">{t('common.deduction')}</option>
-                    <option value="training">{t('sort.byTraining')}</option>
-                    <option value="name">{t('sort.byName')}</option>
-                  </select>
-                </div>
-                <IOSList footer={t('exercises.tapHint')}>
-                  {sortForStats(activeExercises).map(renderExerciseRow)}
-                </IOSList>
-              </>
-            )}
-
-            {archivedExercises.length > 0 && (
-              <div className="space-y-1.5">
-                <button onClick={() => setShowArchived(v => !v)}
-                  className="w-full flex items-center justify-between px-4 py-1 active:opacity-60">
-                  <span className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">
-                    {t('exercises.archived')} ({archivedExercises.length})
-                  </span>
-                  <ChevronRight size={16} strokeWidth={2.4}
-                    className={'text-[#C7C7CC] transition-transform ' + (showArchived ? 'rotate-90' : '')} />
-                </button>
-                {showArchived && (
-                  <IOSList>
-                    {archivedExercises.map(renderExerciseRow)}
-                  </IOSList>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  return <Statistiken key={data._viewingAthleteId || 'ohne'} data={data} setView={onOpenView} aendern={aendern} da={da} onNeu={() => setShowNew(true)} />;
 }
 
 // =============================================================
@@ -21927,7 +21812,7 @@ function useWettkaempfe(data) {
     const programme = new Map((data.programs || []).map(p => [p.id, p]));
     return (data.competitions || []).filter(c => !istTraining(c)).sort((a, b) => aelter(b, a)).map(c => {
       const p = programForCompetition(c, programme);
-      return { id: c.id, date: c.date, c, wert: compFinalScore(p, c), abzug: wettkampfAbzug(p, c), proUebung: p ? compAvgDeductionPerExercise(p, c) : null };
+      return { id: c.id, date: c.date, c, wert: compFinalScore(p, c), abzug: wettkampfAbzug(p, c), bogenAbzug: compTotalDeduction(p, c), proUebung: p ? compAvgDeductionPerExercise(p, c) : null };
     });
   }, [data.competitions, data.programs]);
 }
