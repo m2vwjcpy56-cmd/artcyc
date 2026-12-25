@@ -335,12 +335,16 @@ html[data-theme="dark"] .card-surface {
    enthaelt nie ein Blatt — `position: fixed` haengt sich sonst an sie statt ans Fenster. */
 .kachel-huelle { container-type: inline-size; }
 .kachel-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.wettkampf-seite { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .kachel-spalten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @container (min-width: 700px) {
   .kachel-raster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .kachel-raster.kachel-raster-drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kachel-raster.kachel-raster-zwei { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kachel-spalten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Ein Wettkampf: links Ergebnis und Angaben, rechts die lange Liste der Übungen. */
+  .wettkampf-seite:has(.wettkampf-uebungen) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; }
+  .wettkampf-seite .wettkampf-uebungen { grid-column: 2; grid-row: 1 / span 2; }
 }
 /* Haarlinien in Kacheln: von Innenrand zu Innenrand. */
 .kachel-zeilen > * + *, .kachel-linie { border-top: 0.5px solid rgba(255, 255, 255, 0.13); }

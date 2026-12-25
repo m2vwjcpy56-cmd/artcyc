@@ -301,7 +301,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
       s.series.sort(aelter);
       const ex = exByKey.get(s.key);
       const tr = ex ? bySessions.get(ex.id) : null;
-      return { ...s, name: s.name === OHNE_NAMEN ? '' : s.name, avgDeduction: abzugVon(s) / s.competitions,
+      return { ...s, name: s.name === OHNE_NAMEN ? '' : s.name, uebungId: ex?.id || null, avgDeduction: abzugVon(s) / s.competitions,
                trainingRate: tr && tr.total > 0 ? Math.round(tr.success / tr.total * 100) : null };
     })
     .filter(s => s.avgDeduction > 0)
@@ -372,4 +372,96 @@ export function exerciseCompRows(exercise, programs, comps) {
     });
   }
   return result.sort((a, b) => aelter(b.competition, a.competition));
+}
+
+/** Der Name ohne das Datum, das die App an gefahrene Programme hängt („Kür · 20.12.26“). Im Kopf steht
+ *  es schon in der zweiten Zeile. */
+export function nameOhneDatum(name) {
+  const n = (name || '').trim();
+  // Importe von früher tragen teils eine Feldbeschriftung als Namen („Datum/Ort:“).
+  return n.endsWith(':') ? '' : n.replace(/ · \d{1,2}\.\d{1,2}\.\d{2,4}$/, '').trim();
+}
+
+const KEINE_ZEICHEN = { cross: 0, wave: 0, bar: 0, circle: 0, schw10: 0, schw50: 0, schw100: 0, takt: 0 };
+/** Die getippten Zeichen EINER Zeile (Übung oder Randabzug), Abwertungen je Stufe. */
+export function entryMarks(e, ex) {
+  const t = { ...KEINE_ZEICHEN };
+  if (!e) return t;
+  for (const k of ['cross', 'wave', 'bar', 'circle']) t[k] = zahl(e[k]);
+  schwStufen(e).forEach(h => { if (h === 10) t.schw10++; else if (h === 50) t.schw50++; else if (h === 100) t.schw100++; });
+  const th = (e.taktHits || []).map(Number).filter(v => v > 0);
+  if (th.length) t.takt = th.length;
+  else if (zahl(e.taktischePunkte) > zahl(ex?.points) + 0.001) t.takt = 1;
+  return t;
+}
+export const marksAny = (t) => Object.values(t).some(n => n > 0);
+/** Alle Zeichen eines Bogens, vor der ersten und nach der letzten Übung eingeschlossen. */
+export function bogenZeichen(zeilen, program) {
+  const s = { ...KEINE_ZEICHEN };
+  (zeilen || []).forEach((e, i) => {
+    if (!e || e.included === false) return;
+    const m = entryMarks(e, e.edge ? null : (program?.exercises || [])[i]);
+    for (const k of Object.keys(s)) s[k] += m[k];
+  });
+  return s;
+}
+
+/** Abzug für Listen und „Geringster Abzug“: aus dem Bogen, sonst der Schnitt der zwei aus dem PDF. */
+export function wettkampfAbzug(program, c) {
+  const ref = c.pdf_ref || {};
+  return compTotalDeduction(program, c)
+    ?? (ref.kg1_gesamt != null && ref.kg2_gesamt != null ? r2((Number(ref.kg1_gesamt) + Number(ref.kg2_gesamt)) / 2) : null);
+}
+
+/**
+ * Was die Seite eines Wettkampfs zeigt (Bauvorlage 10.1 und 10.2). Jede Zahl kommt aus derselben
+ * Rechnung wie in Listen und Statistik, keine wird als Differenz der anderen gebildet.
+ *
+ * `art`: 'einzeln' (je Kampfgericht ein Bogen), 'eins' (nur eines), 'gesamt' (mehrere auf einem Bogen),
+ * 'pdf' (Zahlen aus dem PDF, das Programm fehlt), 'ergebnis' (nur das Endergebnis), 'ohneBogen' (Programm,
+ * aber nichts gewertet), 'leer'. `richter`: je Kampfgericht `{ nr, ergebnis, abzug, rechnung, zeichen }`,
+ * ohne Eintrag ist `ergebnis` null; es zählt im Endergebnis trotzdem mit. `bogen`: der eine Bogen.
+ */
+export function wertungsbild(program, c) {
+  const p = program || programForCompetition(c, null), ergebnis = compFinalScore(p, c), n = kgZahl(c);
+  const ref = c.pdf_ref || {}, da = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const basis = { ergebnis, n, aufgestellt: null, taktisch: null, abzug: null, ziel: zahl(c.target_score) || null, richter: [], bogen: null };
+  if (!p) {
+    if (ergebnis == null) return { ...basis, art: 'leer' };
+    // Von Hand eingetragen steht nur das Endergebnis da, aus einem PDF kommt immer mehr mit.
+    if (!Object.entries(ref).some(([k, v]) => v != null && /^(aufgestellt|kg\d_)/.test(k))) return { ...basis, art: 'ergebnis' };
+    const richter = [1, 2, 3, 4].map(nr => ({ nr, ergebnis: da(ref[`kg${nr}_ausgefahren`]), abzug: da(ref[`kg${nr}_gesamt`]) })).filter(x => x.ergebnis != null);
+    return { ...basis, art: 'pdf', richter };
+  }
+  basis.aufgestellt = r2((p.exercises || []).reduce((s, ex) => s + zahl(ex.points), 0));
+  if (ohneBogen(c)) return { ...basis, art: ergebnis == null ? 'ohneBogen' : 'ergebnis' };
+  const boegen = zaehlendeBoegen(c), rechnung = boegen.map(b => calcTableResult(p, b.zeilen, b.pauschal));
+  basis.taktisch = r2(rechnung.reduce((s, r) => s + r.taktBonus, 0) / rechnung.length);
+  basis.abzug = compTotalDeduction(p, c);
+  const zeichen = boegen.map(b => bogenZeichen(b.zeilen, p));
+  if (boegen[0].kg === null) return { ...basis, art: n > 1 ? 'gesamt' : 'eins', bogen: { rechnung: rechnung[0], zeichen: zeichen[0] } };
+  return { ...basis, art: 'einzeln', richter: boegen.map((b, i) => {
+    const leer = !tableHasContent(b.zeilen) && !b.pauschal;
+    return { nr: b.kg, ergebnis: leer ? null : rechnung[i].ergebnis, abzug: leer ? null : rechnung[i].abzugGesamt, rechnung: rechnung[i], zeichen: zeichen[i] };
+  }) };
+}
+
+/**
+ * Die Übungen eines Bogens mit EINER Zahl rechts (Bauvorlage 10.4): der mittlere Abzug aller
+ * Kampfgerichte. Zusammen erfasst bleibt es der ganze Abzug. `zeilen`: je Bogen, der etwas abgezogen
+ * hat, `{ kg, abzug, zeichen, prozent }`; kg ist null, wenn es nur einen gibt. `rand`: vor der ersten
+ * (`pre`) und nach der letzten Übung (`post`), nur wenn dort etwas steht.
+ */
+export function uebungsZeilen(program, c) {
+  const ohne = ohneBogen(c), boegen = ohne ? [] : zaehlendeBoegen(c), viele = boegen.length > 1;
+  const eine = (zu, ex) => {
+    const w = boegen.map(b => ({ kg: b.kg, e: zu(b) })), einzeln = w.map(({ kg, e }) => ({
+      kg: viele ? kg : null, abzug: r2(calcExerciseDeduction(e) + calcExerciseSchwierigkeit(e, ex)), zeichen: entryMarks(e, ex), prozent: e ? schwStufen(e) : [] }));
+    const summe = w.reduce((s, { e }) => s + calcExerciseDeduction(e) + calcExerciseSchwierigkeit(e, ex), 0);
+    // Der taktische Wert kann je Kampfgericht verschieden sein: der erste, der vom Programm abweicht.
+    const takt = w.map(({ e }) => zahl(e?.taktischePunkte)).find(v => v > 0 && v !== zahl(ex?.points)) || null;
+    return { abzug: ohne ? null : r2(summe / (viele ? kgZahl(c) : 1)), takt, zeilen: einzeln.filter(x => x.abzug > 0) };
+  };
+  const rand = (art) => { const x = eine(b => b.zeilen.find(e => e && e.edge === art && e.included !== false), null); return x.abzug > 0 ? x : null; };
+  return { uebungen: (program?.exercises || []).map((ex, i) => ({ ex, nr: ex.nr || i + 1, ...eine(b => zeileZu(b, i), ex) })), pre: rand('pre'), post: rand('post') };
 }

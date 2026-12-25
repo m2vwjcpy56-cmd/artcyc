@@ -1,5 +1,5 @@
 // node docs/wertung-test.mjs — Punkte und Abzüge eines Bogens, ohne Browser.
-import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit } from '../src/lib/wertung.js';
+import { zaehlendeBoegen, compFinalScore, compTotalDeduction, compExerciseDeductions, compAvgDeductionPerExercise, calcExerciseCompetitionStats, exerciseCompRows, calcDeductionRanking, istUebung, schwStufen, nurEndergebnis, ohneBogen, zeileMit, nameOhneDatum, bogenZeichen, wettkampfAbzug, wertungsbild, uebungsZeilen } from '../src/lib/wertung.js';
 import { aelter } from '../src/lib/datum.js';
 import { layoutMaute, fillMauteTemplateBytes } from '../src/lib/mauteExport.js';
 import { strFromU8, unzipSync } from 'fflate';
@@ -109,5 +109,44 @@ t('Vorlage: 10 und 50 einzeln', [zg('I4'), zg('J4')], [1, 1]);
   t('leerer Name und die Art', a.series.map(x => x.name + '|' + x.kind).sort(), ['|training', '|wettkampf']);
   t('auch die Übung ohne Namen und Nummer bleibt, mit leerem Namen', calcDeductionRanking([], [ohneNamen('wettkampf', '', '')], [], []).map(x => [x.name, x.competitions]), [['', 1]]);
 }
+// 9. Die Seite eines Wettkampfs (Bauvorlage 10): welche Kacheln, welche Zahlen
+{
+  const bild = (c, prog = p) => wertungsbild(prog, c), art = (c, prog) => bild(c, prog).art;
+  t('Fälle', [art(bogen(2, [k(1), k(2)])), art(bogen(3, [k(1), k(2), leer])), art(bogen(1, [k(1)])), art(bogen(2, [k(1)], { abzug_gesamt: true })), art(nur([leer, leer]), p), art(nur([[], []]), null),
+    art(bogen(2, [[], []], { pdf_ref: { endergebnis: 7, aufgestellt: 8 } }), null), art(ohne(), p), art(bogen(2, [[], []]), null)],
+  ['einzeln', 'einzeln', 'eins', 'gesamt', 'ergebnis', 'ergebnis', 'pdf', 'ohneBogen', 'leer']);
+  t('ohne Angabe zwei Kampfgerichte', [bild({ table1: k(1), table2: k(3) }).n, bild({ table1: k(1), table2: k(3) }).richter.map(r => [r.nr, r.ergebnis, r.abzug])], [2, [[1, 7.8, 0.2], [2, 7.4, 0.6]]]);
+  // Kampfgericht 3 hat nichts eingetragen: „–“, im Endergebnis zählt es weiter mit.
+  const drei = bogen(3, [k(1), k(2), leer]);
+  t('ohne Eintrag steht nichts da, gezählt wird es', [bild(drei).richter.map(r => r.ergebnis), bild(drei).ergebnis, ende(drei)], [[7.8, 7.6, null], 7.8, 7.8]);
+  t('nur eine Pauschale ist ein Eintrag', bild(bogen(3, [k(1), leer, k(1)], { t2_schwierigkeit: 1 })).richter.map(r => r.ergebnis), [7.8, 7, 7.8]);
+  // Taktisch: Mittel über die Kampfgerichte. Aufgestellt + Taktisch − Abzug = Endergebnis.
+  const tak = bogen(4, [[{ taktischePunkte: 5.8, cross: 1 }, {}], [{ cross: 1 }, {}], [{ taktischePunkte: 5.8 }, { wave: 1 }], [{ cross: 1 }, {}]]), b4 = bild(tak);
+  t('taktische Punkte gemittelt', [b4.aufgestellt, b4.taktisch, b4.abzug, b4.ergebnis], [8, 0.4, 0.28, 8.13]);
+  t('Abzug ist der aus der Statistik', b4.abzug, compTotalDeduction(p, tak));
+  const ges = bogen(4, [[{ cross: 4, taktischePunkte: 5.8 }, {}]], { abzug_gesamt: true });
+  t('zusammen erfasst: Abzug ganz im Bogen, geteilt oben; taktisch ungeteilt', [bild(ges).bogen.rechnung.abzugGesamt, bild(ges).abzug, bild(ges).taktisch, bild(ges).ergebnis], [0.8, 0.2, 0.8, 8.6]);
+  t('nur Endergebnis: keine Nullen', (({ taktisch, abzug, richter, bogen: b }) => [taktisch, abzug, richter, b])(bild(nur([leer, leer]))), [null, null, [], null]);
+  t('Programm ohne Zeilen: aufgestellt ja, Ergebnis nein', (({ aufgestellt, ergebnis, abzug }) => [aufgestellt, ergebnis, abzug])(bild(ohne())), [8, null, null]);
+  t('Ziel nur, wenn eines eingetragen ist', [bild(bogen(1, [k(1)], { target_score: '7.5' })).ziel, bild(bogen(1, [k(1)], { target_score: 0 })).ziel, bild(bogen(1, [k(1)])).ziel], [7.5, null, null]);
+  const pdf = { pdf_ref: { endergebnis: 120.5, kg1_ausgefahren: 120, kg1_gesamt: 5, kg2_ausgefahren: 121, kg2_gesamt: 4.5 } };
+  t('aus dem PDF ohne Programm', [bild(pdf, null).richter, bild(pdf, null).aufgestellt, wettkampfAbzug(null, pdf)], [[{ nr: 1, ergebnis: 120, abzug: 5 }, { nr: 2, ergebnis: 121, abzug: 4.5 }], null, 4.75]);
+
+  // Zeichen eines Bogens: Randabzüge und Einzelwerte aus „Gesamt“ zählen mit, Abgewähltes nicht
+  t('Zeichen', bogenZeichen([{ cross: 2, schwPct: 20, schwHits: [10, 10], taktischePunkte: 5.8 }, { wave: 1, schwPct: 50, included: false }, { edge: 'pre', bar: 1 }, { edge: 'post', circle: 1 }], p),
+    { cross: 2, wave: 0, bar: 1, circle: 1, schw10: 2, schw50: 0, schw100: 0, takt: 1 });
+
+  // Übungen: rechts der Mittelwert, darunter nur, wer etwas abgezogen hat
+  const vier = bogen(4, [[{ wave: 1 }, {}, { edge: 'pre', cross: 1 }], [{ cross: 1 }, {}], [{ wave: 1 }, {}], [{}, {}, {}, { edge: 'post', wave: 2 }]]), z = uebungsZeilen(p, vier);
+  t('eine Zahl je Übung, dieselbe wie in der Statistik', [z.uebungen.map(x => x.abzug), compExerciseDeductions(p, vier)], [[0.3, 0], [0.3, 0]]);
+  t('je Kampfgericht mit Abzug eine Zeile', z.uebungen.map(x => x.zeilen.map(y => [y.kg, y.abzug])), [[[1, 0.5], [2, 0.2], [3, 0.5]], []]);
+  t('vor der ersten und nach der letzten Übung', [z.pre.abzug, z.pre.zeilen[0].kg, z.post.abzug, z.post.zeilen[0].kg], [0.05, 1, 0.25, 4]);
+  const eins = uebungsZeilen(p, bogen(1, [[{ cross: 1, schwPct: 10, taktischePunkte: 5.8 }, {}]]));
+  t('ein Kampfgericht: ohne KG, Abwertung vom taktischen Wert', [eins.uebungen[0].zeilen[0].kg, eins.uebungen[0].zeilen[0].prozent, eins.uebungen[0].abzug, eins.uebungen[0].takt, eins.pre, eins.post], [null, [10], 0.78, 5.8, null, null]);
+  t('zusammen erfasst: der ganze Abzug', uebungsZeilen(p, bogen(4, [[{ wave: 1 }, {}]], { abzug_gesamt: true })).uebungen.map(x => x.abzug), [0.5, 0]);
+  t('nichts gewertet: Übungen ohne Zahl', uebungsZeilen(p, ohne()).uebungen.map(x => [x.nr, x.abzug, x.zeilen]), [[1, null, []], [2, null, []]]);
+  t('Name ohne Datum', ['Kür 2026 · 20.12.26', 'Pokal 2026', 'Datum/Ort:', ' Kür · Finale ', null].map(nameOhneDatum), ['Kür 2026', 'Pokal 2026', '', 'Kür · Finale', '']);
+}
+
 console.log(ok + '/' + n + (ok === n ? ' gut' : ' — FEHLER'));
 process.exit(ok === n ? 0 : 1);

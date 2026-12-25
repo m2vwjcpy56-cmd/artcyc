@@ -1,4 +1,5 @@
 import { aelter, heuteISO, tagISO } from './lib/datum.js';
+import { dreiLinien, saeulenText, weicheLinie } from './lib/diagramm.js';
 import { achse, anzahlText, runde, zahlKurz, zahlText, zahlTrenner } from './lib/zahl.js';
 import { feedbackEntwurf, sichereFeedbackEntwurf, entwurfFuer, neuesterEntwurf, sichereEntwurf, loescheEntwurf, parkeEntwurf, raeumeGesicherte, haengeEntwuerfeUm, loescheKontoEntwuerfe, verschiebeEntwuerfe,
          uebernimmAlten, uhrAusEntwurf, nurVergesseneUhr, laeufeGesichert, entwuerfe, neueKennung, sendet, beimSenden, sendeStand } from './lib/entwurf.js';
@@ -9,17 +10,17 @@ import {
   Search, Info, Archive, AlertTriangle, ListChecks,
   Home, BarChart3, Users, Download, Upload, Sparkles, FileText, Lock,
   Settings as SettingsIcon, LogOut, Shield, User, RotateCcw,
-  TrendingUp, TrendingDown, Minus, Calendar, Target, Activity, FileSpreadsheet,
+  TrendingUp, Minus, Calendar, Target, Activity, FileSpreadsheet,
   Mail, KeyRound, UserCog, MessageCircle, Send, Loader2,
   Globe, Paperclip, Image as ImageIcon,
   Copy, ExternalLink, RefreshCw, MailCheck, Crown, UserX, FlaskConical, Zap,
   Flag, ArrowUpCircle, ChevronUp, ChevronDown, ChevronsUpDown,
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
   CheckCircle2, Circle, CirclePlus, Layers, Play, Square, SquarePen, Undo2, WifiOff,
-  ArrowUpDown, CalendarCheck, ClipboardList, ListFilter, SquarePlay
+  ArrowUpDown, CalendarCheck, ClipboardList, ListFilter, SquarePlay, ListOrdered, FlagTriangleRight
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
-import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
+import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, kgZahl, zaehlendeBoegen, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, entryMarks, marksAny, nameOhneDatum, uebungsZeilen, wertungsbild, wettkampfAbzug, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
 import { IMPORT_FEHLER, loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -2776,41 +2777,6 @@ const stufenText = (ex, stufe, t) => {
   return wert ? zahlText(wert, 1) + ' ' + t('common.pts') : stufe + '×';
 };
 
-// Abzugs-Verlauf-Balken: keine Datums-Labels unter jedem Balken (unlesbar) —
-// stattdessen Jahres-Marken + Klick auf einen Balken zeigt Wettkampf, Datum, Abzug.
-function DeductionBars({ series }) {
-  const { t } = useI18n();
-  const [sel, setSel] = useState(null);
-  const max = Math.max(...series.map(s => s.ded), 0.5);
-  return (
-    <div className="space-y-1.5">
-      <div className="text-[11px] h-4 leading-4 truncate">
-        {sel
-          ? <span className="text-[#3C3C43] font-medium">{wertungsName(sel)} <span className="text-[#8E8E93] font-normal">· {formatDateShort(sel.date)} · −{zahlText(sel.ded)}</span></span>
-          : <span className="text-[#C7C7CC]">{t('chart.tapBarDeduction')}</span>}
-      </div>
-      {/* Maus: Drüberfahren scrubbt (wie nativ), Verlassen setzt zurück. Touch: Klick toggelt. */}
-      <div className="flex items-end gap-1.5" onMouseLeave={() => setSel(null)}>
-        {series.map((s, i) => {
-          const y = (s.date || '').slice(0, 4);
-          const showYear = i === 0 || (series[i - 1].date || '').slice(0, 4) !== y;
-          const active = sel === s;
-          return (
-            <button key={i} type="button"
-              onClick={() => setSel(v => v === s ? null : s)}
-              onMouseEnter={() => setSel(s)}
-              className="flex-1 flex flex-col items-center gap-0.5 min-w-0">
-              <div className={'w-full rounded-t ' + (s.ded >= 0.6 ? 'bg-rose-400' : s.ded >= 0.15 ? 'bg-amber-400' : 'bg-emerald-400') + (sel && !active ? ' opacity-40' : '')}
-                style={{ height: Math.max(4, (s.ded / max) * 56) + 'px' }} />
-              <span className="text-[9px] text-[#8E8E93] h-3">{showYear ? y : ''}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 // Umschaltbares Kennzahl-Diagramm im Übungs-Detail (Parität zu iOS CompMetricChart):
 // Chips Abzug/Kreuz/Welle/Strich/Sturz/Schwierigkeit → Balken-Verlauf über die Wertungen.
 // Werte werden über die Kampfgerichte GEMITTELT (wie die Statistik). „Keine Daten" im Chart.
@@ -3473,9 +3439,9 @@ function useTitelPasst(titel, gross = 17) {
  * Der Kopf beim Erfassen (Liste, Übung, Block). Er klebt oben; links Schließen oder Pfeil, rechts die
  * eine Aktion, dazwischen der Name mit einer kleinen Zeile darunter. Wird es eng, schrumpft der Name
  * bis auf 60 Prozent, die Knöpfe nie. Hintergrund erst beim Rollen, sonst läge ein dunkler Balken da.
- * `children` klebt mit fest, etwa das Suchfeld. Spiegel von `scalingNavTitle(_:unter:)` am iPhone.
+ * `zweiZeilig`: Der Name bricht um, statt zu schrumpfen. `children` klebt mit fest, etwa das Suchfeld. Spiegel von `scalingNavTitle(_:unter:)` am iPhone.
  */
-function ErfassenKopf({ links, titel, unter = '', rechts = null, children = null }) {
+function ErfassenKopf({ links, titel, unter = '', rechts = null, zweiZeilig = false, children = null }) {
   const [gerollt, setGerollt] = useState(false);
   useEffect(() => {
     const neu = () => setGerollt(window.scrollY > 8);
@@ -3489,7 +3455,7 @@ function ErfassenKopf({ links, titel, unter = '', rechts = null, children = null
       <header className="grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-2">
         <div className="flex">{links}</div>
         <div className="min-w-0 text-center">
-          <h1 ref={name} className="text-[17px] leading-[21px] font-semibold truncate">{titel}</h1>
+          <h1 ref={name} className={'text-[17px] leading-[21px] font-semibold ' + (zweiZeilig ? 'line-clamp-2 [overflow-wrap:anywhere]' : 'truncate')}>{titel}</h1>
           {unter && <p className="text-[12px] leading-4 text-[#8E8E93] truncate">{unter}</p>}
         </div>
         <div className="flex justify-end">{rechts}</div>
@@ -5078,6 +5044,8 @@ const VIEW_PFADE = {
   trainingsplan: 'trainingsplan',
   uebungen: 'uebungen',
   wettkampf: 'wettkampf',
+  wettkampfalle: 'wettkampf/alle',
+  wettkampfabzuege: 'wettkampf/abzuege',
   kuer: 'kuer',
   rueckmeldungen: 'feedback',
   gruppen: 'gruppen',
@@ -5224,7 +5192,8 @@ function useAnsichtAdresse() {
         window.history.back();
         return;
       }
-      if (vorher.current === sonst) return;
+      // Direkt aufgerufen, liegt nichts darunter: Ein Wettkampf wird durch seine Liste ersetzt.
+      if (vorher.current === sonst && !ortAusAdresse().unter) return;
       ersetzt.current = sonst;
       setView(sonst);
     };
@@ -7195,7 +7164,7 @@ export default function App() {
   // bewusst nicht drin — die gehören dem Konto, nicht einem Sportler (und die
   // Rückmeldungen haben ihren eigenen Streifen).
   const sportlerSeiten = ['dashboard', 'training', 'trainingwahl', 'erfassen', 'blockfahren', 'blockfahrt', 'blockdurchlaeufe', 'blocklauf', 'blockstats', 'trainingsplan',
-                          'trainingalle', 'trainingstag', 'trainingssession', 'trainingprogramme', 'trainingprogramm', 'uebungen', 'wettkampf', 'mauteimport', 'export'];
+                          'trainingalle', 'trainingstag', 'trainingssession', 'trainingprogramme', 'trainingprogramm', 'uebungen', 'wettkampf', 'wettkampfalle', 'wettkampfabzuege', 'mauteimport', 'export'];
 
   // Wessen Übung ist das? Beim eigenen Sportler steht nichts, sonst sein Name, bei gleichen
   // Vornamen der ganze.
@@ -7246,6 +7215,7 @@ export default function App() {
   };
   const trainingsSeiten = { trainingalle: AlleTrainings, trainingstag: EinTag, trainingssession: EinTraining, trainingprogramme: GefahreneProgramme,
     trainingprogramm: EinProgramm, blockdurchlaeufe: BlockDurchlaeufe, blocklauf: EinBlock };
+  const wettkampfSeiten = { wettkampfalle: AlleWettkaempfe, wettkampfabzuege: HoechsteAbzuege };
 
   // Wer eine Übung aus einem Training oder dem Plan heraus öffnet, kommt mit dem Pfeil dorthin zurück,
   // nicht in die Liste aller Übungen.
@@ -7300,9 +7270,10 @@ export default function App() {
     onBlockRunChanged={blockRunGeaendert} preselect={mitgebracht?.block ? mitgebracht : null} tag={mitgebracht?.tag || null} onListe={() => geheZurueck('blockfahren')} />;
   // Die Seiten unter dem Training. Jeder Eintrag im Verlauf ist eine eigene Seite: So trägt keine den
   // Filter oder die Frage der anderen.
-  else if (trainingsSeiten[view]) {
-    const Seite = trainingsSeiten[view];
-    viewEl = <SeitenName.Provider key={(selectedAthleteId || 'ohne') + eintragNr} value={eintragNr + ':' + (selectedAthleteId || '')}><Seite {...trainingsSeite} /></SeitenName.Provider>;
+  else if (trainingsSeiten[view] || wettkampfSeiten[view]) {
+    const Seite = trainingsSeiten[view] || wettkampfSeiten[view];
+    viewEl = <SeitenName.Provider key={(selectedAthleteId || 'ohne') + eintragNr} value={eintragNr + ':' + (selectedAthleteId || '')}><Seite {...trainingsSeite}
+      {...(wettkampfSeiten[view] ? { onBack: () => geheZurueck(null, 'wettkampf'), bereich: mitgebracht?.bereich, dbAthletes } : {})} /></SeitenName.Provider>;
   }
   else if (view === 'blockstats') viewEl = <BlockStatistik data={effectiveData} selectedAthleteId={selectedAthleteId} onOeffneLaeufe={(id) => setView('blockdurchlaeufe', id)} onDone={() => setView('training')} />;
   // `uebungenDa` braucht auch die Trainings: über sie kommen Übungen anderer Konten in Sicht.
@@ -7311,7 +7282,9 @@ export default function App() {
     eigeneTrainings={eigeneTrainings} trainingsVon={!data.migrated_to_tables && isOwnAthlete ? Infinity : abrufe.current['von:session'] || 0} data={effectiveData} setData={save} planAendern={planAendern} onBack={() => setView('training')}
     onOpenExercise={(id) => setView('uebungen', id)} />;
   else if (view === 'uebungen') viewEl = <UebungenView betreut={availableAthletes} data={effectiveData} setData={save} onBack={() => setView('dashboard')} onOpenView={setView} dbAthletes={dbAthletes} offeneId={unterpfad} setOffeneId={oeffneUebung} />;
-  else if (view === 'wettkampf') viewEl = <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} setOffeneId={setUnterpfad} />;
+  else if (view === 'wettkampf') viewEl = <SeitenName.Provider value={eintragNr + ':' + (selectedAthleteId || '')}>
+    <WettkampfView key={selectedAthleteId || 'ohne'} betreut={availableAthletes} data={effectiveData} setData={save} setView={setView} uebungenUmhaengen={uebungenUmhaengen} wettkaempfeDa={!!geladen.competition || !data.migrated_to_tables} da={trainingsSeite.da} dbAthletes={dbAthletes} myUserId={session?.user?.id || null} profile={profile} offeneId={unterpfad} onZurueck={() => geheZurueck(null, 'wettkampf')} sportler={trainingsSeite.sportler} />
+  </SeitenName.Provider>;
   else if (view === 'einstellungen') viewEl = <SettingsView data={effectiveData} setData={save} planAendern={planAendern} profile={profile} setProfile={setProfile} session={session} onLogout={logout} cloudStatus={cloudStatus} wartet={wartetNoch()} dbAthletes={dbAthletes} dbProfiles={dbProfiles} dbAthleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} langPref={langPref} setLangPref={setLangPref} rulesLangPref={rulesLangPref} setRulesLangPref={setRulesLangPref} setView={setView} onOpenFeedback={openFeedback} />;
   else if (view === 'sportler') viewEl = <SportlerView planUmhaengen={planUmhaengen} anhang={(id) => haengtAn(id, { trainings: dbSessions, laeufe: dbBlockRuns, boegen: dbCompetitions }, geladen)} profile={profile} session={session} athletes={dbAthletes} profiles={dbProfiles} athleteCoaches={dbAthleteCoaches} refreshAthletes={refreshAthletes} ownData={effectiveData} onPickAthlete={(id) => { chooseAthlete(id); setView('dashboard'); }} myAthleteId={myAthleteId} setView={setView}
     onGeloescht={(id) => writeOutbox(ohneSportler(readOutbox(), id))}
@@ -9636,15 +9609,15 @@ function TrainingHeatmap({ sessions }) {
  * WettkampfEditorView.swift:1439) — dieselben Formen und Proportionen hier,
  * damit beide Apps dasselbe Bild ergeben.
  */
-function Fehlerzeichen({ art, groesse = 12 }) {
+function Fehlerzeichen({ art, groesse = 12, strich: dick = 1.6 }) {
   const s = groesse;
-  const strich = { stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round',
+  const strich = { stroke: 'currentColor', strokeWidth: dick, strokeLinecap: 'round',
                    strokeLinejoin: 'round', fill: 'none' };
   // Die Pfade spiegeln MarkShape: Kreuz um 10 % eingerückt, Welle auf 56 %
   // Höhe gestaucht, Strich mittig senkrecht, Kreis um 6 % eingerückt.
   const r = s * 0.10, m = s / 2, e = s - r;
   return (
-    <svg width={s} height={s} viewBox={`0 0 ${s} ${s}`} aria-hidden="true" className="shrink-0">
+    <svg width={s} height={s} viewBox={`0 0 ${s} ${s}`} aria-hidden="true" className="shrink-0 overflow-visible">
       {art === 'cross' && <>
         <path d={`M${r} ${r} L${e} ${e}`} {...strich} />
         <path d={`M${e} ${r} L${r} ${e}`} {...strich} />
@@ -9659,44 +9632,6 @@ function Fehlerzeichen({ art, groesse = 12 }) {
         <circle cx={m} cy={m} r={m - s * 0.06} {...strich} />
       )}
     </svg>
-  );
-}
-
-/**
- * Die getippten Fehlerzeichen einer Übung, je Kampfgericht gruppiert.
- * Spiegel von `MarkLine` (WettkampfEditorView.swift:1526).
- */
-function Zeichenzeile({ gruppen = [], klein = false }) {
-  const hatWas = gruppen.some(g => g && (g.cross || g.wave || g.bar || g.circle
-    || g.schwPct || g.taktischePunkte));
-  if (!hatWas) return null;
-  const gr = klein ? 11 : 13;
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
-      {gruppen.map((g, i) => {
-        const e = g || {};
-        const teile = [
-          ['cross', e.cross], ['wave', e.wave], ['bar', e.bar], ['circle', e.circle],
-        ].filter(([, n]) => Number(n) > 0);
-        const leer = teile.length === 0 && !e.schwPct && !e.taktischePunkte;
-        return (
-          <span key={i} className="flex items-center gap-2">
-            {/* Trenner zwischen den Kampfgerichten — sonst verschmelzen sie. */}
-            {i > 0 && <span className="text-[#C7C7CC] select-none">·</span>}
-            {leer ? <span className="text-[12px] text-[#C7C7CC]">–</span> : null}
-            {teile.map(([art, n]) => (
-              <span key={art} className="flex items-center gap-1 text-[#FF9500]">
-                <Fehlerzeichen art={art} groesse={gr} />
-                <span className="text-[12px] font-medium tabular-nums text-[#8E8E93]">{n}</span>
-              </span>
-            ))}
-            {Number(e.schwPct) > 0 && (
-              <span className="text-[12px] font-semibold tabular-nums">{e.schwPct} %</span>
-            )}
-          </span>
-        );
-      })}
-    </div>
   );
 }
 
@@ -9971,12 +9906,12 @@ function useFehlt(fehlt, zurueck) {
 
 /** Eine Unterseite: Kopf mit Pfeil wie beim Erfassen, darunter der Inhalt. `breit` für Kacheln, die am
  *  Schreibtisch nebeneinander stehen, sonst eine Spalte. `kopf` klebt mit oben (Suche, Filter). */
-function Unterseite({ titel, unter = '', onBack, rechts = null, kopf = null, breit = false, children }) {
+function Unterseite({ titel, unter = '', onBack, rechts = null, kopf = null, breit = false, zweiZeilig = false, children }) {
   const { t } = useI18n();
   useEdgeSwipeBack(onBack);
   return (
     <div className={breit ? '-mx-4 sm:mx-auto min-h-[60vh] pb-8' : ERFASSEN_SEITE} data-no-swipe="true">
-      <ErfassenKopf titel={titel} unter={unter} rechts={rechts}
+      <ErfassenKopf titel={titel} unter={unter} rechts={rechts} zweiZeilig={zweiZeilig}
         links={<button type="button" onClick={onBack} aria-label={t('common.back')} className={KOPF_GLAS}><ChevronLeft size={25} strokeWidth={2.4} className="-ml-0.5" /></button>}>
         {kopf}
       </ErfassenKopf>
@@ -9993,10 +9928,10 @@ function Blatt({ titel, onClose, children }) {
   return (
     <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center sm:p-4 artcyc-hintergrund" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={titel} onClick={e => e.stopPropagation()}
-        className="w-full sm:max-w-md max-h-[88vh] overflow-y-auto bg-[#0F141F] border border-white/10 rounded-t-[26px] sm:rounded-[26px] px-4 pb-8 sm:pb-5 artcyc-blatt">
+        className="w-full sm:max-w-md md:max-w-[480px] max-h-[88vh] overflow-y-auto bg-[#0F141F] border border-white/10 rounded-t-[26px] sm:rounded-[26px] px-4 pb-8 sm:pb-5 artcyc-blatt">
         <div className="sticky top-0 z-10 bg-[#0F141F] -mx-4 px-4 py-2 grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2">
           <span />
-          <h2 className="text-[17px] font-semibold truncate">{titel}</h2>
+          <h2 className="text-[17px] leading-[21px] font-semibold text-center line-clamp-2 [overflow-wrap:anywhere]">{titel}</h2>
           <button type="button" onClick={onClose} className="justify-self-end min-h-[44px] pl-3 text-[17px] font-semibold text-[#FF9500] active:opacity-60">{t('common.done')}</button>
         </div>
         {children}
@@ -10275,6 +10210,20 @@ function EinTag({ tag, data, setData, setView, onErfassen, onBack, da, fremd = '
   );
 }
 
+/** Das Suchfeld im Kopf einer Liste. */
+function SuchFeld({ wert, onWert, text }) {
+  const { t } = useI18n();
+  return (
+    <div className="relative mt-2.5">
+      <Search size={17} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8E8E93]" />
+      <input value={wert} onChange={e => onWert(e.target.value)} placeholder={text} aria-label={text} enterKeyHint="search"
+        className="w-full h-11 pl-10 pr-10 rounded-full bg-white/[0.12] outline-none text-[17px] placeholder:text-[#8E8E93]" />
+      {wert && <button type="button" onClick={() => onWert('')} aria-label={t('common.clearSearch')} className="absolute right-0 top-0 w-11 h-11 flex items-center justify-center active:opacity-60">
+        <span className="w-5 h-5 rounded-full bg-[#8E8E93]/60 text-white flex items-center justify-center"><X size={12} strokeWidth={3} /></span></button>}
+    </div>
+  );
+}
+
 const TRAINING_ZEIT = [['all', 'dashboard.range.all'], ['7d', 'training.range.7d'], ['30d', 'training.range.30d'], ['90d', 'training.range.90d'],
   ['thisMonth', 'training.range.thisMonth'], ['thisYear', 'training.range.thisYear']];
 const TAGE_AUF_EINMAL = 60;
@@ -10329,13 +10278,7 @@ function AlleTrainings({ data, setData, setView, onErfassen, onBack, da, fremd =
     <Unterseite titel={t('training.all')} onBack={onBack} rechts={plus}
       unter={tage.length ? [t('n.sessions', { n: sessions.length }), t('n.exercises', { n: geuebt }), t('n.days', { n: tage.length })].join(' · ') : ''}
       kopf={tage.length > 0 && (<>
-        <div className="relative mt-2.5">
-          <Search size={17} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8E8E93]" />
-          <input value={suche} onChange={e => filtere(setSuche)(e.target.value)} placeholder={t('training.searchShort')} aria-label={t('training.searchShort')} enterKeyHint="search"
-            className="w-full h-11 pl-10 pr-10 rounded-full bg-white/[0.12] outline-none text-[17px] placeholder:text-[#8E8E93]" />
-          {suche && <button type="button" onClick={() => filtere(setSuche)('')} aria-label={t('common.clearSearch')} className="absolute right-0 top-0 w-11 h-11 flex items-center justify-center active:opacity-60">
-            <span className="w-5 h-5 rounded-full bg-[#8E8E93]/60 text-white flex items-center justify-center"><X size={12} strokeWidth={3} /></span></button>}
-        </div>
+        <SuchFeld wert={suche} onWert={filtere(setSuche)} text={t('training.searchShort')} />
         <div className="flex items-center gap-2 pt-2.5">
           <Menue pille symbol={Calendar} label={t('exercise.period')} wert={zeit} gesetzt={zeit !== 'all'} onWahl={filtere(setZeit)} optionen={TRAINING_ZEIT.map(([w, k]) => [w, t(k)])} />
           {alle.length > 1 && <Menue pille symbol={Dumbbell} label={t('log.exercise')} wert={nur} gesetzt={!!nur} onWahl={filtere(setWahl)} optionen={[['', t('ov.allExercises')], ...alle]} />}
@@ -10445,7 +10388,7 @@ function GefahreneProgramme({ data, setData, setView, onBack, da, fremd = '' }) 
 }
 
 /** Ein gefahrenes Programm: dieselbe Seite wie ein Wettkampf, nur mit eigener Adresse im Training. */
-function EinProgramm({ id, data, setData, onBack, da, fremd = '', profile = null, myUserId = null }) {
+function EinProgramm({ id, data, setData, onBack, da, fremd = '', sportler = '', profile = null, myUserId = null }) {
   const { t } = useI18n();
   const [fragt, setFragt] = useState(false);
   const bogen = useProgrammBogen({ data, setData, fremd });
@@ -10455,9 +10398,9 @@ function EinProgramm({ id, data, setData, onBack, da, fremd = '', profile = null
   if (bogen.el) return bogen.el;
   return (<>
     <WettkampfDetail competition={c} athlete={(data.athletes || []).find(a => a.id === c.athlete_id) || null}
-      competitions={data.competitions || []} programs={data.programs || []} profile={profile} myUserId={myUserId} onBack={onBack}
+      competitions={data.competitions || []} programs={data.programs || []} profile={profile} myUserId={myUserId} sportler={sportler} onBack={onBack}
       onEdit={data._isReadOnly ? undefined : () => bogen.bearbeite(id)} onDelete={data._isReadOnly ? undefined : () => setFragt(true)} />
-    {fragt && <DeleteConfirmModal title={t('block.deleteRunTitle')} message={t('common.toTrash', { name: wertungsName(c) })} onCancel={() => setFragt(false)}
+    {fragt && <DeleteConfirmModal title={wertungsName(c)} message={t('trash.footer')} onCancel={() => setFragt(false)}
       onConfirm={() => { setFragt(false); setData({ ...data, competitions: (data.competitions || []).filter(x => x.id !== id) }); }} />}
   </>);
 }
@@ -23079,13 +23022,322 @@ function BulkImportModal({ data, athletes, onApply, onClose }) {
   );
 }
 
-function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true, dbAthletes, betreut = [], myUserId = null, profile = null,
-                        offeneId = null, setOffeneId = null }) {
+/** Abzug → Ampelfarbe, der einzige Ort mit den Schwellen. Gerundet, wie er dasteht: „0,60“ ist immer rot. */
+const abzugCls = (d) => { const v = runde(d || 0); return v <= 0 ? 'text-[#8E8E93]' : v >= 0.6 ? 'text-[#FF453A]' : v >= 0.15 ? 'text-[#FF9F0A]' : 'text-[#30D158]'; };
+/** Ein Abzug in einer Liste, in der das Wort nicht dabeisteht: „−0,30“, nichts abgezogen: „0“. */
+const minusText = (d) => (runde(d || 0) > 0 ? '−' + zahlText(d) : '0');
+const ZEICHEN = ['cross', 'wave', 'bar', 'circle'];
+
+/** Eine Angabe: links grau, was es ist, rechts der Wert. Gehört in `kachel-zeilen`. */
+function Angabe({ name, wert, halbfett = false }) {
+  return (
+    <div className={'min-h-[44px] py-[11px] flex items-baseline justify-between gap-4 text-[17px] leading-[22px] ' + (halbfett ? 'font-semibold' : '')}>
+      <span className={'shrink-0 ' + (halbfett ? '' : 'text-[#8E8E93]')}>{name}</span>
+      <span className="min-w-0 text-right tabular-nums [overflow-wrap:anywhere]">{wert}</span>
+    </div>
+  );
+}
+
+/**
+ * Die vier Fehlerzeichen nebeneinander, darunter eine Zeile je Abwertung (Bauvorlage 10.3 und 9).
+ * `zahlen`: Anzahl je Zeichen. Mit `mittel` stehen dort zwei: das Mittel je Wertung groß, die
+ * Gesamtzahl klein. `abwertung`: `[[Prozent, Anzahl], …]`, `takt`: wie oft taktisch aufgewertet.
+ * Mit `onWahl` wählt ein Tipp, was die Säulen darunter zeigen.
+ */
+function ZeichenFelder({ zahlen, mittel = null, abwertung = [], takt = 0, wahl = null, onWahl = null }) {
+  const { t } = useI18n();
+  const mal = (n) => anzahlText(n) + '×', stufen = abwertung.filter(([, n]) => n > 0);
+  return (<>
+    <div className="grid grid-cols-4 gap-2 pt-2.5">
+      {ZEICHEN.map(art => {
+        const n = zahlen[art] || 0, da = n > 0, gross = mittel ? mittel[art] : n, Feld = onWahl ? 'button' : 'div';
+        return (
+          <Feld key={art} {...(onWahl ? { type: 'button', onClick: () => onWahl(art), 'aria-pressed': wahl === art } : {})}
+            className={'min-w-0 rounded-[14px] pt-2.5 pb-2 px-0.5 flex flex-col items-center tabular-nums ' + (wahl === art ? 'bg-white/[0.18] ' : 'bg-white/[0.07] ') + (onWahl ? 'transition active:opacity-60' : '')}>
+            <span className={da ? 'text-[#FF9F0A]' : 'text-[#8E8E93]'}><Fehlerzeichen art={art} groesse={16} strich={2.6} /></span>
+            <span className={'mt-1.5 text-[20px] leading-6 font-bold ' + (da ? 'text-white' : 'text-[#8E8E93]')}>{mittel ? (da ? zahlText(gross, 1) : '0') : anzahlText(gross)}</span>
+            {mittel && <span className="text-[12px] leading-4 text-[#8E8E93]">{mal(n)}</span>}
+            <span className={'max-w-full text-[12px] leading-4 truncate ' + (mittel ? 'mt-0.5 font-semibold text-white' : 'mt-0.5 text-[#8E8E93]')}>{t('mark.' + art)}</span>
+          </Feld>
+        );
+      })}
+    </div>
+    {(stufen.length > 0 || takt > 0) && (
+      <div className="kachel-zeilen pt-1.5 -mb-2.5">
+        {stufen.map(([p, n]) => <Angabe key={p} name={t('detail.devalued', { n: p })} wert={mal(n)} />)}
+        {takt > 0 && <Angabe name={t('editor.tacticalUpgradeTitle')} wert={mal(takt)} />}
+      </div>
+    )}
+  </>);
+}
+
+/** Säulen ab 0. `werte`: `[{ v, date, name }]`, der älteste zuerst. Ein Tipp zeigt, welcher Wettkampf es war. */
+function Saeulen({ werte, text = zahlText }) {
+  const { t } = useI18n();
+  const [wahl, setWahl] = useState(null);
+  const max = Math.max(...werte.map(w => w.v), 0), unten = saeulenText(werte.map(w => w.date)), w = wahl != null ? werte[wahl] : null;
+  if (max <= 0) return <p className="pt-3 pb-1 text-[15px] text-[#8E8E93]">{t('common.noDataRange')}</p>;
+  return (
+    <div className="relative pt-3" data-no-swipe="true" onPointerLeave={e => { if (e.pointerType === 'mouse') setWahl(null); }}>
+      {w && (
+        <div className="absolute z-10 -top-7 pointer-events-none max-w-full" style={{ left: `clamp(80px, ${(wahl + 0.5) / werte.length * 100}%, calc(100% - 80px))`, transform: 'translateX(-50%)' }}>
+          <div className="rounded-[10px] bg-[#2B3446] px-2.5 py-1 text-center whitespace-nowrap shadow-lg">
+            <div className="text-[13px] leading-[18px] font-semibold tabular-nums">{text(w.v)}</div>
+            <div className="max-w-[150px] truncate text-[11px] leading-[14px] text-[#AEB4C0]">{[w.name, formatDateShort(w.date)].filter(Boolean).join(' · ')}</div>
+          </div>
+        </div>
+      )}
+      <div className="flex items-end gap-[clamp(2px,2%,8px)]">
+        {werte.map((x, i) => (
+          <button key={i} type="button" onClick={() => setWahl(v => (v === i ? null : i))} onPointerEnter={e => { if (e.pointerType === 'mouse') setWahl(i); }}
+            aria-label={[x.name, formatDateShort(x.date), text(x.v)].filter(Boolean).join(', ')} className="flex-1 basis-0 min-w-0">
+            <span className="flex items-end h-16">
+              <span className={'block w-full rounded-[5px] ' + (x.v > 0 ? 'bg-[#FF7A93] ' : 'bg-white/20 ') + (wahl == null || wahl === i ? 'opacity-85' : 'opacity-40')} style={{ height: Math.max(3, x.v / max * 64) }} />
+            </span>
+            <span className="flex justify-center h-[18px] pt-1 text-[10.5px] leading-[14px] text-[#8E8E93] tabular-nums whitespace-nowrap">{unten[i]}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Breite eines Elements in Punkten, damit eine Kurve gezeichnet statt verzerrt wird. */
+function useBreite() {
+  const el = useRef(null), [breite, setBreite] = useState(0);
+  useLayoutEffect(() => {
+    if (!el.current) return undefined;
+    setBreite(el.current.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const w = new ResizeObserver(() => el.current && setBreite(el.current.clientWidth));
+    w.observe(el.current);
+    return () => w.disconnect();
+  }, []);
+  return [el, breite];
+}
+
+/**
+ * Ein Wert über die Zeit: weiche Linie, drei Hilfslinien mit Zahlen, darunter der erste und letzte Tag.
+ * `punkte`: `[{ id, wert, date, name }]`, der älteste zuerst. Mit dem Finger entlangziehen zeigt jeden
+ * Wert; die Beste ist größer gezeichnet.
+ */
+function VerlaufKurve({ punkte, bestId = null, hoehe = 150, text = zahlText }) {
+  const [feld, breite] = useBreite();
+  const [finger, setFinger] = useState(null), zieht = useRef(false);
+  const werte = punkte.map(p => p.wert), linien = dreiLinien(Math.min(...werte), Math.max(...werte));
+  const links = 8, rechts = Math.max(links + 1, breite - 8), oben = 12, unten = hoehe - 8;
+  const y = (v) => unten - (v - linien[0]) / (linien[2] - linien[0]) * (unten - oben);
+  const p = punkte.map((x, i) => ({ ...x, x: links + (rechts - links) * i / Math.max(1, punkte.length - 1), y: y(x.wert) }));
+  const linie = weicheLinie(p);
+  let an = null;
+  if (finger != null) {
+    const x = Math.max(links, Math.min(rechts, finger)), nah = p.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+    // Nah an einem Punkt rastet der Zeiger ein, dazwischen gleitet er auf der Linie.
+    const rastet = Math.abs(nah.x - x) <= breite * 0.05;
+    an = { p: nah, x: rastet ? nah.x : x, y: rastet ? nah.y : linie.hoehe(x) };
+  }
+  const fasse = (e) => setFinger(e.clientX - e.currentTarget.getBoundingClientRect().left);
+  const los = () => { zieht.current = false; setFinger(null); };
+  return (
+    <div className="flex gap-2.5 pt-2" role="img" aria-label={punkte.map(x => [formatDateShort(x.date), text(x.wert)].join(' ')).join(', ')}>
+      <div className="relative shrink-0 text-[12px] leading-4 text-[#8E8E93] tabular-nums" style={{ height: hoehe }} aria-hidden="true">
+        {/* Unsichtbar, gibt der Spalte die Breite der längsten Zahl. */}
+        <span className="invisible">{linien.map(v => zahlKurz(v)).sort((a, b) => b.length - a.length)[0]}</span>
+        {linien.map(v => <span key={v} className="absolute right-0 -translate-y-1/2" style={{ top: y(v) }}>{zahlKurz(v)}</span>)}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div ref={feld} data-no-swipe="true" className="relative select-none cursor-default" style={{ height: hoehe, touchAction: 'pan-y' }}
+          onPointerDown={e => { zieht.current = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* egal */ } fasse(e); }}
+          onPointerMove={e => { if (zieht.current || e.pointerType === 'mouse') fasse(e); }} onPointerUp={los} onPointerCancel={los} onPointerLeave={los}>
+          {breite > 0 && (
+            <svg width={breite} height={hoehe} aria-hidden="true" className="block">
+              {linien.map(v => <line key={v} x1="0" x2={breite} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,0.13)" strokeWidth="1" />)}
+              <path d={linie.pfad} fill="none" stroke="#FF9F0A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              {p.map(x => <circle key={x.id} cx={x.x} cy={x.y} r={x.id === bestId ? 6 : 3.2} fill="#FF9F0A" stroke="#161C27" strokeWidth={x.id === bestId ? 2 : 0} />)}
+              {an && <line x1={an.x} x2={an.x} y1="0" y2={hoehe} stroke="#FF9F0A" strokeOpacity="0.55" strokeWidth="1.5" strokeDasharray="2 3" />}
+              {an && <circle cx={an.x} cy={an.y} r="6" fill="#fff" stroke="#FF9F0A" strokeWidth="2.5" />}
+            </svg>
+          )}
+          {an && (
+            <div className="absolute z-10 -top-7 pointer-events-none" style={{ left: `clamp(62px, ${an.x}px, calc(100% - 62px))`, transform: 'translateX(-50%)' }}>
+              <div className="rounded-[10px] bg-[#2B3446] px-2.5 py-1 text-center whitespace-nowrap shadow-lg">
+                <div className="text-[13px] leading-[18px] font-semibold tabular-nums">{text(an.p.wert)}</div>
+                <div className="max-w-[120px] truncate text-[11px] leading-[14px] text-[#AEB4C0]">{formatDateShort(an.p.date)}</div>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="flex justify-between pt-1 text-[12px] leading-4 text-[#8E8E93] tabular-nums"><span>{formatDateShort(punkte[0].date)}</span><span>{formatDateShort(punkte.at(-1).date)}</span></div>
+      </div>
+    </div>
+  );
+}
+
+const istTraining = (c) => (c.kind || 'wettkampf') === 'training';
+/** Die Wettkämpfe ohne gefahrene Programme, der neueste zuerst, mit Ergebnis und Abzug. */
+function useWettkaempfe(data) {
+  return useMemo(() => {
+    const programme = new Map((data.programs || []).map(p => [p.id, p]));
+    return (data.competitions || []).filter(c => !istTraining(c)).sort((a, b) => aelter(b, a)).map(c => {
+      const p = programForCompetition(c, programme);
+      return { id: c.id, date: c.date, c, wert: compFinalScore(p, c), abzug: wettkampfAbzug(p, c), proUebung: p ? compAvgDeductionPerExercise(p, c) : null };
+    });
+  }, [data.competitions, data.programs]);
+}
+/** Name und Ort eines Wettkampfs in einer Liste. Der Sportler steht nur dabei, wenn es mehrere sind. */
+function useWettkampfZeile(liste, sportler) {
+  const { t } = useI18n();
+  const mehrere = new Set(liste.map(x => x.c.athlete_id)).size > 1;
+  return (x, mitSchnitt = false) => ({
+    name: wertungsName(x.c),
+    zweite: <>{[mehrere && (sportler || []).find(a => a.id === x.c.athlete_id)?.name, formatDateShort(x.date) || t('common.noDate'), x.c.location].filter(Boolean).join(' · ')}
+      {mitSchnitt && x.proUebung > 0 && <span className="block sm:inline"><span className="hidden sm:inline"> · </span>{t('detail.perExercise', { x: minusText(x.proUebung) })}</span>}</>,
+    wert: x.wert == null ? '–' : zahlText(x.wert), wertCls: 'text-[17px] font-semibold ' + (x.wert == null ? 'text-[#8E8E93]' : 'text-white'),
+  });
+}
+
+/** Löschen mit Rückfrage. `weg`: was nach dem Ja geschieht. → `{ frage(c), el }` */
+function useWettkampfLoeschen(data, setData) {
+  const { t } = useI18n();
+  const [ziel, setZiel] = useState(null);
+  return { frage: setZiel, el: ziel ? <DeleteConfirmModal title={wertungsName(ziel)} message={t('trash.footer')} onCancel={() => setZiel(null)}
+    onConfirm={() => { setZiel(null); setData({ ...data, competitions: (data.competitions || []).filter(x => x.id !== ziel.id) }); }} /> : null };
+}
+
+/** Jeder Wettkampf, nach Jahren. */
+function AlleWettkaempfe({ data, setData, setView, onBack, da, dbAthletes = [] }) {
+  const { t } = useI18n();
+  const alle = useWettkaempfe(data), zeile = useWettkampfZeile(alle, dbAthletes.length ? dbAthletes : data.athletes);
+  const loeschen = useWettkampfLoeschen(data, setData);
+  const [suche, setSuche] = useSeitenStand('suche', '');
+  const q = suche.trim();
+  const liste = q ? alle.filter(x => exerciseMatches(q, [wertungsName(x.c), x.c.location, x.date, formatDateShort(x.date), x.date && wochentagDatum(x.date)].filter(Boolean).join(' '), '')) : alle;
+  return (
+    <Unterseite titel={t('competition.all')} unter={alle.length ? t('n.competitions', { n: alle.length }) : ''} onBack={onBack}
+      kopf={alle.length > 0 && <SuchFeld wert={suche} onWert={setSuche} text={t('wettkampf.search')} />}>
+      {!alle.length ? (da ? <GrosseKachel art="wettkaempfe" titel={t('competition.none')} /> : <SeiteLaedt />)
+        : !liste.length ? (
+          <div className="card-surface rounded-[20px] px-4 py-6 text-center"><p className="text-[15px] text-[#8E8E93]">{t('common.noMatches')}</p></div>
+        ) : gruppiert(liste, x => String(x.date || '').slice(0, 4)).map(g => (
+          <ListenAbschnitt key={g.schluessel} titel={g.schluessel || t('common.noDate')} rechts={t('n.competitions', { n: g.eintraege.length })}>
+            {g.eintraege.map(x => (
+              <Wischzeile key={x.id} label={t('common.delete')} onLoeschen={data._isReadOnly ? null : () => loeschen.frage(x.c)}>
+                <Zeile umbruch {...zeile(x, true)} onClick={() => setView('wettkampf', x.id)} />
+              </Wischzeile>
+            ))}
+          </ListenAbschnitt>
+        ))}
+      {loeschen.el}
+    </Unterseite>
+  );
+}
+
+const ABZUG_BEREICHE = [['gesamt', 'scope.total'], ['training', 'nav.training'], ['wettkampf', 'nav.wettkampf']];
+/** Die Rangliste „Höchste Abzüge“ in einem Bereich. `irgendwo`: In einem der Bereiche gibt es Abzüge. */
+function useAbzuege(data, bereich) {
+  return useMemo(() => {
+    const alle = data.competitions || [], seine = uebungenVon(data);
+    const rang = (comps) => calcDeductionRanking(data.programs || [], comps, seine, einzelne(data.sessions));
+    const liste = rang(bereich === 'gesamt' ? alle : alle.filter(c => istTraining(c) === (bereich === 'training')));
+    return { liste, irgendwo: liste.length > 0 || rang(alle).length > 0 };
+  }, [data.competitions, data.programs, data.exercises, data.sessions, data._viewingAthleteId, bereich]);
+}
+function AbzugZeile({ r, rang, onClick }) {
+  const { t } = useI18n();
+  const name = r.name || t('log.exercise'), gewertet = t('stats.scoredTimes', { n: r.competitions });
+  return <Zeile name={name} onClick={onClick}
+    vorn={<span className="shrink-0 min-w-[14px] text-[15px] text-[#8E8E93] tabular-nums">{rang}</span>}
+    zweite={<>{gewertet}{r.trainingRate != null && <> · {t('nav.training')} <span className={rateCls(r.trainingRate)}>{prozent(r.trainingRate)}</span></>}</>}
+    wert={minusText(r.avgDeduction)} wertCls={'text-[17px] font-semibold ' + abzugCls(r.avgDeduction)}
+    vorlesetext={[rang + '. ' + name, gewertet, r.trainingRate != null && t('nav.training') + ' ' + prozent(r.trainingRate), t('common.deduction') + ' ' + zahlText(r.avgDeduction)].filter(Boolean).join(', ')} />;
+}
+const abzugLeer = (bereich, t) => t(bereich === 'training' ? 'training.noRuns' : 'exercise.noScopeData');
+
+/** Eine Übung aus „Höchste Abzüge“: woraus ihr Abzug besteht und wo er herkommt. */
+function AbzugBlatt({ r, onClose, onUebung }) {
+  const { t } = useI18n();
+  const n = Math.max(1, r.competitions), zahlen = Object.fromEntries(ZEICHEN.map(k => [k, r[k]]));
+  return (
+    <Blatt titel={r.name || t('log.exercise')} onClose={onClose}>
+      <div className="space-y-4 pt-1">
+        <BreiteKachel art="abzug" label={t('exercise.avgDeduction')} value={zahlText(r.avgDeduction)}
+          sub={[t('stats.scoredTimes', { n: r.competitions }), r.trainingRate != null && t('nav.training') + ' ' + prozent(r.trainingRate)].filter(Boolean).join(' · ')} />
+        <GrosseKachel titel={t('detail.marks')}>
+          <ZeichenFelder zahlen={zahlen} mittel={Object.fromEntries(ZEICHEN.map(k => [k, r[k] / n]))} abwertung={abwertungen(r.schwPctHist)} />
+        </GrosseKachel>
+        {r.series.length >= 2 && (
+          <GrosseKachel titel={t('exercise.dedTrend')}><Saeulen werte={r.series.map(s => ({ v: s.ded, date: s.date, name: wertungsName(s) }))} /></GrosseKachel>
+        )}
+        <div className="card-surface rounded-[20px] px-4 kachel-zeilen">
+          {[...r.series].reverse().map((s, i) => <Zeile key={i} name={wertungsName(s)} zweite={formatDateShort(s.date) || t('common.noDate')} {...abzugWert(s.ded, t)} />)}
+        </div>
+        {onUebung && <div className="card-surface rounded-[20px] px-4"><Zeile name={t('exercise.open')} onClick={onUebung} /></div>}
+        <p className="px-1 text-[13px] leading-[18px] text-[#8E8E93]">{t('stats.deductionNote')}</p>
+      </div>
+    </Blatt>
+  );
+}
+/** `{ '10': 7 }` → `[[10, 7]]`, kleine Stufen zuerst. */
+const abwertungen = (hist) => Object.entries(hist || {}).map(([p, n]) => [Number(p), n]).sort((a, b) => a[0] - b[0]);
+/** Der Abzug einer Wertung für eine `Zeile`: in Ampelfarbe, 0 als „sauber“. */
+const abzugWert = (d, t) => (runde(d || 0) > 0 ? { wert: minusText(d), wertCls: 'text-[17px] font-semibold ' + abzugCls(d) } : { wert: t('block.clean'), wertCls: 'text-[17px] text-[#30D158]' });
+
+/** Jede Übung mit Abzug, die mit dem höchsten zuerst. Der Bereich kommt aus dem Tab mit. */
+function HoechsteAbzuege({ data, setView, onBack, da, bereich: start = 'gesamt' }) {
+  const { t } = useI18n();
+  const [bereich, setBereich] = useSeitenStand('bereich', start);
+  const [offen, setOffen] = useState(null);
+  const { liste } = useAbzuege(data, bereich);
+  const r = offen && liste.find(x => x.key === offen);
+  return (
+    <Unterseite titel={t('competition.highestDeductions')} unter={liste.length ? t('n.exercises', { n: liste.length }) : ''} onBack={onBack}
+      kopf={<div className="pt-2.5"><Menue pille label={t('scope.title')} wert={bereich} gesetzt={bereich !== 'gesamt'} onWahl={setBereich} optionen={ABZUG_BEREICHE.map(([w, k]) => [w, t(k)])} /></div>}>
+      {!liste.length ? (da ? <div className="card-surface rounded-[20px] px-4 py-6 text-center text-[15px] text-[#8E8E93]">{abzugLeer(bereich, t)}</div> : <SeiteLaedt />) : (<>
+        <div className="card-surface rounded-[20px] px-4 kachel-zeilen">{liste.map((x, i) => <AbzugZeile key={x.key} r={x} rang={i + 1} onClick={() => setOffen(x.key)} />)}</div>
+        <p className="px-1 text-[13px] leading-[18px] text-[#8E8E93]">{t('stats.deductionNote')}</p>
+      </>)}
+      {r && <AbzugBlatt r={r} onClose={() => setOffen(null)} onUebung={r.uebungId ? () => setView('uebungen', r.uebungId) : null} />}
+    </Unterseite>
+  );
+}
+
+/** Ein Wettkampf ohne Bogen: Name, Tag, Ort und das Ergebnis. */
+function NurEndergebnis({ onClose, onSave }) {
+  const { t } = useI18n();
+  useZurueckSchliesst(true, onClose);
+  const [f, setF] = useState({ name: '', date: heuteISO(), location: '', endergebnis: '' });
+  const feld = 'w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500';
+  const eingabe = (label, name, mehr = {}) => (
+    <label className="block"><span className="text-xs font-medium text-slate-500 block mb-1">{label}</span>
+      <input value={f[name]} onChange={e => setF({ ...f, [name]: e.target.value })} className={feld} {...mehr} /></label>
+  );
+  const punkte = Number(String(f.endergebnis).replace(',', '.')), fertig = !!f.name.trim() && !!f.endergebnis.trim();
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-3xl sm:rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-3" onClick={e => e.stopPropagation()}>
+        <h3 className="font-semibold text-[17px]">{t('competition.scoreOnly')}</h3>
+        {eingabe(t('field.competitionNameRequired'), 'name', { placeholder: t('field.competitionPlaceholder2') })}
+        <div className="grid grid-cols-2 gap-2">
+          {eingabe(t('log.date'), 'date', { type: 'date' })}
+          {eingabe(t('field.finalScoreRequired'), 'endergebnis', { inputMode: 'decimal', placeholder: '181,55' })}
+        </div>
+        {eingabe(t('pdfImport.location'), 'location', { placeholder: t('competition.locationPlaceholder') })}
+        <div className="flex gap-2 pt-1">
+          <button onClick={onClose} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">{t('common.cancel')}</button>
+          <button disabled={!fertig} onClick={() => { if (isFinite(punkte)) onSave({ name: f.name.trim(), date: f.date || heuteISO(), location: f.location.trim() || null, pdf_ref: { endergebnis: punkte } }); }}
+            className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-medium text-sm disabled:opacity-40">{t('common.save')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WettkampfView({ data, setData, setView, uebungenUmhaengen, wettkaempfeDa = true, da = true, dbAthletes, betreut = [], myUserId = null, profile = null,
+                        offeneId = null, onZurueck, sportler = '' }) {
   const { t } = useI18n();
   const [tab, setTab] = useState('wettkaempfe'); // 'wettkaempfe' | 'programme'
-  const [showAllDeductions, setShowAllDeductions] = useState(false); // „Höchste Abzüge" ausgeklappt?
-  const [dedScope, setDedScope] = useState('gesamt');                 // gesamt | training | wettkampf
-  const [expandedDeduction, setExpandedDeduction] = useState(null);  // Detail-Aufklappung (key)
+  const [bereich, setBereich] = useSeitenStand('bereich', 'gesamt');
+  const [abzugOffen, setAbzugOffen] = useState(null);
 
   // Persistierter Editor-Öffnungs-Zustand
   // — je Sportler. `ath` fehlt in älteren Fassungen.
@@ -23095,19 +23347,14 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
   const [editId, setEditId] = useState(initView.editId || null);
   const [showNew, setShowNew] = useState(!!initView.showNew);
   const [showBulkImport, setShowBulkImport] = useState(false);
-  // Der geöffnete Wettkampf steht in der Adresszeile (/web/wettkampf/<id>).
-  const [lokalViewId, setLokalViewId] = useState(null);
-  const viewId = setOffeneId ? offeneId : lokalViewId;
-  const setViewId = setOffeneId || setLokalViewId;
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [chooser, setChooser] = useState(false);   // „+": Erfassungsart wählen (Parität iOS)
-  useZurueckSchliesst(chooser, () => setChooser(false));
-  // PDF wird SCHON IM CHOOSER gewählt (echte Nutzer-Aktion) und dann an den Editor
-  // durchgereicht. Ein nachträglich per Code ausgelöster Datei-Dialog wird von
-  // Safari/iOS gern blockiert.
+  const [plus, setPlus] = useState(null);   // „+“: DOMRect des Knopfs, solange das Menü offen ist
+  // Das PDF wird schon im Menü gewählt und an den Editor durchgereicht. Ein nachträglich per Code
+  // ausgelöster Datei-Dialog wird von Safari gern blockiert.
   const [pendingPdf, setPendingPdf] = useState(null);
-  const [endForm, setEndForm] = useState(null);     // „Nur Endergebnis"-Schnellerfassung
-  useZurueckSchliesst(!!endForm, () => setEndForm(null));
+  const [endForm, setEndForm] = useState(false);     // „Nur Endergebnis“
+  const loeschen = useWettkampfLoeschen(data, setData);
+  const alle = useWettkaempfe(data), darf = !data._isReadOnly;
+  const { liste: abzuege, irgendwo } = useAbzuege(data, bereich);
 
   useEffect(() => {
     // Beim Start steht der Sportler noch nicht fest. Und ist hier nichts offen,
@@ -23121,86 +23368,24 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
   useEffect(() => {
     if (editId && wettkaempfeDa && !(data.competitions || []).some(c => c.id === editId)) setEditId(null);
   }, [editId, wettkaempfeDa, data.competitions]);
+  // Der Bogen liegt über der Seite: Zurück schließt ihn, der Entwurf bleibt.
+  const bogenZu = () => { setShowNew(false); setEditId(null); setPendingPdf(null); };
+  useZurueckSchliesst(showNew || !!editId, bogenZu, true);
 
-  // Wenn Tab Programme, render ProgrammeView eingebettet
-  if (tab === 'programme') {
-    return (
-      <div className="space-y-4">
-        <div className="bg-[#E5E5EA] rounded-xl p-1 flex gap-1">
-          <button onClick={() => setTab('wettkaempfe')}
-            className={'flex-1 py-1.5 rounded-lg text-[14px] font-medium transition ' +
-              (tab === 'wettkaempfe' ? 'ios-seg-active' : 'text-[#3C3C43] active:opacity-70')}>
-            {t('competition.competitions')}
-          </button>
-          <button onClick={() => setTab('programme')}
-            className={'flex-1 py-1.5 rounded-lg text-[14px] font-medium transition ' +
-              (tab === 'programme' ? 'ios-seg-active' : 'text-[#3C3C43] active:opacity-70')}>
-            {t('competition.programs')}
-          </button>
-        </div>
-        <ProgrammeView data={data} setData={setData} uebungenUmhaengen={uebungenUmhaengen} myUserId={myUserId} dbAthletes={dbAthletes} betreut={betreut} />
-      </div>
-    );
-  }
-
-  // Trainings-Durchläufe (kind='training') gehören in den Training-Tab —
-  // dieser Tab zeigt nur ECHTE Wettkämpfe. Roh-Liste bleibt fürs Scope-Ranking.
-  const allScoredRuns = data.competitions || [];
-  const competitions = allScoredRuns.filter(c => (c.kind || 'wettkampf') !== 'training');
-  // Ohne die Huellen frei gebauter Bloecke: die sind keine Wettkampf-Programme.
-  const programs = (data.programs || []).filter(p => !istBlockHuelle(p));
+  const competitions = alle.map(x => x.c);
   // Athletes aus DB (Phase 9a). Fallback auf data.athletes für legacy
   const athletes = (dbAthletes && dbAthletes.length > 0) ? dbAthletes : (data.athletes || []);
+  const zeile = useWettkampfZeile(alle, athletes);
+  const offen = offeneId ? competitions.find(c => c.id === offeneId) : null;
+  useFehlt(!!offeneId && !offen && wettkaempfeDa, onZurueck);
 
-  const upsert = (comp) => {
-    const full = data.competitions || [];
-    const exists = full.find(c => c.id === comp.id);
-    setData({
-      ...data,
-      competitions: exists
-        ? full.map(c => c.id === comp.id ? comp : c)
-        : [...full, comp]
-    });
-  };
-
-  const remove = (id) => {
-    setData({ ...data, competitions: (data.competitions || []).filter(c => c.id !== id) });
-  };
-
-  // Detail-Ansicht
-  if (viewId && !editId) {
-    const c = competitions.find(x => x.id === viewId);
-    if (!c && !wettkaempfeDa) return <div className="flex justify-center py-12" role="status"><Loader2 size={28} className="animate-spin text-[#FF9500]" /></div>;
-    if (!c) { setViewId(null); return null; }
-    return (
-      <>
-        <WettkampfDetail
-          competition={c}
-          athlete={athletes.find(a => a.id === c.athlete_id)}
-          competitions={competitions}
-          programs={programs}
-          profile={profile}
-          myUserId={myUserId}
-          onBack={() => setViewId(null)}
-          onEdit={data._isReadOnly ? undefined : () => { setEditId(viewId); setViewId(null); }}
-          onDelete={data._isReadOnly ? undefined : () => setConfirmDeleteId(viewId)}
-        />
-        {confirmDeleteId && (
-          <DeleteConfirmModal
-            title={t('competition.deleteTitle')}
-            message={t('common.toTrash', { name: wertungsName(c) })}
-            onConfirm={() => {
-              const id = confirmDeleteId;
-              setConfirmDeleteId(null);
-              setViewId(null);
-              setTimeout(() => remove(id), 0);
-            }}
-            onCancel={() => setConfirmDeleteId(null)}
-          />
-        )}
-      </>
-    );
-  }
+  const schalter = <SegmentedControl value={tab} onChange={setTab} options={[['wettkaempfe', t('competition.competitions')], ['programme', t('competition.programs')]]} />;
+  if (tab === 'programme') return (
+    <div className="space-y-4">
+      {schalter}
+      <ProgrammeView data={data} setData={setData} uebungenUmhaengen={uebungenUmhaengen} myUserId={myUserId} dbAthletes={dbAthletes} betreut={betreut} />
+    </div>
+  );
 
   if (showNew || editId) {
     const editing = editId ? competitions.find(c => c.id === editId) : null;
@@ -23211,475 +23396,99 @@ function WettkampfView({ data, setData, uebungenUmhaengen, wettkaempfeDa = true,
         <button onClick={() => setEditId(null)} className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
           <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {t('common.back')}
         </button>
-        <div className="flex justify-center py-12" role="status"><Loader2 size={28} className="animate-spin text-[#FF9500]" /></div>
+        <SeiteLaedt />
       </div>
     );
     return <WettkampfEditor key={editId || 'neu'}
       competition={editing}
-      programs={programmeFuerBogen(programs, editing, data._viewingAthleteId)}
+      // Ohne die Hüllen frei gebauter Blöcke: die sind keine Wettkampf-Programme.
+      programs={programmeFuerBogen((data.programs || []).filter(p => !istBlockHuelle(p)), editing, data._viewingAthleteId)}
       athletes={athletes}
       defaultAthleteId={data._viewingAthleteId || null}
       existingExercises={data.exercises || []}
       existingCompetitions={competitions}
       initialPdf={pendingPdf}
-      onSave={(payload) => {
-        const gesichert = setData(mitBogen(data, payload));
-        setShowNew(false);
-        setEditId(null);
-        setPendingPdf(null);
-        return gesichert;
-      }}
-      onCancel={() => { setShowNew(false); setEditId(null); }}
+      onSave={(payload) => { const gesichert = setData(mitBogen(data, payload)); bogenZu(); return gesichert; }}
+      onCancel={bogenZu}
     />;
   }
 
-  // Wettkämpfe mit berechnetem Endergebnis + Gesamtabzug pro KG-Mittel annotieren
-  const programMap = new Map(programs.map(p => [p.id, p]));
-  const enriched = competitions.map(c => {
-    const ref = c.pdf_ref || null;
-    const program = programForCompetition(c, programMap);
-    const final = compFinalScore(program, c);
-    const ded = compTotalDeduction(program, c)
-      ?? (ref && ref.kg1_gesamt != null && ref.kg2_gesamt != null
-        ? Math.round(((Number(ref.kg1_gesamt) + Number(ref.kg2_gesamt)) / 2) * 100) / 100 : null);
-    // Ø-Abzug pro Übung (KG-gemittelt) für die Kennzeichnung an der Karte.
-    const avgDedEx = program ? compAvgDeductionPerExercise(program, c) : null;
-    return { c, final, ded, avgDedEx };
-  });
-  const sorted = [...enriched].sort((a, b) => aelter(b.c, a.c));
+  if (offeneId) return !offen ? <SeiteLaedt /> : (<>
+    <WettkampfDetail competition={offen} athlete={athletes.find(a => a.id === offen.athlete_id)} competitions={competitions} programs={data.programs || []}
+      profile={profile} myUserId={myUserId} sportler={sportler} onBack={onZurueck}
+      onEdit={darf ? () => setEditId(offeneId) : undefined} onDelete={darf ? () => loeschen.frage(offen) : undefined} />
+    {loeschen.el}
+  </>);
 
-  // Aggregat-Statistiken über alle Wettkämpfe mit gültigem Endergebnis
-  const withFinal = enriched.filter(x => x.final !== null);
-  const stats = (() => {
-    if (withFinal.length === 0) return { best: null, avg: null, minDed: null, last: sorted[0] || null };
-    // Bei Gleichstand der ältere, wie in den vier Kacheln.
-    const best = erstesBestes(withFinal, x => x.final, { eintrag: x => x.c });
-    const avg = withFinal.reduce((s, x) => s + x.final, 0) / withFinal.length;
-    const withDed = withFinal.filter(x => x.ded > 0);   // 0 heißt „nicht erfasst"
-    const minDed = erstesBestes(withDed, x => x.ded, { kleinster: true, eintrag: x => x.c });
-    return { best, avg, minDed, last: sorted[0] };
-  })();
-  const currentYear = new Date().getFullYear();
-  const thisYearCount = competitions.filter(c => (c.date || '').startsWith(String(currentYear))).length;
-
-  // Gruppierung pro Jahr (descending). „—" wenn Datum fehlt.
-  const byYear = sorted.reduce((acc, x) => {
-    const y = (x.c.date || '').slice(0, 4) || '—';
-    (acc[y] = acc[y] || []).push(x);
-    return acc;
-  }, {});
-  const years = Object.keys(byYear).sort((a, b) => b.localeCompare(a));
-
-  const previewV2 = true;
-  if (previewV2) {
-    const compRow = ({ c, final, avgDedEx }) => {
-      const athlete = athletes.find(a => a.id === c.athlete_id);
-      return (
-        <IOSListRow key={c.id} onClick={() => setViewId(c.id)}
-          leading={<div className="w-[42px] h-[42px] rounded-[10px] bg-[#FF9500]/15 flex items-center justify-center shrink-0"><Trophy size={20} strokeWidth={2.1} className="text-[#FF9500]" /></div>}
-          trailing={<div className="flex items-center gap-2 shrink-0">{final !== null && <div className="text-right"><div className="text-[14px] font-bold text-slate-900 dark:text-white leading-none tabular-nums">{zahlText(final)}</div><div className="text-[10px] text-[#8E8E93] uppercase tracking-wide font-medium mt-0.5">{t('common.pts')}</div></div>}<ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" /></div>}>
-          <div className="font-medium text-[15px] truncate">{wertungsName(c)}</div>
-          <div className="text-[13px] text-[#8E8E93] mt-0.5 truncate">
-            {formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}{athlete ? ' · ' + athlete.name : ''}
-            {avgDedEx != null && avgDedEx > 0 && <span className="text-slate-900 dark:text-white font-medium"> · Ø −{t('stats.perEx', { x: zahlText(avgDedEx) })}</span>}
-          </div>
-        </IOSListRow>
-      );
-    };
-    return (
-      <div className="space-y-5 pb-2">
-        <SegmentedControl value={tab} onChange={setTab} options={[['wettkaempfe', t('competition.competitions')], ['programme', t('competition.programs')]]} />
-        <header className="flex items-end justify-between gap-3 pt-1 px-1">
-          <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('competition.title')}</h1>
-          <div className="flex items-center gap-2 shrink-0">
-            <button onClick={() => setShowBulkImport(true)} title={t('pdfImport.bulkButton')}
-              className="w-9 h-9 rounded-full card-surface text-slate-600 dark:text-slate-300 flex items-center justify-center active:scale-95 transition"><FileText size={16} strokeWidth={2.2} /></button>
-            <button onClick={() => setChooser(true)}
-              className="px-3.5 py-2 rounded-full bg-[#FF9500] text-white text-[14px] font-semibold flex items-center gap-1 active:scale-95 transition"><Plus size={15} strokeWidth={2.6} /> {t('common.new')}</button>
-          </div>
-        </header>
-
-        {showBulkImport && (
-          <BulkImportModal data={data} athletes={athletes} onClose={() => setShowBulkImport(false)}
-            onApply={({ newComps, newProgs, newExes }) => {
-              setData({ ...data, programs: [...(data.programs || []), ...newProgs], exercises: [...(data.exercises || []), ...newExes], competitions: [...(data.competitions || []), ...newComps] });
-              setShowBulkImport(false);
-            }} />
-        )}
-
-        {/* „+"-Chooser: Erfassungsart wählen (Parität zu iOS) */}
-        {chooser && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onClick={() => setChooser(false)}>
-            <div className="bg-white rounded-3xl sm:rounded-2xl w-full max-w-sm p-4 shadow-2xl space-y-2" onClick={e => e.stopPropagation()}>
-              <h3 className="font-semibold text-[17px] px-1 pb-1">{t('competition.howToRecord')}</h3>
-              <label className="w-full text-left px-4 py-3 rounded-xl bg-slate-50 active:bg-slate-100 flex items-center gap-3 cursor-pointer">
-                <Upload size={18} className="text-[#FF9500] shrink-0" />
-                <span><span className="block text-[15px] font-medium">{t('dash.addPdf')}</span><span className="block text-[12px] text-slate-500">{t('pdfImport.originalHint')}</span></span>
-                <input type="file" accept="application/pdf" className="hidden"
-                  onChange={e => {
-                    const f = e.target.files && e.target.files[0];
-                    if (!f) return;
-                    setPendingPdf(f); setChooser(false); setShowNew(true);
-                  }} />
-              </label>
-              <button onClick={() => { setPendingPdf(null); setChooser(false); setShowNew(true); }} className="w-full text-left px-4 py-3 rounded-xl bg-slate-50 active:bg-slate-100 flex items-center gap-3">
-                <FileText size={18} className="text-[#FF9500] shrink-0" />
-                <span><span className="block text-[15px] font-medium">{t('competition.recordSheet')}</span><span className="block text-[12px] text-slate-500">{t('competition.perExercise')}</span></span>
-              </button>
-              <button onClick={() => { setPendingPdf(null); setChooser(false); setEndForm({ name: '', date: heuteISO(), location: '', endergebnis: '' }); }} className="w-full text-left px-4 py-3 rounded-xl bg-slate-50 active:bg-slate-100 flex items-center gap-3">
-                <Trophy size={18} className="text-[#FF9500] shrink-0" />
-                <span><span className="block text-[15px] font-medium">{t('competition.scoreOnly')}</span><span className="block text-[12px] text-slate-500">{t('competition.scoreOnlyHint')}</span></span>
-              </button>
-              <button onClick={() => setChooser(false)} className="w-full py-2.5 rounded-xl text-[15px] font-medium text-slate-500 active:opacity-60">{t('common.cancel')}</button>
-            </div>
-          </div>
-        )}
-
-        {/* „Nur Endergebnis"-Schnellerfassung (kein Programm → pdf_ref.endergebnis) */}
-        {endForm && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onClick={() => setEndForm(null)}>
-            <div className="bg-white rounded-3xl sm:rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-3" onClick={e => e.stopPropagation()}>
-              <h3 className="font-semibold text-[17px]">{t('competition.scoreOnly')}</h3>
-              <div>
-                <label className="text-xs font-medium text-slate-500 block mb-1">{t('field.competitionNameRequired')}</label>
-                <input value={endForm.name} onChange={e => setEndForm({ ...endForm, name: e.target.value })} placeholder={t('field.competitionPlaceholder2')} className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-medium text-slate-500 block mb-1">{t('log.date')}</label>
-                  <input type="date" value={endForm.date} onChange={e => setEndForm({ ...endForm, date: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-500 block mb-1">{t('field.finalScoreRequired')}</label>
-                  <input inputMode="decimal" value={endForm.endergebnis} onChange={e => setEndForm({ ...endForm, endergebnis: e.target.value })} placeholder="181,55" className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-slate-500 block mb-1">{t('pdfImport.location')}</label>
-                <input value={endForm.location} onChange={e => setEndForm({ ...endForm, location: e.target.value })} placeholder={t('competition.locationPlaceholder')} className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
-              </div>
-              <div className="flex gap-2 pt-1">
-                <button onClick={() => setEndForm(null)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-medium text-sm">{t('common.cancel')}</button>
-                <button
-                  disabled={!endForm.name.trim() || !endForm.endergebnis.trim()}
-                  onClick={() => {
-                    const score = Number(String(endForm.endergebnis).replace(',', '.'));
-                    if (!endForm.name.trim() || !isFinite(score)) return;
-                    const comp = { id: uid(), name: endForm.name.trim(), date: endForm.date || heuteISO(), location: endForm.location.trim() || null, kind: 'wettkampf', athlete_id: data._viewingAthleteId || null, table1: [], table2: [], pdf_ref: { endergebnis: score } };
-                    setData({ ...data, competitions: [...(data.competitions || []), comp] });
-                    setEndForm(null);
-                  }}
-                  className="flex-1 py-2.5 rounded-xl bg-[#FF9500] text-white font-medium text-sm disabled:opacity-40">{t('common.save')}</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {competitions.length === 0 ? (
-          <EmptyState title={t('competition.none')} hint={t('competition.recordFirstNew')} />
-        ) : (<>
-          {/* Dieselben vier Plätze wie im Training. Der geringste Abzug steht unter dem Verlauf. */}
-          <VierKacheln liste={enriched.map(x => ({ c: x.c, wert: x.final }))} name={(x) => wertungsName(x.c)} oeffne={setViewId} />
-
-          {/* VERLAUF */}
-          {withFinal.length >= 2 && (
-            <div className="card-surface rounded-[22px] p-4 space-y-2">
-              <h2 className="text-[15px] font-semibold flex items-center gap-2"><TrendingUp size={16} className="text-[#FF9500]" /> {t('common.history')}</h2>
-              <CompetitionTrendChart competitions={competitions} programs={programs} best={stats.best ? { competition: stats.best.c, final: stats.best.final } : null} onTapWettkampf={() => { }} bare />
-              {stats.minDed && (
-                <div className="flex items-center justify-between gap-3 pt-2 border-t border-black/5 dark:border-white/10">
-                  <span className="text-[13px] text-[#8E8E93]">{t('competition.lowestDeduction')}</span>
-                  <span className="text-right">
-                    <span className="text-[15px] font-semibold tabular-nums">{zahlText(stats.minDed.ded)}</span>
-                    <span className="block text-[11px] text-[#8E8E93] truncate max-w-[180px]">{wertungsName(stats.minDed.c)}</span>
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* HÖCHSTE ABZÜGE — nach Dieter Mautes Wettkampfstatistik */}
-          {(() => {
-            const scoped = dedScope === 'gesamt' ? allScoredRuns
-              : allScoredRuns.filter(c => dedScope === 'training' ? (c.kind || 'wettkampf') === 'training' : (c.kind || 'wettkampf') !== 'training');
-            const seine = uebungenVon(data);
-            const ranking = calcDeductionRanking(programs, scoped, seine, data.sessions);
-            // Sektion sichtbar, sobald IRGENDEIN Bereich Abzüge hat → Tabs bleiben stehen;
-            // leerer Bereich (z. B. noch keine Trainings) zeigt Hinweis statt zu verschwinden (Simon).
-            const anyRanking = calcDeductionRanking(programs, allScoredRuns, seine, data.sessions);
-            if (anyRanking.length === 0) return null;
-            const shown = showAllDeductions ? ranking : ranking.slice(0, 5);
-            return (
-              <div className="card-surface rounded-[22px] p-4 space-y-1">
-                <h2 className="text-[15px] font-semibold flex items-center gap-2 mb-2"><TrendingDown size={16} className="text-[#FF3B30]" /> {t('competition.highestDeductions')}</h2>
-                <div className="bg-[#E5E5EA] dark:bg-white/10 rounded-lg p-0.5 flex gap-0.5 mb-2">
-                  {[['gesamt', t('scope.total')], ['training', t('nav.training')], ['wettkampf', t('nav.wettkampf')]].map(([v, lbl]) => (
-                    <button key={v} onClick={() => setDedScope(v)}
-                      className={'flex-1 py-1 rounded-md text-[12px] font-medium transition ' + (dedScope === v ? 'ios-seg-active' : 'text-[#3C3C43] dark:text-slate-300 active:opacity-70')}>
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-                {ranking.length === 0 && (
-                  <div className="py-3 text-[13px] text-[#8E8E93]">{dedScope === 'training' ? t('competition.noTrainings') : t('exercise.noScopeData')}</div>
-                )}
-                {shown.map((r, i) => (
-                  <div key={r.key} className={i > 0 ? 'border-t border-[#C6C6C8]/30' : ''}>
-                    <button onClick={() => setExpandedDeduction(v => v === r.key ? null : r.key)}
-                      className="w-full flex items-center gap-3 py-2 text-left active:opacity-70">
-                      <span className={'w-7 h-7 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0 tabular-nums ' + (i < 3 ? 'bg-[#FF9500]/15 text-[#FF9500]' : 'bg-[#8E8E93]/12 text-[#8E8E93]')}>{i + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-medium truncate">{r.name || t('log.exercise')}</div>
-                        <div className="text-[12px] text-[#8E8E93]">
-                          {t(dedScope === 'training' ? 'n.inTraining' : dedScope === 'wettkampf' ? 'n.inCompetitions' : 'stats.scoredTimes', { n: r.competitions })}
-                          {r.trainingRate != null && <> · {t('nav.training')} <span className={rateCls(r.trainingRate)}>{r.trainingRate}%</span></>}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className={'text-[14px] font-semibold tabular-nums ' + (r.avgDeduction >= 0.6 ? 'text-rose-600' : r.avgDeduction >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{zahlText(r.avgDeduction)}</div>
-                        <div className="text-[11px] font-mono text-[#8E8E93]">
-                          {/* Ø je Durchlauf statt Gesamtzahl: „85 Wellen" sagt nichts,
-                              solange man nicht weiß, über wie viele Durchläufe. */}
-                          {[['x', r.cross], ['~', r.wave], ['|', r.bar], ['○', r.circle]]
-                            .filter(([, n]) => n > 0)
-                            .map(([s, n]) => s + (r.competitions > 0 ? zahlText(n / r.competitions, 1) : '–'))
-                            .join(' ')}
-                        </div>
-                      </div>
-                      <ChevronRight size={16} strokeWidth={2.4} className={'text-[#C7C7CC] shrink-0 transition-transform ' + (expandedDeduction === r.key ? 'rotate-90' : '')} />
-                    </button>
-                    {expandedDeduction === r.key && (
-                      // Reihenfolge nach Ruben (16.12.2026): „Da möchte ich
-                      // erstmal ein paar Infos im Schnitt — wie viele Wellen ich
-                      // bekomme, wie viel Punkte Abzug. Diese Liste untereinander
-                      // macht gar keinen Sinn, das ist viel zu unübersichtlich und
-                      // nicht das, was ich als Erstes sehen will." Also: Kennzahlen,
-                      // dann der Verlauf („ist jetzt nicht so schlecht"), und die
-                      // Liste aller Wettkämpfe zuletzt — zugeklappt.
-                      <div className="pb-3 pl-10 pr-1 space-y-3">
-                        {/* 1. Was im Schnitt passiert */}
-                        {(() => {
-                          const n = Math.max(1, r.competitions);
-                          const kacheln = [
-                            ['cross', r.cross], ['wave', r.wave],
-                            ['bar', r.bar], ['circle', r.circle],
-                          ].filter(([, anz]) => Number(anz) > 0);
-                          return (
-                            <div className="flex flex-wrap items-stretch gap-2">
-                              <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.06] px-3 py-2">
-                                <div className="text-[11px] uppercase tracking-wide text-[#8E8E93]">
-                                  {t('stats.avgDeduction')}
-                                </div>
-                                <div className={'text-[17px] font-semibold tabular-nums '
-                                  + (r.avgDeduction >= 0.6 ? 'text-rose-600'
-                                    : r.avgDeduction >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>
-                                  −{zahlText(r.avgDeduction)}
-                                </div>
-                              </div>
-                              {/* Je Durchlauf, nicht absolut: „85 Wellen" sagt
-                                  nichts, solange man die Zahl der Durchläufe nicht
-                                  kennt. Darunter die Gesamtzahl als Beleg. */}
-                              {kacheln.map(([art, anz]) => (
-                                <div key={art} className="rounded-xl bg-black/[0.04] dark:bg-white/[0.06] px-3 py-2">
-                                  <div className="flex items-center gap-1.5 text-[#FF9500]">
-                                    <Fehlerzeichen art={art} groesse={13} />
-                                    <span className="text-[17px] font-semibold tabular-nums text-[#3C3C43] dark:text-slate-100">
-                                      {zahlText(anz / n, 1)}
-                                    </span>
-                                  </div>
-                                  <div className="text-[11px] text-[#8E8E93] tabular-nums">
-                                    {/* Über die Kampfgerichte gemittelt, darum
-                                        können halbe Zeichen herauskommen. */}
-                                    {t('stats.perRun', { n: anzahlText(anz) })}
-                                  </div>
-                                </div>
-                              ))}
-                              {/* Schwierigkeits-Abwertungen */}
-                              {['10', '50', '100'].filter(k => Number(r.schwPctHist[k] || 0) > 0).map(k => (
-                                <div key={k} className={'rounded-xl px-3 py-2 '
-                                  + (k === '100' ? 'bg-rose-500/10' : 'bg-amber-500/10')}>
-                                  <div className={'text-[17px] font-semibold tabular-nums '
-                                    + (k === '100' ? 'text-rose-600' : 'text-amber-600')}>
-                                    −{k} %
-                                  </div>
-                                  <div className="text-[11px] text-[#8E8E93] tabular-nums">
-                                    {r.schwPctHist[k]}×
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          );
-                        })()}
-
-                        {/* 2. Verlauf */}
-                        {r.series.length >= 2 && <DeductionBars series={r.series} />}
-
-                        {/* 3. Jeder einzelne Wettkampf — nur auf Wunsch */}
-                        {r.series.length > 0 && (
-                          <details className="group">
-                            <summary className="cursor-pointer list-none text-[13px] font-medium text-[#FF9500] active:opacity-60 select-none">
-                              {t('stats.showEachRun', { n: r.series.length })}
-                            </summary>
-                            <div className="space-y-1 mt-2">
-                              {[...r.series].reverse().map((s, j) => (
-                                <div key={j} className="flex items-center justify-between gap-2 text-[13px]">
-                                  <span className="truncate text-[#3C3C43] dark:text-slate-300">{wertungsName(s)} <span className="text-[#8E8E93]">· {formatDateShort(s.date)}</span></span>
-                                  <span className={'font-semibold tabular-nums shrink-0 ' + (s.ded >= 0.6 ? 'text-rose-600' : s.ded >= 0.15 ? 'text-amber-600' : 'text-emerald-600')}>−{zahlText(s.ded)}</span>
-                                </div>
-                              ))}
-                            </div>
-                          </details>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-                {ranking.length > 5 && (
-                  <button onClick={() => setShowAllDeductions(v => !v)}
-                    className="w-full text-center text-[13px] font-medium text-[#FF9500] pt-2 active:opacity-60">
-                    {showAllDeductions ? t('stats.onlyTop') : t('prog.showAll', { n: ranking.length })}
-                  </button>
-                )}
-                <p className="text-[11px] text-[#8E8E93] pt-1 leading-snug">{t('stats.deductionNote')}</p>
-              </div>
-            );
-          })()}
-
-          {/* LISTEN pro Jahr */}
-          {years.map(year => (
-            <IOSList key={year} header={year === '—' ? t('common.noDate') : year}>
-              {byYear[year].map(compRow)}
-            </IOSList>
-          ))}
-        </>)}
-      </div>
-    );
-  }
-
+  const mitErgebnis = alle.filter(x => x.wert != null), oeffne = (id) => setView('wettkampf', id);
+  // Bei Gleichstand der ältere, wie in den vier Kacheln. 0 heißt „nicht erfasst“.
+  const bestes = erstesBestes(mitErgebnis, x => x.wert, { eintrag: x => x.c });
+  const geringster = erstesBestes(mitErgebnis.filter(x => x.abzug > 0), x => x.abzug, { kleinster: true, eintrag: x => x.c });
+  const geringsterZeile = geringster && <Zeile name={t('competition.lowestDeduction')} zweite={wertungsName(geringster.c)} wert={zahlText(geringster.abzug)} onClick={() => oeffne(geringster.id)} />;
+  const blatt = abzugOffen && abzuege.find(x => x.key === abzugOffen);
+  const neu = (e) => setPlus(e.currentTarget.getBoundingClientRect());
   return (
-    <div className="space-y-5">
-      <div className="bg-[#E5E5EA] rounded-xl p-1 flex gap-1">
-        <button onClick={() => setTab('wettkaempfe')}
-          className={'flex-1 py-1.5 rounded-lg text-[14px] font-medium transition ' +
-            (tab === 'wettkaempfe' ? 'ios-seg-active' : 'text-[#3C3C43] active:opacity-70')}>
-          {t('competition.competitions')}
-        </button>
-        <button onClick={() => setTab('programme')}
-          className={'flex-1 py-1.5 rounded-lg text-[14px] font-medium transition ' +
-            (tab === 'programme' ? 'ios-seg-active' : 'text-[#3C3C43] active:opacity-70')}>
-          {t('competition.programs')}
-        </button>
-      </div>
-      <header className="flex items-end justify-between flex-wrap gap-3 pt-2 px-1">
-        <div>
-          <h1 className="text-[34px] font-bold tracking-tight leading-none">{t('competition.title')}</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setShowBulkImport(true)}
-            className="bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 px-3 py-2 rounded-full font-medium text-[13px] flex items-center gap-1.5 active:scale-95 transition"
-            title={t('pdfImport.bulkTitle')}>
-            <FileText size={14} strokeWidth={2.4} /> Bulk
-          </button>
-          <button onClick={() => setShowNew(true)}
-            className="bg-[#FF9500] text-white px-4 py-2 rounded-full font-semibold text-sm flex items-center gap-1.5 shadow-[0_2px_8px_rgba(255,149,0,0.25)] active:scale-95 transition">
-            <Plus size={16} strokeWidth={2.5} /> {t('common.new')}
-          </button>
-        </div>
+    <div className="space-y-4 pb-2">
+      {schalter}
+      <header className="flex items-center justify-between gap-3 pt-1 px-1">
+        <h1 className="flex-1 min-w-0 text-[34px] font-bold tracking-tight leading-[41px] truncate">{t('competition.title')}</h1>
+        {darf && <button type="button" onClick={neu} className="shrink-0 min-h-[44px] pl-3 pr-4 rounded-full bg-[#FF9500] text-white text-[15px] font-semibold flex items-center gap-1 active:opacity-80 transition"><Plus size={18} strokeWidth={2.6} /> {t('common.new')}</button>}
       </header>
 
+      {!alle.length ? (!da ? <SeiteLaedt /> : (
+        <GrosseKachel art="wettkaempfe" titel={t('competition.none')}>
+          {darf && <p className="pt-1.5 text-[15px] leading-5 text-[#8E8E93]">{t('competition.recordFirstNew')}</p>}
+          {darf && <button type="button" onClick={neu} className="mt-3.5 mb-0.5 w-full min-h-[50px] rounded-[16px] bg-[#FF9500] text-white text-[17px] font-semibold active:opacity-80">{t('common.new')}</button>}
+        </GrosseKachel>
+      )) : (<>
+        <VierKacheln liste={alle} name={(x) => wertungsName(x.c)} oeffne={oeffne} zurListe={() => setView('wettkampfalle')} />
+        <Spalten>
+          {mitErgebnis.length >= 2 ? (
+            <GrosseKachel art="verlauf" titel={t('common.history')} rechts={t('n.results', { n: mitErgebnis.length })} mitZeile={!!geringster}>
+              <VerlaufKurve punkte={[...mitErgebnis].reverse()} bestId={bestes?.id} />
+              {geringster && <div className="kachel-linie mt-3">{geringsterZeile}</div>}
+            </GrosseKachel>
+          ) : geringster && <div className="card-surface rounded-[20px] px-4">{geringsterZeile}</div>}
+          <GrosseKachel art="wettkaempfe" titel={t('dashboard.recentCompetitions')} mitZeile>
+            <div className="kachel-linie kachel-zeilen mt-2.5">
+              {alle.slice(0, 3).map(x => <Zeile key={x.id} {...zeile(x)} onClick={() => oeffne(x.id)} />)}
+              <Zeile name={t('competition.all')} zaehler={alle.length} onClick={() => setView('wettkampfalle')} />
+            </div>
+          </GrosseKachel>
+          {irgendwo && (
+            <GrosseKachel art="hoechste" titel={t('competition.highestDeductions')} mitZeile={abzuege.length > 0}
+              rechts={<Menue label={t('scope.title')} wert={bereich} onWahl={setBereich} optionen={ABZUG_BEREICHE.map(([w, k]) => [w, t(k)])} />}>
+              {!abzuege.length ? <p className="kachel-linie mt-2.5 pt-3 text-[15px] leading-5 text-[#8E8E93]">{abzugLeer(bereich, t)}</p> : (
+                <div className="kachel-linie kachel-zeilen mt-2.5">
+                  {abzuege.slice(0, 3).map((r, i) => <AbzugZeile key={r.key} r={r} rang={i + 1} onClick={() => setAbzugOffen(r.key)} />)}
+                  <Zeile name={t('ov.allExercises')} zaehler={abzuege.length} onClick={() => setView('wettkampfabzuege', null, { bereich })} />
+                </div>
+              )}
+            </GrosseKachel>
+          )}
+        </Spalten>
+      </>)}
+
+      {blatt && <AbzugBlatt r={blatt} onClose={() => setAbzugOffen(null)} onUebung={blatt.uebungId ? () => setView('uebungen', blatt.uebungId) : null} />}
+      {darf && <ActionSheet open={!!plus} anker={plus} onClose={() => setPlus(null)} message={t('competition.howToRecord')} actions={[
+        // Datei gleich hier wählen, der Bogen liest sie beim Öffnen.
+        { icon: Upload, label: t('dash.addPdf'), sublabel: t('pdfImport.originalHint'), pickFile: true, onPick: (f) => { setPendingPdf(f); setShowNew(true); } },
+        { icon: FileText, label: t('competition.recordSheet'), sublabel: t('competition.perExercise'), onClick: () => setShowNew(true) },
+        { icon: Trophy, label: t('competition.scoreOnly'), sublabel: t('competition.scoreOnlyHint'), onClick: () => setEndForm(true) },
+        { icon: Layers, label: t('pdfImport.bulkButton'), onClick: () => setShowBulkImport(true) },
+      ]} />}
+      {endForm && <NurEndergebnis onClose={() => setEndForm(false)} onSave={(neuer) => {
+        setData({ ...data, competitions: [...(data.competitions || []), { id: uid(), kind: 'wettkampf', athlete_id: data._viewingAthleteId || null, table1: [], table2: [], ...neuer }] });
+        setEndForm(false);
+      }} />}
       {showBulkImport && (
-        <BulkImportModal
-          data={data}
-          athletes={athletes}
-          onClose={() => setShowBulkImport(false)}
+        <BulkImportModal data={data} athletes={athletes} onClose={() => setShowBulkImport(false)}
           onApply={({ newComps, newProgs, newExes }) => {
             // ALLES in EINEM setData — Programme/Übungen VOR den Wettkämpfen,
             // sonst verweisen FKs auf noch-nicht-existierende Datensätze.
-            setData({
-              ...data,
-              programs: [...(data.programs || []), ...newProgs],
-              exercises: [...(data.exercises || []), ...newExes],
-              competitions: [...(data.competitions || []), ...newComps]
-            });
+            setData({ ...data, programs: [...(data.programs || []), ...newProgs], exercises: [...(data.exercises || []), ...newExes], competitions: [...(data.competitions || []), ...newComps] });
             setShowBulkImport(false);
-          }}
-        />
-      )}
-
-      {competitions.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-8 text-center">
-          <Trophy size={32} className="mx-auto text-slate-300 mb-3" />
-          <h3 className="font-semibold mb-1">Noch keine Wettkämpfe</h3>
-          <p className="text-sm text-slate-500 mb-4">{t('competition.recordFirst')}</p>
-          <button onClick={() => setShowNew(true)}
-            className="bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-medium">
-            {t('competition.recordSheet')}
-          </button>
-        </div>
-      ) : (
-        <>
-          {/* Top-Stats (Design wie Dashboard) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <StatCard
-              icon={Trophy}
-              label={t('dashboard.bestScore')}
-              value={stats.best ? stats.best.final.toFixed(2) : '—'}
-              sub={stats.best ? wertungsName(stats.best.c).slice(0, 24) : '—'}
-              color="amber"
-            />
-            <StatCard
-              icon={Target}
-              label={t('dashboard.competitions')}
-              value={competitions.length}
-              sub={stats.last ? formatDateShort(stats.last.c.date) : '—'}
-              color="emerald"
-            />
-            <StatCard
-              icon={Calendar}
-              label={String(currentYear)}
-              value={thisYearCount}
-              sub={t(thisYearCount === 1 ? 'nav.wettkampf' : 'dashboard.competitions')}
-              color="sky"
-            />
-            <StatCard
-              icon={TrendingUp}
-              label={t('competition.lowestDeduction')}
-              value={stats.minDed ? stats.minDed.ded.toFixed(2) : '—'}
-              sub={stats.minDed ? wertungsName(stats.minDed.c).slice(0, 24) : '—'}
-              color="violet"
-            />
-          </div>
-
-          {/* Wettkampf-Listen pro Jahr (absteigend, neuestes Jahr oben) */}
-          {years.map(year => (
-            <IOSList key={year} header={year === '—' ? t('common.noDate') : year}>
-              {byYear[year].map(({ c, final }) => {
-                const athlete = athletes.find(a => a.id === c.athlete_id);
-                return (
-                  <IOSListRow
-                    key={c.id}
-                    onClick={() => setViewId(c.id)}
-                    trailing={
-                      <div className="flex items-center gap-2 shrink-0">
-                        {final !== null && (
-                          <div className="text-right">
-                            <div className="text-[14px] font-bold text-slate-900 dark:text-white leading-none">{final.toFixed(2)}</div>
-                            <div className="text-[10px] text-[#8E8E93] uppercase tracking-wide font-medium mt-0.5">{t('common.pts')}</div>
-                          </div>
-                        )}
-                        <ChevronRight size={18} strokeWidth={2.4} className="text-[#C7C7CC]" />
-                      </div>
-                    }>
-                    <div className="font-medium text-[15px] text-[#000] truncate">{wertungsName(c)}</div>
-                    <div className="text-[13px] text-[#8E8E93] mt-0.5 truncate">
-                      {formatDateShort(c.date)}{c.location ? ' · ' + c.location : ''}{athlete ? ' · ' + athlete.name : ''}
-                    </div>
-                  </IOSListRow>
-                );
-              })}
-            </IOSList>
-          ))}
-        </>
+          }} />
       )}
     </div>
   );
@@ -25336,21 +25145,6 @@ function MarkMini({ kind, active, size = 18, stroke = 2.4, color }) {
     </svg>
   );
 }
-
-// Fehlerzeichen EINER Position (Übung oder Randabzug) — Basis für die Zeile unter
-// dem Übungsnamen und, aufsummiert, für die Übersicht darunter.
-function entryMarks(e, ex) {
-  const t = { cross: 0, wave: 0, bar: 0, circle: 0, schw10: 0, schw50: 0, schw100: 0, takt: 0 };
-  if (!e) return t;
-  t.cross = Number(e.cross || 0); t.wave = Number(e.wave || 0);
-  t.bar = Number(e.bar || 0); t.circle = Number(e.circle || 0);
-  schwStufen(e).forEach(h => { if (h === 10) t.schw10++; else if (h === 50) t.schw50++; else if (h === 100) t.schw100++; });
-  const th = (e.taktHits || []).map(Number).filter(v => v > 0);
-  if (th.length) t.takt = th.length;
-  else if (Number(e.taktischePunkte || 0) > Number(ex?.points || 0) + 0.001) t.takt = 1;
-  return t;
-}
-const marksAny = (t) => (t.cross + t.wave + t.bar + t.circle + t.schw10 + t.schw50 + t.schw100 + t.takt) > 0;
 
 // Die getippten Zeichen einer Position, kompakt unter dem Übungsnamen — je Kampfgericht
 // in derselben Reihenfolge wie die Abzugszahlen rechts, damit die Zeile Position für
@@ -28889,312 +28683,179 @@ function WertungsbogenSheet({ competition: c, program, athlete, uciId = '', comp
   );
 }
 
-function WettkampfDetail({ competition, athlete, competitions = [], programs = [], profile = null, myUserId = null, onBack, onEdit, onDelete }) {
-  const { t } = useI18n();
-  useEdgeSwipeBack(onBack);
-  const [activeTable, setActiveTable] = useState(1);
-  // Wertungsbogen im Papier-Aufbau (zum Ansehen/Drucken/als PDF speichern).
-  const [sheetOpen, setSheetOpen] = useState(false);
-
-  if (!competition) return null;
-
-  const ref = competition.pdf_ref || null;
-  // Von Hand eingetragen steht nur das Endergebnis da, aus einem PDF kommt immer mehr mit.
-  const ausPdf = !!ref && Object.entries(ref).some(([k, v]) => v != null && /^(aufgestellt|kg\d_)/.test(k));
-  const effProgram = programForCompetition(competition, new Map(programs.map(p => [p.id, p])));
-
-  // Die Bögen, wie sie gewertet werden: bei „Gesamt" einer, sonst je Kampfgericht einer.
-  const kgN = kgZahl(competition);
-  const boegen = zaehlendeBoegen(competition);
-  const gesamt = boegen[0].kg === null;
-  const kgRes = effProgram ? boegen.map(b => calcTableResult(effProgram, b.zeilen, b.pauschal)) : [];
-  const t1 = kgRes[0] || null;
-  const finalScore = compFinalScore(effProgram, competition);
-  // Nur das Endergebnis oder gar nichts eingetragen: dann gibt es keine Abzüge zu zeigen, auch keine Nullen.
-  const nurEnde = ohneBogen(competition);
-  const sheetIdx = gesamt ? 0 : Math.min(activeTable, kgN) - 1;
-  const entries = boegen[sheetIdx].zeilen;
-  const result = (!nurEnde && kgRes[sheetIdx]) || null;
-  const KG_COLORS = ['sky', 'emerald', 'violet', 'amber'];
-
+/** Ein Hinweis in einer eigenen ruhigen Kachel, etwa: Es gibt nur das Endergebnis. */
+function HinweisKachel({ text, children = null }) {
   return (
-    <div className="space-y-5">
-      <header className="flex items-center gap-3">
-        <button onClick={onBack} className="p-2 -m-2 text-slate-500"><ChevronLeft size={22} /></button>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-bold truncate">{wertungsName(competition)}</h1>
-          <p className="text-slate-500 text-sm">
-            {datumLang(competition.date)}{competition.location ? ' · ' + competition.location : ''}
-          </p>
-        </div>
-        {effProgram && (
-          <button onClick={() => setSheetOpen(true)}
-            className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg" title={t('detail.viewAsPdf')}>
-            <FileText size={18} />
-          </button>
-        )}
-        {onEdit && (
-          <button onClick={onEdit}
-            className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg" title={t('common.edit')}>
-            <Edit2 size={18} />
-          </button>
-        )}
-        {onDelete && (
-          <button onClick={onDelete}
-            className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg" title={t('common.delete')}>
-            <Trash2 size={18} />
-          </button>
-        )}
-      </header>
+    <div className="card-surface rounded-[20px] px-4 py-3.5">
+      <div className="flex gap-[11px]"><AlertTriangle size={20} strokeWidth={2.2} aria-hidden="true" className="shrink-0 mt-0.5 text-[#FF9F0A]" /><p className="text-[17px] leading-[23px]">{text}</p></div>
+      {children}
+    </div>
+  );
+}
 
-      {sheetOpen && effProgram && (
-        <WertungsbogenSheet competition={competition} program={effProgram}
-          athlete={athlete || null}
-          competitions={competitions} programs={programs}
+/** Ein Bogen im Einzelnen: die Rechnung und die getippten Zeichen. `gesamt`: ein Bogen für mehrere Kampfgerichte. */
+function BogenBlatt({ titel, art, ergebnis, bogen, gesamt = 0, onClose }) {
+  const { t } = useI18n();
+  const { rechnung: r, zeichen: z } = bogen;
+  return (
+    <Blatt titel={titel} onClose={onClose}>
+      <div className="space-y-4 pt-1">
+        <BreiteKachel art={art} label={t('common.result')} value={zahlText(ergebnis)} />
+        <div className="card-surface rounded-[20px] px-4 kachel-zeilen">
+          <Angabe name={t('competition.tabled')} wert={zahlText(r.aufgestellt)} />
+          <Angabe name={t('detail.taktisch')} wert={(r.taktBonus > 0 ? '+' : '') + zahlText(r.taktBonus)} />
+          <Angabe name={t('detail.deductionExecution')} wert={zahlText(r.abzugAusfuehrung)} />
+          <Angabe name={t('detail.deductionDifficulty')} wert={zahlText(r.abzugSchwierigkeit)} />
+          {/* Ohne diese Zeile ginge die Rechnung nicht auf: Abgezogen wird nur der geteilte Abzug. */}
+          {gesamt > 0 && <Zeile name={t('editor.totalDeduction')} zweite={t('detail.dividedBy', { n: gesamt, x: zahlText(r.abzugGesamt / gesamt) })} umbruch wert={zahlText(r.abzugGesamt)} wertCls="text-[17px] text-white" />}
+          <Angabe halbfett name={t('common.result')} wert={zahlText(ergebnis)} />
+        </div>
+        {marksAny(z) && (<>
+          <GrosseKachel titel={t('detail.marks')}><ZeichenFelder zahlen={z} abwertung={[[10, z.schw10], [50, z.schw50], [100, z.schw100]]} takt={z.takt} /></GrosseKachel>
+          <p className="px-1 text-[13px] leading-[18px] text-[#8E8E93]">{t('editor.markSummaryFooter')}</p>
+        </>)}
+      </div>
+    </Blatt>
+  );
+}
+
+/** Was ein Bogen an einer Stelle abgezogen hat: Zeichen mit Anzahl, Abwertungen, rechts der Abzug. */
+function KgZeile({ z }) {
+  const { t } = useI18n();
+  const stufen = [...new Set(z.prozent)].map(p => [p, z.prozent.filter(x => x === p).length]);
+  return (
+    <span className="flex items-start gap-1.5 text-[13px] leading-[19px] text-[#8E8E93] tabular-nums">
+      {z.kg && <span className="shrink-0 min-w-[36px]">KG {z.kg}</span>}
+      <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2.5">
+        {ZEICHEN.filter(k => z.zeichen[k] > 0).map(k => (
+          <span key={k} role="img" aria-label={anzahlText(z.zeichen[k]) + '× ' + t('mark.' + k)} className="inline-flex items-center gap-1.5">
+            <span className="text-[#FF9F0A]"><Fehlerzeichen art={k} groesse={12} strich={2.2} /></span>{anzahlText(z.zeichen[k])}
+          </span>
+        ))}
+        {stufen.map(([p, n]) => <span key={p}>{p} %{n > 1 ? ' ×' + n : ''}</span>)}
+      </span>
+      {z.kg && <span className="shrink-0">{minusText(z.abzug)}</span>}
+    </span>
+  );
+}
+
+/** Die Übungen eines Bogens mit dem mittleren Abzug. Ohne Bogen nur, was gefahren wurde. */
+function BogenUebungen({ program, competition }) {
+  const { t } = useI18n();
+  const { uebungen, pre, post } = useMemo(() => uebungsZeilen(program, competition), [program, competition]);
+  const schnitt = compAvgDeductionPerExercise(program, competition), viele = [...uebungen, pre, post].some(x => x?.zeilen.some(z => z.kg));
+  const kopf = schnitt > 0 && t('detail.perExercise', { x: '\u0000' }).split('\u0000');
+  const zeile = (key, vorn, name, darunter, x) => (
+    <div key={key} className="flex gap-2.5 py-2.5">
+      <span className="shrink-0 min-w-[20px] pt-px text-[15px] leading-[21px] text-[#8E8E93] tabular-nums">{vorn}</span>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-3 text-[17px] leading-[22px] font-semibold">
+          <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere]">{name}</span>
+          {x.abzug != null && <span className={'shrink-0 tabular-nums ' + abzugCls(x.abzug)}>{minusText(x.abzug)}</span>}
+        </div>
+        {darunter}
+        {x.zeilen.length > 0 && <div className="pt-1">{x.zeilen.map((z, i) => <KgZeile key={i} z={z} />)}</div>}
+      </div>
+    </div>
+  );
+  const rand = (x, art, Symbol) => x && zeile(art, <Symbol size={15} strokeWidth={2.2} aria-hidden="true" className="mt-[3px]" />, edgeLabel(art, uebungen.length), null, x);
+  return (
+    <div>
+      <GrosseKachel symbol={ListOrdered} titel={t('nav.uebungen')} mitZeile
+        rechts={kopf && <span className="shrink-0 text-[13px] text-[#8E8E93] tabular-nums">{kopf[0]}<b className="font-semibold text-white">{minusText(schnitt)}</b>{kopf[1]}</span>}>
+        <div className="kachel-linie kachel-zeilen mt-2">
+          {rand(pre, 'pre', Flag)}
+          {uebungen.map((x, i) => zeile(i, x.nr, localizedExerciseName(x.ex), (
+            <div className="text-[13px] leading-[18px] text-[#8E8E93] tabular-nums">
+              {x.ex.code ? x.ex.code + ' · ' : ''}
+              {x.takt ? (<><s>{zahlText(x.ex.points, 1)}</s> <b className="font-semibold text-white">{zahlText(x.takt, 1)}</b> {t('common.pts')}
+                <span role="img" aria-label={t('editor.tacticalUpgradeTitle')} className="ml-1.5 inline-block px-1.5 rounded-[5px] bg-[#FF9F0A]/20 text-[#FFB340] text-[11px] leading-4 font-bold">T</span></>)
+                : zahlText(x.ex.points, 1) + ' ' + t('common.pts')}
+            </div>
+          ), x))}
+          {rand(post, 'post', FlagTriangleRight)}
+        </div>
+      </GrosseKachel>
+      {viele && <p className="px-1 pt-2 text-[13px] leading-[18px] text-[#8E8E93]">{t('detail.meanHint')}</p>}
+    </div>
+  );
+}
+
+/**
+ * Ein Wettkampf oder ein im Training gefahrenes Programm (Bauvorlage 10). `sportler`: sein Name, wenn ein
+ * anderer als der Sportler selbst schaut. Ohne `onEdit` und `onDelete` darf man nur lesen.
+ */
+function WettkampfDetail({ competition: c, athlete, competitions = [], programs = [], profile = null, myUserId = null, sportler = '', onBack, onEdit, onDelete }) {
+  const { t } = useI18n();
+  const [blatt, setBlatt] = useState(null);       // 'bogen' oder die Nummer des Kampfgerichts
+  const [bogenOffen, setBogenOffen] = useState(false);
+  const [menue, setMenue] = useState(null);
+  const programm = useMemo(() => programForCompetition(c, new Map(programs.map(p => [p.id, p]))), [c, programs]);
+  const b = useMemo(() => wertungsbild(programm, c), [programm, c]);
+
+  const training = istTraining(c), name = nameOhneDatum(c.name) || wertungsName({ kind: c.kind }), tag = formatDateShort(c.date);
+  const nebenwerte = [
+    b.aufgestellt != null && [t('competition.tabled'), zahlText(b.aufgestellt)],
+    b.taktisch > 0 && [t('detail.tacticalShort'), '+' + zahlText(b.taktisch)],
+    b.abzug > 0 && [t('common.deduction'), zahlText(b.abzug)],
+    b.ziel && [t('goal.section'), zahlText(b.ziel)],
+  ].filter(Boolean);
+  const richter = b.richter.map((r, i) => (
+    <div key={r.nr} className={b.richter.length % 2 && i === b.richter.length - 1 ? 'col-span-2' : ''}>
+      <MetricCard art={'kampfgericht' + r.nr} label={t('detail.kgN', { n: r.nr })} value={r.ergebnis == null ? null : zahlText(r.ergebnis)}
+        sub={r.abzug != null && t('common.deduction') + ' ' + zahlText(r.abzug)} onClick={r.rechnung && r.ergebnis != null ? () => setBlatt(r.nr) : undefined} />
+    </div>
+  ));
+  const hinweis = b.art === 'pdf' ? 'detail.programMissing' : b.art === 'ergebnis' ? 'detail.resultOnly' : b.art === 'leer' ? 'detail.nothingThere' : null;
+  const offen = blatt === 'bogen' ? b.bogen : b.richter.find(r => r.nr === blatt);
+  const angaben = [
+    [t('log.date'), tag], [t('pdfImport.location'), c.location], [t('detail.host'), c.host], [t('detail.startNumber'), c.start_nr],
+    [t('detail.program'), programm && (programm.name || t('detail.savedProgram'))], [t('detail.athlete'), sportler],
+    [t('field.targetScore'), b.ziel && zahlText(b.ziel)],
+    [t('editor.panels'), b.art === 'einzeln' ? t('detail.capturedEach', { n: b.n }) : b.art === 'gesamt' ? t('detail.capturedOnce', { n: b.n }) : b.art === 'eins' && '1'],
+  ].filter(([, w]) => w);
+  const pdf = programm && { icon: FileText, label: t('detail.viewAsPdf'), onClick: () => setBogenOffen(true) };
+  const punkte = [pdf, onDelete && { icon: Trash2, label: t('common.delete'), destructive: true, onClick: onDelete }].filter(Boolean);
+  const knopf = 'w-11 h-11 flex items-center justify-center active:opacity-60 transition';
+  return (
+    <Unterseite breit zweiZeilig titel={name} unter={[sportler, training && t('nav.training'), tag, c.location].filter(Boolean).join(' · ')} onBack={onBack}
+      rechts={(onEdit || punkte.length > 0) && (
+        <span className="flex rounded-full bg-white/[0.09] border border-white/[0.18]">
+          {onEdit && <button type="button" onClick={onEdit} aria-label={t('common.edit')} className={knopf}><SquarePen size={20} strokeWidth={2.1} /></button>}
+          {punkte.length > 0 && <button type="button" onClick={e => setMenue(e.currentTarget.getBoundingClientRect())} aria-label={t('common.more')} className={knopf}><MoreHorizontal size={22} strokeWidth={2.3} /></button>}
+        </span>
+      )}>
+      <div className="kachel-huelle"><div className="wettkampf-seite">
+        <div className="wettkampf-oben space-y-3">
+          <BreiteKachel art="bestleistung" label={t('detail.finalScore')} value={b.ergebnis == null ? null : zahlText(b.ergebnis)} nebenwerte={nebenwerte} />
+          {richter.length > 0 && <div className="grid grid-cols-2 gap-3">{richter}</div>}
+          {b.bogen && <MetricCard art="abzug" label={t(b.art === 'gesamt' ? 'editor.totalDeduction' : 'common.deduction')} value={zahlText(b.bogen.rechnung.abzugGesamt)} onClick={() => setBlatt('bogen')}
+            sub={b.art === 'gesamt' ? t('detail.dividedBy', { n: b.n, x: zahlText(b.bogen.rechnung.abzugGesamt / b.n) })
+              : t('detail.dedSplit', { a: zahlText(b.bogen.rechnung.abzugAusfuehrung), s: zahlText(b.bogen.rechnung.abzugSchwierigkeit) })} />}
+          {hinweis && <HinweisKachel text={t(hinweis)}>
+            {b.art === 'leer' && onEdit && <button type="button" onClick={onEdit} className="mt-3.5 w-full min-h-[50px] rounded-[16px] bg-[#FF9500] text-white text-[17px] font-semibold active:opacity-80">{t('common.edit')}</button>}
+          </HinweisKachel>}
+        </div>
+        {programm && <div className="wettkampf-uebungen"><BogenUebungen program={programm} competition={c} /></div>}
+        <div className="wettkampf-daten card-surface rounded-[20px] px-4 kachel-zeilen">
+          {angaben.map(([was, wert]) => <Angabe key={was} name={was} wert={wert} />)}
+          {pdf && <Zeile vorn={<FileText size={19} strokeWidth={2.1} aria-hidden="true" className="shrink-0 text-[#FF9500]" />} name={<span className="text-[#FF9500]">{t('detail.viewAsPdf')}</span>} onClick={pdf.onClick} />}
+        </div>
+      </div></div>
+
+      {offen && <BogenBlatt onClose={() => setBlatt(null)} bogen={offen} gesamt={b.art === 'gesamt' ? b.n : 0}
+        titel={blatt === 'bogen' ? t('common.result') : t('detail.kgN', { n: offen.nr })} art={blatt === 'bogen' ? 'abzug' : 'kampfgericht' + offen.nr}
+        ergebnis={blatt === 'bogen' ? b.ergebnis : offen.ergebnis} />}
+      <ActionSheet open={!!menue} anker={menue} onClose={() => setMenue(null)} actions={punkte} />
+      {bogenOffen && programm && (
+        <WertungsbogenSheet competition={c} program={programm} athlete={athlete || null} competitions={competitions} programs={programs}
           // UCI-ID nur für den eigenen Sportler: die Lizenznummer hängt am Profil des
           // angemeldeten Nutzers, nicht am Sportler-Datensatz.
           uciId={athlete && myUserId && athlete.auth_user_id === myUserId ? (profile?.license_no || '') : ''}
-          scopeLabel={(competition.kind || 'wettkampf') === 'training' ? t('nav.training') : ''}
-          onClose={() => setSheetOpen(false)} />
+          scopeLabel={training ? t('nav.training') : ''}
+          onClose={() => setBogenOffen(false)} />
       )}
-
-      {/* Stammdaten */}
-      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4">
-        <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-          {competition.start_nr && (
-            <div>
-              <div className="text-xs text-slate-500">{t('detail.startNumber')}</div>
-              <div className="font-medium">{competition.start_nr}</div>
-            </div>
-          )}
-          {athlete && (
-            <div>
-              <div className="text-xs text-slate-500">{t('detail.athlete')}</div>
-              <div className="font-medium truncate">{athlete.name}</div>
-            </div>
-          )}
-          {competition.host && (
-            <div>
-              <div className="text-xs text-slate-500">{t('detail.host')}</div>
-              <div className="font-medium truncate">{competition.host}</div>
-            </div>
-          )}
-          {effProgram && (
-            <div>
-              <div className="text-xs text-slate-500">{t('detail.program')}</div>
-              <div className="font-medium truncate">{effProgram.name || t('detail.savedProgram')}</div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Ergebnis-Übersicht — farbige StatCards im Dashboard-Stil */}
-      {t1 && (
-        <div className="grid grid-cols-2 gap-3">
-          <StatCard
-            icon={Trophy}
-            label={t('detail.finalScore')}
-            value={finalScore !== null ? zahlText(finalScore) : t('detail.noData')}
-            sub={t('competition.tabled') + ': ' + zahlText(t1.aufgestellt)}
-            color="orange"
-            size="large"
-          />
-          <StatCard
-            icon={Sparkles}
-            label={t('competition.tabled')}
-            value={zahlText(t1.aufgestellt)}
-            sub=""
-            color="violet"
-            size="large"
-          />
-          {nurEnde ? null : gesamt ? (
-            // Ein Bogen für alle Kampfgerichte: Abzug gesamt, im Ergebnis ÷ Anzahl KG.
-            <StatCard
-              icon={BarChart3}
-              label={kgN > 1 ? t('editor.totalDeduction') : t('common.deduction')}
-              value={zahlText(t1.abzugGesamt)}
-              sub={kgN > 1 ? t('detail.panelsMean', { n: kgN, x: zahlText(t1.abzugGesamt / kgN) }) : t('detail.execDiff', { a: zahlText(t1.abzugAusfuehrung), s: zahlText(t1.abzugSchwierigkeit) })}
-              color="sky"
-            />
-          ) : kgRes.map((r, i) => (
-            <StatCard
-              key={i}
-              icon={BarChart3}
-              label={t('detail.kg1Score').replace('1', String(i + 1))}
-              value={zahlText(r.ergebnis)}
-              sub={t('detail.dedDiff', { a: zahlText(r.abzugAusfuehrung), s: zahlText(r.abzugSchwierigkeit) })}
-              color={KG_COLORS[i]}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Programm fehlt: Endergebnis trotzdem aus dem PDF-Import wiederherstellen */}
-      {!effProgram && (
-        ref && finalScore != null ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <StatCard icon={Trophy} label={t('detail.finalScore')} value={zahlText(finalScore)}
-                sub={ausPdf ? t('detail.fromPdfImport') : t('competition.scoreOnly')} color="orange" size="large" />
-              {ref.kg1_ausgefahren != null && (
-                <StatCard icon={BarChart3} label={t('detail.kg1Score')} value={zahlText(ref.kg1_ausgefahren)}
-                  sub={ref.kg1_gesamt != null ? t('common.deduction') + ' −' + zahlText(ref.kg1_gesamt) : ''} color="sky" />
-              )}
-              {ref.kg2_ausgefahren != null && (
-                <StatCard icon={BarChart3} label={t('detail.kg2Score')} value={zahlText(ref.kg2_ausgefahren)}
-                  sub={ref.kg2_gesamt != null ? t('common.deduction') + ' −' + zahlText(ref.kg2_gesamt) : ''} color="emerald" />
-              )}
-            </div>
-            {ausPdf && <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 text-sm">⚠️ {t('detail.programMissing')}</div>}
-          </div>
-        ) : (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 text-sm">⚠️ {t('detail.nothingThere')}</div>
-        )
-      )}
-
-      {/* Einzelübungen je Kampfgericht — nur Tabellen-Umschalter (Scores stehen
-          bereits oben in den KPI-Karten; keine doppelte Ergebnis-Anzeige). */}
-      {effProgram && (
-        <>
-          {/* Umschalter nur, wenn es wirklich mehrere Bögen gibt. */}
-          {!gesamt && kgN > 1 && (
-            <div className="space-y-2">
-              <div className="text-[12px] uppercase tracking-wide text-slate-400 px-1 font-medium">{t('detail.perPanel')}</div>
-              <SegmentedControl value={Math.min(activeTable, kgN)} onChange={setActiveTable}
-                options={Array.from({ length: kgN }, (_, i) => [i + 1, kgN > 2 ? 'KG ' + (i + 1) : t('detail.kgN', { n: i + 1 })])} />
-            </div>
-          )}
-
-          {/* Übungs-Liste read-only */}
-          <div className="bg-white rounded-2xl border border-slate-200/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold">{t('nav.uebungen')}</h3>
-              {(() => {
-                // Stand vorher über der zweiten, nach Abzug sortierten Liste — die ist
-                // weg (dieselben Übungen doppelt), die Kennzahl bleibt.
-                const avg = compAvgDeductionPerExercise(effProgram, competition);
-                return avg > 0 ? <span className="text-[13px] text-slate-500 tabular-nums">Ø −{zahlText(avg)}/{t('log.exercise')}</span> : null;
-              })()}
-            </div>
-            <div className="space-y-1.5">
-              {effProgram.exercises.map((ex, idx) => {
-                // Alle gewerteten Kampfgerichte nebeneinander, wie in der nativen
-                // App (WettkampfView.swift:659). Vorher zeigte diese Liste nur das
-                // oben umgeschaltete — man musste hin und her springen, um zu
-                // sehen, wo die Abzüge herkamen.
-                const proKg = nurEnde ? [] : boegen.map(b => zeileZu(b, idx) || {});
-                const abzugProKg = proKg.map(w => calcExerciseDeduction(w) + calcExerciseSchwierigkeit(w, ex));
-                const takt = proKg.find(w => Number(w.taktischePunkte || 0) > 0
-                  && Number(w.taktischePunkte) !== Number(ex.points));
-                return (
-                  <div key={ex.id || idx}
-                    // Keine rote Fläche mehr. Ruben am 16.12.2026: „Es soll nicht
-                    // die gesamte Zeile rot sein." Bei einem sauberen Bogen sind
-                    // fast alle Zeilen betroffen — dann färbt man fast alles ein
-                    // und die Farbe sagt nichts mehr. Die Höhe des Abzugs steht
-                    // ohnehin rechts, dort trägt sie die Ampelfarbe.
-                    className="rounded-lg p-2.5 bg-black/[0.03] dark:bg-white/[0.04]">
-                    <div className="flex items-start gap-3">
-                      {/* Die laufende Nummer als eigene Spalte. Ruben am
-                          16.12.2026: „Übung 8 und so, das ist so ganz klein und
-                          versteckt." In der nativen App steht sie halbfett in
-                          fester Breite links — hier genauso. */}
-                      <span className="text-[15px] font-semibold tabular-nums text-[#8E8E93] w-7 shrink-0 pt-0.5">
-                        {ex.nr || idx + 1}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-[15px] font-medium leading-tight">{localizedExerciseName(ex)}</div>
-                        <div className="flex items-center gap-1.5 text-[12px] text-[#8E8E93] mt-0.5 flex-wrap">
-                          {ex.code && <span className="tabular-nums">{ex.code}</span>}
-                          {ex.code && <span>·</span>}
-                          {takt ? (
-                            <span>
-                              <span className="line-through">{zahlText(ex.points, 1)}</span>
-                              <span className="text-slate-900 dark:text-white font-semibold ml-1">
-                                → {zahlText(takt.taktischePunkte, 1)} {t('common.pts')}
-                              </span>
-                              <span className="ml-1 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase font-bold tracking-wide">T</span>
-                            </span>
-                          ) : (
-                            <span className="tabular-nums">{zahlText(ex.points, 1)} {t('common.pts')}</span>
-                          )}
-                        </div>
-                        <Zeichenzeile gruppen={proKg} />
-                      </div>
-                      {/* Ein Wert je Kampfgericht, wie auf dem Papierbogen. */}
-                      <div className="text-right shrink-0 tabular-nums">
-                        {abzugProKg.map((d, i) => (
-                          <div key={i}
-                            className={'text-[14px] ' + (d > 0 ? 'font-semibold text-rose-600' : 'text-[#C7C7CC]')}>
-                            {d > 0 ? '−' + zahlText(d) : '0'}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-              {/* Randabzüge (Anfahren/Abfahren) — nur zeigen, wenn dort etwas steht. */}
-              {EDGE_SLOTS.map(sl => {
-                const e = edgeRowOf(entries, sl.kind);
-                const total = calcExerciseDeduction(e);
-                if (!(total > 0.0001)) return null;
-                return (
-                  <div key={sl.kind} className="rounded-lg p-2.5 bg-rose-50">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium leading-tight">
-                          {edgeLabel(sl.kind, effProgram.exercises.length)}
-                        </div>
-                        <div className="flex flex-wrap gap-2 mt-1.5 text-xs">
-                          {e.cross > 0 && <span className="text-slate-700"><strong>x</strong>×{e.cross}</span>}
-                          {e.wave > 0 && <span className="text-slate-700"><strong>~</strong>×{e.wave}</span>}
-                          {e.bar > 0 && <span className="text-slate-700"><strong>|</strong>×{e.bar}</span>}
-                          {e.circle > 0 && <span className="text-rose-700"><strong>○</strong>×{e.circle}</span>}
-                        </div>
-                      </div>
-                      <div className="text-sm font-bold shrink-0 text-rose-600">-{zahlText(total)}</div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {result && (
-              <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 gap-2 text-xs">
-                <div className="bg-slate-50 rounded-lg p-2">
-                  <div className="text-slate-500">{t('detail.deductionExecution')}</div>
-                  <div className="font-bold">-{zahlText(result.abzugAusfuehrung)}</div>
-                </div>
-                <div className="bg-slate-50 rounded-lg p-2">
-                  <div className="text-slate-500">{t('detail.deductionDifficulty')}</div>
-                  <div className="font-bold">-{zahlText(result.abzugSchwierigkeit)}</div>
-                </div>
-                <div className="bg-slate-50 rounded-lg p-2">
-                  <div className="text-slate-500">{t('detail.totalDeduction')}</div>
-                  <div className="font-bold">-{zahlText(result.abzugGesamt)}</div>
-                </div>
-                <div className="bg-amber-50 rounded-lg p-2">
-                  <div className="text-amber-700">{t('common.result')}</div>
-                  <div className="font-bold text-slate-900 dark:text-white">{zahlText(gesamt ? finalScore : result.ergebnis)}</div>
-                </div>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {/* Aktionen */}
-      <div className="flex gap-2">
-        {onEdit && (
-          <button onClick={onEdit}
-            className="flex-1 bg-slate-900 text-white px-4 py-3 rounded-xl font-medium flex items-center justify-center gap-2">
-            <Edit2 size={16} /> {t('common.edit')}</button>
-        )}
-        <button onClick={onBack}
-          className="flex-1 bg-white border border-slate-300 px-4 py-3 rounded-xl font-medium">{t('common.back')}</button>
-      </div>
-    </div>
+    </Unterseite>
   );
 }
 
