@@ -344,6 +344,9 @@ html[data-theme="dark"] .card-surface {
 }
 /* Haarlinien in Kacheln: von Innenrand zu Innenrand. */
 .kachel-zeilen > * + *, .kachel-linie { border-top: 0.5px solid rgba(255, 255, 255, 0.13); }
+/* Eine Wischzeile reicht bis an den Rand der Karte, ihre Linie bleibt eingerückt. */
+.kachel-zeilen > * + .wischzeile { border-top: 0; }
+.kachel-zeilen > * + .wischzeile::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; height: 0.5px; background: rgba(255, 255, 255, 0.13); z-index: 1; }
 
 /* Brand-Orange & iOS-Blau im Dark brillanter (systemnäher) */
 html[data-theme="dark"] .text-\[\#FF9500\] { color: #FF9F0A !important; }

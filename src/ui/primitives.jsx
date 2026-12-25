@@ -129,7 +129,7 @@ export function MetricCard({ art, label, value, zusatz, sub, subLines = 1, ecke 
       <span className="mt-[5px] flex items-end gap-2 w-full">
         <span className="flex-1 min-w-0">
           <span ref={zahl} className="block text-[28px] leading-[34px] font-bold text-white tabular-nums whitespace-nowrap overflow-hidden">
-            {wert}{zusatz && <span className="ml-1.5 text-[0.607em] font-semibold">{zusatz}</span>}
+            {wert}{zusatz && <span className="ml-1.5 text-[0.607em] leading-none font-semibold">{zusatz}</span>}
           </span>
           <span className={`kennkachel-neben block mt-0.5 min-h-[16px] text-[12px] leading-4 tabular-nums ${subCls}`}>{value != null && sub}</span>
         </span>
@@ -215,10 +215,10 @@ export function KleineWerte({ werte }) {
 
 /**
  * Eine Zeile in einer Kachel oder Liste: 44 hoch, mit zweiter Zeile 58. `wert` rechts halbfett in 17,
- * `zaehler` rechts grau in 15. Zeilen gehören in ein Element mit `kachel-zeilen`, das zieht die Linien.
+ * `zaehler` rechts grau in 15. `umbruch`: Die zweite Zeile bricht um, statt abgeschnitten zu werden. Zeilen gehören in ein Element mit `kachel-zeilen`, das zieht die Linien.
  */
 export function Zeile({ vorn = null, name, zweite, wert, wertCls = 'text-[17px] font-semibold text-white', zaehler, onClick, pfeil = !!onClick,
-                        rot = false, halbfett = false, vorlesetext }) {
+                        rot = false, halbfett = false, umbruch = false, vorlesetext }) {
   const Huelle = onClick ? 'button' : 'div';
   return (
     <Huelle {...(onClick ? { type: 'button', onClick, 'aria-label': vorlesetext } : {})}
@@ -226,7 +226,7 @@ export function Zeile({ vorn = null, name, zweite, wert, wertCls = 'text-[17px] 
       {vorn}
       <span className="flex-1 min-w-0">
         <span className={`block text-[17px] leading-[22px] truncate ${halbfett ? 'font-semibold ' : ''}${rot ? 'text-[#FF3B30]' : 'text-white'}`}>{name}</span>
-        {zweite != null && <span className="block text-[13px] leading-[18px] text-[#8E8E93] truncate tabular-nums">{zweite}</span>}
+        {zweite != null && <span className={'block text-[13px] leading-[18px] text-[#8E8E93] tabular-nums ' + (umbruch ? '' : 'truncate')}>{zweite}</span>}
       </span>
       {wert != null && <span className={'shrink-0 tabular-nums ' + wertCls}>{wert}</span>}
       {zaehler != null && <span className="shrink-0 text-[15px] text-[#8E8E93] tabular-nums">{zaehler}</span>}
@@ -299,7 +299,7 @@ export function Wischzeile({ onLoeschen, label, children }) {
   };
   const los = () => { if (griff.current?.quer) setDx(v => (v < -BREIT / 2 ? -BREIT : 0)); griff.current = null; };
   return (
-    <div className="relative -mx-4 overflow-hidden" data-no-swipe="true" style={{ touchAction: 'pan-y' }}
+    <div className="wischzeile relative -mx-4 overflow-hidden" data-no-swipe="true" style={{ touchAction: 'pan-y' }}
       onContextMenu={e => { e.preventDefault(); griff.current = null; setDx(0); onLoeschen(); }}
       onTouchStart={start} onTouchMove={zieh} onTouchEnd={los} onTouchCancel={los}
       // Wer gewischt hat, will nicht öffnen. Und ist „Löschen“ offen, schließt ein Tipp daneben es nur.

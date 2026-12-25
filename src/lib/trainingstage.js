@@ -35,7 +35,6 @@ export function trainingstage({ sessions = [], programme = [], bloecke = [] }) {
 }
 
 const versucheVon = (s) => s.entries || [];
-const gelungen = (s) => versucheVon(s).filter(e => e === 'success').length;
 /** Die Quote in ganzen Prozent, ohne Versuche null. */
 export const quoteAus = (geklappt, versuche) => (versuche > 0 ? Math.round(geklappt / versuche * 100) : null);
 
@@ -164,4 +163,18 @@ export function blockZahlen(laeufe) {
     sollzeit: soll ?? null,
     geklappt, beurteilt: beurteilt.length, quote: quoteAus(geklappt, beurteilt.length),
   };
+}
+
+/**
+ * Wie sich die Quote EINER Übung zuletzt verändert hat: die letzten 28 Tage gegen die 28 davor.
+ * `heute` als `JJJJ-MM-TT`. → `{ quote, richtung }`: `richtung` 1, -1 oder 0 (weniger als fünf Punkte),
+ * null, wenn einer der beiden Zeiträume leer ist. `quote` null: in den letzten 28 Tagen nichts versucht.
+ * Versuche aus Blöcken zählen nicht. Erklärtext: `training.rateFooter`.
+ */
+export function vierWochen(sessions, heute) {
+  const vor = (n) => { const d = new Date(heute + 'T12:00:00'); d.setDate(d.getDate() - n); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
+  const ab = vor(28), davorAb = vor(56), liste = einzelne(sessions);
+  const { quote } = summe(liste.filter(s => tagVon(s) >= ab)), davor = summe(liste.filter(s => tagVon(s) >= davorAb && tagVon(s) < ab)).quote;
+  const d = quote == null || davor == null ? null : quote - davor;
+  return { quote, richtung: d == null ? null : d >= 5 ? 1 : d <= -5 ? -1 : 0 };
 }

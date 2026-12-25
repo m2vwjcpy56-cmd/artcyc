@@ -1,5 +1,5 @@
 /** Trainingstage: Reihenfolgen, Anzahlen, Seil, Gleichstand. Aufruf: node docs/trainingstage-test.mjs */
-import { blockZahlen, einzelne, erstesBestes, filtereTage, gruppiert, nachUebung, tagesZahlen, trainingstage, ueberblick, uebungenAmTag } from '../src/lib/trainingstage.js';
+import { blockZahlen, einzelne, erstesBestes, filtereTage, gruppiert, nachUebung, tagesZahlen, trainingstage, ueberblick, uebungenAmTag, vierWochen } from '../src/lib/trainingstage.js';
 
 let ok = 0, fehler = 0;
 const ist = (name, a, b) => { JSON.stringify(a) === JSON.stringify(b) ? ok++ : (fehler++, console.log(`FEHLER ${name}\n  ist  ${JSON.stringify(a)}\n  soll ${JSON.stringify(b)}`)); };
@@ -83,6 +83,14 @@ ist('Bestzeit beim ersten Mal', b.bestzeit.id, 'b1');
 ist('Ohne Urteil kein Misserfolg', [b.gefahren, b.geklappt, b.beurteilt, b.quote], [3, 1, 2, 50]);
 ist('Schnitt und Sollzeit', [b.schnitt, b.sollzeit], [43.1, 45]);
 ist('Ein Block ohne jede Zeit', [blockZahlen([bloecke[2]]).bestzeit, blockZahlen([bloecke[2]]).schnitt, blockZahlen([bloecke[2]]).quote, blockZahlen([]).sollzeit], [null, null, null, null]);
+
+// Vier Wochen gegen die vier davor
+const w = (...x) => vierWochen(x.map(([date, entries, blockRunId]) => ({ date, entries, blockRunId })), '2026-12-25');
+ist('Besser, schlechter, gleich', [w(['2026-12-01', [J, J, N, J]], ['2026-11-20', [J, N]]), w(['2026-12-01', [J, N]], ['2026-11-20', [J, J]]), w(['2026-12-01', [J, N]], ['2026-11-20', [N, J]])],
+  [{ quote: 75, richtung: 1 }, { quote: 50, richtung: -1 }, { quote: 50, richtung: 0 }]);
+ist('Fünf Punkte sind die Grenze', [w(['2026-12-01', [...Array(11).fill(J), ...Array(9).fill(N)]], ['2026-11-20', [J, N]]).richtung, w(['2026-12-01', [...Array(27).fill(J), ...Array(23).fill(N)]], ['2026-11-20', [J, N]]).richtung], [1, 0]);
+ist('Der 28. Tag zählt noch zu jetzt, der 56. noch zu davor, der 57. nicht mehr', [w(['2026-11-27', [J]], ['2026-10-30', [J]]), w(['2026-11-27', [J]], ['2026-10-29', [J]])], [{ quote: 100, richtung: 0 }, { quote: 100, richtung: null }]);
+ist('Ohne Vergleich keine Richtung, Blöcke zählen nicht', [w(), w(['2026-11-20', [J]]), w(['2026-12-01', [J], 'lauf'], ['2026-11-20', [J]])], Array(3).fill({ quote: null, richtung: null }));
 
 console.log(`${ok} geprüft, ${fehler} falsch`);
 process.exit(fehler ? 1 : 0);
