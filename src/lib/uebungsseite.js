@@ -5,7 +5,8 @@ import { einzelne } from './trainingstage.js';
 
 /** Zeiträume in Tagen. `total` hat keinen. Das iPhone zählt 90 und 180 Tage, das bleibt so. */
 export const UEBUNG_TAGE = { '4w': 28, '3m': 91, '6m': 183 };
-const vor = (heute, tage) => tagISO(new Date(heute.getTime() - tage * 86400000));
+// Kalendertage, nicht 24 Stunden: Über die Zeitumstellung hinweg wäre es abends sonst der Tag daneben.
+const vor = (heute, tage) => tagISO(new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - tage));
 /** Der erste Tag des Zeitraums, bei „Gesamt“ leer. */
 export const zeitraumAb = (zeit, heute = new Date()) => (UEBUNG_TAGE[zeit] ? vor(heute, UEBUNG_TAGE[zeit]) : '');
 export const imZeitraum = (liste, zeit, heute = new Date()) => { const ab = zeitraumAb(zeit, heute); return ab ? (liste || []).filter(x => (x.date || '') >= ab) : liste || []; };

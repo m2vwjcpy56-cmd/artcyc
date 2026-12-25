@@ -8669,9 +8669,8 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
     }
     const comp = [...monthly.keys()].sort().map(k => monthly.get(k));
     const all = ohneBlockVersuche(data.sessions);
-    const now = Date.now();
-    const cut4 = tagISO(new Date(now - 28 * 86400000));
-    const cut8 = tagISO(new Date(now - 56 * 86400000));
+    const cut4 = isoVorTagen(28);
+    const cut8 = isoVorTagen(56);
     const agg = (f) => { let s = 0, tt = 0; for (const x of all) { if (!f(x.date || '')) continue; for (const e of (x.entries || [])) { tt++; if (e === 'success') s++; } } return { s, t: tt }; };
     const a = agg(d => d >= cut4), b = agg(d => d >= cut8 && d < cut4);
     const r4 = a.t > 0 ? Math.round(a.s / a.t * 100) : null, rp = b.t > 0 ? Math.round(b.s / b.t * 100) : null;
@@ -13308,7 +13307,8 @@ const fbTag = (f) => (f.given_on || (f.created_at || '').slice(0, 10));
 // das als Datum den 14.12. vorschlug.
 const alsIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const heuteIso = () => alsIso(new Date());
-const isoVorTagen = (n) => alsIso(new Date(Date.now() - n * 86400000));
+// Kalendertage, nicht 24 Stunden: Sonst ist es nach der Zeitumstellung abends der Tag daneben.
+const isoVorTagen = (n) => { const d = new Date(); return alsIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
 function fbColor(v) {
   if (v >= 4) return '#34C759';
   if (v === 3) return '#FF9F0A';

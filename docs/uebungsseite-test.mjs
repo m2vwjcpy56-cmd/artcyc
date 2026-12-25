@@ -39,5 +39,7 @@ t('nur allgemeines', (x => [x.eigene.length, x.allgemein.length])(feedbackZuUebu
 t('die Grundübung selbst: es ist ihr eigenes', (x => [x.eigene.length, x.allgemein.length])(feedbackZuUebung([fb[3]], { id: 'g', code: '', namen: ['Drehsprung'], grund: 'B-dreh', istGrund: true }, kern)), [1, 0]);
 t('ohne Nummer und Grundübung', (x => [x.eigene.map(f => f.id), x.allgemein])(feedbackZuUebung(fb, { id: 'x', code: '', namen: ['Sattelstand'], grund: null }, kern)), [[5], []]);
 t('noch nicht geladen', feedbackZuUebung(null, ex, kern), { eigene: [], allgemein: [] });
+// Abends nach der Zeitumstellung (25.10.2026) lag der erste Tag um einen daneben
+t('Zeitraum über die Zeitumstellung, kurz vor Mitternacht', [zeitraumAb('3m', new Date(2026, 11, 25, 23, 30)), zeitraumAb('3m', new Date(2026, 11, 25, 0, 30)), zeitraumAb('6m', new Date(2026, 11, 25, 23, 30))], ['2026-09-25', '2026-09-25', '2026-06-25']);
 console.log(ok + '/' + n + (ok === n ? ' gut' : ' — FEHLER'));
 process.exit(ok === n ? 0 : 1);
