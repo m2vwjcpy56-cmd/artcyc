@@ -9751,7 +9751,7 @@ function FbZahl({ athleteId }) {
   return f.anzahl ? <FbAnzahl anzahl={f.anzahl} video={f.video} /> : null;
 }
 
-function TrainingView({ data, setData, setView, onErfassen, fremd = '' }) {
+function TrainingView({ data, setData, setView, onErfassen, fremd = '', da = true }) {
   const { t } = useI18n();
   const { tage, laeufe, bloecke, name } = useTraining(data);
   const bogen = useProgrammBogen({ data, setData, fremd });
@@ -9774,7 +9774,7 @@ function TrainingView({ data, setData, setView, onErfassen, fremd = '' }) {
         </div>
       </header>
 
-      {leer ? (<>
+      {leer && !da ? <SeiteLaedt /> : leer ? (<>
         <GrosseKachel art="training" titel={t('training.empty')}>
           <p className="pt-1.5 text-[15px] leading-5 text-[#8E8E93]">{t('training.emptyHint')}</p>
           {!data._isReadOnly && <button type="button" onClick={() => setView('trainingwahl')}
@@ -17023,7 +17023,7 @@ function QuotenKachel({ exercise, z, zuletzt, onZuletzt }) {
       <div className={'grid pt-3 ' + (reihe.length === 3 ? 'grid-cols-3 gap-2' : 'grid-cols-2 gap-2.5')}>
         {reihe.map(r => (
           <div key={r} className={'min-w-0 min-h-[60px] rounded-[14px] border px-3 py-[7px] flex flex-col justify-center ' + FELD_TON[r][0]}>
-            <span className="flex items-baseline justify-between gap-1 tabular-nums"><b className="text-[20px] leading-6 font-bold text-white">{anzahlText(z.anzahl[r])}</b><span className="text-[13px] text-[#AEB4C0]">{prozent(z.anteil[r])}</span></span>
+            <span className="flex flex-wrap items-baseline justify-between gap-x-1 tabular-nums"><b className="text-[20px] leading-6 font-bold text-white">{anzahlText(z.anzahl[r])}</b><span className="text-[13px] text-[#AEB4C0]">{prozent(z.anteil[r])}</span></span>
             <span className={'text-[13px] leading-[18px] font-semibold truncate ' + FELD_TON[r][1]}>{statusLabel(exercise, r)}</span>
           </div>
         ))}

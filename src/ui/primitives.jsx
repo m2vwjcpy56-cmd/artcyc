@@ -142,7 +142,7 @@ export function MetricCard({ art, label, value, zusatz, sub, subLines = 1, ecke 
 function Nebenwert({ name, wert, farbe }) {
   const [text] = usePasst(12, 9.5, name);
   return (
-    <span className="flex-1 min-w-0">
+    <span className="min-w-0">
       <span className={'block text-[19px] leading-6 font-bold tabular-nums truncate ' + (farbe || 'text-white')}>{wert}</span>
       <span ref={text} className="kennkachel-neben block text-[12px] leading-4 truncate">{name}</span>
     </span>
@@ -151,7 +151,7 @@ function Nebenwert({ name, wert, farbe }) {
 
 /**
  * Breite Kennzahl-Kachel mit der großen Zahl (Endergebnis, Feedback, Zeit eines Blocks).
- * `nebenwerte`: bis zu vier `[Beschriftung, Wert, Farbklasse?]`, gleich breit unter der Trennlinie.
+ * `nebenwerte`: bis zu vier `[Beschriftung, Wert, Farbklasse?]`, gleich breit unter der Trennlinie. Passen sie nicht nebeneinander (320 breit), rückt der letzte darunter.
  * `ecke` steht rechts neben der Zahl (das Datum des letzten Feedbacks).
  */
 export function BreiteKachel({ art, label, value, sub, rechts = null, ecke = null, nebenwerte = [], onClick }) {
@@ -174,7 +174,7 @@ export function BreiteKachel({ art, label, value, sub, rechts = null, ecke = nul
       </span>
       {sub && <span className="kennkachel-neben block text-[12px] leading-4">{sub}</span>}
       {nebenwerte.length > 0 && (
-        <span className="mt-[11px] pt-[11px] border-t border-white/[0.16] flex gap-3">
+        <span className="mt-[11px] pt-[11px] border-t border-white/[0.16] grid gap-x-3 gap-y-2 grid-cols-[repeat(auto-fit,minmax(64px,1fr))]">
           {nebenwerte.map(([name, w, farbe]) => <Nebenwert key={name} name={name} wert={w} farbe={farbe} />)}
         </span>
       )}
