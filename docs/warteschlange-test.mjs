@@ -167,6 +167,13 @@ t('Serverstand bleibt unberührt', server[0].v === 0 && einblenden(null, [], 'se
 const z = await mitZeitgrenze(new Promise(() => {}), 20);
 t('hängende Anfrage gilt als kein Netz', z.error && !z.error.code);
 t('schnelle Antwort bleibt', (await mitZeitgrenze(Promise.resolve({ error: null, data: 1 }), 20)).data === 1);
+{
+  // Das Lesen hing über die Zeitgrenze, der nächste Versuch war schon durch: Die alte Anfrage schreibt nichts mehr.
+  let server = 0, fertig;
+  const alt = mitZeitgrenze(async (frist) => { await new Promise(r => setTimeout(r, 60)); if (!frist.vorbei) server = 2; fertig = true; return { error: null }; }, 20);
+  const r = await alt; server = 3; await new Promise(w => setTimeout(w, 90));
+  t('verspätete Anfrage überschreibt nichts', !!r.error && fertig && server === 3);
+}
 
 Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
 let frei; const erster = allein(() => new Promise(r => { frei = () => r(7); }));

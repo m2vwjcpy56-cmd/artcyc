@@ -5788,13 +5788,14 @@ export default function App() {
     await allein(() => { lief = true; return abarbeiten({
       lies: readOutbox,
       schreib: writeOutbox,
-      sende: async (paket) => (await mitZeitgrenze((async () => {
+      sende: async (paket) => (await mitZeitgrenze(async (frist) => {
         // Eine abgelaufene Anmeldung sähe aus wie eine Ablehnung der Zeile.
         const { data: s } = await supabase.auth.getSession();
         if (s?.session?.user?.id !== uid) return { error: { message: 'nicht angemeldet' } };
+        if (frist.vorbei) return { error: { message: 'Zeit abgelaufen' } };
         const [op] = paket;
         let geschrieben = paket;
-        let { error } = await schreibeZeilen(op.entity, op.action, paket.map(o => o.row), uid, { ...op,
+        let { error } = await schreibeZeilen(op.entity, op.action, paket.map(o => o.row), uid, { ...op, frist,
           vermerke: (vermerk, row) => {
             writeOutbox(vermerke(readOutbox(), op, vermerk));
             geschrieben = [{ entity: op.entity, action: op.action, row }];   // fertig zusammengeführt
@@ -5810,7 +5811,7 @@ export default function App() {
           legeInVorrat(uid, op.entity, alt => alt && einblenden(alt, geschrieben, op.entity));
         }
         return { error };
-      })())).error,
+      })).error,
       // Nach einem Kontowechsel nichts mehr unter dem neuen Konto verschicken.
       darf: () => outboxKeyJetzt.current === outboxKey,
       auchAbgelehnte,
@@ -19232,6 +19233,7 @@ function BlockFahren({ data, setData, onListe, selectedAthleteId = null, myUserI
     // bricht es ab, meint der zweite Anlauf dieselben Läufe und keine neuen.
     const anzahl = modus === 'zeit' ? 1 : versuche.length;
     const ids = Array.from({ length: anzahl }, (_, n) => laufIds.current[modus][n] || neueKennung());
+    const nochmal = ids.some((id, n) => laufIds.current[modus][n] === id);
     laufIds.current = { ...laufIds.current, [modus]: ids };
     sichereEntwurf(myUserId, athleteId, { ...stand(), startZeit: null,
       ...(modus === 'zeit' ? { zeitText: zeitText(sek, true), verstrichen: 0 } : {}) });
@@ -19269,7 +19271,7 @@ function BlockFahren({ data, setData, onListe, selectedAthleteId = null, myUserI
       // Bis zur Antwort gilt der Entwurf nicht als angefangen: Wer inzwischen zurückgeht und denselben
       // Block wieder öffnet, zählt in einem neuen, und der bleibt stehen.
       sendet(entwurfId, true);
-      const { error } = await insertBlockRuns(laeufe);
+      const { error } = await insertBlockRuns(laeufe, nochmal);
       if (error) {
         sendet(entwurfId, false);
         // Ohne Code kam die Anfrage gar nicht an: verständlich sagen statt „Failed to fetch".
@@ -22665,7 +22667,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
   const [pasteText, setPasteText] = useState('');
   // Duplikat-Erkennung beim (Re-)Import: vorhandenen Eintrag ersetzen statt
   // einen zweiten anzulegen. replaceTargetId = ID des zu überschreibenden Wettkampfs.
-  const [replaceTargetId, setReplaceTargetId] = useState(null);
+  const [replaceTargetId, setReplaceTargetId] = useState(draft?.replaceTargetId || null);
   const [dupModal, setDupModal] = useState(null);
   useZurueckSchliesst(!!dupModal, () => setDupModal(null));
 
@@ -22678,7 +22680,7 @@ function Wertungsbogen({ competition, programs, athletes, existingExercises, exi
     name, date, location, host, startNr, athleteId, programId,
     uebungen, pendingNewProgram, pendingNewExercises, table1, table2, table3, table4, t1S, t2S,
     kampfgerichte, abzugGesamt, pdfRef,
-    importStatus, importMsg, importPreview
+    importStatus, importMsg, importPreview, replaceTargetId
   });
   const anfang = useRef(formular);
   const entwurfDa = useRef(!!draft);

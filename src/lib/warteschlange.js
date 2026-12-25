@@ -214,11 +214,16 @@ export async function abarbeiten({ lies, schreib, sende, darf = () => true, auch
 }
 
 const ZEITGRENZE_MS = 60000;
-/** Schwacher Empfang lässt Anfragen sonst minutenlang hängen. */
+/**
+ * Schwacher Empfang lässt Anfragen sonst minutenlang hängen. Besteht eine aus mehreren Schritten,
+ * kommt sie als Funktion und sieht an `frist.vorbei`, dass niemand mehr wartet: Dann darf sie
+ * nichts mehr schreiben, denn inzwischen kann ein neuerer Stand am Server sein.
+ */
 export const mitZeitgrenze = (anfrage, ms = ZEITGRENZE_MS) => {
   let uhr;
-  const zuLang = new Promise(r => { uhr = setTimeout(() => r({ error: { message: 'Zeit abgelaufen' } }), ms); });
-  return Promise.race([anfrage, zuLang]).finally(() => clearTimeout(uhr));
+  const frist = { vorbei: false };
+  const zuLang = new Promise(r => { uhr = setTimeout(() => { frist.vorbei = true; r({ error: { message: 'Zeit abgelaufen' } }); }, ms); });
+  return Promise.race([typeof anfrage === 'function' ? anfrage(frist) : anfrage, zuLang]).finally(() => clearTimeout(uhr));
 };
 
 let laeuft = false;

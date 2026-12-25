@@ -1362,13 +1362,15 @@ export async function uebungFuerSportler(athleteId, { uci_code, base_code }) {
  * update: in allen Zeilen dieselben Felder; holt Gelöschtes zurück. delete: Papierkorb.
  * basis, bogen, gesendet: siehe warteschlange.js — dann genau eine Zeile, frisch gelesen.
  * vermerke: bekommt bei Versuchen kurz vor dem Schreiben, was gleich dort steht.
+ * frist: siehe mitZeitgrenze — ist sie vorbei, wird nach dem Lesen nichts mehr geschrieben.
  */
-export async function schreibeZeilen(entity, action, rows, meineId, { basis, bogen, gesendet, vermerke } = {}) {
+export async function schreibeZeilen(entity, action, rows, meineId, { basis, bogen, gesendet, vermerke, frist } = {}) {
   const tabelle = TABELLE[entity];
   const ids = rows.map(r => r.id);
   if (tabelle && (basis || bogen)) {
     const { data, error } = await supabase.from(tabelle).select(istVersuche(basis) ? 'entries, rep_counts' : basis ? 'blocks' : 'pdf_ref').eq('id', ids[0]).maybeSingle();
     if (error) return { error };   // nicht gelesen → nicht schreiben
+    if (frist?.vorbei) return { error: { message: 'Zeit abgelaufen' } };
     const von = rows[0], stand = grundlage(data, { action, basis, gesendet });
     rows = [basis ? aufsetzen(data, { row: von, basis: stand }) : alsPaar(data, { row: von, bogen })];
     if (istVersuche(basis)) vermerke?.({ basis: stand, gesendet: { von: versucheVon(von), als: versucheVon(rows[0]), davor: versucheVon(data) } }, rows[0]);
@@ -1451,14 +1453,20 @@ export async function fetchBlockRuns() {
 /// Einzeln eingefügt blieb nach einem Netzabbruch die erste Hälfte stehen, und
 /// der zweite Versuch legte sie noch einmal an. Steht eine Kennung schon in der
 /// Tabelle, kam nur die Antwort nicht mehr durch: sie wird übersprungen.
-export async function insertBlockRuns(runs) {
+/// nochmal: ein zweiter Anlauf. War der erste doch angekommen, gilt, was jetzt da steht.
+export async function insertBlockRuns(runs, nochmal = false) {
   try {
     // Schon Vorhandenes überspringen, statt am Fehler 23505 das GANZE Paket zu
     // verlieren: kam die erste Antwort nicht an und tippt jemand einen Versuch
     // dazu, wäre genau dieser still verschwunden.
     const { error } = await supabase.from('block_runs')
       .upsert(runs, { onConflict: 'id', ignoreDuplicates: true });
-    return { error };
+    if (error || !nochmal) return { error };
+    for (const { id, created_at, ...lauf } of runs) {
+      const { error: e } = await supabase.from('block_runs').update(lauf).eq('id', id);
+      if (e) return { error: e };
+    }
+    return { error: null };
   } catch (e) { return { error: e }; }
 }
 
