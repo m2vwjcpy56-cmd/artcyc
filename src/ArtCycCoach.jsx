@@ -16979,7 +16979,7 @@ function SessionZeile({ s, exercise, onClick, mitUhrzeit = false }) {
   const marke = 'min-w-0 truncate px-1.5 rounded-[6px] text-[12px] leading-[18px] font-semibold ', stand = s.success + '/' + s.total, uhr = mitUhrzeit ? uhrzeit(s.created) : '';
   return <Zeile onClick={onClick}
     name={<span className="flex items-center gap-2"><span className="shrink-0 tabular-nums">{formatDateShort(s.date) || t('common.noDate')}</span>
-      {seil && <span className={marke + 'shrink-0 bg-[#FF9F0A]/20 text-[#FFB340]'}>{t('exercise.rope')}</span>}{daneben && <span className={marke + 'bg-[#FF453A]/20 text-[#FF6961]'}>{daneben}</span>}</span>}
+      {seil && <span className={marke + 'shrink-0 bg-[#0A84FF]/25 text-[#64B0FF]'}>{t('exercise.rope')}</span>}{daneben && <span className={marke + 'bg-[#FF453A]/20 text-[#FF6961]'}>{daneben}</span>}</span>}
     zweite={mitUhrzeit ? [uhr, t('n.madeOf', { a: s.success, b: s.total })].filter(Boolean).join(' · ') : undefined}
     wert={<>{!mitUhrzeit && <span className="text-[15px] font-normal text-[#8E8E93]">{stand} </span>}<span className={mitUhrzeit ? '' : 'inline-block min-w-[58px] text-right'}>{prozent(s.rate)}</span></>} wertCls={'text-[17px] font-semibold ' + rateCls(s.rate)}
     vorlesetext={[formatDateShort(s.date), uhr, seil && t('exercise.rope'), daneben, t('n.madeOf', { a: s.success, b: s.total }), prozent(s.rate)].filter(Boolean).join(', ')} />;
