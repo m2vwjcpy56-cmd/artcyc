@@ -19,7 +19,7 @@ import {
   UserPlus, MoreHorizontal, QrCode as QrIcon, History,
   CheckCircle2, Circle, CirclePlus, Layers, Play, Square, SquarePen, Undo2, WifiOff,
   ArrowUpDown, CalendarCheck, ClipboardList, ListFilter, SquarePlay, ArrowRight, ListOrdered, FlagTriangleRight,
-  ArrowUpRight, ArrowDownRight
+  ArrowUpRight, ArrowDownRight, SlidersHorizontal
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
 import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, kgZahl, zaehlendeBoegen, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, entryMarks, marksAny, nameOhneDatum, uebungsZeilen, wertungsbild, wettkampfAbzug, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows, uebungImWettkampf } from './lib/wertung.js';
@@ -32,7 +32,7 @@ import { bogenUmhaengen, gleichesProgramm, ownsProgramForWrite, planProgramDedup
 import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, liesSpeicher, mitUebung, mitZeitgrenze, nacheinander, nurGeaendertes, ohneSportler, schluessel, schreibeUm, schreibSpeicher, uebungErsetzen, unterschied, vermerke, versucheVon, stufenZu, versucheZusammen, vorhandeneZu } from './lib/warteschlange.js';
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
-import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planKacheln, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
 import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen, uebungMitId } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, wochentagDatum, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
@@ -10499,6 +10499,39 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
 // die verknüpfte Übung geschrieben (Datum heute) → fließt in alle Statistiken.
 // Nicht alle Einträge sind protokollierbar (z. B. „letzter Block").
 // =============================================================
+/** Das Ziel als eine ruhige Zeile unter dem Namen, ohne Ziel „Ziel setzen“. Die Tippfläche reicht nach unten über den Balken. */
+function PlanZiel({ goal, progress: p, onClick }) {
+  const { t } = useI18n();
+  const Huelle = onClick ? 'button' : 'div';
+  return (
+    <Huelle {...(onClick ? { type: 'button', onClick } : {})} className={'max-w-full flex items-start gap-1.5 pt-0.5 text-left text-[13px] leading-[18px] ' + (onClick ? 'min-h-[44px] min-w-[44px] -mb-[24px] active:opacity-60' : '')}>
+      <Target size={13} strokeWidth={2.4} aria-hidden="true" className="shrink-0 mt-[2.5px] text-[#64B0FF]" />
+      {goal ? (
+        <span className="min-w-0 text-[#8E8E93] tabular-nums">
+          {[p.rate != null && prozent(p.rate), t('goal.ofTarget', { n: goal.target_rate })].filter(Boolean).join(' · ')} · <span className={p.daysLeft < 0 && !goal.achieved_at ? 'text-[#FF453A]' : ''}>{zielRest(goal, p, t)}</span>
+        </span>
+      ) : <span className="text-[#FF9500]">{t('goal.set')}</span>}
+    </Huelle>
+  );
+}
+/** Weniger, Stand, mehr. Mit `von` steht die Anzahl dahinter. */
+function PlanStepper({ name, wert, von = 0, fertig = false, onWeniger, onMehr }) {
+  const knopf = 'shrink-0 w-11 h-11 rounded-full bg-white/[0.09] text-white flex items-center justify-center touch-manipulation active:opacity-60 disabled:opacity-30 transition';
+  return (
+    <span className="shrink-0 flex items-center gap-1">
+      <button type="button" onClick={onWeniger} disabled={wert <= 0} aria-label={name + ' −1'} className={knopf}><Minus size={18} strokeWidth={2.4} aria-hidden="true" /></button>
+      <span className={'min-w-[34px] text-center text-[17px] font-semibold tabular-nums whitespace-nowrap ' + (fertig ? 'text-[#30D158]' : 'text-white')}>{wert}{von > 0 && <span className="text-[13px] font-normal text-[#8E8E93]">/{von}</span>}</span>
+      <button type="button" onClick={onMehr} aria-label={name + ' +1'} className={knopf}><Plus size={18} strokeWidth={2.4} aria-hidden="true" /></button>
+    </span>
+  );
+}
+const PlanWert = ({ zahl, name }) => (
+  <div>
+    <div className="text-[20px] leading-6 font-bold tabular-nums text-white">{zahl}</div>
+    <div className="text-[13px] leading-[18px] text-[#8E8E93]">{name}</div>
+  </div>
+);
+
 /** @param trainingsVon Zeitpunkt (ms), zu dem die Trainings zuletzt geholt wurden */
 function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise, zuletztBetreut = null, uebungenDa = true, trainingsVon = Infinity, eigeneTrainings = [] }) {
   const { t } = useI18n();
@@ -10589,16 +10622,16 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
 
   // Einheitliche Protokoll-Liste: pro Tag das Datum und die Versuche, darunter jede Übung mit ihren Treffern.
   const renderProtocolList = (log) => (
-    <div className="bg-white rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+    <div className="card-surface rounded-[20px] overflow-hidden">
       {log.map((d, idx) => {
         return (
           <div key={d.date} className={'px-4 py-3 ' + (idx > 0 ? 'border-t border-[#C6C6C8]/40' : '')}>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[15px] font-medium text-black">{formatDateShort(d.date)}</span>
+              <span className="text-[15px] font-medium text-white">{formatDateShort(d.date)}</span>
               <div className="flex items-center gap-2 shrink-0">
                 {d.total > 0 && versucheText(d, d.items.map(it => it.exerciseId))}
                 <button onClick={() => setDeleteProtocol(d)}
-                  className="p-1.5 -mr-1 text-[#FF3B30] active:bg-[#D1D1D6]/40 rounded-full" aria-label={t('common.deleteLog')}>
+                  className="w-11 h-11 -my-2.5 -mr-3 flex items-center justify-center text-[#FF3B30] active:opacity-60" aria-label={t('common.deleteLog')}>
                   <Trash2 size={15} />
                 </button>
               </div>
@@ -10674,7 +10707,7 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
   };
   // Der Knopf oben links, die Zurück-Geste am Rand und das Verlassen gehen denselben Weg.
   const zurueck = editing ? finishEdit : (selectedId ? () => setSelectedId(null) : onBack);
-  useEdgeSwipeBack(zurueck);
+  useEdgeSwipeBack(zurueck, !plan || editing);   // den offenen Plan bedient `Unterseite`
   const deletePlan = (id) => { planAendern(alle => alle.filter(p => p.id !== id)); setSelectedId(null); setEditing(false); setDraft(null); };
 
   // Entwurf rein lokal bearbeiten (sofort, korrekt)
@@ -11082,15 +11115,283 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
     else patchItem(it.id, { logMode: mode, loggable: true });
   };
 
+  const blaetter = (
+    <>
+      {/* Celebration-Overlay — edler Pop in Brand-Orange */}
+      {celebrate && (
+        <div className="fixed inset-x-0 bottom-28 z-50 flex justify-center px-6 pointer-events-none">
+          <div className="acc-celebrate flex items-center gap-2.5 px-5 py-3 rounded-full text-white shadow-[0_10px_34px_rgba(255,149,0,0.5)]"
+            style={{ background: 'linear-gradient(135deg,#FFB23E 0%,#FF9500 45%,#FF6A00 100%)' }}>
+            <Trophy size={20} strokeWidth={2.4} />
+            <span className="text-[15px] font-semibold truncate max-w-[60vw]">{t('plan.celebrate', { name: celebrate.title })} · {celebrate.reps}×</span>
+            <Sparkles size={16} className="acc-spark" />
+          </div>
+        </div>
+      )}
+
+      {/* Protokoll löschen — mit Scope-Abfrage */}
+      <ActionSheet
+        open={!!deleteProtocol}
+        onClose={() => setDeleteProtocol(null)}
+        title={deleteProtocol ? t('plan.protocolDeleteTitle', { date: formatDateShort(deleteProtocol.date) }) : ''}
+        message={t('plan.protocolDeleteMessage')}
+        actions={[
+          { label: t('common.deleteLog'), sublabel: t('plan.protocolDeleteText'), destructive: true, onClick: () => doDeleteProtocol(deleteProtocol) },
+        ]}
+      />
+
+      {/* Such-Picker zum Verknüpfen einer Übung (eigene + Reglement) */}
+      <ExercisePickerSheet
+        open={pickerItemId !== null}
+        title={t('feedback.linkExercise')}
+        exercises={zumVerknuepfen}
+        programs={data.programs || []}
+        athleteId={athleteId}
+        onClose={() => setPickerItemId(null)}
+        onPick={async (gewaehlt, isNew) => {
+          if (isNew && !uebungenDa) { alert(t('plan.newNeedsNet')); return; }
+          const { ex, hinweis } = isNew ? await holeUebung(gewaehlt, athleteId, data, setData) : { ex: gewaehlt };
+          if (hinweis) { alert(hinweis); return; }
+          patchItem(pickerItemId, {
+            exerciseId: ex.id, loggable: true,
+            logMode: ex.category_mode === 3 ? '3' : '2',
+            hasRope: !!ex.has_rope_variant
+          });
+          setPickerItemId(null);
+        }}
+      />
+
+      {/* Ein Zustand für beide Fälle: Gibt es schon ein Ziel, wird es bearbeitet,
+          sonst legt der Editor ein neues an. */}
+      {zielFuer && athleteId && (
+        <GoalEditorModal exercise={zielFuer.exercise} athleteId={athleteId} sessions={data.sessions || []}
+          existing={zielFuer.existing} platz={zielFuer.platz} ziele={zieleJeUebung(goals, zielFuer.exercise.id)}
+          onClose={() => setZielFuer(null)} onKonflikt={() => { ladeZiele(); setZielFuer(null); }}
+          onSaved={(g) => { setGoals(l => [...l.filter(x => x.id !== g.id), g]); setZielFuer(null); }}
+          onDeleted={() => { ladeZiele(); setZielFuer(null); }} />
+      )}
+    </>
+  );
+
+  // Der offene Plan: je Übung eine große Kachel. Nur gezeichnet wird hier, gezählt wird oben.
+  if (plan && !editing) {
+    const lauf = currentRun();
+    const nameVon = (it, zeigt, i) => (it.label || '').trim() || (zeigt ? localizedExerciseName(zeigt) : t('plan.entryN', { n: i + 1 }));
+    const uebungsKachel = (it, i) => {
+      const ex = uebungVon(it);
+      const vorlage = ex ? null : vorlageVon(it);   // fehlt bei ihm noch
+      const zeigt = ex || vorlage;
+      // Nur was seit dem letzten abgeschlossenen Durchgang dazukam.
+      const allEntries = ex ? alleVersuche(ex.id, it.hasRope) : wartendeTipps.current[it.id] || [];
+      const entries = allEntries.slice(Math.min(ex ? exBase(ex.id, !!it.hasRope) : 0, allEntries.length));
+      const dritte = zeigt ? dritteImPlan(it, zeigt) : null, use3 = dritte !== null;
+      const reps = Number(it.reps || 0);
+      const complete = ex && reps > 0 && entries.length >= reps;
+      // Jede Zeile zeigt das Ziel ihrer Seil-Wahl, sonst das für „egal".
+      const uebZiele = ex ? zieleJeUebung(goals, ex.id) : [];
+      const ziel = ex && athleteId ? zielFuerZeile(uebZiele, ex, it.hasRope) : null;
+      const name = nameVon(it, zeigt, i);
+      const seil = zeigt?.has_rope_variant && it.hasRope && <span className="shrink-0 mb-px px-[7px] rounded-full bg-[#0A84FF]/25 text-[12px] leading-[18px] font-semibold text-[#64B0FF]">{t('log.rope')}</span>;
+      return (
+        <section key={it.id} className={'card-surface min-w-0 rounded-[20px] px-4 pt-4 pb-4 ' + (celebrate && celebrate.id === it.id ? 'acc-ring' : '')}>
+          <div className="flex items-start gap-3">
+            <div className="flex-1 min-w-0">
+              {/* Der Name führt in die Übungs-Detailansicht. Die Tippfläche reicht nach oben bis an den Rand. */}
+              <div className="flex items-end gap-2">
+                {ex && onOpenExercise ? (
+                  <button type="button" onClick={() => onOpenExercise(ex.id)}
+                    className="min-w-0 min-h-[44px] -mt-[18px] flex items-end gap-1.5 text-left active:opacity-60">
+                    <span className="min-w-0 text-[17px] leading-[22px] font-semibold text-white line-clamp-2 [overflow-wrap:anywhere]">{name}</span>
+                    <span className="h-[22px] flex items-center"><Pfeil /></span>
+                  </button>
+                ) : <h2 className="min-w-0 pt-1 text-[17px] leading-[22px] font-semibold text-white line-clamp-2 [overflow-wrap:anywhere]">{name}</h2>}
+                {seil}
+              </div>
+              {zeigt && (it.label || '').trim() && <p className="text-[13px] leading-[18px] text-[#8E8E93] truncate">{localizedExerciseName(zeigt)}</p>}
+              {!zeigt && it.reps != null && <p className="text-[13px] leading-[18px] text-[#8E8E93] tabular-nums">{t('common.count')}: {it.reps}</p>}
+              {ex && athleteId && (ziel
+                // Mitlesende sehen das Ziel, ändern können sie es nicht.
+                ? <PlanZiel goal={ziel} progress={calcGoalProgress(ziel, data.sessions || [])} onClick={data._darfZiele ? () => setZielFuer({ exercise: ex, existing: ziel }) : undefined} />
+                : zieleDa && data._darfZiele
+                  ? <PlanZiel onClick={() => setZielFuer({ exercise: ex, platz: uebZiele.length && ex.has_rope_variant ? !!it.hasRope : null })} />
+                  : null)}
+            </div>
+            {zeigt && (
+              <span className="shrink-0 pt-0.5 font-bold tabular-nums whitespace-nowrap text-white text-[28px] leading-8">{entries.length}{reps > 0 && <span className="text-[17px] text-[#8E8E93]">/{it.reps}</span>}</span>
+            )}
+          </div>
+          {zeigt && (<>
+            {/* Über der Tippfläche des Ziels gezeichnet, nimmt aber keinen Tipp an. */}
+            {reps > 0 && (
+              <div className="relative pointer-events-none mt-3 h-1.5 rounded-full bg-white/[0.17] overflow-hidden" role="progressbar" aria-label={name} aria-valuemin={0} aria-valuemax={reps} aria-valuenow={Math.min(entries.length, reps)}>
+                <div className={'h-full rounded-full ' + (complete ? 'bg-[#30D158]' : 'bg-[#FF9500]')} style={{ width: Math.min(100, entries.length / reps * 100) + '%' }} />
+              </div>
+            )}
+            <div className="relative mt-3 flex items-stretch gap-2.5">
+              {catFor(zeigt, use3 ? 3 : 2).map(rolle => {
+                const ui = catUi(rolle), Icon = ui.icon;
+                return (
+                  <button key={rolle} type="button" onClick={(ev) => { pressFeedback(ev, ui.press); if (ex) logEntry(it, ex.id, rolle); else ersterTipp(it, vorlage, rolle); }}
+                    className={ui.flaeche + ' flex-1 basis-0 min-w-0 min-h-[104px] px-1 py-2.5 rounded-[18px] border flex flex-col items-center justify-center gap-1 select-none touch-manipulation active:scale-[0.97] transition-transform'}>
+                    {/* Vorgelesen wird erst der Name, dann die Zahl; gezeichnet steht die Zahl oben. */}
+                    <span className="order-3 max-w-full text-[13px] leading-4 font-semibold text-center line-clamp-2 [overflow-wrap:anywhere] hyphens-auto">{rolle === 'third' ? dritte || t('exercise.thirdDefault') : statusLabel(zeigt, rolle)}</span>
+                    <span className="order-1 text-[32px] leading-9 font-bold tabular-nums">{entries.filter(e => e === rolle).length}</span>
+                    <Icon size={18} strokeWidth={3} aria-hidden="true" className="order-2 shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </>)}
+          {/* Versuche als nummerierte Kästchen (1, 2, 3 …): tippen schaltet um. */}
+          {ex && entries.length > 0 && (
+            <div className="-mb-3">
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                {entries.map((s, idx) => (
+                  <button key={idx} type="button" aria-label={t('log.attemptNo', { n: idx + 1 }) + ', ' + (s === 'third' ? dritte || t('exercise.thirdDefault') : statusLabel(ex, s))}
+                    onClick={(ev) => { pressFeedback(ev, 'light'); toggleEntryAt(ex, it.hasRope, idx, use3); }}
+                    className={catUi(s).kasten + ' w-8 h-8 rounded-lg text-[12px] font-bold text-white tabular-nums flex items-center justify-center touch-manipulation active:opacity-60'}>
+                    {idx + 1}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => undoEntry(ex.id, !!it.hasRope)}
+                className="mx-auto mt-1 min-h-[44px] px-4 flex items-center gap-2 text-[15px] text-[#8E8E93] touch-manipulation active:opacity-60">
+                <Undo2 size={16} strokeWidth={2.2} aria-hidden="true" className="shrink-0" /> {t('log.removeLast')}
+              </button>
+            </div>
+          )}
+          {/* Erreichte Anzahl (z. B. Lenkerdrehungen) – zusätzlich zu Geklappt/Nicht. */}
+          {ex && isRotation(it, ex) && (
+            <div className="mt-3 pt-2 kachel-linie flex items-center justify-between gap-2">
+              <span className="min-w-0 text-[15px] leading-5 text-white">{t('plan.turnsAchieved')}</span>
+              <PlanStepper name={t('plan.turnsAchieved')} wert={planRepCount(ex, it.hasRope)} onWeniger={() => zaehlePlanRep(ex, it.hasRope, -1)} onMehr={() => zaehlePlanRep(ex, it.hasRope, 1)} />
+            </div>
+          )}
+          {/* Die Zeile gilt nur mit oder nur ohne Seil. Zählt das Ziel beides, passt die Quote nicht zu ihr. */}
+          {ziel && ex.has_rope_variant && zielPlatz(ziel) === null && <p className="mt-3 flex items-center gap-1.5 text-[13px] leading-[18px] text-[#8E8E93]"><Target size={13} strokeWidth={2.4} aria-hidden="true" className="shrink-0 text-[#64B0FF]" /> {t('goal.ropeAll')}</p>}
+          {complete && (
+            <p className="mt-3 flex items-center gap-1.5 text-[13px] leading-[18px] font-semibold text-[#30D158] tabular-nums">
+              <Trophy size={14} strokeWidth={2.6} aria-hidden="true" className="shrink-0" /> {t('plan.reached', { ist: entries.length, soll: it.reps })}
+            </p>
+          )}
+          {!ex && (fehltHinweis[it.id] || !zeigt) && (
+            <p className="mt-2 text-[13px] leading-[18px] text-[#8E8E93]">{fehltHinweis[it.id] || (uebungenDa && fremd ? uebungFehlt(athleteId, 'Free')
+              : t(uebungenDa ? 'plan.noExerciseLinked' : it.exerciseId ? 'plan.notLoaded' : 'plan.newNeedsNet'))}</p>
+          )}
+        </section>
+      );
+    };
+    // Einmal abhaken: antippen setzt oder nimmt den Haken. Mit Anzahl, oder wer schon öfter gezählt
+    // hat: weniger und mehr. Gezählt wird wie bisher in Einerschritten, auch über die Anzahl hinaus.
+    const hakenZeile = (it, i) => {
+      const n = Math.max(0, getDone(it) - runBase(runKeyCheck(it.id))), r = Number(it.reps || 0);
+      const mehrfach = r > 1 || n > 1, fertig = n > 0 && n >= r;
+      const zeigt = uebungVon(it) || vorlageVon(it), name = nameVon(it, zeigt, i);
+      const mehr = (ev) => { pressFeedback(ev, 'success'); bumpDone(it, +1); };
+      const inhalt = (<>
+        <span aria-hidden="true" className={'shrink-0 w-[22px] h-[22px] rounded-full flex items-center justify-center ' + (fertig ? 'bg-[#30D158] text-[#0B111C]' : 'border-2 ' + (n > 0 ? 'border-[#30D158]' : 'border-white/30'))}>
+          {fertig ? <Check size={14} strokeWidth={3.6} /> : n > 0 ? <span className="w-2 h-2 rounded-full bg-[#30D158]" /> : null}
+        </span>
+        <span className="flex-1 min-w-0 py-1.5">
+          <span className={'block text-[17px] leading-[22px] line-clamp-2 [overflow-wrap:anywhere] ' + (fertig && !mehrfach ? 'line-through text-[#8E8E93]' : 'text-white')}>{name}</span>
+          {zeigt && (it.label || '').trim() && <span className="block text-[13px] leading-[18px] text-[#8E8E93] truncate">{localizedExerciseName(zeigt)}</span>}
+        </span>
+      </>);
+      return (
+        <div key={it.id} className={'min-h-[48px] flex items-center gap-1 ' + (celebrate && celebrate.id === it.id ? 'acc-ring' : '')}>
+          {mehrfach ? (<>
+            <div className="flex-1 min-w-0 flex items-center gap-3">{inhalt}</div>
+            <PlanStepper name={name} wert={n} von={r} fertig={fertig} onWeniger={() => bumpDone(it, -1)} onMehr={mehr} />
+          </>) : (<>
+            <button type="button" aria-pressed={n > 0} onClick={(ev) => (n > 0 ? bumpDone(it, -1) : mehr(ev))}
+              className="flex-1 min-w-0 min-h-[48px] flex items-center gap-3 text-left touch-manipulation active:opacity-60">{inhalt}</button>
+            {n > 0 && <button type="button" onClick={mehr} aria-label={name + ' +1'} className="shrink-0 w-11 h-11 -mr-3 flex items-center justify-center text-[#8E8E93] touch-manipulation active:opacity-60"><Plus size={18} strokeWidth={2.2} aria-hidden="true" /></button>}
+          </>)}
+        </div>
+      );
+    };
+    return (
+      <>
+        <Unterseite breit titel={plan.name} onBack={zurueck}
+          rechts={<button type="button" onClick={startEdit} aria-label={t('common.edit')} title={t('common.edit')} className={KOPF_GLAS}><SlidersHorizontal size={20} strokeWidth={2.2} /></button>}>
+          <div className="max-w-[1100px] mx-auto space-y-4">
+            {(plan.items || []).length === 0
+              ? <div className="card-surface rounded-[20px] p-6 text-center text-[15px] text-[#8E8E93]">{t('plan.noEntries')}</div>
+              : (
+                <Spalten>
+                  {planKacheln(plan.items).map(g => (g.art === 'uebung' ? uebungsKachel(g.items[0], g.ab) : (
+                    <section key={g.items[0].id} className="card-surface col-span-full rounded-[20px] px-4 kachel-zeilen">{g.items.map((it, k) => hakenZeile(it, g.ab + k))}</section>
+                  )))}
+                </Spalten>
+              )}
+            <p className="px-0.5 text-[13px] leading-[18px] text-[#8E8E93]">{t('plan.logFooter')}</p>
+
+            <Spalten>
+              {/* Durchgang abschließen — steht unten, wo man nach dem Plan ankommt. */}
+              {(plan.items || []).length > 0 && (
+                <section className="card-surface rounded-[20px] p-4 space-y-3">
+                  {lauf.any && (
+                    <div className="flex items-center gap-6">
+                      {lauf.total > 0 && <PlanWert zahl={lauf.total} name={ohneZahl(t, 'n.attempts', lauf.total)} />}
+                      {lauf.checks > 0 && <PlanWert zahl={lauf.checks} name={t('plan.checkedOff')} />}
+                      <div className="flex-1" />
+                      {nurEineUebung(lauf.uebungen) && versucheText(lauf, lauf.uebungen)}
+                    </div>
+                  )}
+                  <button type="button" onClick={() => { if (window.confirm(t('plan.finishAsk'))) finishRun(); }} disabled={!lauf.any}
+                    className="w-full min-h-[50px] px-4 rounded-full bg-[#FF9500] text-white disabled:bg-white/10 disabled:text-[#8E8E93] text-[17px] font-semibold flex items-center justify-center gap-2 active:opacity-80 transition">
+                    <Check size={18} strokeWidth={2.6} aria-hidden="true" /> {t('plan.finish')}
+                  </button>
+                  <p className="text-[13px] leading-[18px] text-[#8E8E93]">{t(lauf.any ? 'plan.finishRunFooter' : 'plan.finishRunEmpty')}</p>
+                </section>
+              )}
+              {/* Heute schon abgeschlossene Durchgänge */}
+              {runsToday.length > 0 && (
+                <div>
+                  <ListenAbschnitt titel={t('plan.doneToday')}>
+                    {runsToday.map((r, i) => (
+                      <div key={r.id} className="min-h-[48px] flex items-center gap-2">
+                        <span className="text-[17px] leading-[22px] text-white">{t('plan.runN', { n: i + 1 })}</span>
+                        <span className="text-[13px] text-[#8E8E93] tabular-nums">{runTime(r)}</span>
+                        <div className="flex-1" />
+                        {r.total > 0 && versucheText(r, uebungenIm(r, runsToday[i - 1]))}
+                        {!fremderLauf(r, betreut) && (
+                          <button type="button" onClick={() => undoRun(r.id)} aria-label={t('plan.undoRun')} title={t('plan.undoRun')}
+                            className="w-11 h-11 -mr-3 flex items-center justify-center text-[#8E8E93] active:opacity-60">
+                            <RotateCcw size={16} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </ListenAbschnitt>
+                  {runsToday.some(r => !fremderLauf(r, betreut)) && <p className="px-0.5 pt-2 text-[13px] leading-[18px] text-[#8E8E93]">{t('plan.undoRunHint')}</p>}
+                </div>
+              )}
+            </Spalten>
+
+            {/* Protokoll — vergangene Trainingstage automatisch aus den Sessions */}
+            {planLog.length > 0 && (
+              <section>
+                <h2 className="px-0.5 pb-2 text-[17px] leading-[22px] font-semibold text-[#8E8E93]">{t('plan.log')}</h2>
+                {renderProtocolList(planLog)}
+              </section>
+            )}
+          </div>
+        </Unterseite>
+        {blaetter}
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F2F2F7] p-4 sm:p-8">
       <div className="max-w-2xl mx-auto space-y-5">
         <header className="flex items-center gap-1 -ml-1">
           <button onClick={zurueck}
             className="text-[17px] text-[#007AFF] flex items-center active:opacity-60">
-            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {editing ? t('common.done') : (selectedId ? t('plan.plans') : t('common.back'))}
+            <ChevronLeft size={22} strokeWidth={2.6} className="text-[#FF9500]" /> {editing ? t('common.done') : t('common.back')}
           </button>
-          <h1 className="text-[28px] font-bold tracking-tight ml-2 truncate">{editing && draft ? draft.name : (plan ? plan.name : t('training.plan'))}</h1>
+          <h1 className="text-[28px] font-bold tracking-tight ml-2 truncate">{editing && draft ? draft.name : t('training.plan')}</h1>
         </header>
 
         {(!plan && !editing) ? (
@@ -11206,309 +11507,9 @@ function TrainingsplanView({ data, setData, planAendern, onBack, onOpenExercise,
                 className="px-4 py-3 rounded-full text-rose-600 font-medium border border-rose-200 bg-rose-50 active:bg-rose-100"><Trash2 size={16} /></button>
             </div>
           </>
-        ) : (
-          <>
-            <div className="flex justify-end -mt-2">
-              <button onClick={startEdit} className="text-[15px] text-[#007AFF] font-medium active:opacity-60 flex items-center gap-1"><Edit2 size={15} /> {t('common.edit')}</button>
-            </div>
-            {(plan.items || []).length === 0 ? (
-              <div className="card-surface rounded-[22px] p-6 text-center text-[15px] text-slate-400">{t('plan.noEntries')}</div>
-            ) : (
-              <div className="space-y-2">
-                {plan.items.map((it, i) => {
-                  const ex = uebungVon(it);
-                  const vorlage = ex ? null : vorlageVon(it);   // fehlt bei ihm noch
-                  const zeigt = ex || vorlage;
-                  // Nur was seit dem letzten abgeschlossenen Durchgang dazukam.
-                  const allEntries = ex ? alleVersuche(ex.id, it.hasRope) : wartendeTipps.current[it.id] || [];
-                  const entries = allEntries.slice(Math.min(ex ? exBase(ex.id, !!it.hasRope) : 0, allEntries.length));
-                  const succ = entries.filter(e => e === 'success').length;
-                  const fail = entries.filter(e => e === 'fail').length;
-                  const third = entries.filter(e => e === 'third').length;
-                  const dritte = zeigt ? dritteImPlan(it, zeigt) : null, use3 = dritte !== null;
-                  const thirdLbl = dritte || t('exercise.thirdDefault');
-                  const ropeOn = zeigt && zeigt.has_rope_variant ? !!it.hasRope : null;
-                  const reps = Number(it.reps || 0);
-                  const complete = ex && reps > 0 && entries.length >= reps;
-                  // Jede Zeile zeigt das Ziel ihrer Seil-Wahl, sonst das für „egal".
-                  const uebZiele = ex ? zieleJeUebung(goals, ex.id) : [];
-                  const zeilenZiel = ex ? zielFuerZeile(uebZiele, ex, it.hasRope) : null;
-                  return (
-                    <div key={it.id} className={'card-surface rounded-2xl p-3.5 ' + (celebrate && celebrate.id === it.id ? 'acc-ring' : '')}>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          {/* Der Name führt in die Übungs-Detailansicht. Vorher war der
-                              Trainingsplan eine Sackgasse: je Übung stand eine Quote da,
-                              und man kam von ihr aus nirgendwohin. */}
-                          {ex && onOpenExercise ? (
-                            <button onClick={() => onOpenExercise(ex.id)}
-                              className="text-[15px] font-medium truncate flex items-center gap-1 active:opacity-60 max-w-full">
-                              <span className="truncate">{(it.label || '').trim() || localizedExerciseName(ex)}</span>
-                              <ChevronRight size={14} className="text-slate-400 shrink-0" />
-                            </button>
-                          ) : (
-                            <div className="text-[15px] font-medium truncate">{(it.label || '').trim() || (zeigt ? localizedExerciseName(zeigt) : t('plan.entryN', { n: i + 1 }))}</div>
-                          )}
-                          {zeigt && (it.label || '').trim() && (
-                            <div className="text-[13px] text-slate-500 truncate flex items-center gap-1">
-                              <Dumbbell size={12} className="text-[#FF9500] shrink-0" /> {localizedExerciseName(zeigt)}
-                            </div>
-                          )}
-                          {it.reps != null && <div className="text-[12px] text-slate-400 tabular-nums">{t('common.count')}: {it.reps}</div>}
-                        </div>
-                        {it.loggable && zeigt && (
-                          <div className="text-[13px] font-semibold tabular-nums shrink-0 text-slate-400">
-                            {entries.length}{it.reps ? '/' + it.reps : ''}
-                          </div>
-                        )}
-                      </div>
-                      {/* Das Ziel steht dort, wo trainiert wird. Bis 04.12.2026 gab es die
-                          Zielkarte nur in der Übungs-Detailansicht — in fünf Tagen hat
-                          deshalb niemand auch nur ein einziges Ziel angelegt. */}
-                      {it.loggable && ex && athleteId && (
-                        zeilenZiel ? (
-                          // Mitlesende sehen das Ziel, ändern können sie es nicht.
-                          !data._darfZiele ? (
-                            <div className="mt-2.5">
-                              <GoalStrip goal={zeilenZiel} exercise={ex} progress={calcGoalProgress(zeilenZiel, data.sessions || [])} />
-                            </div>
-                          ) : (
-                            <button onClick={() => setZielFuer({ exercise: ex, existing: zeilenZiel })} className="mt-2.5 w-full text-left active:opacity-60">
-                              <GoalStrip goal={zeilenZiel} exercise={ex} progress={calcGoalProgress(zeilenZiel, data.sessions || [])} />
-                            </button>
-                          )
-                        ) : zieleDa && data._darfZiele ? (
-                          <button onClick={() => setZielFuer({ exercise: ex, platz: uebZiele.length && ex.has_rope_variant ? !!it.hasRope : null })}
-                            className="mt-2.5 flex items-center gap-1.5 text-[13px] text-[#FF9500] active:opacity-60">
-                            <Target size={14} /> {t('goal.set')}
-                          </button>
-                        ) : null
-                      )}
-                      {it.loggable && zeigt && (
-                        <div className="mt-2.5">
-                          {/* Seil-Variante aus dem Plan-Eintrag (im Editor festgelegt) —
-                              hier nur Anzeige, nicht änderbar (sonst versehentlich). */}
-                          {zeigt.has_rope_variant && (
-                            <div className="mb-2.5">
-                              <span className={'inline-block px-2.5 py-1 rounded-full text-[12px] font-medium ' + (ropeOn ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800')}>
-                                {ropeOn ? t('log.withRope') : t('log.withoutRope')}
-                              </span>
-                            </div>
-                          )}
-                          {/* Gleiche Kacheln wie „Serien erfassen". */}
-                          <div className={'grid gap-3 ' + (use3 ? 'grid-cols-3' : 'grid-cols-2')}>
-                            {catFor(zeigt, use3 ? 3 : 2).map(rolle => {
-                              const ui = catUi(rolle);
-                              const Icon = ui.icon;
-                              const n = rolle === 'success' ? succ : rolle === 'fail' ? fail : third;
-                              const lbl = rolle === 'third' ? thirdLbl : statusLabel(zeigt, rolle);
-                              return (
-                                <button key={rolle} onClick={(ev) => { pressFeedback(ev, ui.press); if (ex) logEntry(it, ex.id, rolle); else ersterTipp(it, vorlage, rolle); }}
-                                  className={ui.card + ' border py-3.5 rounded-[20px] font-semibold flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform'}>
-                                  <Icon size={24} strokeWidth={2.5} />
-                                  <span className="text-[12px] leading-tight text-center px-1">{lbl}</span>
-                                  <span className="text-xs opacity-80 tabular-nums">{n}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                          {/* Erreichte Anzahl (z. B. Lenkerdrehungen) – zusätzlich zu Geklappt/Nicht. */}
-                          {ex && isRotation(it, ex) && (
-                            <div className="mt-3 flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-100 rounded-xl px-3 py-2">
-                              <span className="text-[13px] text-slate-600">{t('plan.turnsAchieved')}</span>
-                              <div className="flex items-center gap-2">
-                                <button onClick={() => zaehlePlanRep(ex, it.hasRope, -1)}
-                                  className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 text-lg leading-none active:scale-90">−</button>
-                                <span className="text-[15px] font-bold tabular-nums w-7 text-center text-slate-900 dark:text-white">{planRepCount(ex, it.hasRope)}</span>
-                                <button onClick={() => zaehlePlanRep(ex, it.hasRope, 1)}
-                                  className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 text-lg leading-none active:scale-90">+</button>
-                              </div>
-                            </div>
-                          )}
-                          {/* Versuche als nummerierte Chips (1, 2, 3 …) — tippen schaltet um. */}
-                          {ex && entries.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mt-3">
-                              {entries.map((s, idx) => (
-                                <button key={idx} onClick={(ev) => { pressFeedback(ev, 'light'); toggleEntryAt(ex, it.hasRope, idx, use3); }}
-                                  className={'w-9 h-9 rounded-lg font-bold text-white text-sm flex items-center justify-center active:scale-90 transition-transform ' +
-                                    (s === 'success' ? 'bg-emerald-600' : s === 'third' ? 'bg-amber-500' : 'bg-rose-600')}>
-                                  {idx + 1}
-                                </button>
-                              ))}
-                              <button onClick={() => undoEntry(ex.id, !!it.hasRope)}
-                                className="w-9 h-9 rounded-lg text-slate-500 border border-slate-200 flex items-center justify-center active:opacity-60"><RotateCcw size={15} /></button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      {complete && (
-                        <div className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#FF9500]">
-                          <Trophy size={13} strokeWidth={2.6} /> {t('plan.reached', { ist: entries.length, soll: it.reps })}
-                        </div>
-                      )}
-                      {it.loggable && !ex && (fehltHinweis[it.id] || !zeigt) && (
-                        <div className="text-[12px] text-slate-500 mt-1.5">{fehltHinweis[it.id] || (uebungenDa && fremd ? uebungFehlt(athleteId, 'Free')
-                          : t(uebungenDa ? 'plan.noExerciseLinked' : it.exerciseId ? 'plan.notLoaded' : 'plan.newNeedsNet'))}</div>
-                      )}
-                      {!it.loggable && (() => {
-                        const cnt = Math.max(0, getDone(it) - runBase(runKeyCheck(it.id)));
-                        const r = Number(it.reps || 0);
-                        const reached = r > 0 && cnt >= r;
-                        return (
-                          <div className="mt-2.5 flex items-center gap-2">
-                            <button onClick={() => bumpDone(it, -1)} disabled={cnt === 0}
-                              className="w-11 h-11 rounded-full border border-slate-200 text-slate-500 text-[20px] font-semibold leading-none flex items-center justify-center active:scale-90 disabled:opacity-40 transition">
-                              −
-                            </button>
-                            <div className="flex-1 text-center">
-                              <span className={'text-[22px] font-bold tabular-nums ' + (reached ? 'text-[#34C759]' : 'text-slate-700 dark:text-slate-200')}>{cnt}</span>
-                              {r > 0 && <span className="text-[15px] text-slate-400"> / {r}</span>}
-                              {reached && <Trophy size={14} strokeWidth={2.6} className="inline ml-1.5 -mt-0.5 text-[#FF9500]" />}
-                            </div>
-                            <button onClick={(ev) => { pressFeedback(ev, 'success'); bumpDone(it, +1); }}
-                              className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-100 text-emerald-700 px-5 h-11 rounded-full font-semibold active:scale-95 transition">
-                              <Check size={18} strokeWidth={2.6} /> {t('common.done')}
-                            </button>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            <div className="text-[12px] text-slate-400 px-1">{t('plan.logFooter')}</div>
-
-            {/* Durchgang abschließen — steht unten, wo man nach dem Plan ankommt. */}
-            {(plan.items || []).length > 0 && (() => {
-              const r = currentRun();
-              return (
-                <div className="card-surface rounded-[22px] p-4 space-y-3">
-                  {r.any && (
-                    <div className="flex items-center gap-5">
-                      {r.total > 0 && (
-                        <div>
-                          <div className="text-[17px] font-bold tabular-nums text-slate-800 dark:text-slate-100">{r.total}</div>
-                          <div className="text-[11px] text-slate-400">{ohneZahl(t, 'n.attempts', r.total)}</div>
-                        </div>
-                      )}
-                      {r.checks > 0 && (
-                        <div>
-                          <div className="text-[17px] font-bold tabular-nums text-slate-800 dark:text-slate-100">{r.checks}</div>
-                          <div className="text-[11px] text-slate-400">{t('plan.checkedOff')}</div>
-                        </div>
-                      )}
-                      <div className="flex-1" />
-                      {nurEineUebung(r.uebungen) && versucheText(r, r.uebungen)}
-                    </div>
-                  )}
-                  <button
-                    onClick={() => {
-                      if (window.confirm(t('plan.finishAsk'))) finishRun();
-                    }}
-                    disabled={!r.any}
-                    className="w-full bg-[#FF9500] text-white disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-700 dark:disabled:text-slate-500 px-4 py-3 rounded-2xl text-[15px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition shadow-sm">
-                    <Check size={18} strokeWidth={2.6} /> {t('plan.finish')}
-                  </button>
-                  <p className="text-[12px] text-slate-400 leading-snug">
-                    {r.any
-                      ? t('plan.finishRunFooter')
-                      : t('plan.finishRunEmpty')}
-                  </p>
-                </div>
-              );
-            })()}
-
-            {/* Heute schon abgeschlossene Durchgänge */}
-            {runsToday.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] px-4 font-medium">{t('plan.doneToday')}</div>
-                <div className="card-surface rounded-[22px] divide-y divide-black/5 dark:divide-white/10">
-                  {runsToday.map((r, i) => (
-                    <div key={r.id} className="flex items-center gap-2 px-4 py-3">
-                      <span className="text-[15px] font-medium text-slate-800 dark:text-slate-100">{t('plan.runN', { n: i + 1 })}</span>
-                      <span className="text-[12px] text-slate-400 tabular-nums">{runTime(r)}</span>
-                      <div className="flex-1" />
-                      {r.total > 0 && versucheText(r, uebungenIm(r, runsToday[i - 1]))}
-                      {!fremderLauf(r, betreut) && (
-                        <button onClick={() => undoRun(r.id)} aria-label={t('plan.undoRun')} title={t('plan.undoRun')}
-                          className="ml-2 text-slate-400 hover:text-slate-600 active:opacity-60">
-                          <RotateCcw size={16} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                {runsToday.some(r => !fremderLauf(r, betreut)) && (
-                  <p className="text-[12px] text-slate-400 px-4 leading-snug">{t('plan.undoRunHint')}</p>
-                )}
-              </div>
-            )}
-
-            {/* Protokoll — vergangene Trainingstage automatisch aus den Sessions */}
-            {planLog.length > 0 && (
-              <div className="space-y-1.5 pt-2">
-                <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] px-4 font-medium">{t('plan.log')}</div>
-                {renderProtocolList(planLog)}
-              </div>
-            )}
-          </>
-        )}
+        ) : null}
       </div>
-
-      {/* Celebration-Overlay — edler Pop in Brand-Orange */}
-      {celebrate && (
-        <div className="fixed inset-x-0 bottom-28 z-50 flex justify-center px-6 pointer-events-none">
-          <div className="acc-celebrate flex items-center gap-2.5 px-5 py-3 rounded-full text-white shadow-[0_10px_34px_rgba(255,149,0,0.5)]"
-            style={{ background: 'linear-gradient(135deg,#FFB23E 0%,#FF9500 45%,#FF6A00 100%)' }}>
-            <Trophy size={20} strokeWidth={2.4} />
-            <span className="text-[15px] font-semibold truncate max-w-[60vw]">{t('plan.celebrate', { name: celebrate.title })} · {celebrate.reps}×</span>
-            <Sparkles size={16} className="acc-spark" />
-          </div>
-        </div>
-      )}
-
-      {/* Protokoll löschen — mit Scope-Abfrage */}
-      <ActionSheet
-        open={!!deleteProtocol}
-        onClose={() => setDeleteProtocol(null)}
-        title={deleteProtocol ? t('plan.protocolDeleteTitle', { date: formatDateShort(deleteProtocol.date) }) : ''}
-        message={t('plan.protocolDeleteMessage')}
-        actions={[
-          { label: t('common.deleteLog'), sublabel: t('plan.protocolDeleteText'), destructive: true, onClick: () => doDeleteProtocol(deleteProtocol) },
-        ]}
-      />
-
-      {/* Such-Picker zum Verknüpfen einer Übung (eigene + Reglement) */}
-      <ExercisePickerSheet
-        open={pickerItemId !== null}
-        title={t('feedback.linkExercise')}
-        exercises={zumVerknuepfen}
-        programs={data.programs || []}
-        athleteId={athleteId}
-        onClose={() => setPickerItemId(null)}
-        onPick={async (gewaehlt, isNew) => {
-          if (isNew && !uebungenDa) { alert(t('plan.newNeedsNet')); return; }
-          const { ex, hinweis } = isNew ? await holeUebung(gewaehlt, athleteId, data, setData) : { ex: gewaehlt };
-          if (hinweis) { alert(hinweis); return; }
-          patchItem(pickerItemId, {
-            exerciseId: ex.id, loggable: true,
-            logMode: ex.category_mode === 3 ? '3' : '2',
-            hasRope: !!ex.has_rope_variant
-          });
-          setPickerItemId(null);
-        }}
-      />
-
-      {/* Ein Zustand für beide Fälle: Gibt es schon ein Ziel, wird es bearbeitet,
-          sonst legt der Editor ein neues an. */}
-      {zielFuer && athleteId && (
-        <GoalEditorModal exercise={zielFuer.exercise} athleteId={athleteId} sessions={data.sessions || []}
-          existing={zielFuer.existing} platz={zielFuer.platz} ziele={zieleJeUebung(goals, zielFuer.exercise.id)}
-          onClose={() => setZielFuer(null)} onKonflikt={() => { ladeZiele(); setZielFuer(null); }}
-          onSaved={(g) => { setGoals(l => [...l.filter(x => x.id !== g.id), g]); setZielFuer(null); }}
-          onDeleted={() => { ladeZiele(); setZielFuer(null); }} />
-      )}
+      {blaetter}
     </div>
   );
 }
@@ -12787,62 +12788,6 @@ function calcGoalProgress(goal, sessions) {
     recentAttempts: letzte.reduce((a, s) => a + (s.entries || []).length, 0),
     forecast: f.wert, bucketsMissing: f.fehlen,
   };
-}
-
-/**
- * Die Zielkarte über der Statistik.
- *
- * Drei Dinge sind Absicht: Die Soll-Marke ersetzt die Ampel (Orange bedeutet in
- * dieser App Aktion, auf einer Zahl steht höchstens die Ampelmitte). Der Balken
- * läuft von 0 bis 100 %, nicht von Start bis Ziel — eine Quote kann fallen, ein
- * Weg-Balken ginge dann ins Minus. Und unten steht die Prozess-Zahl: wie viel
- * zuletzt geübt wurde, die einzige Zahl auf der Karte, die der Sportler direkt
- * in der Hand hat.
- */
-/// Die schlanke Fassung der Zielkarte, für den Trainingsplan.
-///
-/// Beim Erfassen will man den Stand SEHEN, nicht lesen: eine Zeile Zahlen und der
-/// Balken. Prognose, Prozess-Zahl und Bedingungen bleiben der ganzen Karte in der
-/// Detailansicht vorbehalten — der Plan ist sonst nicht mehr zu überblicken.
-/// Spiegelt `GoalStrip` in GoalViews.swift; Marken-Logik wie in `GoalCard`.
-function GoalStrip({ goal, exercise, progress }) {
-  const { t } = useI18n();
-  const zahl = (n, key) => t(key, { n });
-  const restText = goal.achieved_at ? t('goal.achieved')
-    : progress.daysLeft === 0 ? t('goal.dueToday')
-    : progress.daysLeft < 0 ? zahl(-progress.daysLeft, 'goal.overdue')
-    : zahl(progress.daysLeft, 'goal.daysLeft');
-
-  return (
-    <div className="space-y-1">
-      <div className="flex items-baseline gap-1.5">
-        <Target size={13} className="text-[#FF9500] shrink-0 self-center" />
-        {progress.rate != null && (
-          <span className="text-[15px] font-semibold tabular-nums">{progress.rate} %</span>
-        )}
-        <span className="text-[12px] text-[#8E8E93]">{t('goal.ofTarget', { n: goal.target_rate })}</span>
-        <span className={'ml-auto text-[11px] font-semibold tabular-nums ' +
-          (progress.daysLeft < 0 && !goal.achieved_at ? 'text-[#FF3B30]' : 'text-[#8E8E93]')}>{restText}</span>
-      </div>
-      <div className="relative h-[10px]">
-        <div className="absolute inset-x-0 top-0.5 h-[6px] rounded-full bg-slate-200/80 dark:bg-white/15" />
-        <div className="absolute left-0 top-0.5 h-[6px] rounded-full bg-[#3B82F6]"
-          style={{ width: Math.max(0, Math.min(100, progress.rate || 0)) + '%' }} />
-        {progress.planned != null && !goal.achieved_at && (
-          <div className="absolute top-0 h-[8px] w-[2px] rounded"
-            style={{ left: 'calc(' + Math.min(100, Math.max(0, progress.planned)) + '% - 1px)',
-                     backgroundColor: (progress.rate || 0) >= progress.planned ? 'rgba(255,255,255,0.95)' : '#94A3B8' }} />
-        )}
-        <div className="absolute top-0 h-[10px] w-[3px] rounded"
-          style={{ left: 'calc(' + Math.min(100, Math.max(0, goal.target_rate)) + '% - 1.5px)', backgroundColor: 'currentColor' }} />
-      </div>
-      {/* Die Zeile gilt nur mit oder nur ohne Seil. Zählt das Ziel beides, passt die Quote
-          nicht zu ihr — dann steht es dabei. */}
-      {exercise.has_rope_variant && zielPlatz(goal) === null && (
-        <div className="text-[11px] text-[#8E8E93]">{t('goal.ropeAll')}</div>
-      )}
-    </div>
-  );
 }
 
 // Alle Ziele eines Sportlers. Lädt neu beim Wechsel des Sportlers und wenn der

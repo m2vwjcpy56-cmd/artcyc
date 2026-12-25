@@ -335,3 +335,17 @@ async function eineRunde({ lies, schreib, hole, zeige = () => {}, aendere, lege,
   schreib(erledigt(lies(), unterwegs));
   return { stand };
 }
+
+/**
+ * Wie der offene Plan in Kacheln zerfällt: je Übung eine, Abhak-Einträge direkt hintereinander teilen
+ * sich eine. Die Reihenfolge des Plans bleibt, `ab` ist die Stelle des ersten Eintrags darin.
+ */
+export function planKacheln(items) {
+  const aus = [];
+  (items || []).forEach((it, i) => {
+    const art = it.loggable ? 'uebung' : 'haken', letzte = aus.at(-1);
+    if (art === 'haken' && letzte?.art === 'haken') letzte.items.push(it);
+    else aus.push({ art, ab: i, items: [it] });
+  });
+  return aus;
+}

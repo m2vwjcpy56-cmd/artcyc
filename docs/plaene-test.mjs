@@ -1,5 +1,5 @@
 // node docs/plaene-test.mjs — Trainingspläne: Web und iPhone teilen einen Snapshot.
-import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, erledigt, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
+import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, erledigt, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planKacheln, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from '../src/lib/plaene.js';
 import { fremdesKonto, gehoertZu, mitNummer, planUebung, uebungenFuer } from '../src/lib/uebungen.js';
 let ok = 0, n = 0; const t = (name, w) => { n++; if (w) ok++; else console.log('FALSCH', name); };
 const j = JSON.stringify, kopie = x => (x === undefined ? undefined : JSON.parse(j(x)));
@@ -307,5 +307,12 @@ t('nur Abgehaktes, alte Zeile ohne baseline', !nurEineUebung(uebungenIm(lauf({ '
   t('das geschriebene Training entscheidet vor dem Plan', j(pufferMitSeil({ maute: v }, [{ exerciseId: 'maute', withRope: false }], plaene)) === j({ 'maute|0': v }));
   t('Training ohne Seil-Angabe: dann der Plan', j(pufferMitSeil({ maute: v }, [{ exerciseId: 'maute', withRope: null }], plaene)) === j({ 'maute|1': v }));
   t('neue Schlüssel und Leeres bleiben', j(pufferMitSeil({ 'maute|0': v }, [], plaene)) === j({ 'maute|0': v }) && j(pufferMitSeil(null, [], [null])) === '{}');
+}
+// ── Kacheln des offenen Plans.
+{
+  const h = (id) => ({ id, loggable: false }), u = (id) => ({ id, loggable: true }), bild = (l) => planKacheln(l).map(g => `${g.art}${g.ab}:${g.items.map(x => x.id).join('')}`).join(' ');
+  t('je Übung eine Kachel, Haken hintereinander teilen sich eine', bild([h('a'), h('b'), u('c'), u('d'), h('e')]) === 'haken0:ab uebung2:c uebung3:d haken4:e');
+  t('getrennte Haken bleiben getrennt, die Reihenfolge des Plans gilt', bild([h('a'), u('b'), h('c')]) === 'haken0:a uebung1:b haken2:c');
+  t('ohne Angabe wird abgehakt; leer und fehlend', bild([{ id: 'x' }]) === 'haken0:x' && bild([]) === '' && bild(undefined) === '');
 }
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);
