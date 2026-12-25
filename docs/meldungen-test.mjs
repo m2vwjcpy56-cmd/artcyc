@@ -1,7 +1,7 @@
 // node docs/meldungen-test.mjs — was dasteht, wenn etwas nicht ging, und wohin die Links zeigen. Ohne Browser.
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, linkFehlt, nachnameFehler } from '../src/lib/meldungen.js';
+import { abgelehntGrund, anmeldeFehler, beitrittFehler, codeFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehler, linkFehlt, nachnameFehler } from '../src/lib/meldungen.js';
 let ok = 0, n = 0; const t = (name, a, b = true) => { n++; if (JSON.stringify(a) === JSON.stringify(b)) ok++; else console.log('FALSCH', name, JSON.stringify(a), 'statt', JSON.stringify(b)); };
 const pfad = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 const lade = async (datei, rest = {}) => {
@@ -58,12 +58,35 @@ antworten.push({ error: netz }); t('kein Netz bei der Einladung', (await sb.grou
 antworten.push({ data: [] }); t('0 Zeilen heißt nicht gelungen', gruppenFehler((await sb.setGroupMemberRole('m', 'leiter')).error), 'group.changeFailed');
 antworten.push({ data: [{ id: 'm' }] }); t('getroffen heißt gelungen', (await sb.removeGroupMember('m')).error, null);
 
-// Papierkorb: elf Listen. Fehlt eine, ist er nicht geladen, nicht leer.
-const elf = (nr, was) => Array.from({ length: 11 }, (_, i) => (i === nr ? was : { data: [], error: null }));
-antworten.length = 0; antworten.push(...elf(0, { data: [{ id: 's', exercise_name: 'Steiger', date: '2026-12-01', deleted_at: '2026-12-20T10:00:00Z' }], error: null }));
-t('Papierkorb: ein gelöschtes Training', (await sb.fetchTrash()).map(x => [x.kind, x.name]), [['session', 'Steiger']]);
-antworten.push(...elf(-1)); t('… wirklich leer', await sb.fetchTrash(), []);
-antworten.push(...elf(4, { data: null, error: { message: 'Failed to fetch' } })); t('… eine Liste scheitert: nicht geladen', await sb.fetchTrash(), null);
+// Papierkorb: dreizehn Listen. Fehlt eine, ist er nicht geladen, nicht leer.
+const listen = (daten = {}) => Array.from({ length: 13 }, (_, i) => (daten[i]?.error ? daten[i] : { data: daten[i] || [], error: null }));
+const weg = { deleted_at: '2026-12-20T10:00:00Z' }, ath = [{ id: 'A', name: 'Lena', auth_user_id: 'ich' }, { id: 'F', name: 'Fremd', auth_user_id: 'andere' }];
+antworten.length = 0; antworten.push(...listen({ 0: [{ id: 's', athlete_id: 'A', exercise_name: 'Steiger', date: '2026-12-01', ...weg }, { id: 'f', athlete_id: 'F', exercise_name: 'Fremd', date: '2026-12-01', ...weg }], 9: ath }));
+t('Papierkorb: das eigene Training, nicht das fremde', (await sb.fetchTrash()).map(x => [x.kind, x.name]), [['session', 'Steiger']]);
+antworten.push(...listen({ 2: [['u1', null], ['u2', 'andere'], ['u3', 'ich']].map(([id, owner_id]) => ({ id, owner_id, athlete_id: 'A', name: id, ...weg })), 9: ath }));
+t('… Übungen nur aus dem eigenen Konto', (await sb.fetchTrash()).map(x => x.id), ['u3']);
+antworten.push(...listen()); t('… wirklich leer', await sb.fetchTrash(), []);
+antworten.push(...listen({ 4: { data: null, error: { message: 'Failed to fetch' } } })); t('… eine Liste scheitert: nicht geladen', await sb.fetchTrash(), null);
+antworten.push(...listen({ 11: { data: null, error: { message: 'Failed to fetch' } } })); t('… auch die der Betreuten: nicht geladen, statt etwas zu verschweigen', await sb.fetchTrash(), null);
+
+// Trainer entfernen: zuerst als Haupttrainer, dann die Zeile. Scheitert ein Schritt, sagt es die App.
+rufe.length = 0; antworten.push({ error: null }, { error: null });
+t('Trainer entfernt', [(await sb.removeAthleteCoach('A', 'T')).error, rufe.filter(r => ['update', 'delete'].includes(r[1])).map(r => r.slice(0, 2))], [null, [['athletes', 'update'], ['athlete_coaches', 'delete']]]);
+rufe.length = 0; antworten.push({ error: { code: '42501' } });
+t('… der erste Schritt scheitert: Fehler, und die Zeile bleibt für den nächsten Versuch', [(await sb.removeAthleteCoach('A', 'T')).error?.code, rufe.some(r => r[1] === 'delete')], ['42501', false]);
+antworten.push({ error: null }, { error: netz }); t('… der zweite scheitert: Fehler', gruppenFehler((await sb.removeAthleteCoach('A', 'T')).error), 'fb.offline');
+
+// Sportler- und Trainer-Code
+rufe.length = 0; antworten.push({ data: { status: 'offen', art: 'sportler', name: 'Lena' } });
+t('Auskunft vor dem Einlösen, eingelöst wird dabei nichts', [(await sb.athleteCodeInfo('ABC', 'sportler')).name, rufe.map(r => r[0])], ['Lena', ['sportler_code_info']]);
+antworten.push({ error: { code: 'PGRST202', message: 'x' } }); t('… die Datenbank kennt sie noch nicht: ohne Namen fragen', await sb.athleteCodeInfo('ABC', 'trainer'), { status: 'offen', art: 'trainer', name: '' });
+antworten.push({ error: netz }, { error: { code: '42501', message: 'x' } }); t('… kein Netz, anderer Fehler', [await sb.athleteCodeInfo('A'), await sb.athleteCodeInfo('A')], [{ status: 'ohne_netz' }, { status: 'fehler' }]);
+const code = (c, message = 'x', details) => codeFehler({ code: c, message, details }, de);
+t('eigenes Profil hat Einträge: mit Zahlen und dem Weg', [/Trainings: 12, Wettkämpfe: 3/, /Meine Trainer/].map(r => r.test(code('AC001', 'x', '{"trainings":12,"competitions":3}'))), [true, true]);
+t('… ohne Zahlen nie ein leerer Platzhalter', /Trainings: \?, Wettkämpfe: \?/.test(code('AC001')));
+t('Code: falsch, abgelaufen, gesperrt, eigener, vergeben, kein Netz', [code('AC002'), code('AC003'), code('AC004'), code('P0001', 'Du kannst deinen eigenen Code nicht einlösen'), code('P0001', 'Sportler ist bereits verknüpft'), codeFehler(netz, de)],
+  ['code.wrong', 'invite.expired', 'group.linkBlocked', 'code.own', 'code.taken', 'fb.offline'].map(k => de(k)));
+t('… Unbekanntes nie im Rohtext', code('42501', 'permission denied'), de('group.changeFailed'));
 
 // Anmelden (B14)
 const auth = (code, name = 'AuthApiError') => anmeldeFehler({ name, code, message: 'Invalid login credentials' });

@@ -24,7 +24,7 @@ import { calcTableResult, compFinalScore, kgZahl, ohneBogen, schwStufen, zaehlen
 
 const VORLAGE_URL = ((typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/') + 'wettkampfstatistik-vorlage.xlsm';
 const MAX_EXERCISES = 30;
-const MAX_COMPS = 15;
+export const MAX_COMPS = 15;
 
 function colLetter(n) {
   let s = '';
@@ -57,22 +57,25 @@ function exKey(ex) {
 // So bildet der Export Programmwechsel über die Saison korrekt ab (statt alles an
 // EIN gewähltes Programm zu binden). Jeder Wettkampf `c` trägt sein eigenes
 // `c.exercises` (Programm-Übungen, index-treu zu table1..4).
-// Zeilen-Belegung: 30 Positionen × 2 Zeilen (Parität zur nativen App, MauteExport.layout).
+// Zeilen-Belegung: 30 Positionen, bis auf die letzte × 2 Zeilen (Parität zur nativen App, MauteExport.layout).
 //
 // Die Vorlage hat pro Position ZWEI Zeilen: die Hauptzeile (4, 6, … 62) für die
-// Übung, mit der die Saison begann, und darunter (5, 7, … 63) eine Zweitzeile für
+// Übung, mit der die Saison begann, und darunter (5, 7, … 61) eine Zweitzeile für
 // die Übung, die sie später ersetzt hat. Welche der beiden pro Wettkampf gilt, sagt
 // die 1 in „i.P." — so bildet Maute Programmwechsel ab. Beide Zeilen sind
 // vollwertig (eigene Formeln, Summen, Schwierigkeitsblock).
+// ⚠️ Position 30 hat KEINE Zweitzeile: In Zeile 63 stehen die Summen. Eine Übung dort überschriebe
+// sie, und ihre Punkte und Abzüge fehlten im Ergebnis.
 //
 // Regeln, die erste die greift gilt:
 //  a) an der eigenen Programmposition wurde eine Übung ersetzt → deren Zweitzeile
 //  b) die eigene Position ist noch leer (erstes Programm) → Hauptzeile
 //  c) irgendeine Position, deren Übung in diesem Wettkampf fehlt → deren Zweitzeile
 //  d) irgendeine freie Zeile — Hauptsache, die Übung hat eine (gemeldet)
-//  e) alle 60 Zeilen belegt → fällt heraus (gemeldet)
+//  e) alle 59 Zeilen belegt → fällt heraus (gemeldet)
 const primaryRow = (i) => 4 + 2 * i;
 const secondaryRow = (i) => 5 + 2 * i;
+const hatZweitzeile = (i) => i < MAX_EXERCISES - 1;
 
 // Chronologisch, ältester zuerst — so liest Maute das Blatt, ohne Datum ans Ende. Erst kappen,
 // dann sortieren, sonst fielen bei >15 gewählten die neuesten heraus.
@@ -101,16 +104,16 @@ export function layoutMaute(comps, max = MAX_COMPS) {
       const u = { key: k, nr: ex.nr || ex.code || '', name: ex.name || '', points: Number(ex.points || 0) };
       const gone = (j) => !!slots[j].primary && !keys.has(slots[j].primary.key);
       const n = MAX_EXERCISES;
-      if (pos < n && !slots[pos].secondary && gone(pos)) {                               // a
+      if (pos < n && hatZweitzeile(pos) && !slots[pos].secondary && gone(pos)) {   // a
         slots[pos].secondary = u; placed.set(k, pos);
         replaced.push({ pos: pos + 1, from: slots[pos].primary.name, to: u.name, since: cname }); return;
       }
       if (pos < n && !slots[pos].primary) { slots[pos].primary = u; placed.set(k, pos); return; }   // b
-      let j = slots.findIndex((s, i) => !s.secondary && gone(i));                          // c
+      let j = slots.findIndex((s, i) => hatZweitzeile(i) && !s.secondary && gone(i));   // c
       if (j >= 0) { slots[j].secondary = u; placed.set(k, j); replaced.push({ pos: j + 1, from: slots[j].primary.name, to: u.name, since: cname }); return; }
       j = slots.findIndex(s => !s.primary);                                                // d
       if (j >= 0) { slots[j].primary = u; placed.set(k, j); displaced.push({ name: u.name, pos: j + 1, wanted: pos + 1 }); return; }
-      j = slots.findIndex(s => !s.secondary);                                              // d
+      j = slots.findIndex((s, i) => hatZweitzeile(i) && !s.secondary);   // d
       if (j >= 0) { slots[j].secondary = u; placed.set(k, j); displaced.push({ name: u.name, pos: j + 1, wanted: pos + 1 }); return; }
       placed.set(k, -1); droppedKeys.push({ key: k, name: u.name || '' });            // e
     });

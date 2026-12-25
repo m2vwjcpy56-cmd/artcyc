@@ -224,6 +224,14 @@ function zeichenVon(boegen, n, ex, i) {
 // (sonst taucht dieselbe Übung doppelt auf).
 // Abzug heißt hier wie im Endergebnis: Ausführung und Schwierigkeit.
 const OHNE_NAMEN = 'übung';   // sammelt Zeilen ohne Namen, hinaus geht ein leerer Name
+
+/**
+ * Trainings für Quoten. Versuche, die beim Fahren eines Blocks entstanden, zählen nur im Block und
+ * nicht bei der einzelnen Übung (Festlegung vom 21.12.2026). Zum Löschen, Speichern und für den
+ * Papierkorb immer die volle Liste nehmen.
+ */
+export const ohneBlockVersuche = (sessions) => (sessions || []).filter(s => !s.blockRunId && !s.block_run_id);
+
 export function calcDeductionRanking(programs, competitions, exercises, sessions) {
   const isPlaceholder = (n) => /^übung\s*\d+$/i.test((n || '').trim());
   const programMap = new Map((programs || []).map(p => [p.id, p]));
@@ -290,7 +298,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
     if (key && !exByKey.has(key)) exByKey.set(key, e);
   });
   const bySessions = new Map();
-  (sessions || []).forEach(s => {
+  ohneBlockVersuche(sessions).forEach(s => {
     if (!s.exerciseId) return;
     let r = bySessions.get(s.exerciseId);
     if (!r) { r = { total: 0, success: 0 }; bySessions.set(s.exerciseId, r); }

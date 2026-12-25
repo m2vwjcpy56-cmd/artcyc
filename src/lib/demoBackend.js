@@ -603,6 +603,7 @@ function rpc(name, args = {}) {
       if (!a) return fail('Kein Zugriff auf diesen Sportler');
       return ok([{ claim_code: a.claim_code || null, join_code: a.join_code || null }]);
     }
+    case 'sportler_code_info': return ok({ status: 'unbekannt' });
     case 'redeem_athlete_code': return fail('Im Demo-Modus nicht möglich (braucht ein zweites Konto).');
     case 'move_athlete_data': {
       const { p_source, p_target, p_sessions = true, p_competitions = true } = args;

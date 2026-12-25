@@ -6,6 +6,7 @@ import { alsPaar } from './bogenkopie.js';
 import { meineGruppen, namenAusZeilen } from './gruppen.js';
 import { kiErlaubt } from './kierlaubnis.js';
 import { keineVerbindung, linkFehler } from './meldungen.js';
+import { meinPapierkorb, sichtbareSportler } from './sichtbar.js';
 import { createDemoClient, demoRequested } from './demoBackend.js';
 
 // Anon-Key ist explizit als public gedacht und durch Row Level Security
@@ -1500,6 +1501,8 @@ export const TRASH_RETENTION_DAYS = 30;
  *  Ansicht in der Sprache der App. Scheitert auch nur eine der Listen, kommt null: „leer“ hieße,
  *  es gäbe nichts zurückzuholen. */
 export async function fetchTrash() {
+  const ich = currentUserId();
+  if (!ich) return null;   // ohne Konto ließe sich nicht sagen, was meins ist
   const cutoff = new Date(Date.now() - TRASH_RETENTION_DAYS * 24 * 3600 * 1000).toISOString();
   const q = (table, sel) => supabase
     .from(table).select(sel)
@@ -1509,25 +1512,29 @@ export async function fetchTrash() {
   const antworten = await Promise.all([
     q('sessions', 'id, athlete_id, exercise_name, date, block_run_id, deleted_at'),
     q('competitions', 'id, athlete_id, name, date, deleted_at'),
-    q('exercises', 'id, owner_id, name, uci_code, deleted_at'),
+    q('exercises', 'id, owner_id, athlete_id, name, uci_code, deleted_at'),
     q('programs', 'id, owner_id, athlete_id, name, deleted_at'),
-    q('feedback_entries', 'id, athlete_id, exercise_name, deleted_at'),
+    q('feedback_entries', 'id, athlete_id, exercise_name, created_by, deleted_at'),
     q('goals', 'id, athlete_id, exercise_id, target_rate, due_date, deleted_at'),
     q('block_runs', 'id, athlete_id, block_name, date, seconds, ok, deleted_at'),
     q('groups', 'id, name, created_by, deleted_at'),
-    supabase.from('group_members').select('group_id').eq('user_id', currentUserId()).eq('role', 'leiter'),
-    supabase.from('athletes').select('id, name, last_name'),
+    supabase.from('group_members').select('group_id').eq('user_id', ich).eq('role', 'leiter'),
+    supabase.from('athletes').select('id, name, last_name, type, auth_user_id, created_by_coach_id'),
     supabase.from('exercises').select('id, name'),
+    supabase.from('athlete_coaches').select('athlete_id, coach_id').eq('coach_id', ich),
+    supabase.from('team_members').select('team_id, athlete_id'),
   ]);
   const fehler = antworten.find(a => a.error)?.error;
   if (fehler) { console.warn('Papierkorb:', fehler.message); return null; }
-  const [se, co, ex, pr, fb, zi, bl, gr, leite, ath, alleEx] = antworten;
+  const [se, co, ex, pr, fb, zi, bl, gr, leite, ath, alleEx, trainer, teams] = antworten;
+  // Die Regeln der Datenbank zeigen mehr, als man zurückholen kann oder darf.
+  const meine = new Set(sichtbareSportler(ath.data, trainer.data, teams.data, ich).map(a => a.id));
   const exName = new Map((alleEx.data || []).map(e => [e.id, e.name]));
   // Wessen Eintrag ist das? Die Regeln lassen einen Trainer auch Gelöschtes seiner
   // Sportler sehen — ohne Namen war nicht erkennbar, zu wem ein Eintrag gehört.
   const athName = new Map((ath.data || []).map(a => [a.id, [a.name, a.last_name].filter(Boolean).join(' ')]));
   const items = [];
-  const dazu = (antwort, kind, table, rest) => (antwort.data || []).forEach(r => items.push({
+  const dazu = (antwort, kind, table, rest) => (antwort.data || []).filter(r => table === 'groups' || meinPapierkorb(table, r, ich, meine)).forEach(r => items.push({
     kind, table, id: r.id, deleted_at: r.deleted_at, date: r.date || null,
     athlete: (r.athlete_id && athName.get(r.athlete_id)) || null, ...rest(r) }));
   // Versuche, die mit ihrem Block-Lauf gelöscht wurden, stehen nicht einzeln da: sie kommen
@@ -1543,7 +1550,7 @@ export async function fetchTrash() {
   dazu(bl, 'blockRun', 'block_runs', r => ({ name: r.block_name, seconds: r.seconds, ok: r.ok }));
   // Eine gelöschte Gruppe holt zurück, wer sie leitet. Sehen dürfen sie auch die Mitglieder.
   const geleitet = new Set((leite.data || []).map(m => m.group_id));
-  dazu({ data: (gr.data || []).filter(g => g.created_by === currentUserId() || geleitet.has(g.id)) }, 'group', 'groups', r => ({ name: r.name }));
+  dazu({ data: (gr.data || []).filter(g => g.created_by === ich || geleitet.has(g.id)) }, 'group', 'groups', r => ({ name: r.name }));
   items.sort((a, b) => (b.deleted_at || '').localeCompare(a.deleted_at || ''));
   return items;
 }
@@ -1662,16 +1669,30 @@ export async function setCoachAdmin(athleteId, coachId, isAdmin) {
 }
 
 export async function removeAthleteCoach(athleteId, coachId) {
+  // Der Haupttrainer steht zusätzlich am Sportler selbst und behielte darüber vollen Zugriff. Diese
+  // Stelle zuerst: Scheitert einer der Schritte, steht der Trainer noch in der Liste, und man kann
+  // es noch einmal versuchen. (Die Datenbank zieht es seit 20261225_trainer_entfernen.sql selbst nach.)
+  const haupt = await supabase.from('athletes')
+    .update({ created_by_coach_id: null })
+    .eq('id', athleteId)
+    .eq('created_by_coach_id', coachId);
+  if (haupt.error) return { error: haupt.error };
   const { error } = await supabase.from('athlete_coaches')
     .delete()
     .eq('athlete_id', athleteId)
     .eq('coach_id', coachId);
-  // Wenn das der „Haupt-Coach" (athletes.created_by_coach_id) war, dann auch dort entfernen.
-  await supabase.from('athletes')
-    .update({ created_by_coach_id: null })
-    .eq('id', athleteId)
-    .eq('created_by_coach_id', coachId);
   return { error };
+}
+
+/** Worum geht es bei diesem Sportler- oder Trainer-Code? Für die Frage vor dem Einlösen, ändert nichts.
+ *  { status, art: 'sportler' | 'trainer', name, von, belegt, trainings, competitions }
+ *  Kennt die Datenbank die Auskunft noch nicht, wird ohne Namen gefragt, statt den Link zu sperren.
+ *  @param art  woran der Link zu erkennen war */
+export async function athleteCodeInfo(code, art) {
+  const { data, error } = await supabase.rpc('sportler_code_info', { input_code: code });
+  if (!error) return data || { status: 'unbekannt' };
+  if (error.code === 'PGRST202') return { status: 'offen', art, name: '' };
+  return { status: keineVerbindung(error) ? 'ohne_netz' : 'fehler' };
 }
 
 // Bidirektionaler Code-Einlöser (Phase 9b):

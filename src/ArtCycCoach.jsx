@@ -18,7 +18,7 @@ import {
   CheckCircle2, Circle, CirclePlus, Layers, Play, Square, SquarePen, Timer, Undo2, WifiOff
 } from 'lucide-react';
 import { kopieVon, programForCompetition, mitKopie, gleicheUebungen, gleicheUebung, alterPlatz, WERTUNG } from './lib/bogenkopie';
-import { abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
+import { ohneBlockVersuche, abzugVon, calcExerciseDeduction, calcExerciseSchwierigkeit, getAnerkanntePunkte, calcTableResult, tableHasContent, schwStufen, kgZahl, zaehlendeBoegen, zeileZu, zeileMit, ohneBogen, istUebung, compFinalScore, compTotalDeduction, compAvgDeductionPerExercise, calcDeductionRanking, calcExerciseCompetitionStats, exerciseCompRows } from './lib/wertung.js';
 import { IMPORT_FEHLER, loadCompetitions, wertungAus, programSnapshot, isTraining, hasMarks } from './lib/mauteImport';
 import RueckmeldungAbgeben from './Rueckmeldung.jsx';
 import QrCode from './QrCode.jsx';
@@ -29,13 +29,13 @@ import { abarbeiten, allein, einblenden, einreihen, istAblehnung, istNurHier, li
 import { leereVorrat, legeInVorrat, liesVorrat } from './lib/vorrat.js';
 import { bogenEntwurf, loescheBogen, verschiebeBoegen, kanon } from './lib/bogenentwurf.js';
 import { abgleichen, abzugSenken, aenderungen, anwenden, dritteImPlan, einarbeiten, fremderLauf, istLeer, istMarkeVon, laufAufheben, laufenderDurchgang, laufZiehtAb, markeFuer, merkeAbzug, modusVon, nurEineUebung, planAbgleich, planSichern, protokollTage, pufferMitSeil, uebungenIm, umhaengen, vormerken } from './lib/plaene.js';
-import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen, uebungMitId } from './lib/supabase';
+import { supabase, angemeldet, abmelden, gespeicherteSitzung, RECOVERY_FROM_URL, RECOVERY_TOKEN_HASH, MAGIC_TOKEN_HASH, currentUserId, getCurrentProfile, updateMyLastName, leseSnapshot, aendereSnapshot, legeSnapshotAn, schreibeZeilen, fetchAthletes, fetchProfiles, createAthlete, updateAthlete, deleteAthlete, generateClaimCodeForAthlete, clearClaimCodeForAthlete, redeemAthleteCode, athleteCodeInfo, migrateBlobToTables, mergeAthlete, moveAthleteData, fetchFeedbackCounts, fetchTeamMembers, createTeam, updateTeam, addTeamMember, removeTeamMember, joinTeamByCode, regenerateTeamJoinCode, fetchClubs, registerClub, recordClubEntry, updateMyClub, updateMyDisplayName, updateMyLicense, saveLicenseIfEmpty, fetchFeedback, fetchFeedbackForAthletes, summarizeFeedback, fetchGoals, haengeUebungUm, saveGoal, deleteGoal, markGoalAchieved, fetchGroups, fetchMyGroups, fetchGroupMembers, createGroup, updateGroup, deleteGroup, regenerateGroupCode, joinGroupByCode, removeGroupMember, setGroupMemberRole, fetchAthleteNames, fetchSessions, fetchCompetitions, fetchPrograms, fetchExercises, isAppOwner, adminListUsers, adminSendMagicLink, adminConfirmEmail, adminSetRole, adminSetDisplayName, adminUpdateEmail, adminDeleteUser, adminCreateImpersonation, generateCoachInvite, rotateStaleCoachInvites, fetchCoachInvites, deleteCoachInvite, fetchAthleteCoaches, removeAthleteCoach, setCoachAdmin, fetchTrash, restoreTrashItem, purgeTrashItem, TRASH_RETENTION_DAYS, deleteMyAccount, INVITE_TOKEN, clearInviteToken, sendGroupInvites, fetchGroupInvites, revokeGroupInvite, groupInviteInfo, acceptGroupInvite, fetchMyAthleteProfiles, createMyAthleteProfile, fetchGroupJoinCode, fetchMyAthleteCodes, GROUP_LINK_CODE, clearGroupLinkCode, ATHLETE_LINK_CODE, clearAthleteLinkCode, athleteLinkUrl, COACH_LINK_CODE, clearCoachLinkCode, coachInviteInfo, sendCoachInvite, groupByCode, fetchGroupMemberNames, setMemberLastName, fetchOpenExerciseNames, suggestExerciseForName, assignExerciseToName, fetchFeedbackSamplesForName, fetchFeedbackSeen, markFeedbackSeen, FEEDBACK_LINK_CODE, createFeedbackLink, revokeFeedbackLink, fetchFeedbackLinks, feedbackLinkUrl, moveGroupMember, setzeBetreueAndere, sportlerprofilAnlegen, sportlerprofilEntfernen, namensgleicherSportlerOhneKonto, fetchBaseExercises, fetchEindeutigeZuordnungen, insertBlockRuns, fetchBlockRuns, deleteBlockRun, uebungFuerSportler, aktiveUebungen, uebungMitId } from './lib/supabase';
 import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, LANGUAGES, SUPPORTED_LANG_CODES, detectBrowserLang } from './lib/i18n.jsx';
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, StatusBreakdown, EmptyState, DisclosureToggle, StatusLegendToggle, TrendChart, HeroKPI } from './ui/primitives.jsx';
 import { STATUS } from './ui/tokens.js';
 import { juengsterTag } from './lib/gruppen';
-import { abgelehntGrund, anmeldeFehler, beitrittFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
+import { abgelehntGrund, anmeldeFehler, beitrittFehler, codeFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem, videoUndNoten } from './lib/feedbackeintrag.js';
 import { submitFeedback, getFeedback, feedbackFuer, istOffen, clearFeedback, buildFeedbackMailto, attachGlobalFeedbackBridge, pushFeedbackToCloud, flushFeedback, liesFeedbackEntwurf, merkeFeedbackEntwurf, fileToBase64, FEEDBACK_EMAIL } from './lib/feedback.js';
 import { suggestClubs, normClub, CLUBS, COUNTRY_FLAG } from './lib/clubs.js';
@@ -46,7 +46,8 @@ import { blockId, zeitText, sollText, zeitAbweichung, zeitLesen, zeitUnlesbar, b
 import { archivierteZu, chatUebung, erfassenListe, fremdesKonto, gehoertZu, kategorien, langeNichtTrainiert, mitAenderungen, mitNummer, nameSchonDa, planUebung, reglementTreffer, seineUebung, suchwortKurz, trainierteUebungen, uebungenFuer } from './lib/uebungen.js';
 import { ZIEL_PLAETZE, zielPlatz, zielSessions, zieleJeUebung, freierSeilPlatz, zielFuerZeile, zielVorschlag, hochrechnung, merkeErreicht, erreichtNachtragen, darfZiele } from './lib/ziele.js';
 import { antwortHalten, hatErlaubt, juengereAntwort, kiErlaubt, neueAntwort, setzeKiErlaubt } from './lib/kierlaubnis.js';
-import { csvText, exportMauteVorlage, layoutMaute, tabellenZeilen } from './lib/mauteExport.js';
+import { csvText, exportMauteVorlage, layoutMaute, MAX_COMPS, tabellenZeilen } from './lib/mauteExport.js';
+import { sichtbareSportler } from './lib/sichtbar.js';
 import { loadUciExercisesFromDb, getRulesLanguage, getTaktScale, aktiverJahrgang, aktiverJahrgangSync, jahrgangFuer, ladeJahrgangKatalog, ladeGrunduebungen, grunduebungVon, grunduebungFuerNummer, grunduebungName, fetchActiveNotices, dismissNotice, RULES_LANG_KEY, SUPPORTED_RULES_LANGS, validateProgram, codeStem, disciplineKey, ageClassKey, isOnOneWheel2er, kontingente, regelArtikel, REGEL_TEXT } from './lib/uciRules.js';
 
 // =============================================================
@@ -3149,7 +3150,7 @@ function mergeDuplicates(data, myUserId, exIdMap) {
 // =============================================================
 function generateExerciseInsight(exercise, sessions, t, programs, competitions) {
   if (!exercise || !sessions) return null;
-  const exSessions = sessions.filter(s => s.exerciseId === exercise.id);
+  const exSessions = ohneBlockVersuche(sessions).filter(s => s.exerciseId === exercise.id);
   const entries = exSessions.flatMap(s => s.entries || []);
   const total = entries.length;
   const success = entries.filter(e => e === 'success').length;
@@ -3357,7 +3358,7 @@ function appendCompetitionInsight(lines, exercise, programs, competitions, train
 function calcExerciseTrainingStats(exercise, sessions, ropeFilter = null) {
   const stats = { total: 0, success: 0, fail: 0, third: 0, rate: 0, sessions: 0 };
   if (!exercise || !sessions) return stats;
-  let exSessions = sessions.filter(s => s.exerciseId === exercise.id);
+  let exSessions = ohneBlockVersuche(sessions).filter(s => s.exerciseId === exercise.id);
   if (ropeFilter !== null) {
     exSessions = exSessions.filter(s => s.withRope === ropeFilter);
   }
@@ -3636,7 +3637,7 @@ function KategorienSheet({ open, mode, labels = {}, reihe = [], onChange, onClos
 // Trainings (nur wenn höchstens 3 Tage her). Quoten je Übung.
 // =============================================================
 function computeLastTrainingRecap(data, maxDaysAgo = 3) {
-  const sess = (data.sessions || []).filter(s => s.date);
+  const sess = ohneBlockVersuche(data.sessions).filter(s => s.date);
   if (!sess.length) return null;
   const lastDate = sess.map(s => String(s.date).slice(0, 10)).sort().pop();
   const d = new Date(lastDate + 'T00:00:00');
@@ -3904,7 +3905,7 @@ function coachExerciseStats(exercises, sessions) {
     return { quote: Math.round((gut / alle.length) * 100), versuche: alle.length };
   };
   return (exercises || []).map(e => {
-    const seine = sessions.filter(s => s.exerciseId === e.id);
+    const seine = ohneBlockVersuche(sessions).filter(s => s.exerciseId === e.id);
     // Nie trainiert = keine Zeile (siehe iOS-Fassung: 14 von 125).
     if (!seine.length) return null;
     const alle = seine.flatMap(s => s.entries || []);
@@ -5541,53 +5542,6 @@ export default function App() {
     return () => { weg = true; };
   }, [inviteToken, gruppenLink]);
 
-  // Sportler-Link einlösen, sobald jemand angemeldet ist. Die Anmeldung liegt
-  // fast immer dazwischen: Wer den Link bekommt, hat oft noch kein Konto.
-  //
-  // Der Code wird in JEDEM Fall weggeräumt — auch wenn das Einlösen scheitert.
-  // Sonst versucht die App es bei jedem Seitenaufruf erneut und zeigt dieselbe
-  // Fehlermeldung wieder und wieder, ohne dass der Nutzer sie loswird.
-  useEffect(() => {
-    if (!sportlerLink || !session) return;
-    let weg = false;
-    (async () => {
-      const code = sportlerLink.toUpperCase().replace(/[\s-]/g, '');
-      const { data, error } = await redeemAthleteCode(code);
-      clearAthleteLinkCode();
-      if (weg) return;
-      setSportlerLink(null);
-      setView('dashboard');   // der Link selbst zeigt auf die Gruppenseite
-      setSportlerLinkInfo(error
-        ? { ok: false, text: error.message }
-        : { ok: true, text: data?.athlete_name || '' });
-      if (!error) await refreshAthletes();
-    })();
-    return () => { weg = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sportlerLink, session]);
-
-  // Trainer-Link einlösen (?trainer=…). Derselbe Weg wie oben, nur die andere
-  // Richtung: hier bekommt der Angemeldete Zugriff auf einen fremden
-  // Sportler, statt einen eigenen abzugeben. Eingelöst wird über dieselbe
-  // Datenbank-Funktion — sie kennt beide Code-Arten.
-  useEffect(() => {
-    if (!trainerLink || !session) return;
-    let weg = false;
-    (async () => {
-      const code = trainerLink.toUpperCase().replace(/[\s-]/g, '');
-      const { data, error } = await redeemAthleteCode(code);
-      clearCoachLinkCode();
-      if (weg) return;
-      setTrainerLink(null);
-      setSportlerLinkInfo(error
-        ? { ok: false, text: error.message }
-        : { ok: true, text: data?.athlete_name || '' });
-      if (!error) await refreshAthletes();
-    })();
-    return () => { weg = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trainerLink, session]);
-
   // Systemweit: bei jedem Seitenwechsel (Tab/Unterseite) nach ganz oben scrollen,
   // damit eine neu geöffnete Seite nicht die Scroll-Position der vorigen erbt
   // (z. B. Einstellungen → Export öffnete sonst mittendrin).
@@ -6525,31 +6479,10 @@ export default function App() {
   // Liste aller Athleten, auf die ich Zugriff habe — eigener + via athlete_coaches
   // oder als Haupt-Coach + (für Admin: alle). Eigener immer zuerst.
   const availableAthletes = useMemo(() => {
-    const list = [];
-    const own = dbAthletes.find(a => a.auth_user_id === session?.user?.id);
-    if (own) list.push(own);
-    const seen = new Set(list.map(a => a.id));
-    dbAthletes.forEach(a => {
-      if (seen.has(a.id)) return;
-      const isManaged = a.created_by_coach_id === session?.user?.id
-        || (dbAthleteCoaches || []).some(ac => ac.athlete_id === a.id && ac.coach_id === session?.user?.id);
-      if (isManaged) { list.push(a); seen.add(a.id); }
-    });
-    // Teams, in denen ICH (als Sportler) Mitglied bin – auch wenn ich sie nicht selbst
-    // angelegt/mitbetreue. Analog iOS: als Sportler interessiert primär das eigene Team.
-    if (own) {
-      (dbTeamMembers || []).forEach(tm => {
-        if (tm.athlete_id !== own.id || seen.has(tm.team_id)) return;
-        const team = dbAthletes.find(a => a.id === tm.team_id && a.type === 'team');
-        if (team) { list.push(team); seen.add(team.id); }
-      });
-    }
-    // Auch als Admin/Owner NUR eigene Sportler im Picker: eigenes Profil, selbst angelegt,
-    // mitbetreut (inkl. selbst angelegter/mitbetreuter Teams — bereits über den managed-Block
-    // oben abgedeckt). KEIN pauschales type==='team' und KEIN Admin-Alle-Zweig mehr.
-    // Fremdzugriff läuft ausschließlich über Einstellungen → Admin (AdminAccountsView).
-    return list;
-  }, [dbAthletes, dbAthleteCoaches, dbTeamMembers, session?.user?.id, profile?.role]);
+    // Auch als Admin NUR eigene Sportler im Picker: eigenes Profil, selbst angelegt, mitbetreut, eigene
+    // Teams. Fremdzugriff läuft ausschließlich über Einstellungen → Admin (AdminAccountsView).
+    return sichtbareSportler(dbAthletes, dbAthleteCoaches, dbTeamMembers, session?.user?.id);
+  }, [dbAthletes, dbAthleteCoaches, dbTeamMembers, session?.user?.id]);
 
   /** Darf dieser Sportler überhaupt ausgewählt sein?
    *
@@ -7123,6 +7056,22 @@ export default function App() {
       onAbbruch={aufraeumen} />;
   }
 
+  // Sportler-Link (?sportler=…) und Trainer-Link (?trainer=…). Nach der Anmeldung kommt erst die
+  // Frage, eingelöst wird auf Tippen: Öffnet ein Elternteil den Link, gehörte ihm sonst der Sportler.
+  if ((sportlerLink || trainerLink) && session) {
+    const aufraeumen = () => {
+      if (sportlerLink) { clearAthleteLinkCode(); setSportlerLink(null); } else { clearCoachLinkCode(); setTrainerLink(null); }
+      setView('dashboard');   // der Sportler-Link selbst zeigt auf die Gruppenseite
+    };
+    return <CodeAnnehmen code={sportlerLink || trainerLink} art={sportlerLink ? 'sportler' : 'trainer'}
+      onAbbruch={aufraeumen}
+      onFertig={(data) => {
+        aufraeumen();
+        setSportlerLinkInfo(t(data?.role_granted === 'coach' ? 'athletes.linkedCoach' : 'athletes.linkRedeemed', { name: data?.athlete_name || '' }));
+        refreshAthletes();
+      }} />;
+  }
+
   // Nicht eingeloggt → AuthScreen
   if (!session) return <><AuthScreen linkError={recoveryLinkError} onClearLinkError={() => setRecoveryLinkError(null)} einladung={inviteInfo} />{rueckmeldeBlatt}</>;
 
@@ -7368,14 +7317,9 @@ export default function App() {
           es wegklickt: Es ist die einzige Rückmeldung darüber, ob die
           Übergabe geklappt hat — der Link selbst ist dann schon weg. */}
       {sportlerLinkInfo && (
-        <div className={'fixed top-0 inset-x-0 z-50 px-3 py-2 flex items-center gap-2 text-white text-[13px] font-semibold '
-          + (sportlerLinkInfo.ok ? 'bg-[#34C759]' : 'bg-[#FF3B30]')}
+        <div className="fixed top-0 inset-x-0 z-50 px-3 py-2 flex items-center gap-2 text-white text-[13px] font-semibold bg-[#34C759]"
              style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.5rem)' }}>
-          <span className="flex-1 leading-snug">
-            {sportlerLinkInfo.ok
-              ? t('athletes.linkRedeemed').replace('{name}', sportlerLinkInfo.text)
-              : sportlerLinkInfo.text}
-          </span>
+          <span className="flex-1 leading-snug">{sportlerLinkInfo}</span>
           <button onClick={() => setSportlerLinkInfo(null)} aria-label={t('common.close')}
             className="p-1 shrink-0 active:opacity-60"><X size={15} /></button>
         </div>
@@ -7824,6 +7768,58 @@ const EinladungRahmen = ({ children }) => (
     <div className="card-surface rounded-3xl w-full max-w-sm p-6 space-y-4">{children}</div>
   </div>
 );
+
+/** Die Seite hinter einem Sportler- oder Trainer-Link: worum es geht, und erst auf Tippen einlösen. */
+function CodeAnnehmen({ code, art, onFertig, onAbbruch }) {
+  const { t } = useI18n();
+  const [info, setInfo] = useState(null);
+  const [versuch, setVersuch] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState('');
+  const sauber = code.toUpperCase().replace(/[\s-]/g, '');
+  useEffect(() => {
+    let weg = false;
+    athleteCodeInfo(sauber, art).then(i => { if (!weg) setInfo(i); });
+    return () => { weg = true; };
+  }, [sauber, art, versuch]);
+
+  const einloesen = async () => {
+    setBusy(true); setFehler('');
+    const { data, error } = await redeemAthleteCode(sauber);
+    setBusy(false);
+    if (error) setFehler(codeFehler(error, t)); else onFertig(data);
+  };
+
+  if (!info) return <EinladungRahmen><div className="flex items-center gap-2 text-[15px] text-[#8E8E93]">
+    <Loader2 size={18} className="animate-spin" /> {t('common.loading')}
+  </div></EinladungRahmen>;
+
+  const trainer = info.art === 'trainer';
+  const nochmal = { ohne_netz: 'fb.offline', fehler: 'group.changeFailed' }[info.status];
+  const problem = nochmal ? t(nochmal) : info.belegt ? t('code.hasData', { trainings: info.trainings, competitions: info.competitions })
+    : info.status !== 'offen' && t({ abgelaufen: 'invite.expired', gesperrt: 'group.linkBlocked', eigener: 'code.own', vergeben: 'code.taken' }[info.status] || 'code.wrong');
+  return (
+    <EinladungRahmen>
+      <div>
+        <div className="text-[12px] uppercase tracking-wide text-[#8E8E93] font-medium">{t(trainer ? 'code.coachTitle' : 'code.takeTitle')}</div>
+        {info.name && <h1 className="text-[26px] font-bold leading-tight mt-1">{info.name}</h1>}
+      </div>
+      <p className="text-[15px] text-[#8E8E93] leading-snug">{problem || t(trainer ? 'code.coachText' : 'code.takeText')}</p>
+      {!problem && info.von && <p className="text-[13px] text-[#8E8E93] leading-snug">{t('invite.byWhom', { name: info.von })}</p>}
+      {fehler && <p className="text-[14px] text-[#FF3B30] leading-snug" role="alert">{fehler}</p>}
+      {(nochmal || !problem) && (
+        <button disabled={busy} onClick={nochmal ? () => { setInfo(null); setVersuch(v => v + 1); } : einloesen}
+          className="w-full py-3 rounded-xl bg-[#FF9500] text-white font-semibold text-[15px] disabled:opacity-40">
+          {busy ? '…' : t(nochmal ? 'feedback.retry' : trainer ? 'invite.accept' : 'code.takeGo')}
+        </button>
+      )}
+      <button disabled={busy} onClick={onAbbruch}
+        className="w-full py-3 rounded-xl bg-[#78788014] font-medium text-[15px]">
+        {t(problem ? 'invite.toApp' : 'common.cancel')}
+      </button>
+    </EinladungRahmen>
+  );
+}
 
 // =============================================================
 // EINLADUNG ANNEHMEN — die Seite hinter dem Link aus der Mail.
@@ -8812,7 +8808,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
   // Alte Trainings an der gleichen Übung des Trainers zählen bei seiner mit.
   const trainExOptions = useMemo(() => {
     const sessions = (data.sessions || []).filter(s => season === 'all' ? true : inRange(s.date));
-    return trainierteUebungen(data.exercises, sessions, werIst(data._viewingAthleteId))
+    return trainierteUebungen(data.exercises, ohneBlockVersuche(sessions), werIst(data._viewingAthleteId))
       .map(({ ex, trainings }) => ({ id: ex.id, name: ex.name, trainings }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.sessions, data.exercises, data._viewingAthleteId, season]);
@@ -8840,7 +8836,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
   // Pro Übung: Quote + Trend über letzte 4 Wochen
   const perExercise = useMemo(() => {
     return data.exercises.filter(ex => ex.active).map(ex => {
-      const sessions = data.sessions.filter(s => s.exerciseId === ex.id);
+      const sessions = ohneBlockVersuche(data.sessions).filter(s => s.exerciseId === ex.id);
       const allEntries = sessions.flatMap(s => s.entries);
       const total = allEntries.length;
       const success = allEntries.filter(e => e === 'success').length;
@@ -8881,7 +8877,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung, onOpenExercis
 
   // Gesamt-Trainingserfolg der Saison (für DashboardV2-Hero/Trend) + 4-Wochen-Delta.
   const overall = useMemo(() => {
-    const sessions = (data.sessions || []).filter(s => season === 'all' ? true : inRange(s.date));
+    const sessions = ohneBlockVersuche(data.sessions).filter(s => season === 'all' ? true : inRange(s.date));
     let success = 0, third = 0, fail = 0, total = 0;
     const monthly = new Map();
     for (const s of sessions) {
@@ -10227,7 +10223,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
   // Aggregat-Stats für die Top-Cards
   const trainTopStats = (() => {
     const all = data.sessions || [];
-    const entries = all.flatMap(s => s.entries || []);
+    const entries = ohneBlockVersuche(all).flatMap(s => s.entries || []);
     const total = entries.length;
     const success = entries.filter(e => e === 'success').length;
     const rate = total > 0 ? Math.round(success / total * 100) : 0;
@@ -10282,7 +10278,7 @@ function TrainingView({ data, setData, setView, onErfassen, profile = null, myUs
     const recentFrom = tagISO(new Date(today.getTime() - 28 * dayMs));
     const prevFrom = tagISO(new Date(today.getTime() - 56 * dayMs));
     const byEx = new Map();
-    for (const s of (data.sessions || [])) {
+    for (const s of ohneBlockVersuche(data.sessions)) {
       if (!s.exerciseId) continue;
       let agg = byEx.get(s.exerciseId);
       if (!agg) {
@@ -11439,7 +11435,7 @@ function MyCoachesSection({ athlete, profilesById, onRefresh, anchorId }) {
     setPendingRemove(null);
     setBusy(true); setErr(''); setInfo('');
     const { error } = await removeAthleteCoach(athlete.id, coachId);
-    if (error) setErr(error.message);
+    if (error) setErr(t(gruppenFehler(error)));
     else setInfo(t('coaches.removed'));
     await reload();
     if (onRefresh) await onRefresh();
@@ -13760,7 +13756,7 @@ function buildExerciseScreenModel(exercise, data, ropeFilter = null, period = '6
   };
   if (!exercise || !data) return empty;
 
-  let raw = (data.sessions || []).filter(s => s.exerciseId === exercise.id);
+  let raw = ohneBlockVersuche(data.sessions).filter(s => s.exerciseId === exercise.id);
   if (ropeFilter !== null) raw = raw.filter(s => s.withRope === ropeFilter);
 
   const perSession = raw.map(s => {
@@ -26694,7 +26690,7 @@ function AthleteDetailView({ athlete, ownData, onBack }) {
   // Top-Übungs-Statistik (Quote pro Übung)
   const exerciseStats = useMemo(() => {
     const exMap = new Map();
-    for (const s of sessions) {
+    for (const s of ohneBlockVersuche(sessions)) {
       const exId = s.exerciseId || s.exercise_id;
       const exName = s.exerciseName || '';
       if (!exMap.has(exId)) exMap.set(exId, { id: exId, name: exName, total: 0, success: 0, fail: 0, third: 0 });
@@ -27501,7 +27497,7 @@ function SportlerView({ profile, session, athletes, profiles, athleteCoaches = [
     const normalized = redeemCode.toUpperCase().replace(/[\s-]/g, '');
     const { data, error } = await redeemAthleteCode(normalized);
     if (error) {
-      setErr(error.message);
+      setErr(codeFehler(error, t));
     } else if (data) {
       setInfo('✓ ' + t(data.role_granted === 'coach' ? 'athletes.linkedCoach' : 'athletes.linkedSelf', { name: data.athlete_name }));
       setShowRedeemModal(false);
@@ -29250,6 +29246,8 @@ function ExportWettkampf({ data, sportler }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, exportFormat]);
   const [showChanges, setShowChanges] = useState(false);
+  // In die Vorlage passen 15 Wettkämpfe, die neuesten. Das vorher sagen, nicht still weglassen.
+  const zuViele = exportFormat === 'xlsm' ? Math.max(0, selected.length - MAX_COMPS) : 0;
 
   const exportVorlage = async () => {
     if (selected.length === 0) return;
@@ -29386,13 +29384,16 @@ function ExportWettkampf({ data, sportler }) {
               {' ' + layoutReport.dropped.map(d => d.name || t('log.exercise')).join(', ')}
             </div>
           )}
+          {zuViele > 0 && (
+            <div className="px-1 pb-2 text-[12px] text-amber-600" role="status">{t('export.tooMany', { n: zuViele, max: MAX_COMPS })}</div>
+          )}
           <button onClick={runExport}
             disabled={selected.length === 0 || vorlageBusy}
             className="w-full bg-[#FF9500] text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-3 rounded-xl font-semibold flex items-center gap-2 justify-center active:scale-[0.99] transition">
             {vorlageBusy ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
             {vorlageBusy ? t('export.busy')
               : selected.length === 0 ? t('export.go')
-              : t('export.go') + ' · ' + t('n.competitions', { n: selected.length })}
+              : t('export.go') + ' · ' + t('n.competitions', { n: selected.length - zuViele })}
           </button>
           {vorlageErr && <p className="text-[13px] text-rose-600 mt-2 text-center">{vorlageErr}</p>}
           {selected.length === 0 && (
