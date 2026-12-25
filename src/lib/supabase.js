@@ -1348,9 +1348,10 @@ const NICHT_GEFUNDEN = { code: 'P0002', message: 'Zeile nicht gefunden oder nich
  * macht es die Datenbank (supabase/migrations/20261224_uebung_fuer_sportler.sql).
  */
 export async function uebungFuerSportler(athleteId, { uci_code, base_code }) {
-  const { data, error } = await supabase.rpc('uebung_fuer_sportler',
+  const { data, error, status } = await supabase.rpc('uebung_fuer_sportler',
     { p_athlete: athleteId, p_code: uci_code || null, p_base: uci_code ? null : base_code || null });
-  return { zeile: (Array.isArray(data) ? data[0] : data) || null, error };
+  // 42501 kommt auch ohne Anmeldung (dann mit 401). Nur 403 heißt: angemeldet, aber nicht sein Trainer.
+  return { zeile: (Array.isArray(data) ? data[0] : data) || null, error, keinZugriff: status === 403 };
 }
 
 /**
