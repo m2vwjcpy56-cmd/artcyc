@@ -9740,7 +9740,7 @@ function FeedbackKachel({ athleteId, onClick }) {
   const { t } = useI18n();
   const f = useFeedbackStand(athleteId);
   return <MetricCard art="feedback" label={t('ov.openOverview')} value={f.anzahl == null ? null : String(f.anzahl)} onClick={onClick}
-    sub={!f.anzahl ? t('fb.listEmpty') : f.neu > 0 ? t(f.neu === 1 ? 'fb.newOne' : 'fb.newMany').replace('{n}', f.neu)
+    sub={f.anzahl == null ? null : !f.anzahl ? t('fb.listEmpty') : f.neu > 0 ? t(f.neu === 1 ? 'fb.newOne' : 'fb.newMany').replace('{n}', f.neu)
       : t('group.lastFeedback').replace('%@', tagWort(f.zuletzt, t))}
     ecke={f.video ? <SquarePlay size={18} strokeWidth={2.2} role="img" aria-label={t('feedback.video')} className="shrink-0 mb-px text-[#FF7A93]" /> : null} />;
 }
@@ -9787,8 +9787,8 @@ function TrainingView({ data, setData, setView, onErfassen, fremd = '', da = tru
           {letzter && <LetztesTraining tag={letzter} name={name} onClick={() => setView('trainingstag', letzter.tag)} />}
           {data._bloecke ? (
             <Raster spalten={2}>
-              <MetricCard art="bloecke" label={t('block.runs')} value={String(bloecke.length)} onClick={() => setView('blockdurchlaeufe')}
-                sub={bloecke.length ? blockLaufName(bloecke[0], t) + ' · ' + tagWort(bloecke[0].date, t) : t('block.noRuns')} />
+              <MetricCard art="bloecke" label={t('block.runs')} value={bloecke.length || da ? String(bloecke.length) : null} onClick={() => setView('blockdurchlaeufe')}
+                sub={bloecke.length ? blockLaufName(bloecke[0], t) + ' · ' + tagWort(bloecke[0].date, t) : da ? t('block.noRuns') : null} />
               {feedback}
             </Raster>
           ) : feedback}
