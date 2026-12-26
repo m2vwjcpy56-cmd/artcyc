@@ -327,7 +327,7 @@ function parseSerial(s) {
   const v = Number(String(s || '').replace(',', '.'));
   if (!v || v <= 20000 || v >= 80000) return null;
   const base = Date.UTC(1899, 11, 30);
-  const d = new Date(base + Math.round(v) * 86400000);
+  const d = new Date(base + Math.floor(v) * 86400000);
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 

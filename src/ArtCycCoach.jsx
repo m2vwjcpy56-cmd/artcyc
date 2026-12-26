@@ -38,7 +38,7 @@ import { useI18n, tJetzt, monatKurz, monatUndJahr, datumLang, wochentagDatum, LA
 import { RECHTS_SEITEN, RechtsLinks } from './ui/RechtsLinks.jsx';
 import { SegmentedControl, MetricCard, EmptyState, DisclosureToggle, Raster, Spalten, BreiteKachel, GrosseKachel, KleineWerte, Zeile, ListenAbschnitt, Menue, Wischzeile, HakenKreuz, Pfeil } from './ui/primitives.jsx';
 import { blockZahlen, einzelne, erstesBestes, filtereTage, gruppiert, nachUebung, quoteAus, tagVon, tagesZahlen, trainingstage, ueberblick, uebungenAmTag, vierWochen } from './lib/trainingstage.js';
-import { abfrageAusWahl, liegtDrin, ordneUebungen, wahlAusAbfrage, wertungsListe, zeitraumAb } from './lib/statistik.js';
+import { abfrageAusWahl, liegtDrin, ordneUebungen, wahlAusAbfrage, monateWeiter, wertungsListe, zeitraumAb } from './lib/statistik.js';
 import { juengsterTag } from './lib/gruppen';
 import { abgelehntGrund, anmeldeFehler, beitrittFehler, codeBelegt, codeFehler, einladungFehler, einladungsMeldung, gruppenFehler, keineVerbindung, linkFehlt, nachnameFehler } from './lib/meldungen.js';
 import { GESPEICHERT, formularAus, geaendertesFeedback, neuesFeedback, uebungFuer, entwurfAus, istNeu, mitEntwurf, mitWartendem, videoUndNoten, videoVon, einschaetzung, uebungZumFeedback } from './lib/feedbackeintrag.js';
@@ -6132,6 +6132,7 @@ export default function App() {
     t2_schwierigkeit: Number(c.t2_schwierigkeit || 0),
     pdf_ref: c.pdf_ref,
     target_score: c.target_score,
+    rules_version: c.rules_version || null,
     created: c.created_at
   }), []);
   const dbProgramToBlob = useCallback((p) => ({
@@ -8513,11 +8514,11 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
     const today = new Date();
     if (season === 'all') return { from: null, to: null, label: t('dashboard.range.all') };
     if (season === '90d') {
-      const d = new Date(today); d.setDate(d.getDate() - 89);
+      const d = new Date(today); d.setDate(d.getDate() - 90);
       return { from: tagISO(d), to: null, label: t('season.last90') };
     }
     if (season === '30d') {
-      const d = new Date(today); d.setDate(d.getDate() - 29);
+      const d = new Date(today); d.setDate(d.getDate() - 30);
       return { from: tagISO(d), to: null, label: t('season.last30') };
     }
     // Year filter
@@ -8868,7 +8869,7 @@ function Dashboard({ data, setView, onErfassen, onNewRueckmeldung }) {
             <DisclosureToggle open={dashNeglectOpen} onToggle={() => setDashNeglectOpen(v => !v)} labelOpen={t('dash.neglectedHide')} labelClosed={t('dash.neglected') + ' (' + neglected.length + ')'} />
             {dashNeglectOpen && (
               <div className="-mx-1">
-                {neglected.slice(0, 6).map(({ ex, days }) => (
+                {neglected.slice(0, 5).map(({ ex, days }) => (
                   <button key={ex.id} onClick={() => onErfassen(ex.id)} className="w-full text-left px-3 py-2.5 flex items-center justify-between gap-3 border-b border-slate-100 last:border-0 active:opacity-60">
                     <span className="text-[15px] font-medium truncate">{localizedExerciseName(ex)}</span>
                     <span className="text-[13px] text-slate-900 dark:text-white font-semibold tabular-nums shrink-0">{t('n.days', { n: days })}</span>
@@ -13022,7 +13023,7 @@ function GoalEditorModal({ exercise, athleteId, sessions, existing, platz = null
   const erfolgLbl = exercise.success_label || t('log.success');
   const mittelLbl = exercise.third_label || t('exercise.thirdDefault');
   const jetzt = goalWindowRate(sessions, exercise.id, lenient, rope).rate;
-  const inZweiMonaten = () => { const d = new Date(); d.setMonth(d.getMonth() + 2); return tagISO(d); };
+  const inZweiMonaten = () => monateWeiter(heuteISO(), 2);
   const target = regler ?? (vonVorn ? zielVorschlag(jetzt) : existing.target_rate);
   const due = frist ?? (vonVorn ? inZweiMonaten() : existing.due_date);
   const angefasst = () => { if (existing?.achieved_at) setVonVorn(true); };
@@ -19732,7 +19733,7 @@ function BlockStatistik({ data, selectedAthleteId = null, onOeffneLaeufe, onDone
   const laeufe = useMemo(() => (data.blockRuns || [])
     .filter(r => !athleteId || r.athlete_id === athleteId || r.athleteId === athleteId)
     .slice()
-    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
+    .sort((a, b) => aelter(b, a)),
     [data.blockRuns, athleteId]);
 
   const bloecke = useMemo(() => {

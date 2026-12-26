@@ -6,13 +6,17 @@ const WERTUNGEN = ['alle', 'wettkampf', 'training'];
 
 const alsTag = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
 
+/** Derselbe Tag `n` Monate weiter. Gibt es ihn dort nicht, der letzte des Monats: 31.08. minus 6 ist der 28.02. */
+export function monateWeiter(heute, n) {
+  const [j, m, t] = heute.split('-').map(Number);
+  return alsTag(new Date(j, m - 1 + n, Math.min(t, new Date(j, m + n, 0).getDate()), 12));
+}
+
 /** Der erste Tag des Zeitraums, null bei „Alle“. `heute`: JJJJ-MM-TT. */
 export function zeitraumAb(zeit, heute) {
   if (zeit === 'all') return null;
   if (zeit === 'ytd') return heute.slice(0, 4) + '-01-01';
-  const d = new Date(heute + 'T12:00:00');
-  d.setMonth(d.getMonth() - (zeit === 'm12' ? 12 : 6));
-  return alsTag(d);
+  return monateWeiter(heute, zeit === 'm12' ? -12 : -6);
 }
 /** Ohne Datum gehört ein Eintrag nur zu „Alle“. */
 export const liegtDrin = (date, ab) => !ab || (date || '') >= ab;

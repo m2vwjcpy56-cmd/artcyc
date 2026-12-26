@@ -94,6 +94,12 @@ export function trainierteUebungen(exercises, sessions, wer) {
     .sort((a, b) => b.attempts - a.attempts || String(a.ex.name).localeCompare(String(b.ex.name)));
 }
 
+/** Ganze Kalendertage bis heute: Um halb eins nachts ist gestern ein Tag her. */
+const tageHer = (tag, jetzt) => {
+  const d = new Date(jetzt), [j, m, t] = String(tag).slice(0, 10).split('-').map(Number);
+  return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(j, m - 1, t)) / 864e5);
+};
+
 /**
  * Karte „Lange nicht trainiert“: Was er ab `ab` Tagen nicht mehr gemacht hat, das Älteste zuerst.
  * Jedes Training zählt bei SEINER Übung mit derselben Nummer, auch wenn es an der eines anderen
@@ -108,7 +114,7 @@ export function langeNichtTrainiert(exercises, sessions, wer, jetzt = Date.now()
     const ex = zaehltBei(exercises, id, wer, letzter);
     if (ex && aktiv(ex) && tag > (seine.get(ex.id)?.tag || '')) seine.set(ex.id, { ex, tag });
   }
-  return [...seine.values()].map(({ ex, tag }) => ({ ex, days: Math.floor((jetzt - new Date(tag).getTime()) / 864e5) }))
+  return [...seine.values()].map(({ ex, tag }) => ({ ex, days: tageHer(tag, jetzt) }))
     .filter(x => x.days >= ab).sort((a, b) => b.days - a.days);
 }
 

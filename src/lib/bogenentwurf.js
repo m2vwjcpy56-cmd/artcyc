@@ -52,6 +52,9 @@ export function bogenEntwurf({ uid, ath, art, bogen, heute }) {
     && (!e.uebungen || !kopieVon(bogen) || gleicheUebungen(e.uebungen, kopieVon(bogen)))
     && inhalt(e) === inhalt({ ...bogen, startNr: bogen.start_nr });
   let e = lies(key);
+  // Ein neuer Bogen geht nur am selben Tag von selbst weiter. Danach fragt er, nach sieben Tagen ist er weg. (iPhone: `alt`)
+  const her = e && !bogen && e._zeit ? Date.now() - e._zeit : 0;
+  if (her > 7 * 864e5) { loescheBogen(key); e = null; } else if (her > 864e5) return { key, ausgang, entwurf: e, fragen: true };
   if (e) {
     if (!bogen || e._ausgang === ausgang) return { key, ausgang, entwurf: e, fragen: false };
     if (wieGesichert(e)) { loescheBogen(key); return { key, ausgang, fragen: false }; }

@@ -186,4 +186,7 @@ const j = JSON.stringify;
   t('Erfassen: „auch im Reglement nicht“ nur ohne jeden Treffer', mit(erfassen, 'gibtsnicht') === j([[], [], [], true]) && mit(erfassen, 'bauch') === j([['e2'], [], [], false]));
   t('Verknüpfen: genauso', mit(waehlen, 'mautesprung') === j([['e1'], [], ['1186b']]) && mit(waehlen, 'kunststück') === j([['e1'], [], []]) && mit(waehlen, 'alte kehre') === j([[], [], ['1104a']]) && mit(waehlen, 'reitsitz') === j([[], ['1202a'], []]));
 }
+// Kurz nach Mitternacht zählt der Kalendertag
+t('14 Tage auch um halb eins', j([new Date(2026, 11, 26, 0, 30), new Date(2026, 11, 26, 23, 30), new Date(2026, 11, 25, 23, 30)].map(jetzt =>
+  langeNichtTrainiert([{ id: 'e', name: 'A', uci_code: '1001a', active: true, athlete_id: 'a' }], [{ exerciseId: 'e', date: '2026-12-12' }], { athleteId: 'a' }, +jetzt).map(x => x.days))) === j([[14], [14], []]));
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);

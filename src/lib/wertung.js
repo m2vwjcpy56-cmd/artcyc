@@ -293,7 +293,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
       if (!nk) return;
       const key = uebungsNr(ex.code) || codeByName.get(nk) || nk;
       let s = acc.get(key);
-      if (!s) { s = { key, name, competitions: 0, cross: 0, wave: 0, bar: 0, circle: 0, schwPts: 0, schwPctHist: {}, series: [] }; acc.set(key, s); }
+      if (!s) { s = { key, name, mitNummer: !!(uebungsNr(ex.code) || codeByName.get(nk)), competitions: 0, cross: 0, wave: 0, bar: 0, circle: 0, schwPts: 0, schwPctHist: {}, series: [] }; acc.set(key, s); }
       if (isPlaceholder(s.name) && !isPlaceholder(name)) s.name = name;
       // Über die Kampfgerichte MITTELN, nicht summieren: alle bewerten dieselbe Kür.
       const z = zeichenVon(boegen, n, ex, idx);
@@ -305,12 +305,15 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
     for (const [key, ded] of dedThis) acc.get(key).series.push({ comp, date: comp.date || '', created: comp.created, ded });
   }
 
-  const exByKey = new Map();
+  const exByKey = new Map(), nachName = { mit: new Map(), ohne: new Map() };
   // Bei gleicher Nummer die aktive vor der archivierten, wie bei der Auswahl und am iPhone.
   const archiviert = e => (e.active === false ? 1 : 0);
   [...(exercises || [])].sort((a, b) => archiviert(a) - archiviert(b)).forEach(e => {
-    const key = uebungsNr(e.uci_code) || uebungsName(e.name);
+    const key = uebungsNr(e.uci_code) || uebungsName(e.name), name = uebungsName(e.name);
     if (key && !exByKey.has(key)) exByKey.set(key, e);
+    // Der Name verbindet nur, wenn eine Seite keine Nummer hat. (iPhone: `StatSuche`)
+    const fach = uebungsNr(e.uci_code) ? nachName.mit : nachName.ohne;
+    if (name && !fach.has(name)) fach.set(name, e);
   });
   const bySessions = new Map();
   ohneBlockVersuche(sessions).forEach(s => {
@@ -322,7 +325,7 @@ export function calcDeductionRanking(programs, competitions, exercises, sessions
   return [...acc.values()]
     .map(s => {
       s.series.sort(aelter);
-      const ex = exByKey.get(s.key);
+      const n = uebungsName(s.name), ex = exByKey.get(s.key) || nachName.ohne.get(n) || (s.mitNummer ? null : nachName.mit.get(n));
       const tr = ex ? bySessions.get(ex.id) : null;
       return { ...s, name: s.name === OHNE_NAMEN ? '' : s.name, uebungId: ex?.id || null, avgDeduction: abzugVon(s) / s.competitions,
                trainingRate: tr && tr.total > 0 ? Math.round(tr.success / tr.total * 100) : null };

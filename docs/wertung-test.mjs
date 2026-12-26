@@ -201,5 +201,11 @@ t('Vorlage: 10 und 50 einzeln', [zg('I4'), zg('J4')], [1, 1]);
   t('zwei Randabzüge nach der letzten Übung: beide zählen', [ende(c), z.post.abzug, z.pre], [7.1, 0.9, null]);
   t('… als eine Zeile', [randzeile(c.table1, 'post'), randzeile(c.table1, 'pre').included, randzeile(k(0), 'pre')], [{ edge: 'post', cross: 2, wave: 1, bar: 0, circle: 0 }, false, null]);
 }
+// Nur eine Seite hat eine Nummer: Der Name verbindet. Zwei verschiedene Nummern verbindet er nie.
+{
+  const rangQuote = (nummerBogen, nummerUebung) => { const r = calcDeductionRanking([{ id: 'q', exercises: [{ name: 'Übung A', code: nummerBogen, points: 5 }] }],
+    [{ id: 'w', program_id: 'q', date: '2026-10-01', kampfgerichte: 1, table1: [{ cross: 1 }] }], [{ id: 'E', name: 'Übung A', uci_code: nummerUebung }], [{ exerciseId: 'E', entries: ['success', 'fail'] }])[0]; return [r.trainingRate, r.uebungId]; };
+  t('Quote über den Namen', [rangQuote('1001a', ''), rangQuote('', '1001a'), rangQuote('1001a', '1002a')], [[50, 'E'], [50, 'E'], [null, null]]);
+}
 console.log(ok + '/' + n + (ok === n ? ' gut' : ' — FEHLER'));
 process.exit(ok === n ? 0 : 1);

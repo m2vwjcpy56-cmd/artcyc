@@ -1,5 +1,5 @@
 // Prüft lib/statistik.js.  node docs/statistik-test.mjs
-import { zeitraumAb, liegtDrin, wahlAusAbfrage, abfrageAusWahl, wertungsListe, ordneUebungen } from '../src/lib/statistik.js';
+import { monateWeiter, zeitraumAb, liegtDrin, wahlAusAbfrage, abfrageAusWahl, wertungsListe, ordneUebungen } from '../src/lib/statistik.js';
 
 let ok = 0, fehler = 0;
 const ist = (was, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) ok++; else { fehler++; console.log('FALSCH ' + was + '\n  ist  ' + JSON.stringify(a) + '\n  soll ' + JSON.stringify(b)); } };
@@ -35,5 +35,8 @@ ist('0 % steht vor „nie versucht“', ordneUebungen([u('a', null, null, 0), u(
 ist('Name, nur Feedback bleibt unten', folge('name'), ['Aufgang', 'Drehsprung', 'Kehrsteiger', 'Lenkerstand', 'Standsteiger', 'Zugabe', 'Abgang']);
 ist('Die Vorlage bleibt, wie sie war', zeilen[0].name, 'Standsteiger');
 
+// Den 31. gibt es nicht in jedem Monat
+ist('Sechs Monate vor dem 31.08.', zeitraumAb('m6', '2026-08-31'), '2026-02-28');
+ist('Monate weiter', [monateWeiter('2026-12-31', 2), monateWeiter('2024-02-29', -12), monateWeiter('2026-11-15', 2)], ['2027-02-28', '2023-02-28', '2027-01-15']);
 console.log(`${ok} geprüft, ${fehler} falsch`);
 process.exit(fehler ? 1 : 0);

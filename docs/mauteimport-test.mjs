@@ -1,6 +1,6 @@
 // node docs/mauteimport-test.mjs — was der Import aus einem ausgefüllten Statistik-Blatt liest.
 import * as XLSX from 'xlsx';
-import { IMPORT_FEHLER, ImportError, competitionsFromCells, loadCompetitions, readLocalCells } from '../src/lib/mauteImport.js';
+import { IMPORT_FEHLER, ImportError, competitionsFromCells, loadCompetitions, readLocalCells, splitDate } from '../src/lib/mauteImport.js';
 let ok = 0, n = 0; const t = (name, ist, soll) => { n++; const a = JSON.stringify(ist), b = JSON.stringify(soll); if (a === b) ok++; else console.log('FALSCH', name, '→', a, 'statt', b); };
 
 // Eine Position hat zwei Zeilen: oben die Übung, darunter die Ersatzübung. C ist i.P. des ersten
@@ -51,6 +51,7 @@ const fehler = async (cells, isOnline = true) => {
   globalThis.fetch = async () => ({ ok: !!cells, json: async () => ({ cells }) });
   try { await loadCompetitions(datei, { supabaseUrl: 'http://x', anonKey: 'x', isOnline }); return null; } catch (e) { return IMPORT_FEHLER[e.code] || e.message; }
 };
+t('Datumszelle mit Uhrzeit: derselbe Tag, auch abends', [46082, 46082.25, 46082.75].map(z => splitDate('Pokal', String(z)).iso), ['2026-03-01', '2026-03-01', '2026-03-01']);
 t('altes Format ohne Netz', await fehler(null, false), 'import.errOnline');
 t('nicht zu lesen', await fehler(null), 'import.errUnreadable');
 t('anderes Blatt', await fehler({ A1: 'Einkauf' }), 'import.errNoSheet');

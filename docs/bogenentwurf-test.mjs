@@ -53,4 +53,7 @@ t('je Konto, Sportler und Art getrennt', ruf({ art: 'training' }).entwurf && !ru
 leg('artcyc:plantap:A:2026-12-23', { x: ['success'] });
 verschiebeBoegen('A', 'B');
 t('Zusammenführen: zieht mit um', ruf({ art: 'training', ath: 'B' }).entwurf && !ruf({ art: 'training' }).entwurf && fach.has('artcyc:plantap:B:2026-12-23') && !fach.has('artcyc:plantap:A:2026-12-23'));
+// Ein neuer Bogen: am selben Tag von selbst, dann mit Frage, nach sieben Tagen weg
+const neu = bogenSchluessel('ich', 'A', 'wettkampf'), vorStunden = (h) => { leg(neu, { name: 'Pokal', _ausgang: null, _zeit: Date.now() - h * 3600e3, table1: [zeile({ cross: 1 })] }); const r = ruf({}); return [!!r.entwurf, r.fragen, fach.has(neu)].join(); };
+t('Frist wie am iPhone', [1, 25, 24 * 8].map(vorStunden).join(' ') === 'true,false,true true,true,true false,false,false');
 console.log(`${ok}/${n} richtig`); process.exit(ok === n ? 0 : 1);
